@@ -480,7 +480,8 @@ function renderPlanBar(){
 <button type="button" class="btn ${done?"":"primary"} small" id="planGo">${done?"Extra-Runde":"Heute lernen ("+i.rest+")"}</button>`;
 }
 const S={q:"",typ:new Set(),flor:new Set(),vw:new Set(),st:new Set(),col:new Set(),mon:"",fam:"",hoe:"",lau:"",bod:"",sp:new Set(),sort:"la",learn:"",open:new Set(),edit:false,trash:false,show:new Set(SHOW_ID),peek:new Set()};
-let OV=new Map(),ALL=[];
+/*BAKED*/const BAKED_OV={};/*/BAKED*/
+let OV=new Map(Object.entries(BAKED_OV)),ALL=[];
 let db=null,assets=null,user=null,canEdit=false,dl=null;
 
 function strs(a,n){return Array.isArray(a)?a.filter(x=>typeof x==="string").map(x=>x.slice(0,200)).slice(0,n||12):[]}
