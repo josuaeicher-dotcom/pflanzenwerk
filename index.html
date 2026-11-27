@@ -299,6 +299,23 @@ dd{margin:0;overflow-wrap:anywhere}
 #lzListAct:empty,#qzListAct:empty{display:none}
 .lsub .qhint .linkbtn{padding:0 4px;font-size:.86rem}
 .lzstat .hist{margin:0 0 12px}
+/* Modus-Band: Lernen (grün, üben) und Lerntest (gelb, Prüfung) sofort unterscheidbar */
+.mband{margin:-18px -18px 0;padding:16px 18px 14px;border-radius:14px 14px 0 0;border-bottom:1px solid var(--line)}
+.mband.learn{background:var(--accent-soft)}
+.mband.exam{background:var(--part-soft)}
+.mband h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 6px}
+.mband h2 span{font:600 .8rem/1 var(--body);padding:5px 9px;border-radius:99px;color:var(--surface)}
+.mband.learn h2 span{background:var(--accent)}
+.mband.exam h2 span{background:var(--part)}
+.mband ul{margin:0;padding-left:1.1em;display:grid;gap:2px;font-size:.92rem;color:var(--ink)}
+.mband+.ls,.mband+.resume{margin-top:14px}
+.mband+.ls{border-top:0;padding-top:0}
+/* Meine Listen */
+.lis{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.li>div:first-child{display:grid;min-width:0}
+.li b{font:500 1.15rem/1.2 var(--display);overflow-wrap:anywhere}
+.li small{color:var(--mute);font-size:.85rem}
 </style>
 <main>
 <header class="hero">
@@ -309,6 +326,7 @@ dd{margin:0;overflow-wrap:anywhere}
   <div class="row">
     <button class="btn primary" id="lernBtn">Lernen</button>
     <button class="btn" id="quizBtn">Lerntest</button>
+    <button class="btn" id="listBtn">Meine Listen</button>
     <button class="btn" id="csvBtn" hidden>Als Excel-Datei speichern</button>
   </div>
 </header>
@@ -1398,8 +1416,8 @@ function viewSetup(){
 <label class="tick"><input type="checkbox" name="qzPrio"${c.prio==="weak"?" checked":""}> Neue und unsichere Pflanzen häufiger</label>`;
   const h=histLoad().slice(0,8);
   const hist=h.length?`<details class="mini lzstat"><summary>Bisherige Tests (${h.length})</summary><ul class="hist">${h.map(x=>`<li><span>${new Date(+x.t).toLocaleDateString("de-CH")} · ${esc(x.m)} · ${+x.n} Pflanzen</span><b>Note ${x.note==null?"–":(+x.note).toFixed(1)} · ${fmtP(+x.p)}/${+x.x}</b></li>`).join("")}</ul></details>`:"";
-  return `<h2 id="qzTitle">Lerntest</h2>
-<p class="lead">Wie an der Prüfung: alle Fragen nacheinander, erst am Schluss siehst du Punkte, Note und was richtig war.</p>
+  return `<div class="mband exam"><h2 id="qzTitle">Lerntest <span>Prüfungsmodus</span></h2>
+<ul><li>Wie an der Prüfung: alle Fragen nacheinander, Auswertung erst am Schluss</li><li>Namen und dazu Angaben wie Wuchs, Blüte, Standort</li><li>Tipps kosten Punkte, am Schluss gibt es eine Note von 1 bis 6</li></ul></div>
 ${res}
 <section class="ls" aria-labelledby="qsA"><h3 class="lsh" id="qsA">Was wird gefragt?</h3>
 ${seg("qzMode",QMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p>
@@ -1833,8 +1851,8 @@ function lzSetup(){
   const custom=c.scope==="pick"?pickRow:`<p class="qhint">${srcD}</p>
 <div class="lsub"><b id="lzNL">Wie viele?</b><div class="fg" role="group" aria-labelledby="lzNL">${ns}</div></div>
 <label class="tick"><input type="checkbox" name="lzPrio"${c.prio==="weak"?" checked":""}> Neue und unsichere Pflanzen häufiger</label>`;
-  return `<h2 id="lzTitle">Lernen</h2>
-<p class="lead">Antwort eintippen, sofort sehen, ob sie stimmt. Falsche Pflanzen kommen wieder, bis alle sitzen.</p>
+  return `<div class="mband learn"><h2 id="lzTitle">Lernen <span>Übungsmodus</span></h2>
+<ul><li>Nach jeder Pflanze sofort sehen, ob es stimmt</li><li>Falsche Pflanzen kommen wieder, bis alle sitzen</li><li>Nur die Namen, Tipps gratis, keine Note</li></ul></div>
 ${res}
 <section class="ls" aria-labelledby="lsA"><h3 class="lsh" id="lsA">Was wird gefragt?</h3>
 ${seg("lzMode",LMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p></section>
@@ -1912,6 +1930,21 @@ function pickAction(px,a,el){
   return false;
 }
 function lzPick(){return pickHtml("lz")}
+let lzFrom="setup";   /* wohin «Fertig» in der Auswahl zurückführt */
+function lzLists(){
+  const rows=LISTS.map(l=>{const n=listN(l);return `<li class="li"><div><b>${esc(l.name)}</b><small>${n} ${n===1?"Pflanze":"Pflanzen"}</small></div>
+<div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="${esc(l.id)}"${n?"":" disabled"}>Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="${esc(l.id)}"${n?"":" disabled"}>Test</button><button type="button" class="btn small" data-lz="ledit" data-v="${esc(l.id)}">Bearbeiten</button></div></li>`}).join("");
+  return `<h2 id="lzTitle">Meine Listen</h2>
+<p class="lead">Stell dir eigene Listen zusammen, zum Beispiel «Bäume» oder «Woche 3». Danach übst du sie mit einem Tipp: «Lernen» zum Üben, «Test» mit Note.</p>
+${LISTS.length?`<ul class="lis">${rows}</ul>`:`<p class="empty">Noch keine Liste. Tipp auf «Neue Liste» und kreuz die Pflanzen an.</p>`}
+<div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
+}
+function lzOpenLists(){
+  if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true}
+  if(!Lr)Lr=lLoad();
+  $("lern").hidden=false;qzInert(true);
+  lzShow("lists",'[data-lz="lnew"]');
+}
 function lzPickSync(){pickSync("lz")}
 function lHead(){
   const done=Lr.done.length,total=Lr.total,pos=Math.max(1,Math.min(Lr.roundSize,Lr.roundSize-Lr.queue.length));
@@ -1970,7 +2003,7 @@ function lzRender(focus){
   /* Gibt es die Pflanze der laufenden Frage nicht mehr, wird sie übersprungen */
   if(lzView==="run"&&Lr&&Lr.cur&&!(plantOf(Lr.cur.item.id)&&qSpec(Lr.cur.item,L_SPEC))){Lr.total--;Lr.cur=null;lNext();return}
   if((lzView==="run"&&!(Lr&&Lr.cur))||(lzView==="done"&&!Lr))lzView="setup";
-  card.innerHTML=lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzView==="pick"?lzPick():lzSetup();
+  card.innerHTML=lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzView==="pick"?lzPick():lzView==="lists"?lzLists():lzSetup();
   if(lzView==="setup")lzSync();
   if(lzView==="pick")lzPickSync();
   /* Der Fokus bleibt immer im Dialog (sonst gehen Tastatur und Escape nach dem Neuzeichnen verloren) */
@@ -1996,9 +2029,13 @@ function lzClick(e){
   const el=e.target.closest("[data-lz]");if(!el)return;
   const a=el.dataset.lz;
   if(a==="start")return lStart();
-  if(a==="pick"){lzShow("pick","#lzPickQ");return}
+  if(a==="pick"){lzFrom="setup";lzShow("pick","#lzPickQ");return}
   if(pickAction("lz",a,el))return;
-  if(a==="pickdone"){LC.scope="pick";lcSave();lzShow("setup","#lzStart");return}
+  if(a==="pickdone"){LC.scope="pick";lcSave();if(lzFrom==="lists"){lzFrom="setup";lzShow("lists",'[data-lz="lnew"]');return}lzShow("setup","#lzStart");return}
+  if(a==="lnew"){PICK=new Set();LACT="";pickSave();listsSave();PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzListName");return}
+  if(a==="ledit"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LACT=l.id;pickSave();listsSave();PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzPickQ");return}
+  if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LACT=l.id;pickSave();listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
+  if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LACT=l.id;pickSave();listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
     lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak"},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
@@ -2056,9 +2093,10 @@ function lzInput(e){
   if(t.id==="lzPickQ"){PICKQ.lz=t.value;lzPickSync();return}
   if(lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&t.dataset&&t.dataset.f){Lr.cur.ans[t.dataset.f]=t.value.slice(0,400);lSaveSoon()}
 }
+function lzBackFromPick(){if(lzFrom==="lists"){lzFrom="setup";lzShow("lists",'[data-lz="lnew"]')}else lzShow("setup","#lzStart")}
 function lzKey(e){
   if(e.key==="Enter"&&e.target.id==="lzListName"){e.preventDefault();const b=$("lzCard").querySelector('[data-lz="pnew"]');if(b)b.click();return}
-  if(e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzShow("setup","#lzStart");return}lzClose();return}
+  if(e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose();return}
   /* Gedrückt gehaltene Enter-Taste soll nicht mehrere Fragen überspringen */
   if(e.key==="Enter"&&e.repeat){e.preventDefault();return}
   if(e.key==="Enter"&&lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&e.target.matches&&e.target.matches("input[data-f]")){
@@ -2070,6 +2108,7 @@ function lzKey(e){
 function setupLern(){
   lcLoad();pickLoad();listsLoad();
   $("lernBtn").onclick=lzOpenDialog;
+  $("listBtn").onclick=lzOpenLists;
   $("planBar").addEventListener("click",e=>{if(e.target.closest("#planGo"))planStart()});
   const card=$("lzCard");
   card.addEventListener("click",lzClick);
@@ -2080,7 +2119,7 @@ function setupLern(){
     const s=document.createElement("p");s.className="qkind nofoto";s.textContent="Das Foto lässt sich nicht laden. Schreibe die Namen, wenn du sie weisst, sonst tippe auf «Weiss ich nicht».";t.replaceWith(s);
   },true);
   $("lern").addEventListener("keydown",lzKey);
-  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzShow("setup","#lzStart");return}lzClose()}},true);
+  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose()}},true);
 }
 setupLern();
 
