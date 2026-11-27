@@ -318,6 +318,16 @@ dd{margin:0;overflow-wrap:anywhere}
 .li small{color:var(--mute);font-size:.85rem}
 .lname{margin:8px 0 6px}
 .lname input{font-size:1.05rem}
+.bk{margin-top:28px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.bk h2{font:500 1.25rem/1.2 var(--display);margin:0 0 6px}
+.bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
+.bk .fhint{margin:8px 0 0}
+.tools{margin:0 0 6px}
+.hero{position:relative}
+#kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}
+#kontoBtn.in{background:var(--accent);color:var(--accent-ink)}
+@media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}
+@media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero>div:first-child{padding-right:110px}}
 </style>
 <main>
 <header class="hero">
@@ -329,9 +339,10 @@ dd{margin:0;overflow-wrap:anywhere}
     <button class="btn primary" id="lernBtn">Lernen</button>
     <button class="btn" id="quizBtn">Lerntest</button>
     <button class="btn" id="listBtn">Meine Listen</button>
-    <button class="btn" id="csvBtn" hidden>Als Excel-Datei speichern</button>
+    <button class="btn konto" id="kontoBtn">Anmelden</button>
   </div>
 </header>
+<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>
 <section class="planbar" id="planBar" hidden aria-label="Lernplan"></section>
 
 <div class="bar">
@@ -388,9 +399,14 @@ dd{margin:0;overflow-wrap:anywhere}
 
 <div class="count" id="count" aria-live="polite"></div>
 <div id="list"></div>
+<section class="bk" aria-labelledby="bkT"><h2 id="bkT">Meine Daten</h2>
+<p>Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.</p>
+<div class="row"><button type="button" class="btn primary" id="bkSave">Sicherung speichern</button><button type="button" class="btn" id="bkLoad">Sicherung laden</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+<p class="fhint" id="bkInfo"></p><p class="fhint" id="kontoInfo"></p></section>
 <p class="foot" id="foot">Angaben aus eigenem Fachwissen zusammengestellt. Ein «?» heisst: nicht sicher. Vor der Prüfung bitte mit iGarten oder dem Lehrmittel vergleichen.</p>
 </main>
 
+<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"></div></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <form class="card" id="form" autocomplete="off">
     <h2 id="sheetTitle">Pflanze bearbeiten</h2>
@@ -542,8 +558,7 @@ function renderPlanBar(){
 <button type="button" class="btn ${done?"":"primary"} small" id="planGo">${done?"Extra-Runde":"Heute lernen ("+i.rest+")"}</button>`;
 }
 const S={q:"",typ:new Set(),flor:new Set(),vw:new Set(),st:new Set(),col:new Set(),mon:"",fam:"",hoe:"",lau:"",bod:"",sp:new Set(),sort:"la",learn:"",open:new Set(),edit:false,trash:false,show:new Set(SHOW_ID),peek:new Set()};
-/*BAKED*/const BAKED_OV={};/*/BAKED*/
-let OV=new Map(Object.entries(BAKED_OV)),ALL=[];
+let OV=new Map(),ALL=[];
 let db=null,assets=null,user=null,canEdit=false,dl=null;
 
 function strs(a,n){return Array.isArray(a)?a.filter(x=>typeof x==="string").map(x=>x.slice(0,200)).slice(0,n||12):[]}
@@ -648,7 +663,7 @@ function thumbOf(p){return p.imgs.find(i=>i.k==="pflanze")||p.imgs[0]||null}
 function fig(im,p){
   const lab=KIND_L[im.k];
   const ed=S.edit?`<div class="figact"><select data-act="setkind" data-img="${im.id}" aria-label="Art des Fotos ändern">${KINDS.map(k=>`<option value="${k[0]}"${k[0]===im.k?" selected":""}>${k[1]}</option>`).join("")}</select><button class="btn small danger" data-act="rmimg" data-img="${im.id}">Foto löschen</button></div>`:"";
-  return `<figure><img src="/_blob/${im.id}" alt="Foto von ${esc(p.la)}: ${lab}" loading="lazy">${ed}</figure>`;
+  return `<figure><img src="${blobSrc(im.id)}" alt="Foto von ${esc(p.la)}: ${lab}" loading="lazy">${ed}</figure>`;
 }
 function gallery(p){
   let h="";
@@ -680,7 +695,7 @@ function card(p){
   const vis=k=>peek||S.show.has(k);
   const hid=SHOW_ID.filter(k=>!S.show.has(k)).length;
   const t=vis("fotos")?thumbOf(p):null;
-  const th=t?`<img class="thumb" src="/_blob/${t.id}" alt="Foto von ${esc(p.la)}" loading="lazy">`:"";
+  const th=t?`<img class="thumb" src="${blobSrc(t.id)}" alt="Foto von ${esc(p.la)}" loading="lazy">`:"";
   const mo=MON.map((n,i)=>`<i class="${inM(p,i+1)?"on":""}">${n[0]}</i>`).join("");
   const dots=p.farben.map(c=>`<span class="dot" title="${COL[c][1]}" style="background:${COL[c][0]}"></span>`).join("");
   const sites=[...p.st].map(c=>ST[c]).join(", ");
@@ -866,10 +881,10 @@ function arm(btn){
 function ensureEditBtns(can){
   let a=$("addBtn"),t=$("trashBtn");
   if(!a){
-    a=document.createElement("button");a.id="addBtn";a.className="btn primary";a.textContent="Neue Pflanze";a.onclick=()=>openForm(null);
-    t=document.createElement("button");t.id="trashBtn";t.className="btn";t.setAttribute("aria-pressed","false");t.textContent="Gelöschte anzeigen";
+    a=document.createElement("button");a.id="addBtn";a.className="btn small";a.textContent="Neue Pflanze";a.onclick=()=>openForm(null);
+    t=document.createElement("button");t.id="trashBtn";t.className="btn small";t.setAttribute("aria-pressed","false");t.textContent="Gelöschte anzeigen";
     t.onclick=()=>{S.trash=!S.trash;t.setAttribute("aria-pressed",String(S.trash));t.textContent=S.trash?"Zurück zur Liste":"Gelöschte anzeigen";render()};
-    const row=document.querySelector(".hero .row");row.prepend(t);row.prepend(a);
+    const row=$("tools");row.prepend(t);row.prepend(a);
   }
   const on=!!can;a.hidden=!on;t.hidden=!on;
   if(!on&&S.trash){S.trash=false;t.textContent="Gelöschte anzeigen";t.setAttribute("aria-pressed","false")}
@@ -951,7 +966,7 @@ async function saveForm(e){
   if(oldImgs.length)doc.imgs=oldImgs;
   if(old.deleted)doc.deleted=true;
   $("saveBtn").disabled=true;fm("Wird gespeichert …");
-  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast("Gespeichert.")}
+  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).");syncBackup()}
   catch(err){fm("Das Speichern hat nicht geklappt. "+(err&&err.message?err.message:"")+" Hast du Bearbeitungsrechte auf dieser Seite?",1)}
   $("saveBtn").disabled=false;
 }
@@ -1015,12 +1030,212 @@ async function exportCsv(){
 setupForm();
 $("csvBtn").textContent="Angezeigte Liste für Excel";
 $("csvBtn").onclick=exportCsv;
-if(window.claude&&typeof window.claude.use==="function"){
-  window.claude.use("db").then(d=>{db=d;if(db)subscribe();gate()}).catch(()=>{});
-  window.claude.use("user").then(async u=>{user=u;try{canEdit=!!(u&&await u.canEdit())}catch(e){canEdit=false}gate()}).catch(()=>{});
-  window.claude.use("assets").then(a=>{assets=a;render()}).catch(()=>{});
-  window.claude.use("downloads").then(d=>{dl=d;gate()}).catch(()=>{});
+/* Ohne Konto: Änderungen werden auf diesem Gerät im Browser gespeichert (Schlüssel pk:ov). */
+const OV_KEY="pk:ov";
+function ovLoad(){try{const o=JSON.parse(store.get(OV_KEY)||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{}}catch(e){return {}}}
+db={collection(){return {
+  onSnapshot(cb){const o=ovLoad();cb({docs:Object.keys(o).map(id=>({id,data:()=>o[id]}))})},
+  doc(id){return {
+    async set(d){const o=ovLoad();o[id]=d;store.set(OV_KEY,JSON.stringify(o));if(store.get(OV_KEY)===null)throw new Error("Der Browser erlaubt kein Speichern.")},
+    async delete(){const o=ovLoad();delete o[id];store.set(OV_KEY,JSON.stringify(o))}
+  }}
+}}};
+canEdit=true;
+dl={async save({filename,data}){const u=URL.createObjectURL(data),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}};
+subscribe();gate();
+/* Sichern und Laden: alles, was auf diesem Gerät gespeichert ist (Änderungen, Listen, Lernstand, Lernplan, Einstellungen) als Datei */
+function backupData(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("pk:"))o[k]=localStorage.getItem(k)}}catch(e){}return o}
+async function backupSave(){
+  const o={app:"pflanzenkenntnisse",v:1,t:new Date().toISOString(),data:backupData()};
+  const d=new Date(),f="Pflanzen-Sicherung-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";
+  await dl.save({filename:f,data:new Blob([JSON.stringify(o)],{type:"application/json"})});
+  store.set("pk:lastbackup",String(Date.now()));syncBackup();toast("Sicherung gespeichert: "+f);
 }
+function backupLoad(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    let o;try{o=JSON.parse(r.result)}catch(e){toast("Diese Datei ist keine Sicherung.");return}
+    if(!o||o.app!=="pflanzenkenntnisse"||!o.data||typeof o.data!=="object"){toast("Diese Datei ist keine Sicherung dieser Seite.");return}
+    const keys=Object.keys(o.data).filter(k=>k.startsWith("pk:")&&typeof o.data[k]==="string");
+    try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));keys.forEach(k=>localStorage.setItem(k,o.data[k]))}catch(e){toast("Laden hat nicht geklappt.");return}
+    location.reload();
+  };
+  r.readAsText(file);
+}
+function syncBackup(){
+  const el=$("bkInfo");if(!el)return;
+  const t=+store.get("pk:lastbackup")||0,n=Object.keys(ovLoad()).length;
+  el.textContent=(n?n+(n===1?" Pflanze geändert. ":" Pflanzen geändert. "):"")+(t?"Letzte Sicherung: "+new Date(t).toLocaleDateString("de-CH")+".":"Noch nie gesichert.");
+}
+$("bkSave").onclick=backupSave;
+$("bkLoad").onclick=()=>{if(!armBk($("bkLoad")))return;$("bkFile").click()};
+$("bkFile").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f)backupLoad(f)};
+function armBk(b){if(b.dataset.arm==="1"){b.dataset.arm="";b.textContent="Sicherung laden";return true}b.dataset.arm="1";b.textContent="Ersetzt alles auf diesem Gerät. Nochmals tippen";setTimeout(()=>{if(b.dataset.arm==="1"){b.dataset.arm="";b.textContent="Sicherung laden"}},5000);return false}
+syncBackup();
+/* ---- Konto (Firebase): Anmelden mit E-Mail und Passwort, alles wird online im Konto gespeichert und auf allen Geräten gleich gehalten.
+   Gespeichert wird ein Dokument nutzer/{uid}/daten/pflanzen mit allen Einträgen «pk:…» dieses Browsers.
+   Ohne Internet oder ohne Anmeldung läuft die Seite wie bisher nur auf dem Gerät. ---- */
+const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
+const FB_V="10.12.2";
+const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT"]);
+var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
+const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
+/* jede Änderung im Speicher startet (verzögert) das Hochladen */
+{const _set=store.set.bind(store),_del=store.del.bind(store);
+ store.set=(k,v)=>{_set(k,v);if(fbUser&&String(k).startsWith("pk:")&&!NOSYNC.has(k))syncSoon()};
+ store.del=k=>{_del(k);if(fbUser&&String(k).startsWith("pk:")&&!NOSYNC.has(k))syncSoon()};}
+function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
+async function syncUp(){
+  if(!fbUser||!FB||syncBusy)return;
+  syncBusy=true;syncDirty=false;
+  const data={};syncKeys().forEach(k=>{data[k]=localStorage.getItem(k)});
+  const t=Date.now();
+  try{await FB.setDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"daten","josua"),{data,t});localStorage.setItem("pk:syncT",String(t))}
+  catch(e){syncDirty=true}
+  syncBusy=false;kontoInfo();
+  if(syncDirty){clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,5000)}
+}
+/* Stand aus dem Konto holen. Ist er neuer als der auf diesem Gerät, ersetzt er ihn (Seite lädt neu). */
+async function syncDown(first){
+  if(!fbUser||!FB)return;
+  let snap;try{snap=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"daten","josua"))}catch(e){kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.");return}
+  const mine=localStorage.getItem("pk:uid")===fbUser.uid;
+  if(!snap.exists()){
+    /* neues Konto: was auf diesem Gerät ist, kommt ins Konto */
+    localStorage.setItem("pk:uid",fbUser.uid);await syncUp();return;
+  }
+  const r=snap.data()||{},rt=+r.t||0,lt=+localStorage.getItem("pk:syncT")||0;
+  if(mine&&rt<=lt){if(syncDirty)syncSoon();return}
+  if(lzOpen||qzOpen||!$("sheet").hidden){if(!first)return}   /* nicht mitten im Lernen neu laden */
+  try{
+    syncKeys().forEach(k=>localStorage.removeItem(k));
+    Object.keys(r.data||{}).forEach(k=>{if(k.startsWith("pk:")&&!NOSYNC.has(k)&&typeof r.data[k]==="string")localStorage.setItem(k,r.data[k])});
+    localStorage.setItem("pk:uid",fbUser.uid);localStorage.setItem("pk:syncT",String(rt));
+  }catch(e){return}
+  location.reload();
+}
+function kontoInfo(msg){
+  const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
+  b.textContent=fbUser?"Konto ✓":"Anmelden";b.classList.toggle("in",!!fbUser);
+  b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
+  if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
+}
+const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung."};
+const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
+function kontoOpen(){
+  const d=$("konto"),c=$("kontoCard");
+  c.innerHTML=fbUser?`<h2 id="kontoTitle">Dein Konto</h2>
+<p>Angemeldet als <b>${esc(fbUser.email)}</b>.</p>
+<p class="qhint">Deine Änderungen, Listen, dein Lernstand und Lernplan werden automatisch online gespeichert. Auf jedem Gerät, auf dem du dich anmeldest, ist alles gleich.</p>
+<p class="qmsg" id="kMsg" role="alert"></p>
+<div class="qnav"><button type="button" class="btn" data-k="close">Schliessen</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
+<p class="qhint">Beim Abmelden wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>`
+  :`<h2 id="kontoTitle">Anmelden</h2>
+<p class="qhint">Mit einem Konto ist alles auf Handy und Laptop gleich und geht nicht verloren, auch wenn du Browserdaten löschst.</p>
+<form id="kForm" autocomplete="on" onsubmit="return false">
+<div class="fld"><label for="kMail">E-Mail</label><input type="email" id="kMail" autocomplete="username" required></div>
+<div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
+<p class="qmsg" id="kMsg" role="alert"></p>
+<div class="qnav"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button><button type="button" class="btn" data-k="close">Abbrechen</button></div>
+<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>`;
+  d.hidden=false;qzInert(true);
+  const f=c.querySelector("input,button");if(f)f.focus();
+}
+function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
+async function kontoClick(e){
+  const b=e.target.closest("[data-k]");if(!b)return;
+  const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
+  if(a==="close")return kontoClose();
+  if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
+  const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
+  try{
+    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kontoClose();toast("Angemeldet.")}
+    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
+    else if(a==="reset"){if(!mail.trim()){say("Gib oben deine E-Mail ein, dann tipp nochmals auf «Passwort vergessen?».");return}await FB.sendPasswordResetEmail(FB.auth,mail.trim());say("E-Mail zum Zurücksetzen ist unterwegs. Schau auch im Spam-Ordner nach.")}
+    else if(a==="out"){
+      if(!armBk2(b))return;
+      if(syncDirty){clearTimeout(syncTimer);await syncUp()}
+      await FB.signOut(FB.auth);
+      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");
+      location.reload();
+    }
+  }catch(err){say(authMsg(err))}
+}
+function armBk2(b){if(b.dataset.arm==="1")return true;b.dataset.arm="1";b.textContent="Wirklich abmelden?";setTimeout(()=>{b.dataset.arm="";b.textContent="Abmelden"},5000);return false}
+async function kontoStart(){
+  try{
+    const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
+    const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
+    const app=A.initializeApp(FB_CONFIG);
+    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,
+      signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
+    fbReady=true;
+    let first=true;
+    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first)}first=false});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&syncDirty){clearTimeout(syncTimer);syncUp()}});
+  }catch(e){fbReady=false;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
+}
+$("kontoBtn").onclick=kontoOpen;
+$("kontoCard").addEventListener("click",kontoClick);
+$("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
+kontoInfo();kontoStart();
+
+/* ---- Fotos im Konto: Firebase-Speicher (Storage) kostet etwas, darum liegen die Fotos stark verkleinert direkt in der Datenbank
+   (nutzer/{uid}/fotos/{id}, je ein Dokument mit dem Bild als Text). Fotos gibt es nur mit Anmeldung. ---- */
+var IMGS=new Map(),IMG_WAIT=new Set(),IMG_BAD=new Set();
+var NOIMG="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+var imgRedraw=0;
+function blobSrc(id){
+  /* kann schon beim ersten Zeichnen aufgerufen werden, bevor dieser Teil geladen ist */
+  if(!IMGS)return "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  id=String(id||"");
+  if(IMGS.has(id))return IMGS.get(id);
+  if(fbUser&&FB&&!IMG_WAIT.has(id)&&!IMG_BAD.has(id))imgLoad(id);
+  return NOIMG;
+}
+async function imgLoad(id){
+  IMG_WAIT.add(id);
+  try{
+    const snap=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id));
+    if(snap.exists()&&typeof snap.data().d==="string"){IMGS.set(id,snap.data().d);imgRedrawSoon()}else IMG_BAD.add(id);
+  }catch(e){}
+  IMG_WAIT.delete(id);
+}
+/* Neu zeichnen, sobald Fotos da sind; geöffnete Lern-Fenster bekommen das Bild direkt */
+function imgRedrawSoon(){clearTimeout(imgRedraw);imgRedraw=setTimeout(()=>{
+  if(lzOpen&&lzView==="run")lzRender("[data-f]");
+  if(qzOpen&&qzView!=="setup")qzRender('[data-f],[data-qz="stc"]');
+  render();
+},120)}
+/* Bild verkleinern, bis es sicher in ein Datenbank-Dokument passt (unter ~700 KB als Text) */
+async function imgPack(file){
+  const bmp=await createImageBitmap(file);
+  for(const [max,q] of [[1100,.72],[900,.65],[700,.6],[520,.55]]){
+    const r=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(bmp.width*r));c.height=Math.max(1,Math.round(bmp.height*r));
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const d=c.toDataURL("image/jpeg",q);
+    if(d.length<700000)return d;
+  }
+  throw new Error("Das Foto ist zu gross.");
+}
+const fotoAssets={
+  async upload(file){
+    if(!fbUser||!FB)throw new Error("Für Fotos musst du angemeldet sein.");
+    const d=await imgPack(file),id=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");   /* 32 Hex-Zeichen wie bei den Claude-Fotos */
+    await FB.setDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id),{d,t:Date.now()});
+    IMGS.set(id,d);return {id};
+  },
+  async delete(id){
+    if(!fbUser||!FB)return;
+    try{await FB.deleteDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",String(id)))}catch(e){}
+    IMGS.delete(String(id));
+  }
+};
+/* shrink() der Originalseite: hier wird nicht verkleinert, das macht imgPack beim Hochladen */
+shrink=async f=>f;
+function fotoGate(){assets=fbUser?fotoAssets:null;render()}
+
 
 /* ---- Lerntest: Fragen, Bewertung, Auswertung ---- */
 /* Bewertung ist eine Näherung (Stichwörter, Zahlen, Tippfehler-Toleranz). Im Ergebnis kann jede Angabe von Hand als richtig gewertet werden. */
@@ -1393,7 +1608,7 @@ function qArm(btn,txt){
 function qCfgNow(){return {mode:QC.mode,fields:[...QC.fields],kinds:[...QC.kinds],n:QC.n,scope:QC.scope,prio:QC.prio}}
 function fotoInfo(){
   const w=ALL.filter(p=>!p.deleted&&p.imgs.length);
-  if(!w.length)return "Noch keine Fotos vorhanden. Fotos lädst du in der geöffneten Pflanzenkarte hoch (man sieht sie nur, wenn man angemeldet ist).";
+  if(!w.length)return "Noch keine Fotos vorhanden. Fotos lädst du in der geöffneten Pflanzenkarte hoch. Dafür musst du angemeldet sein.";
   return w.length+" Pflanzen haben Fotos ("+KINDS.map(k=>KIND_L[k[0]]+" "+ALL.filter(p=>!p.deleted&&p.imgs.some(i=>i.k===k[0])).length).join(", ")+").";
 }
 function viewSetup(){
@@ -1463,7 +1678,7 @@ function viewRun(){
   let q="";
   if(it.mode==="la")q=`<p class="qname">${esc(p.la)}</p><p class="qkind">Schreibe den deutschen Namen${s.sp.length>1?" und die Angaben":""}.</p>`;
   else if(it.mode==="de")q=`<p class="qname deu">${esc(p.de)}</p><p class="qkind">Schreibe den lateinischen Namen.</p>`;
-  else q=it.img?`<img class="qimg" src="/_blob/${it.img.id}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen trotzdem, wenn du sie kennst.</p>`;
+  else q=it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen trotzdem, wenn du sie kennst.</p>`;
   const lv=hintLevels(p,it.mode,new Set(s.sp.map(f=>f.k)));
   return `<h2 class="sr" id="qzTitle">Lerntest, Frage ${Q.i+1} von ${n}</h2>
 <div class="qhead"><span>Frage ${Q.i+1} von ${n} · ${MODE_L[it.mode]}</span><span class="qrow"><button class="btn small" data-qz="pause">Pause</button><button class="btn small danger" data-qz="abort">Abbrechen</button></span></div>
@@ -1485,7 +1700,7 @@ function viewResult(){
       const btn=w.ov?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Wertung zurücknehmen</button>`:(w.score<1?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Als richtig werten</button>`:"");
       return `<div class="rf"><div class="rf-l">${esc(w.l)} <span class="lbl ${c}">${w.ov?"von dir als richtig gewertet":MARK[c][1]}</span></div><div class="rf-a"><small>Deine Antwort</small><span>${typed?esc(typed):"(leer)"}</span></div><div class="rf-r"><small>Richtig</small><span>${esc(w.ref)}</span></div>${btn}</div>`;
     }).join("");
-    const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="/_blob/${r.it.img.id}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
+    const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="${blobSrc(r.it.img.id)}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
     return `<article class="rq ${cls}${open?" open":""}"><button class="rq-h" data-qz="tog" data-i="${r.idx}" aria-expanded="${open}"><span class="mk ${cls}" title="${MARK[cls][1]}">${MARK[cls][0]}<span class="sr"> ${MARK[cls][1]}</span></span><span class="rq-n"><i>${esc(r.p.la)}</i><small>${esc(r.p.de||"kein deutscher Name")} · ${MODE_L[r.it.mode]}${r.hints?" · "+r.hints+(r.hints>1?" Tipps":" Tipp"):""}</small></span><span class="rq-p">${fmtP(r.pts)} / ${r.max}</span></button><div class="rq-d">${r.hints?`<p class="qhint">Tipps benutzt: ${r.hints}${r.pen>0?" · "+fmtP(r.pen)+" Punkte abgezogen":" · kein Abzug, weil nichts richtig war"}</p>`:""}${img}${rows}</div></article>`;
   }).join("");
   return `<h2 id="qzTitle">Ergebnis</h2>
@@ -1953,7 +2168,7 @@ function lQuestion(c,p){
   const it=c.item;
   if(it.mode==="la")return `<p class="qname">${esc(p.la)}</p><p class="qkind">Schreibe den deutschen Namen.</p>`;
   if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">Schreibe den lateinischen Namen.</p>`;
-  return it.img?`<img class="qimg" src="/_blob/${it.img.id}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen, wenn du sie weisst.</p>`;
+  return it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen, wenn du sie weisst.</p>`;
 }
 function lzAsk(){
   const c=Lr.cur,p=plantOf(c.item.id),s=qSpec(c.item,L_SPEC);
@@ -1977,7 +2192,7 @@ function lzFeedback(){
   const ovBtn=anyOv?`<button type="button" class="btn small" data-lz="ov">Wertung zurücknehmen</button>`:(wrongAny&&!c.skip?`<button type="button" class="btn small" data-lz="ov">Als richtig werten</button>`:"");
   const facts=rowsOf(p,k=>S.show.has(k));
   const mini=facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:"";
-  const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="/_blob/${c.item.img.id}" alt="Foto: ${esc(p.la)}">`:"";
+  const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
   return `<h2 class="sr" id="lzTitle">Ergebnis: ${lab}</h2>${lHead()}
 <div class="fbk ${st}" role="status"><span class="mk ${st}">${MARK[st][0]}</span><b>${lab}</b></div>
 ${st!=="ok"?`<p class="qhint">Diese Pflanze kommt in dieser Lernrunde noch einmal dran.</p>`:""}
