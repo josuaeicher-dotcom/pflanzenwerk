@@ -117,7 +117,7 @@ rep3('Deine Änderungen, Listen und dein Lernstand werden nur hier auf diesem Ge
 rep3('toast("Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")','toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).")')
 rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"fotos.js"),encoding="utf-8").read()+"\n")
 s=s.replace('#kontoBtn{','#kontoBtnX{')
-s=s.replace('</style>\n<main>','.hero{position:relative}\n#kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}\n#kontoBtn.in{background:var(--accent);color:var(--accent-ink)}\n@media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}\n@media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero>div:first-child{padding-right:110px}}\n</style>\n<main>',1)
+s=s.replace('</style>\n<main>','.hero{position:relative}\n#kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}\n#kontoBtn.in{background:var(--accent);color:var(--accent-ink)}\n@media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}\n@media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero h1{padding-right:104px}}\n</style>\n<main>',1)
 s=s.replace('"daten","pflanzen"','"daten","josua"')
 assert '"daten","josua"' in s
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok2")
