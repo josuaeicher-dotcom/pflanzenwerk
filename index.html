@@ -260,6 +260,36 @@ dd{margin:0;overflow-wrap:anywhere}
 .qbox .qhint{margin:0}
 .qbox input[type=date]{padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);max-width:100%}
 .lzh{font:500 1.25rem/1.2 var(--display);margin:22px 0 -6px;padding-top:14px;border-top:1px solid var(--line)}
+/* Lernen: Übersicht in drei klaren Abschnitten */
+.ls{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:10px}
+.lsh{font:500 1.2rem/1.2 var(--display);margin:0}
+.segs{display:flex;flex-wrap:wrap;gap:6px}
+.seg{position:relative;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:8px 14px;cursor:pointer;font-size:.95rem;min-height:40px;display:inline-flex;align-items:center}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.lsub{display:grid;gap:6px}.lsub>b{font-weight:600;font-size:.9rem}
+.tick{display:flex;gap:8px;align-items:center;font-size:.95rem;cursor:pointer}
+.tick input{width:18px;height:18px;accent-color:var(--accent)}
+.pickrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.lzq{display:grid;gap:8px}
+@media (min-width:640px){.lzq{grid-template-columns:1fr 1fr}}
+.lzq .qbox{padding:10px 12px;gap:6px;align-content:start}
+.lzq .qbox>b{font-size:1.02rem}
+.lzstat{margin-top:14px}
+.lzstat .qhint{margin:0 0 10px}
+.lzh{display:none}
+/* Auswahl */
+.pkbar{display:grid;gap:8px;position:sticky;top:-18px;background:var(--surface);padding:6px 0 8px;z-index:2}
+.pklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}
+.pk{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;min-width:0}
+.pk[hidden]{display:none}
+.pk input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.pk span{display:grid;min-width:0}
+.pk i{font-family:var(--display);font-size:1.02rem;overflow-wrap:anywhere}
+.pk small{color:var(--mute);font-size:.82rem}
+.pk:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.qnav .qhint{align-self:center}
 </style>
 <main>
 <header class="hero">
@@ -1593,17 +1623,22 @@ const LMODE_L=Object.fromEntries(LMODES.map(m=>[m[0],m[1]]));
 const LNS=[5,10,20,30,50,"all"];
 const L_SPEC={fields:[]};   /* nur die Namen abfragen */
 let LC={mode:"la",n:20,scope:"all",prio:"rand"};
+const PICK_KEY="pk:pick";
+let PICK=new Set();   /* selbst ausgewählte Pflanzen (IDs), auf diesem Gerät gespeichert */
+let lzPickQ="";
 let Lr=null;          /* laufende Lernrunde */
 let lzOpen=false,lzView="setup",lzFocusBack=null,lTimer=0;
 
 /* ---- Einstellungen und Speicher (nur Bequemlichkeit auf diesem Gerät) ---- */
 function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio}))}
+function pickSave(){store.set(PICK_KEY,JSON.stringify([...PICK]))}
+function pickLoad(){try{const a=JSON.parse(store.get(PICK_KEY)||"[]");if(Array.isArray(a))PICK=new Set(a.filter(x=>typeof x==="string").slice(0,1000))}catch(e){}}
 function lcLoad(){
   try{
     const o=JSON.parse(store.get("pk:lcfg")||"null");if(!o||typeof o!=="object")return;
     if(LMODES.some(m=>m[0]===o.mode))LC.mode=o.mode;
     if(LNS.map(String).includes(String(o.n)))LC.n=o.n==="all"?"all":+o.n;
-    if(o.scope==="filter")LC.scope="filter";
+    if(o.scope==="filter"||o.scope==="pick")LC.scope=o.scope;
     if(o.prio==="weak")LC.prio="weak";
   }catch(e){}
 }
@@ -1639,6 +1674,7 @@ function lLoad(){try{return lValid(JSON.parse(store.get("pk:learn")||"null"))}ca
 /* ---- Auswahl und Ablauf ---- */
 function lPool(cfg){
   let base;
+  if(cfg.scope==="pick")base=ALL.filter(p=>!p.deleted&&PICK.has(p.id));else
   if(cfg.scope==="filter"){const t=S.trash;S.trash=false;try{base=ALL.filter(p=>!p.deleted&&visible(p))}finally{S.trash=t}}
   else base=ALL.filter(p=>!p.deleted);
   if(cfg.mode==="la"||cfg.mode==="de")return base.filter(p=>p.de);
@@ -1670,8 +1706,8 @@ function lStart(){
   const cfg={mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio},pool=lPool(cfg);
   if(!pool.length){const m=$("lzMsg");if(m)m.textContent="Keine passende Pflanze für diese Auswahl.";return}
   lcSave();
-  const n=cfg.n==="all"?pool.length:Math.min(+cfg.n||20,pool.length);
-  Lr=lBuild(cfg,pickPlants(pool,n,cfg.prio));
+  const n=cfg.n==="all"||cfg.scope==="pick"?pool.length:Math.min(+cfg.n||20,pool.length);
+  Lr=lBuild(cfg,pickPlants(pool,n,cfg.scope==="pick"?"rand":cfg.prio));
   lNext();
 }
 /* Nächste Frage holen. Ist die Runde vorbei, kommen die falschen Pflanzen in einer neuen Runde wieder (nie sofort hintereinander dieselbe, wenn es mehrere gibt). */
@@ -1738,40 +1774,76 @@ function lzQuick(){
 <p class="qhint">${hn} ${hn===1?"Pflanze ist":"Pflanzen sind"} noch unsicher. Ganz oben: ${h.slice(0,3).map(p=>"<i>"+esc(p.la)+"</i>").join(", ")}${hn>3?" …":""}</p>
 <div class="fg">${nums.map(n=>`<button type="button" class="chip big" data-lz="hard" data-v="${n}">Die ${n} schwierigsten</button>`).join("")}<button type="button" class="chip big" data-lz="hard" data-v="all">${nums.length?"Alle "+hn:hn===1?"Diese eine":"Alle "+hn}</button></div></div>`
   :`<div class="qbox"><b>Meine schwierigsten Pflanzen</b><p class="qhint">Hier erscheinen die Pflanzen, die du falsch hattest, sobald du ein paar Runden gelernt hast.</p></div>`;
-  return `<div class="qg lzq">${plan}${hard}</div>`;
+  return `<div class="lzq">${plan}${hard}</div>`;
+}
+function lzCounts(){
+  const all=ALL.filter(p=>!p.deleted).length;
+  let nf=0;{const t=S.trash;S.trash=false;try{nf=ALL.filter(p=>!p.deleted&&visible(p)).length}finally{S.trash=t}}
+  const np=ALL.filter(p=>!p.deleted&&PICK.has(p.id)).length;
+  return {all,nf,np};
 }
 function lzSetup(){
-  const c=LC,all=ALL.filter(p=>!p.deleted).length;
-  let nf=0;{const t=S.trash;S.trash=false;try{nf=ALL.filter(p=>!p.deleted&&visible(p)).length}finally{S.trash=t}}
-  const res=Lr?`<div class="resume"><p><b>Angefangene Lernrunde:</b> ${Lr.done.length} von ${Lr.total} Pflanzen sind schon richtig (Runde ${Lr.round}, ${esc(LMODE_L[Lr.cfg.mode])})</p><div class="qrow"><button class="btn primary" data-lz="resume">Fortsetzen</button><button class="btn" data-lz="discard">Verwerfen</button></div></div>`:"";
-  const modes=LMODES.map(m=>`<label class="opt${c.mode===m[0]?" on":""}"><input type="radio" name="lzMode" value="${m[0]}"${c.mode===m[0]?" checked":""}><b>${m[1]}</b><span class="d">${m[2]}</span></label>`).join("");
+  const c=LC,k=lzCounts();
+  const res=Lr?`<div class="resume"><p><b>Angefangene Runde:</b> ${Lr.done.length} von ${Lr.total} richtig (Runde ${Lr.round}, ${esc(LMODE_L[Lr.cfg.mode])})</p><div class="qrow"><button class="btn primary" data-lz="resume">Fortsetzen</button><button class="btn" data-lz="discard">Verwerfen</button></div></div>`:"";
+  const seg=(name,list,cur)=>`<div class="segs" role="radiogroup">${list.map(([v,l])=>`<label class="seg${cur===v?" on":""}"><input type="radio" name="${name}" value="${v}"${cur===v?" checked":""}>${l}</label>`).join("")}</div>`;
+  const modeD=(LMODES.find(m=>m[0]===c.mode)||LMODES[0])[2];
+  const src=seg("lzScope",[["all","Alle ("+k.all+")"],["filter","Aus der Liste ("+k.nf+")"],["pick","Selbst gewählt ("+k.np+")"]],c.scope);
+  const srcD=c.scope==="filter"?"Es kommen nur Pflanzen dran, die gerade in der Liste stehen. Stell vorher im Filter zum Beispiel «Baum» ein."
+    :c.scope==="pick"?"":"Es kommen Pflanzen aus allen "+k.all+" dran.";
   const ns=LNS.map(v=>`<button type="button" class="chip big" data-lz="n" data-v="${v}" aria-pressed="${String(c.n)===String(v)}">${v==="all"?"alle":v}</button>`).join("");
+  const pickRow=`<div class="pickrow"><span>${k.np?`<b>${k.np}</b> ${k.np===1?"Pflanze":"Pflanzen"} ausgewählt`:"Noch keine Pflanze ausgewählt"}</span><button type="button" class="btn ${k.np?"":"primary"}" data-lz="pick">${k.np?"Auswahl ändern":"Pflanzen auswählen"}</button></div>`;
+  const custom=c.scope==="pick"?pickRow:`<p class="qhint">${srcD}</p>
+<div class="lsub"><b id="lzNL">Wie viele?</b><div class="fg" role="group" aria-labelledby="lzNL">${ns}</div></div>
+<label class="tick"><input type="checkbox" name="lzPrio"${c.prio==="weak"?" checked":""}> Neue und unsichere Pflanzen häufiger</label>`;
   return `<h2 id="lzTitle">Lernen</h2>
-<p class="lead">Du siehst eine Pflanze und schreibst die Antwort. Sofort steht da, ob sie stimmt. Pflanzen, die falsch waren, kommen wieder, bis du alle richtig hast. Ohne Noten, zum Üben.</p>
+<p class="lead">Antwort eintippen, sofort sehen, ob sie stimmt. Falsche Pflanzen kommen wieder, bis alle sitzen.</p>
 ${res}
-<div class="qg" role="radiogroup" aria-label="Was wird gefragt"><b>Was wird gefragt?</b><div class="modes">${modes}</div></div>
-${lzQuick()}
-<h3 class="lzh">Eigene Runde</h3>
-<div class="qg"><b id="lzNL">Wie viele Pflanzen?</b><div class="fg" role="group" aria-labelledby="lzNL">${ns}</div><p class="qhint" id="lzPool"></p></div>
-<div class="qg" role="radiogroup" aria-label="Aus welchen Pflanzen"><b>Aus welchen Pflanzen?</b>
-  <label class="opt${c.scope==="all"?" on":""}"><input type="radio" name="lzScope" value="all"${c.scope==="all"?" checked":""}><b>Aus allen (${all})</b></label>
-  <label class="opt${c.scope==="filter"?" on":""}"><input type="radio" name="lzScope" value="filter"${c.scope==="filter"?" checked":""}><b>Nur aus der Liste, die gerade angezeigt wird (${nf})</b><span class="d">Stell vorher im Filter zum Beispiel «Baum» oder «Sommerflor» ein.</span></label></div>
-<div class="qg" role="radiogroup" aria-label="Welche Pflanzen kommen dran"><b>Welche Pflanzen kommen dran?</b>
-  <label class="opt${c.prio==="rand"?" on":""}"><input type="radio" name="lzPrio" value="rand"${c.prio==="rand"?" checked":""}><b>Zufällig</b></label>
-  <label class="opt${c.prio==="weak"?" on":""}"><input type="radio" name="lzPrio" value="weak"${c.prio==="weak"?" checked":""}><b>Neue und unsichere Pflanzen häufiger</b><span class="d">Die Seite merkt sich auf diesem Gerät, welche Pflanzen du beim ersten Versuch richtig hattest. Dein Stand: ${statLine()}.</span></label></div>
+<section class="ls" aria-labelledby="lsA"><h3 class="lsh" id="lsA">Was wird gefragt?</h3>
+${seg("lzMode",LMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p></section>
+<section class="ls" aria-labelledby="lsB"><h3 class="lsh" id="lsB">Schnell starten</h3>${lzQuick()}</section>
+<section class="ls" aria-labelledby="lsC"><h3 class="lsh" id="lsC">Eigene Runde</h3>
+${src}
+${custom}
+<p class="qhint" id="lzPool"></p></section>
 <p class="qmsg" id="lzMsg" role="alert"></p>
 <div class="qnav"><button class="btn primary" data-lz="start" id="lzStart">Los geht's</button><button class="btn" data-lz="close">Schliessen</button></div>
-<p class="qhint lz-reset"><button type="button" class="btn small danger" data-lz="resetstat">Lernstand zurücksetzen</button> Danach gelten alle Pflanzen wieder als neu.</p>`;
+<details class="mini lzstat"><summary>Mein Lernstand</summary><p class="qhint">${statLine()}. Eine Pflanze gilt als sicher, wenn du sie dreimal nacheinander auf Anhieb richtig hattest.</p>
+<p class="qhint lz-reset"><button type="button" class="btn small danger" data-lz="resetstat">Lernstand zurücksetzen</button> Danach gelten alle Pflanzen wieder als neu.</p></details>`;
 }
-/* Anzeige im Setup nach jeder Änderung auffrischen, ohne alles neu zu zeichnen */
+/* Anzeige im Setup auffrischen: Startknopf mit Anzahl */
 function lzSync(){
-  const c=LC,card=$("lzCard");
-  card.querySelectorAll(".opt").forEach(l=>{const i=l.querySelector("input");l.classList.toggle("on",!!i&&i.checked)});
+  const c=LC,pool=lPool(c).length,n=c.scope==="pick"||c.n==="all"?pool:Math.min(+c.n,pool);
+  const card=$("lzCard");
   card.querySelectorAll('[data-lz="n"]').forEach(b=>b.setAttribute("aria-pressed",String(String(c.n)===b.dataset.v)));
-  const pool=lPool(c).length,n=c.n==="all"?pool:Math.min(+c.n,pool);
-  $("lzPool").textContent=pool?"Passende Pflanzen: "+pool+(n<pool?" – gelernt werden "+n+" davon.":" – alle werden gelernt."):"Keine passende Pflanze.";
+  card.querySelectorAll(".seg").forEach(l=>{const i=l.querySelector("input");l.classList.toggle("on",!!i&&i.checked)});
+  $("lzPool").textContent=!pool?(c.mode==="foto"?"Für «Foto → Namen» braucht es Pflanzen mit Fotos.":c.scope==="pick"?"":"Keine passende Pflanze."):"";
   $("lzStart").disabled=!pool;
-  $("lzMsg").textContent=(!pool&&c.mode==="foto")?"Für diese Art braucht es Pflanzen mit Fotos.":"";
+  $("lzStart").textContent=pool?"Los geht's ("+n+(n===1?" Pflanze)":" Pflanzen)"):"Los geht's";
+}
+/* Auswahl-Ansicht: Pflanzen zum Lernen selbst ankreuzen */
+function lzPick(){
+  const k=lzCounts();
+  const rows=ALL.filter(p=>!p.deleted).sort((a,b)=>fold(a.la).localeCompare(fold(b.la))).map(p=>`<label class="pk" data-s="${esc(fold(p.la+" "+(p.de||"")+" "+p.syn.join(" ")))}"><input type="checkbox" data-pick="${esc(p.id)}"${PICK.has(p.id)?" checked":""}><span><i>${esc(p.la)}</i><small>${esc(p.de||"kein deutscher Name")}</small></span></label>`).join("");
+  return `<h2 id="lzTitle">Pflanzen auswählen</h2>
+<p class="lead">Kreuz die Pflanzen an, die du lernen willst. Die Auswahl bleibt gespeichert.</p>
+<div class="pkbar"><input class="search" id="lzPickQ" type="search" placeholder="Latein oder Deutsch suchen" aria-label="In der Auswahl suchen" autocomplete="off" value="${esc(lzPickQ)}">
+<div class="qrow"><button type="button" class="btn small" data-lz="pickshown">Alle Angezeigten ankreuzen</button><button type="button" class="btn small" data-lz="pickonly" aria-pressed="false">Nur Ausgewählte zeigen</button><button type="button" class="btn small danger" data-lz="pickclear">Auswahl leeren</button></div></div>
+<div class="pklist" id="lzPickList">${rows}</div>
+<p class="qhint" id="lzPickNone" hidden>Keine Pflanze gefunden.</p>
+<div class="qnav"><button class="btn primary" data-lz="pickdone" id="lzPickDone"></button><span class="qhint" id="lzPickN"></span></div>`;
+}
+function lzPickSync(){
+  const q=fold(lzPickQ).trim(),only=$("lzCard").querySelector('[data-lz="pickonly"]');
+  const onlySel=only&&only.getAttribute("aria-pressed")==="true";
+  let shown=0;
+  $("lzPickList").querySelectorAll(".pk").forEach(l=>{
+    const cb=l.querySelector("input"),ok=(!q||l.dataset.s.includes(q))&&(!onlySel||cb.checked);
+    l.hidden=!ok;if(ok)shown++;
+  });
+  $("lzPickNone").hidden=!!shown;
+  const n=ALL.filter(p=>!p.deleted&&PICK.has(p.id)).length;
+  $("lzPickN").textContent=n+(n===1?" Pflanze":" Pflanzen")+" ausgewählt";
+  $("lzPickDone").textContent=n?"Fertig ("+n+")":"Fertig";
 }
 function lHead(){
   const done=Lr.done.length,total=Lr.total,pos=Math.max(1,Math.min(Lr.roundSize,Lr.roundSize-Lr.queue.length));
@@ -1830,8 +1902,9 @@ function lzRender(focus){
   /* Gibt es die Pflanze der laufenden Frage nicht mehr, wird sie übersprungen */
   if(lzView==="run"&&Lr&&Lr.cur&&!(plantOf(Lr.cur.item.id)&&qSpec(Lr.cur.item,L_SPEC))){Lr.total--;Lr.cur=null;lNext();return}
   if((lzView==="run"&&!(Lr&&Lr.cur))||(lzView==="done"&&!Lr))lzView="setup";
-  card.innerHTML=lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzSetup();
+  card.innerHTML=lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzView==="pick"?lzPick():lzSetup();
   if(lzView==="setup")lzSync();
+  if(lzView==="pick")lzPickSync();
   /* Der Fokus bleibt immer im Dialog (sonst gehen Tastatur und Escape nach dem Neuzeichnen verloren) */
   let el=focus?card.querySelector(focus):null;
   if(!el){card.tabIndex=-1;el=card}
@@ -1855,6 +1928,11 @@ function lzClick(e){
   const el=e.target.closest("[data-lz]");if(!el)return;
   const a=el.dataset.lz;
   if(a==="start")return lStart();
+  if(a==="pick"){lzShow("pick","#lzPickQ");return}
+  if(a==="pickdone"){LC.scope="pick";lcSave();lzShow("setup","#lzStart");return}
+  if(a==="pickonly"){el.setAttribute("aria-pressed",String(el.getAttribute("aria-pressed")!=="true"));lzPickSync();return}
+  if(a==="pickshown"){$("lzPickList").querySelectorAll(".pk:not([hidden]) input").forEach(cb=>{cb.checked=true;PICK.add(cb.dataset.pick)});pickSave();lzPickSync();return}
+  if(a==="pickclear"){if(!qArm(el,"Wirklich leeren?"))return;PICK.clear();pickSave();$("lzPickList").querySelectorAll("input").forEach(cb=>{cb.checked=false});lzPickSync();return}
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
     lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak"},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
@@ -1902,16 +1980,18 @@ function lzClick(e){
 }
 function lzChange(e){
   const t=e.target;
-  if(t.name==="lzMode"){LC.mode=LMODES.some(m=>m[0]===t.value)?t.value:"la";lzSync();return}
-  if(t.name==="lzScope"){LC.scope=t.value==="filter"?"filter":"all";lzSync();return}
-  if(t.name==="lzPrio"){LC.prio=t.value==="weak"?"weak":"rand";lzSync();return}
+  if(t.dataset&&t.dataset.pick){t.checked?PICK.add(t.dataset.pick):PICK.delete(t.dataset.pick);pickSave();lzPickSync();return}
+  if(t.name==="lzMode"){LC.mode=LMODES.some(m=>m[0]===t.value)?t.value:"la";lcSave();lzRender('input[name=lzMode]:checked');return}
+  if(t.name==="lzScope"){LC.scope=["filter","pick"].includes(t.value)?t.value:"all";lcSave();lzRender('input[name=lzScope]:checked');return}
+  if(t.name==="lzPrio"){LC.prio=t.checked?"weak":"rand";lcSave();lzSync();return}
 }
 function lzInput(e){
   const t=e.target;
+  if(t.id==="lzPickQ"){lzPickQ=t.value;lzPickSync();return}
   if(lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&t.dataset&&t.dataset.f){Lr.cur.ans[t.dataset.f]=t.value.slice(0,400);lSaveSoon()}
 }
 function lzKey(e){
-  if(e.key==="Escape"){e.stopPropagation();lzClose();return}
+  if(e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzShow("setup","#lzStart");return}lzClose();return}
   /* Gedrückt gehaltene Enter-Taste soll nicht mehrere Fragen überspringen */
   if(e.key==="Enter"&&e.repeat){e.preventDefault();return}
   if(e.key==="Enter"&&lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&e.target.matches&&e.target.matches("input[data-f]")){
@@ -1921,7 +2001,7 @@ function lzKey(e){
   }
 }
 function setupLern(){
-  lcLoad();
+  lcLoad();pickLoad();
   $("lernBtn").onclick=lzOpenDialog;
   $("planBar").addEventListener("click",e=>{if(e.target.closest("#planGo"))planStart()});
   const card=$("lzCard");
@@ -1933,7 +2013,7 @@ function setupLern(){
     const s=document.createElement("p");s.className="qkind nofoto";s.textContent="Das Foto lässt sich nicht laden. Schreibe die Namen, wenn du sie weisst, sonst tippe auf «Weiss ich nicht».";t.replaceWith(s);
   },true);
   $("lern").addEventListener("keydown",lzKey);
-  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"){e.stopPropagation();lzClose()}},true);
+  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzShow("setup","#lzStart");return}lzClose()}},true);
 }
 setupLern();
 
