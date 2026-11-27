@@ -42,30 +42,30 @@ async function syncDown(first){
 }
 function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
-  b.textContent=fbUser?"Konto ✓":"Anmelden";b.classList.toggle("in",!!fbUser);
+  b.textContent=fbUser?"Konto ✓":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
   if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
 const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
 function kontoOpen(){
-  const d=$("konto"),c=$("kontoCard");
-  c.innerHTML=fbUser?`<h2 id="kontoTitle">Dein Konto</h2>
+  const d=$("konto"),c=$("kontoDyn");
+  c.innerHTML=fbUser?`<h2 id="kontoTitle">Konto und Daten</h2>
 <p>Angemeldet als <b>${esc(fbUser.email)}</b>.</p>
 <p class="qhint">Deine Änderungen, Listen, dein Lernstand und Lernplan werden automatisch online gespeichert. Auf jedem Gerät, auf dem du dich anmeldest, ist alles gleich.</p>
 <p class="qmsg" id="kMsg" role="alert"></p>
-<div class="qnav"><button type="button" class="btn" data-k="close">Schliessen</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
+<div class="qrow"><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 <p class="qhint">Beim Abmelden wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>`
-  :`<h2 id="kontoTitle">Anmelden</h2>
+  :`<h2 id="kontoTitle">Konto und Daten</h2>
 <p class="qhint">Mit einem Konto ist alles auf Handy und Laptop gleich und geht nicht verloren, auch wenn du Browserdaten löschst.</p>
 <form id="kForm" autocomplete="on" onsubmit="return false">
 <div class="fld"><label for="kMail">E-Mail</label><input type="email" id="kMail" autocomplete="username" required></div>
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
-<div class="qnav"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button><button type="button" class="btn" data-k="close">Abbrechen</button></div>
+<div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>`;
   d.hidden=false;qzInert(true);
-  const f=c.querySelector("input,button");if(f)f.focus();
+  const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
 async function kontoClick(e){

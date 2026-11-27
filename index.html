@@ -323,6 +323,9 @@ dd{margin:0;overflow-wrap:anywhere}
 .bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
 .bk .fhint{margin:8px 0 0}
 .tools{margin:0 0 6px}
+#kontoCard .bk{margin-top:18px;padding:14px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+#kontoCard .bk h3{font:500 1.15rem/1.2 var(--display);margin:0 0 6px}
+#kontoDyn .qrow{margin-top:10px}
 .hero{position:relative}
 #kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}
 #kontoBtn.in{background:var(--accent);color:var(--accent-ink)}
@@ -339,7 +342,7 @@ dd{margin:0;overflow-wrap:anywhere}
     <button class="btn primary" id="lernBtn">Lernen</button>
     <button class="btn" id="quizBtn">Lerntest</button>
     <button class="btn" id="listBtn">Meine Listen</button>
-    <button class="btn konto" id="kontoBtn">Anmelden</button>
+    <button class="btn konto" id="kontoBtn">Konto</button>
   </div>
 </header>
 <div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>
@@ -399,14 +402,14 @@ dd{margin:0;overflow-wrap:anywhere}
 
 <div class="count" id="count" aria-live="polite"></div>
 <div id="list"></div>
-<section class="bk" aria-labelledby="bkT"><h2 id="bkT">Meine Daten</h2>
-<p>Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.</p>
-<div class="row"><button type="button" class="btn primary" id="bkSave">Sicherung speichern</button><button type="button" class="btn" id="bkLoad">Sicherung laden</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
-<p class="fhint" id="bkInfo"></p><p class="fhint" id="kontoInfo"></p></section>
+
 <p class="foot" id="foot">Angaben aus eigenem Fachwissen zusammengestellt. Ein «?» heisst: nicht sicher. Vor der Prüfung bitte mit iGarten oder dem Lehrmittel vergleichen.</p>
 </main>
 
-<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"></div></div>
+<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"><div id="kontoDyn"></div><section class="bk" aria-labelledby="bkT"><h3 id="bkT">Sicherung als Datei</h3>
+<p>Zusätzlich zum Konto kannst du alles (Änderungen, Listen, Lernstand) als Datei sichern und später wieder laden, auch auf einem anderen Gerät.</p>
+<div class="row"><button type="button" class="btn primary" id="bkSave">Sicherung speichern</button><button type="button" class="btn" id="bkLoad">Sicherung laden</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
+<p class="fhint" id="bkInfo"></p><p class="fhint" id="kontoInfo"></p></section><div class="qnav"><button type="button" class="btn" data-k="close">Schliessen</button></div></div></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <form class="card" id="form" autocomplete="off">
     <h2 id="sheetTitle">Pflanze bearbeiten</h2>
@@ -966,7 +969,7 @@ async function saveForm(e){
   if(oldImgs.length)doc.imgs=oldImgs;
   if(old.deleted)doc.deleted=true;
   $("saveBtn").disabled=true;fm("Wird gespeichert …");
-  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).");syncBackup()}
+  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (oben rechts bei «Konto»).");syncBackup()}
   catch(err){fm("Das Speichern hat nicht geklappt. "+(err&&err.message?err.message:"")+" Hast du Bearbeitungsrechte auf dieser Seite?",1)}
   $("saveBtn").disabled=false;
 }
@@ -1116,30 +1119,30 @@ async function syncDown(first){
 }
 function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
-  b.textContent=fbUser?"Konto ✓":"Anmelden";b.classList.toggle("in",!!fbUser);
+  b.textContent=fbUser?"Konto ✓":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
   if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
 const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
 function kontoOpen(){
-  const d=$("konto"),c=$("kontoCard");
-  c.innerHTML=fbUser?`<h2 id="kontoTitle">Dein Konto</h2>
+  const d=$("konto"),c=$("kontoDyn");
+  c.innerHTML=fbUser?`<h2 id="kontoTitle">Konto und Daten</h2>
 <p>Angemeldet als <b>${esc(fbUser.email)}</b>.</p>
 <p class="qhint">Deine Änderungen, Listen, dein Lernstand und Lernplan werden automatisch online gespeichert. Auf jedem Gerät, auf dem du dich anmeldest, ist alles gleich.</p>
 <p class="qmsg" id="kMsg" role="alert"></p>
-<div class="qnav"><button type="button" class="btn" data-k="close">Schliessen</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
+<div class="qrow"><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 <p class="qhint">Beim Abmelden wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>`
-  :`<h2 id="kontoTitle">Anmelden</h2>
+  :`<h2 id="kontoTitle">Konto und Daten</h2>
 <p class="qhint">Mit einem Konto ist alles auf Handy und Laptop gleich und geht nicht verloren, auch wenn du Browserdaten löschst.</p>
 <form id="kForm" autocomplete="on" onsubmit="return false">
 <div class="fld"><label for="kMail">E-Mail</label><input type="email" id="kMail" autocomplete="username" required></div>
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
-<div class="qnav"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button><button type="button" class="btn" data-k="close">Abbrechen</button></div>
+<div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>`;
   d.hidden=false;qzInert(true);
-  const f=c.querySelector("input,button");if(f)f.focus();
+  const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
 async function kontoClick(e){
