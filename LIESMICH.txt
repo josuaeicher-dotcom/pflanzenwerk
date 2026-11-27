@@ -1,0 +1,23 @@
+Pflanzenkenntnisse Gärtner EFZ – eigene Version
+
+ANSCHAUEN AUF DEM PC
+Doppelklick auf index.html. Die Seite öffnet sich im Browser.
+In Visual Studio Code: Ordner öffnen, Erweiterung «Live Server» installieren,
+rechte Maustaste auf index.html > «Open with Live Server».
+
+ONLINE STELLEN MIT EIGENEM NAMEN (gratis)
+1. Auf https://app.netlify.com/drop gehen und ein Gratis-Konto machen.
+2. Den ganzen Ordner «pflanzenwerk» in das Feld ziehen.
+3. Unter «Site configuration» > «Change site name» einen Namen wählen,
+   zum Beispiel josua-eicher-pflanzenwerk. Adresse: https://josua-eicher-pflanzenwerk.netlify.app
+4. Für ein Update: neuen Ordner unter «Deploys» wieder hineinziehen.
+
+ALS APP AUFS HANDY
+Die Netlify-Adresse auf dem Handy öffnen.
+Android (Chrome): ⋮ > «App installieren» oder «Zum Startbildschirm hinzufügen».
+iPhone (Safari): Teilen > «Zum Home-Bildschirm».
+Nach dem ersten Öffnen funktioniert sie auch ohne Internet.
+
+WICHTIG
+- Bearbeiten und Fotos hochladen gehen nur in der Claude-Version.
+- Lernstand und Lernplan werden pro Gerät und pro Adresse gespeichert.
