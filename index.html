@@ -511,7 +511,7 @@ const fold=s=>String(s||"").toLowerCase().replace(/ß/g,"ss").normalize("NFD").r
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const PICK_KEY="pk:pick";
 let PICK=new Set();   /* Pflanzen, die gerade in der Liste angekreuzt sind, die man bearbeitet */
-const listIds=()=>{const l=LISTS.find(x=>x.id===LACT);return new Set(l?l.ids:[])};
+const listIds=()=>{const o=new Set();for(const l of LISTS)if(LSEL.has(l.id))l.ids.forEach(id=>o.add(id));return o};
 const STAT_KEY="pk:stats";
 function statAll(){
   try{
@@ -1726,7 +1726,7 @@ function qcLoad(){
     if(QMODES.some(m=>m[0]===o.mode))QC.mode=o.mode;
     if(Array.isArray(o.fields)){QC.fields=new Set(o.fields.filter(k=>QF.some(f=>f.k===k)));if(o.v!==2)QC.fields.add("syn")}
     if(Array.isArray(o.kinds)){const k=o.kinds.filter(x=>KIND_ID.includes(x));if(k.length)QC.kinds=new Set(k)}
-    if(["10","20","30","50","all"].includes(String(o.n)))QC.n=o.n==="all"?"all":+o.n;
+    if(["5","10","20","30","50","all"].includes(String(o.n)))QC.n=o.n==="all"?"all":+o.n;
     if(o.scope==="filter"||o.scope==="pick")QC.scope=o.scope;
     if(o.prio==="weak")QC.prio="weak";
   }catch(e){}
@@ -1774,7 +1774,7 @@ function viewSetup(){
   const showF=c.mode==="la"||c.mode==="mix",showK=c.mode==="foto"||c.mode==="mix";
   const flds=QF.map(f=>`<button type="button" class="chip" data-qz="fld" data-v="${f.k}" aria-pressed="${c.fields.has(f.k)}">${f.l}</button>`).join("");
   const kinds=KINDS.map(x=>`<button type="button" class="chip" data-qz="kind" data-v="${x[0]}" aria-pressed="${c.kinds.has(x[0])}">${x[1]}</button>`).join("");
-  const ns=[10,20,30,50,"all"].map(v=>`<button type="button" class="chip big" data-qz="n" data-v="${v}" aria-pressed="${String(c.n)===String(v)}">${v==="all"?"alle":v}</button>`).join("");
+  const ns=[5,10,20,30,50,"all"].map(v=>`<button type="button" class="chip big" data-qz="n" data-v="${v}" aria-pressed="${String(c.n)===String(v)}">${v==="all"?"alle":v}</button>`).join("");
   const srcD=c.scope==="filter"?"Es kommen nur Pflanzen dran, die du gerade im Filter eingestellt hast, zum Beispiel nur «Baum».":"Es kommen Pflanzen aus allen "+k.all+" dran.";
   const pickRow=pickRowHtml("qz",k);
   const which=c.scope==="pick"?pickRow:`<p class="qhint">${srcD}</p>
@@ -2036,18 +2036,18 @@ function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:
 function pickSave(){store.set(PICK_KEY,JSON.stringify([...PICK]))}
 /* Eigene Listen: benannte Auswahlen, auf diesem Gerät gespeichert. LACT: die zuletzt geladene Liste */
 const LIST_KEY="pk:lists";
-let LISTS=[],LACT="";
+let LISTS=[],LACT="",LSEL=new Set();   /* LSEL: alle angetippten Listen (mehrere möglich) */
 function listsLoad(){try{const a=JSON.parse(store.get(LIST_KEY)||"[]");LISTS=Array.isArray(a)?a.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string"&&Array.isArray(x.ids)).slice(0,100).map(x=>({id:x.id.slice(0,40),name:x.name.slice(0,60),ids:x.ids.filter(i=>typeof i==="string").slice(0,1000)})):[]}catch(e){LISTS=[]}
-  const a=store.get("pk:lact")||"";LACT=LISTS.some(l=>l.id===a)?a:"";
-  if(!LISTS.length&&PICK.size){const l={id:"l"+Date.now().toString(36),name:"Meine Auswahl",ids:[...PICK]};LISTS.push(l);LACT=l.id;listsSave()}}
-function listsSave(){store.set(LIST_KEY,JSON.stringify(LISTS));store.set("pk:lact",LACT)}
+  const a=store.get("pk:lact")||"";LSEL=new Set(a.split(",").filter(id=>LISTS.some(l=>l.id===id)));LACT=[...LSEL][0]||"";
+  if(!LISTS.length&&PICK.size){const l={id:"l"+Date.now().toString(36),name:"Meine Auswahl",ids:[...PICK]};LISTS.push(l);LSEL=new Set([l.id]);listsSave()}}
+function listsSave(){for(const id of [...LSEL])if(!LISTS.some(l=>l.id===id))LSEL.delete(id);LACT=[...LSEL][0]||"";store.set(LIST_KEY,JSON.stringify(LISTS));store.set("pk:lact",[...LSEL].join(","))}
 const listOf=id=>LISTS.find(l=>l.id===id)||null;
 const listN=l=>l.ids.filter(id=>ALL.some(p=>p.id===id&&!p.deleted)).length;
 /* Stimmt die aktuelle Auswahl noch mit der geladenen Liste überein? */
 function listSame(l){if(!l)return false;const a=new Set(l.ids.filter(id=>ALL.some(p=>p.id===id&&!p.deleted)));const b=[...PICK].filter(id=>ALL.some(p=>p.id===id&&!p.deleted));return a.size===b.length&&b.every(id=>a.has(id))}
 function listChipsOld(px){
   if(!LISTS.length)return "";
-  return `<div class="lists" role="group" aria-label="Meine Listen">${LISTS.map(l=>`<button type="button" class="chip big" data-${px}="plist" data-v="${esc(l.id)}" aria-pressed="${l.id===LACT&&listSame(l)}">${esc(l.name)} <span class="n">${listN(l)}</span></button>`).join("")}</div>`;
+  return `<div class="lists" role="group" aria-label="Meine Listen">${LISTS.map(l=>`<button type="button" class="chip big" data-${px}="plist" data-v="${esc(l.id)}" aria-pressed="${LSEL.has(l.id)}">${esc(l.name)} <span class="n">${listN(l)}</span></button>`).join("")}</div>`;
 }
 function pickLoad(){try{const a=JSON.parse(store.get(PICK_KEY)||"[]");if(Array.isArray(a))PICK=new Set(a.filter(x=>typeof x==="string").slice(0,1000))}catch(e){}}
 function lcLoad(){
@@ -2195,9 +2195,9 @@ function lzQuick(){
 }
 function pickRowHtml(px,k){
   if(!LISTS.length)return `<div class="pickrow"><span>Du hast noch keine Liste.</span><button type="button" class="btn primary" data-${px}="lnew2">Neue Liste machen</button></div>`;
-  const l=listOf(LACT);
-  return `<div class="lsub"><b>Welche Liste?</b><div class="lists" role="group" aria-label="Meine Listen">${LISTS.map(x=>`<button type="button" class="chip big" data-${px}="plist" data-v="${esc(x.id)}" aria-pressed="${x.id===LACT}">${esc(x.name)} <span class="n">${listN(x)}</span></button>`).join("")}</div>
-${l?"":`<p class="qhint">Tipp eine Liste an.</p>`}<p class="qhint"><button type="button" class="linkbtn" data-${px}="lnew2">+ Neue Liste</button></p></div>`;
+  const nsel=LISTS.filter(x=>LSEL.has(x.id)).length,li=listIds(),nu=ALL.filter(p=>!p.deleted&&li.has(p.id)).length;
+  return `<div class="lsub"><b>Welche Listen?</b> <span class="qhint" style="margin:0">Du kannst mehrere antippen.</span><div class="lists" role="group" aria-label="Meine Listen">${LISTS.map(x=>`<button type="button" class="chip big" data-${px}="plist" data-v="${esc(x.id)}" aria-pressed="${LSEL.has(x.id)}">${esc(x.name)} <span class="n">${listN(x)}</span></button>`).join("")}</div>
+${nsel?(nsel>1?`<p class="qhint">${nsel} Listen zusammen: ${nu} Pflanzen (doppelte nur einmal).</p>`:""):`<p class="qhint">Tipp eine oder mehrere Listen an.</p>`}<p class="qhint"><button type="button" class="linkbtn" data-${px}="lnew2">+ Neue Liste</button></p></div>`;
 }
 function lzCounts(){
   const all=ALL.filter(p=>!p.deleted).length;
@@ -2272,7 +2272,7 @@ function pickSync(px){
 }
 /* Knöpfe beim Listen-Bearbeiten und die Listen-Knöpfe in Lernen/Lerntest; true = erledigt */
 function pickAction(px,a,el){
-  if(a==="plist"){const l=listOf(el.dataset.v);if(!l)return true;LACT=l.id;listsSave();
+  if(a==="plist"){const l=listOf(el.dataset.v);if(!l)return true;LSEL.has(l.id)?LSEL.delete(l.id):LSEL.add(l.id);listsSave();
     const f=`[data-${px}="plist"][data-v="${CSS.escape(l.id)}"]`;px==="lz"?lzRender(f):qzRender(f);return true}
   if(a==="pickonly"){el.setAttribute("aria-pressed",String(el.getAttribute("aria-pressed")!=="true"));pickSync(px);return true}
   if(a==="pickshown"){$(px+"PickList").querySelectorAll(".pk:not([hidden]) input").forEach(cb=>{cb.checked=true;PICK.add(cb.dataset.pick)});pickSync(px);return true}
@@ -2283,9 +2283,9 @@ function pickAction(px,a,el){
     if(!PICK.size){if(m)m.textContent="Kreuz mindestens eine Pflanze an.";return true}
     let l=LEDIT?listOf(LEDIT):null;
     if(l){l.name=name;l.ids=[...PICK]}else{l={id:"l"+Date.now().toString(36),name,ids:[...PICK]};LISTS.push(l)}
-    LACT=l.id;LEDIT="";listsSave();toast("Liste «"+name+"» gespeichert");lzBackFromPick();return true}
+    LSEL.add(l.id);LEDIT="";listsSave();toast("Liste «"+name+"» gespeichert");lzBackFromPick();return true}
   if(a==="lcancel"){LEDIT="";lzBackFromPick();return true}
-  if(a==="pdel"){const l=listOf(LEDIT);if(!l)return true;if(!qArm(el,"Wirklich löschen?"))return true;LISTS=LISTS.filter(x=>x.id!==l.id);if(LACT===l.id)LACT="";LEDIT="";listsSave();toast("Liste gelöscht");lzBackFromPick();return true}
+  if(a==="pdel"){const l=listOf(LEDIT);if(!l)return true;if(!qArm(el,"Wirklich löschen?"))return true;LISTS=LISTS.filter(x=>x.id!==l.id);LSEL.delete(l.id);LEDIT="";listsSave();toast("Liste gelöscht");lzBackFromPick();return true}
   if(a==="lnew2"){if(px==="qz")qzClose();if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true;if(!Lr)Lr=lLoad();$("lern").hidden=false;qzInert(true)}
     PICK=new Set();LEDIT="";PICKQ.lz="";lzFrom=px==="qz"?"lists":"setup";lzShow("pick","#lzListName");return true}
   return false;
@@ -2393,8 +2393,8 @@ function lzClick(e){
   if(pickAction("lz",a,el))return;
   if(a==="lnew"){PICK=new Set();LEDIT="";PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzListName");return}
   if(a==="ledit"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LEDIT=l.id;PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzPickQ");return}
-  if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;LACT=l.id;listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
-  if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LACT=l.id;listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
+  if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
+  if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
     lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak"},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
