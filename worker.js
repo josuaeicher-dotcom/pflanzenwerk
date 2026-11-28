@@ -68,49 +68,87 @@ async function askFree(env, prompt) {
   if (last) throw last;
   return null;
 }
-/* ---- Fotos prüfen: was zeigt ein Foto? (Bildmodell von Cloudflare, Gratis-Kontingent) ---- */
+/* ---- Fotos prüfen: was zeigt ein Foto? Zwei Stufen (Gratis-Kontingent von Cloudflare):
+   1) schnelles Bildmodell (Llama 3.2 Vision) schaut jedes Foto an.
+   2) Stimmt seine Antwort nicht mit der Quelle überein, ist sie «anderes» oder kommt das Foto aus einer unsicheren Quelle,
+      entscheidet das stärkere Modell (Llama 4 Scout). ---- */
 const VISION = "@cf/meta/llama-3.2-11b-vision-instruct";
+const VISION2 = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const IMG_HOSTS = /^https:\/\/(upload\.wikimedia\.org|bs\.plantnet\.org|inaturalist-open-data\.s3\.amazonaws\.com|static\.inaturalist\.org|api\.openverse\.org|live\.staticflickr\.com|farm\d+\.staticflickr\.com|api\.gbif\.org)\//;
+const TYP_EN = {"Nadelgehölz":"a conifer (tree or shrub with needles)","Baum":"a tree","Strauch":"a shrub","Kletterpflanze":"a climbing plant","Staude":"a herbaceous perennial","Gras/Farn":"a grass or fern","Zwiebel/Knolle":"a bulb or tuber plant","Kraut/Gemüse":"a herb or vegetable","Beet-/Balkonpflanze":"a bedding or balcony plant","Kübelpflanze":"a container plant","Zimmerpflanze":"a houseplant","Sukkulente":"a succulent","Wasserpflanze":"an aquatic plant","Wildpflanze":"a wild plant"};
 function b64(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
-async function looks(env, la, u) {
+function qText(la, typ) {
+  return WK_VQ(la) + (TYP_EN[typ] ? `\nNote: ${la} is ${TYP_EN[typ]}. For a tree, PLANT means you see most of the tree (crown and trunk); a single branch is LEAF or FLOWER.` : "");
+}
+async function getImg(u) {
   const r = await fetch(u, { headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" }, cf: { cacheTtl: 86400, cacheEverything: true } });
   if (!r.ok) return null;
   const ct = (r.headers.get("content-type") || "").split(";")[0].trim();
   if (!/^image\/(jpeg|png|webp)$/.test(ct)) return null;
   const buf = await r.arrayBuffer();
   if (buf.byteLength > 1500000) return null;
-  const input = { messages: [{ role: "user", content: WK_VQ(la) }], image: `data:${ct};base64,${b64(buf)}`, max_tokens: 6, temperature: 0 };
-  let res;
-  try { res = await env.AI.run(VISION, input); }
-  catch (e) {
-    if (/agree|licen/i.test(String(e && e.message || e))) { await env.AI.run(VISION, { prompt: "agree" }); res = await env.AI.run(VISION, input); }
-    else throw e;
-  }
-  return wkWord(textOf(res));
+  return `data:${ct};base64,${b64(buf)}`;
 }
-async function fotosPruefen(req, env) {
+async function runAgree(env, model, input) {
+  try { return await env.AI.run(model, input); }
+  catch (e) {
+    if (/agree|licen/i.test(String(e && e.message || e))) { await env.AI.run(model, { prompt: "agree" }); return await env.AI.run(model, input); }
+    throw e;
+  }
+}
+async function fast(env, q, img) {
+  return wkWord(textOf(await runAgree(env, VISION, { messages: [{ role: "user", content: q }], image: img, max_tokens: 6, temperature: 0 })));
+}
+async function strong(env, q, img) {
+  const r = await runAgree(env, VISION2, { messages: [{ role: "user", content: [{ type: "text", text: q + "\nThink carefully about what fills most of the picture, then answer with the one word only." }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 6, temperature: 0 });
+  return wkWord(textOf(r));
+}
+const isLimit = e => /limit|quota|429|neuron|capacity/i.test(String(e && e.message || e));
+/* Ergebnis pro Foto 60 Tage im Cloudflare-Cache merken: Handy und Laptop müssen nicht beide neu prüfen */
+const CKEY = u => new Request("https://pk-fotocheck.cache/v3/" + encodeURIComponent(u));
+async function cget(u) { try { const r = await caches.default.match(CKEY(u)); return r ? await r.text() : null; } catch (e) { return null; } }
+async function cput(u, v) { try { await caches.default.put(CKEY(u), new Response(v, { headers: { "cache-control": "public, max-age=5184000" } })); } catch (e) {} }
+async function fotosPruefen(req, env, ctx) {
   let body = {};
   try { body = await req.json(); } catch (e) {}
-  const la = String(body.la || "").trim().slice(0, 80);
+  const la = String(body.la || "").trim().slice(0, 80), typ = String(body.typ || "");
   const list = Array.isArray(body.u) ? body.u.slice(0, 25).map(String) : [];
+  const src = Array.isArray(body.k) ? body.k : [], sure = Array.isArray(body.z) ? body.z : [];
   if (la.length < 3 || !list.length) return Response.json({ k: [] }, { status: 400 });
-  const out = new Array(list.length).fill(null);
-  let limit = false;
+  const q = qText(la, typ), out = new Array(list.length).fill(null);
+  let limit = false, n2 = 0, hit = 0;
   for (let i = 0; i < list.length; i += 5) {
     await Promise.all(list.slice(i, i + 5).map(async (u, j) => {
+      const idx = i + j;
       if (!IMG_HOSTS.test(u)) return;
-      try { out[i + j] = await looks(env, la, u); }
-      catch (e) { if (/limit|quota|429|neuron/i.test(String(e && e.message || e))) limit = true; }
+      const c = await cget(u);
+      if (c) { out[idx] = c; hit++; return; }
+      let img = null; try { img = await getImg(u); } catch (e) {}
+      if (!img) return;
+      let res = null;
+      /* Blätter aus sicherer Quelle: das schnelle Modell reicht, wenn es zustimmt.
+         Blüten und ganze Pflanzen werden oft falsch markiert (Knospen, Triebe, Nahaufnahmen) → immer das starke Modell. */
+      if (sure[idx] && src[idx] === "blatt") {
+        try { const a = await fast(env, q, img); if (a === "blatt") res = a; } catch (e) { if (isLimit(e)) { limit = true; return; } }
+      }
+      if (!res) {
+        try { res = await strong(env, q, img); n2++; }
+        catch (e) {
+          if (isLimit(e)) limit = true;
+          try { res = await fast(env, q, img); } catch (e2) { if (isLimit(e2)) limit = true; }
+        }
+      }
+      if (res) { out[idx] = res; ctx && ctx.waitUntil ? ctx.waitUntil(cput(u, res)) : await cput(u, res); }
     }));
-    if (limit) break;
+    if (limit && out.every(x => x === null)) break;
   }
   if (limit && out.every(x => x === null)) return new Response("Tageslimit", { status: 429 });
-  return Response.json({ k: out }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ k: out, n2, hit }, { headers: { "cache-control": "no-store" } });
 }
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env);
+    if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env, ctx);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
