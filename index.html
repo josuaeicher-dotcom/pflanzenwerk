@@ -48,6 +48,9 @@ h1,h2,h3{text-wrap:balance}
 .shnames{font-size:.95rem;overflow-wrap:anywhere}
 .shcode{width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--off);color:var(--ink);resize:vertical;margin:8px 0}
 .shlist{list-style:none;padding:0;margin:8px 0 12px;max-height:40vh;overflow:auto;display:grid;gap:4px;font-size:.95rem}
+
+.shpick{max-height:42vh;overflow:auto;display:grid;gap:4px;margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px}
+.shbox .search{width:100%;box-sizing:border-box;margin:6px 0}
 </style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1527,6 +1530,38 @@ async function shareOpen(what){
   const sb=d.querySelector('[data-sh="send"]');if(sb)sb.onclick=async()=>{try{await navigator.share({title:"Pflanzen teilen",text:msg})}catch(e){}};
   if(!d.open)d.showModal();
 }
+
+/* Selber auswählen, welche und wie viele Pflanzen geteilt werden */
+function shPickOpen(){
+  const d=shBox(),sel=new Set();
+  const all=ALL.filter(p=>!p.deleted).sort((a,b)=>fold(a.la).localeCompare(fold(b.la)));
+  const isOwn=p=>String(p.id).startsWith("neu-");
+  const nOwn=all.filter(isOwn).length;
+  let onlyOwn=nOwn>0,q="";
+  d.innerHTML=`<h2 id="shTitle">Pflanzen teilen</h2>
+<p class="qhint">Kreuz an, welche Pflanzen du teilen willst – so viele du willst.</p>
+<input class="search" id="shQ" type="search" placeholder="Pflanze suchen (Latein oder Deutsch)" aria-label="Pflanze suchen" autocomplete="off">
+<div class="qrow"><button type="button" class="btn small" id="shOwn" aria-pressed="${onlyOwn}"${nOwn?"":" hidden"}>Nur meine selbst hinzugefügten (${nOwn})</button><button type="button" class="btn small" id="shAll">Alle Angezeigten ankreuzen</button><button type="button" class="btn small" id="shNone">Alle abwählen</button></div>
+<div class="shpick" id="shPick" role="group" aria-label="Pflanzen zum Teilen"></div>
+<div class="fld"><label for="shName">Name für die Liste (beim Empfänger)</label><input type="text" id="shName" maxlength="60" value="${esc("Pflanzen von "+shSender())}"></div>
+<p class="qmsg" role="alert" id="shMsg"></p>
+<div class="qrow"><button type="button" class="btn primary" id="shNext">Weiter</button><button type="button" class="btn" id="shClose">Schliessen</button></div>`;
+  const list=$("shPick");
+  const draw=()=>{const f=fold(q).trim();
+    const vis=all.filter(p=>(!onlyOwn||isOwn(p))&&(!f||fold(p.la+" "+(p.de||"")+" "+p.syn.join(" ")).includes(f)));
+    list.innerHTML=vis.length?vis.map(p=>`<label class="pk"><input type="checkbox" data-shp="${esc(p.id)}"${sel.has(p.id)?" checked":""}><span><i>${esc(p.la)}</i><small>${esc(p.de||"")}${isOwn(p)?" · selbst hinzugefügt":""}</small></span></label>`).join(""):`<p class="qhint">Keine Pflanze gefunden.</p>`;
+    list.querySelectorAll("[data-shp]").forEach(cb=>cb.onchange=()=>{cb.checked?sel.add(cb.dataset.shp):sel.delete(cb.dataset.shp);count()});count()};
+  const count=()=>{$("shNext").textContent=sel.size?`Weiter (${sel.size} ${sel.size===1?"Pflanze":"Pflanzen"})`:"Weiter"};
+  $("shQ").oninput=e=>{q=e.target.value;draw()};
+  $("shOwn").onclick=e=>{onlyOwn=!onlyOwn;e.target.setAttribute("aria-pressed",String(onlyOwn));draw()};
+  $("shAll").onclick=()=>{list.querySelectorAll("[data-shp]").forEach(cb=>{cb.checked=true;sel.add(cb.dataset.shp)});count()};
+  $("shNone").onclick=()=>{sel.clear();list.querySelectorAll("[data-shp]").forEach(cb=>cb.checked=false);count()};
+  $("shClose").onclick=()=>d.close();
+  $("shNext").onclick=()=>{if(!sel.size){$("shMsg").textContent="Kreuz mindestens eine Pflanze an.";return}
+    const name=($("shName").value||"").trim();shareOpen({ids:all.filter(p=>sel.has(p.id)).map(p=>p.id),list:name||undefined})};
+  draw();
+  if(!d.open)d.showModal();$("shQ").focus();
+}
 async function importOpen(){
   const d=shBox();
   d.innerHTML=`<h2 id="shTitle">Übernehmen</h2>
@@ -2732,11 +2767,10 @@ let lzFrom="setup";   /* wohin «Fertig» in der Auswahl zurückführt */
 function lzLists(){
   const rows=LISTS.map(l=>{const n=listN(l);return `<li class="li"><div><b>${esc(l.name)}</b><small>${n} ${n===1?"Pflanze":"Pflanzen"}</small></div>
 <div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="${esc(l.id)}"${n?"":" disabled"}>Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="${esc(l.id)}"${n?"":" disabled"}>Test</button><button type="button" class="btn small" data-lz="ledit" data-v="${esc(l.id)}">Bearbeiten</button><button type="button" class="btn small" data-lz="lshare" data-v="${esc(l.id)}"${n?"":" disabled"}>Teilen</button></div></li>`}).join("");
-  const own=ALL.filter(p=>!p.deleted&&String(p.id).startsWith("neu-")).length;
   return `<h2 id="lzTitle">Meine Listen</h2>
 <p class="lead">Stell dir eigene Listen zusammen, zum Beispiel «Bäume» oder «Woche 3». Danach übst du sie mit einem Tipp: «Lernen» zum Üben, «Test» mit Note.</p>
 ${LISTS.length?`<ul class="lis">${rows}</ul>`:`<p class="empty">Noch keine Liste. Tipp auf «Neue Liste» und kreuz die Pflanzen an.</p>`}
-<div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="limport">Übernehmen</button>${own?`<button type="button" class="btn" data-lz="lshareown">Meine ${own} neuen Pflanzen teilen</button>`:""}<button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
+<div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="limport">Übernehmen</button><button type="button" class="btn" data-lz="lshareown">Pflanzen teilen</button><button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
 }
 function lzOpenLists(){
   if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true}
@@ -2831,7 +2865,7 @@ function lzClick(e){
   if(pickAction("lz",a,el))return;
   if(a==="lnew"){PICK=new Set();LEDIT="";PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzListName");return}
   if(a==="lshare"){const l=listOf(el.dataset.v);if(!l)return;shareOpen({ids:l.ids,list:l.name});return}
-  if(a==="lshareown"){shareOpen({ids:ALL.filter(p=>!p.deleted&&String(p.id).startsWith("neu-")).map(p=>p.id),list:"Neue Pflanzen von "+shSender()});return}
+  if(a==="lshareown"){shPickOpen();return}
   if(a==="limport"){importOpen();return}
   if(a==="ledit"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LEDIT=l.id;PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzPickQ");return}
   if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
