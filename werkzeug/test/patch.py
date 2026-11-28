@@ -29,3 +29,16 @@ rep('const a=await SAMPLE.json(`${WK_VQ(la)}${typ?`\\n(Plant type in German: ${t
     'const a=await SAMPLE.json(`${wkQ(la,typ)}\\n\\nYou get ${part.length} photos.')
 open(sys.argv[2], "w", encoding="utf-8").write(s)
 print("patch ok", len(s))
+# ---- 4) Kopf wie beim Veröffentlichen als Claude-Artifact (das Artifact ersetzt den <head> durch sein eigenes Gerüst).
+#      Eigene Regeln aus dem Kopf kommen in ein <style> am Anfang von <body>, damit Artifact und Datei gleich bleiben. ----
+s = open(sys.argv[2], encoding="utf-8").read()
+E1 = "</style></head><body>"; ia = s.index(E1) + len(E1); head = s[:ia]
+k = head.index("{display:none!important}") + len("{display:none!important}")
+custom = head[k:head.index(E1)]
+skel = open(W + "skeleton.html", encoding="utf-8").read()
+if custom.strip():
+    s = skel + "\n<style>" + custom.strip("\n") + "\n</style>" + s[ia:]
+else:
+    s = skel + s[ia:]
+open(sys.argv[2], "w", encoding="utf-8").write(s)
+print("kopf ok", len(custom))
