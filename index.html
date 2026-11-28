@@ -1365,7 +1365,8 @@ async function wkLookup(la,typ){
   for(const [k] of WK_KINDS)cand.push(...pool[k].slice(0,WK_CHECK));
   /* KI schaut jedes Foto an: Ganze Pflanze / Blatt / Blüte / anderes */
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
-  const out={w:wd.wiki||"",t:Date.now(),v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
+  /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */
+  const out={w:wd.wiki||"",t:ver?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
   const clean=({t,z,k,...x})=>x;
   cand.forEach((x,i)=>{const v=ver&&ver[i];
     if(v==="x")return;
