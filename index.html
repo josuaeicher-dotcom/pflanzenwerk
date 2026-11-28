@@ -397,6 +397,61 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .opt.bad{background:var(--warn-soft);border-color:var(--warn)}
 .opt.dim{color:var(--mute)}
 .opt .mk.none{border:1px solid var(--line)}
+/* Rechtschreib-Hilfe: richtige Schreibweise, die betroffenen Buchstaben markiert */
+.sp{margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--part-soft);display:grid;gap:2px}
+.sp>b{font-size:.82rem;font-weight:600}
+.sp .spw{font-size:1.08rem;overflow-wrap:anywhere}
+.sp .spw.la{font-style:italic;font-family:var(--display)}
+.sp mark{background:var(--accent);color:var(--accent-ink);border-radius:3px;padding:0 1px}
+.sp ul{margin:2px 0 0;padding-left:1.1em;font-size:.9rem}
+/* Pflanze des Tages */
+.pdt{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);display:grid;gap:6px}
+.pdt[hidden]{display:none}
+.pdt-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.pdt-h>b{font:500 1.05rem/1.2 var(--display)}
+.pdt-s{color:var(--mute);font-size:.86rem}
+.pdt-h .linkbtn{margin-left:auto;padding:2px 4px;font-size:.84rem}
+.pdt-n{display:flex;gap:12px;align-items:center}
+.pdt-la{font:italic 500 1.4rem/1.15 var(--display);margin:0;overflow-wrap:anywhere}
+.pdt-de{margin:0;color:var(--mute);font-size:1rem;overflow-wrap:anywhere}
+.pdt .qhint{margin:0}
+.pdt .mini{margin-top:4px}
+.pdt-q{margin:0}
+.pdt-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pdt-f input{flex:1 1 220px;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.pdt-r{display:flex;align-items:center;gap:8px;margin:0}
+.pdt-r.ok b{color:var(--accent)}
+.pdt-r.bad b{color:var(--warn)}
+/* Abzeichen */
+.bdgs{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.bdg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.bdg .bi{grid-row:span 3;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--off);color:var(--mute)}
+.bdg .bi svg{width:22px;height:22px}
+.bdg b{font-size:.86rem;line-height:1.25}
+.bdg small{color:var(--mute);font-size:.78rem;line-height:1.3}
+.bdg.on{border-color:var(--accent)}
+.bdg.on .bi{background:var(--accent);color:var(--accent-ink)}
+.bdg .bbar{height:4px;border-radius:2px;background:var(--off);overflow:hidden;margin-top:3px}
+.bdg .bbar i{display:block;height:100%;background:var(--accent)}
+/* Hör-Modus */
+.hstat{margin:10px 0 0;color:var(--mute);font-size:.95rem;min-height:1.5em}
+.hbar{height:6px;border-radius:3px;background:var(--off);overflow:hidden;margin:6px 0 0}
+.hbar i{display:block;height:100%;width:0;background:var(--accent);animation:hfill linear forwards}
+@keyframes hfill{to{width:100%}}
+@media (prefers-reduced-motion:reduce){.hbar i{animation:none;width:100%;opacity:.35}}
+.hansbox{min-height:4.4em;margin-top:12px}
+.hans{font:500 1.6rem/1.2 var(--display);margin:0;overflow-wrap:anywhere}
+.hans.wait{color:var(--line)}
+.hctl{display:flex;justify-content:center;align-items:center;gap:18px;margin:18px 0 10px}
+.hctl button{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;touch-action:manipulation}
+.hctl button.hplay{width:78px;height:78px;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.hctl button[disabled]{opacity:.4;cursor:not-allowed}
+.hctl svg{width:26px;height:26px}
+.hctl button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.hrow{justify-content:center}
+.seg.off{opacity:.5;cursor:not-allowed}
+.lsub{min-width:0}
+#lzVoice{width:100%;max-width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
 .bk{margin-top:28px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .bk h2{font:500 1.25rem/1.2 var(--display);margin:0 0 6px}
 .bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
@@ -426,6 +481,7 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </header>
 <div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button><button class="btn small" id="wordBtn" hidden>Als Word-Datei speichern</button></div>
 <section class="planbar" id="planBar" hidden aria-label="Lernplan"></section>
+<section class="pdt" id="pdt" hidden aria-labelledby="pdtT"></section>
 
 <div class="bar">
   <div class="row">
@@ -595,6 +651,7 @@ function statPut(id,ok,hinted){
   e.n++;e.t=Date.now();
   if(!ok){e.s=0;e.w=(e.w||0)+1}else if(!hinted)e.s=Math.min(5,e.s+1);   /* mit Tipp richtig: Serie bleibt, wächst aber nicht */
   m[id]=e;store.set(STAT_KEY,JSON.stringify(m));
+  dayMark();badgeSoon();
 }
 const SW=[4,2,1,0.5,0.25,0.25];   /* Gewicht nach Serie 0 bis 5; nie geübte Pflanzen: 3 */
 const weightOf=(m,id)=>m[id]?SW[m[id].s]:3;
@@ -1097,7 +1154,7 @@ async function writeDoc(id,doc,label){
   const ref=db.collection("plants").doc(id);
   if(!Object.keys(doc).length){if(OV.has(id))await ref.delete();OV.delete(id)}
   else{await ref.set(doc);OV.set(id,doc)}
-  merge();
+  merge();badgeSoon();
 }
 async function saveForm(e){
   e.preventDefault();if(!db)return;
@@ -2346,7 +2403,7 @@ function viewResult(){
       const c=w.score>=1?"ok":w.score<=0?"bad":"part";
       const typed=w.type==="st"?[...w.typed].filter(x=>ST[x]).map(x=>ST[x]).join(", "):w.typed.trim();
       const btn=w.ov?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Wertung zurücknehmen</button>`:(w.score<1?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Als richtig werten</button>`:"");
-      return `<div class="rf"><div class="rf-l">${esc(w.l)} <span class="lbl ${c}">${w.ov?"von dir als richtig gewertet":MARK[c][1]}</span></div><div class="rf-a"><small>Deine Antwort</small><span>${typed?esc(typed):"(leer)"}</span></div><div class="rf-r"><small>Richtig</small><span>${esc(w.ref)}</span></div>${btn}</div>`;
+      return `<div class="rf"><div class="rf-l">${esc(w.l)} <span class="lbl ${c}">${w.ov?"von dir als richtig gewertet":MARK[c][1]}</span></div><div class="rf-a"><small>Deine Antwort</small><span>${typed?esc(typed):"(leer)"}</span></div><div class="rf-r"><small>Richtig</small><span>${esc(w.ref)}</span></div>${w.k==="la"||w.k==="de"?spellHtml(w.k,typed,spRefs(w.k,r.p,r.it.mode)):""}${btn}</div>`;
     }).join("");
     const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="${blobSrc(r.it.img.id)}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
     return `<article class="rq ${cls}${open?" open":""}"><button class="rq-h" data-qz="tog" data-i="${r.idx}" aria-expanded="${open}"><span class="mk ${cls}" title="${MARK[cls][1]}">${MARK[cls][0]}<span class="sr"> ${MARK[cls][1]}</span></span><span class="rq-n"><i>${esc(r.p.la)}</i><small>${esc(r.p.de||"kein deutscher Name")} · ${MODE_L[r.it.mode]}${r.hints?" · "+r.hints+(r.hints>1?" Tipps":" Tipp"):""}</small></span><span class="rq-p">${fmtP(r.pts)} / ${r.max}</span></button><div class="rq-d">${r.hints?`<p class="qhint">Tipps benutzt: ${r.hints}${r.pen>0?" · "+fmtP(r.pen)+" Punkte abgezogen":" · kein Abzug, weil nichts richtig war"}</p>`:""}${img}${rows}${merkBox(r.p)}</div></article>`;
@@ -2395,7 +2452,7 @@ function statsFromQuiz(){
 }
 function qFinish(){
   Q.done=true;Q.i=0;Q.openR=[];
-  statsFromQuiz();histSave(gradeQ(Q));qSave();
+  statsFromQuiz();histSave(gradeQ(Q));achTest(gradeQ(Q));qSave();
   qzShow("result");
 }
 function qGo(d){
@@ -2527,12 +2584,12 @@ const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und s
 const LMODE_L=Object.fromEntries(LMODES.map(m=>[m[0],m[1]]));
 const LNS=[5,10,20,30,50,"all"];
 const L_SPEC={fields:[]};   /* nur die Namen abfragen */
-let LC={mode:"la",n:20,scope:"all",prio:"rand",ans:"type"};
+let LC={mode:"la",n:20,scope:"all",prio:"rand",ans:"type",hearPause:5,hearSlow:false,hearSpell:false};
 let Lr=null;          /* laufende Lernrunde */
 let lzOpen=false,lzView="setup",lzFocusBack=null,lTimer=0;
 
 /* ---- Einstellungen und Speicher (nur Bequemlichkeit auf diesem Gerät) ---- */
-function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans}))}
+function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans,hearPause:LC.hearPause,hearSlow:LC.hearSlow,hearSpell:LC.hearSpell}))}
 function pickSave(){store.set(PICK_KEY,JSON.stringify([...PICK]))}
 /* Eigene Listen: benannte Auswahlen, auf diesem Gerät gespeichert. LACT: die zuletzt geladene Liste */
 const LIST_KEY="pk:lists";
@@ -2557,7 +2614,9 @@ function lcLoad(){
     if(LNS.map(String).includes(String(o.n)))LC.n=o.n==="all"?"all":+o.n;
     if(o.scope==="filter"||o.scope==="pick")LC.scope=o.scope;
     if(o.prio==="weak")LC.prio="weak";
-    if(o.ans==="tap")LC.ans="tap";
+    if(o.ans==="tap"||o.ans==="hear")LC.ans=o.ans;
+    if([3,5,8].includes(o.hearPause))LC.hearPause=o.hearPause;
+    LC.hearSlow=o.hearSlow===true;LC.hearSpell=o.hearSpell===true;
   }catch(e){}
 }
 function lSave(){if(Lr)store.set("pk:learn",JSON.stringify(Lr));else store.del("pk:learn")}
@@ -2623,10 +2682,11 @@ function planStart(){
   lNext();
 }
 function lStart(){
-  const cfg={mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans},pool=lPool(cfg);
+  const cfg={mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans},pool=lPool(cfg.ans==="hear"?Object.assign({},cfg,{mode:"la"}):cfg);
   if(!pool.length){const m=$("lzMsg");if(m)m.textContent="Keine passende Pflanze für diese Auswahl.";return}
   lcSave();
   const n=cfg.n==="all"||cfg.scope==="pick"?pool.length:Math.min(+cfg.n||20,pool.length);
+  if(cfg.ans==="hear"){hStart(pickPlants(pool,n,cfg.scope==="pick"?"rand":cfg.prio));return}
   Lr=lBuild(cfg,pickPlants(pool,n,cfg.scope==="pick"?"rand":cfg.prio));
   lNext();
 }
@@ -2637,7 +2697,7 @@ function lNext(){
       if(!Lr.wrong.length){
         Lr.cur=null;
         if(Lr.total<=0){Lr=null;lSave();lzShow("setup","#lzStart");return}
-        lSave();lzShow("done","[data-lz=again]");return;
+        achRound(Lr);lSave();lzShow("done","[data-lz=again]");return;
       }
       Lr.round++;Lr.queue=shuffle(Lr.wrong);Lr.wrong=[];Lr.roundSize=Lr.queue.length;
       if(Lr.queue.length>1&&Lr.queue[0].id===Lr.lastId){const j=1+Math.floor(Math.random()*(Lr.queue.length-1));[Lr.queue[0],Lr.queue[j]]=[Lr.queue[j],Lr.queue[0]]}
@@ -2671,6 +2731,7 @@ function lCheck(skip){
 /* «Weiter»: Ergebnis der Frage verbuchen. Richtig: Pflanze ist fertig. Falsch: kommt in der nächsten Runde wieder. */
 function lAdvance(){
   const c=Lr.cur,g=lGrade(c),id=c.item.id,ok=!!g&&g.state==="ok";
+  if(Lr.cfg.ans!=="tap")spTrack(c);
   Lr.tries[id]=(Lr.tries[id]||0)+1;Lr.tipps+=c.hints;
   /* Antippen: Fehler zählen für den Lernstand, richtige Antworten nicht («sicher» wird eine Pflanze nur beim Schreiben) */
   if(!(id in Lr.first)){Lr.first[id]=ok?(c.hints?2:1):0;if(!(ok&&Lr.cfg.ans==="tap"))statPut(id,ok,c.hints>0)}
@@ -2714,9 +2775,9 @@ function lzSetup(){
   const c=LC,k=lzCounts();
   const res=Lr?`<div class="resume"><p><b>Angefangene Runde:</b> ${Lr.done.length} von ${Lr.total} richtig (Runde ${Lr.round}, ${esc(LMODE_L[Lr.cfg.mode])}${Lr.cfg.ans==="tap"?", Antippen":""})</p><div class="qrow"><button class="btn primary" data-lz="resume">Fortsetzen</button><button class="btn" data-lz="discard">Verwerfen</button></div></div>`:"";
   const seg=(name,list,cur)=>`<div class="segs" role="radiogroup">${list.map(([v,l])=>`<label class="seg${cur===v?" on":""}"><input type="radio" name="${name}" value="${v}"${cur===v?" checked":""}>${l}</label>`).join("")}</div>`;
-  const modeD0=(LMODES.find(m=>m[0]===c.mode)||LMODES[0])[2],modeD=c.ans==="tap"?modeD0.replace("schreibst beide Namen","wählst die richtige Pflanze").replace("schreibst","wählst"):modeD0;
-  const ansSeg=`<div class="segs" role="radiogroup" aria-labelledby="lzAL">${[["type","Schreiben"],["tap","Antippen (5 zur Auswahl)"]].map(([v,l])=>`<label class="seg${c.ans===v?" on":""}"><input type="radio" name="lzAns" value="${v}"${c.ans===v?" checked":""}>${l}</label>`).join("")}</div>`;
-  const ansD=c.ans==="tap"?"Gut zum Aufwärmen. «Sicher» wird eine Pflanze nur beim Schreiben, darum fragt der Lernplan immer schriftlich.":"Du schreibst die Antwort wie an der Prüfung.";
+  const modeD0=(LMODES.find(m=>m[0]===c.mode)||LMODES[0])[2],modeD=c.ans==="hear"?HEAR_MD[c.mode]:c.ans==="tap"?modeD0.replace("schreibst beide Namen","wählst die richtige Pflanze").replace("schreibst","wählst"):modeD0;
+  const ansSeg=`<div class="segs" role="radiogroup" aria-labelledby="lzAL">${[["type","Schreiben"],["tap","Antippen (5 zur Auswahl)"],["hear","Hören"]].map(([v,l])=>`<label class="seg${c.ans===v?" on":""}${v==="hear"&&!HEAR_OK?" off":""}"><input type="radio" name="lzAns" value="${v}"${c.ans===v?" checked":""}${v==="hear"&&!HEAR_OK?" disabled":""}>${l}</label>`).join("")}</div>`;
+  const ansD=c.ans==="hear"?"Die Seite liest vor, du sagst die Antwort laut, nach der Denkpause kommt die Lösung. Gut für unterwegs. Dein Lernstand ändert sich dabei nicht.":!HEAR_OK&&c.ans!=="tap"?"Du schreibst die Antwort wie an der Prüfung. (Hören geht in diesem Browser nicht.)":c.ans==="tap"?"Gut zum Aufwärmen. «Sicher» wird eine Pflanze nur beim Schreiben, darum fragt der Lernplan immer schriftlich.":"Du schreibst die Antwort wie an der Prüfung.";
   const nMerk=ALL.filter(p=>!p.deleted&&p.merk).length;
   const merkD=nMerk?nMerk+(nMerk===1?" Pflanze hat":" Pflanzen haben")+" eine Merkhilfe.":S.edit?"Eine Merkhilfe schreibst du in der Pflanzenkarte bei «Bearbeiten».":"Noch keine Pflanze hat eine Merkhilfe.";
   const src=seg("lzScope",[["all","Alle ("+k.all+")"],["filter","Gefilterte ("+k.nf+")"],["pick","Meine Listen ("+LISTS.length+")"]],c.scope);
@@ -2733,6 +2794,7 @@ ${res}
 <section class="ls" aria-labelledby="lsA"><h3 class="lsh" id="lsA">Was wird gefragt?</h3>
 ${seg("lzMode",LMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p>
 <div class="lsub"><b id="lzAL">Wie antwortest du?</b>${ansSeg}<p class="qhint">${esc(ansD)}</p></div>
+${c.ans==="hear"?hearSet():""}
 <div class="lsub"><label class="tick"><input type="checkbox" name="lzMerk"${S.show.has("merk")?" checked":""}> Merkhilfen nach der Antwort zeigen</label><p class="qhint">${esc(merkD)}</p></div></section>
 <section class="ls" aria-labelledby="lsB"><h3 class="lsh" id="lsB">Schnell starten</h3>${lzQuick()}</section>
 <section class="ls" aria-labelledby="lsC"><h3 class="lsh" id="lsC">Eigene Runde</h3>
@@ -2741,18 +2803,19 @@ ${custom}
 <p class="qhint" id="lzPool"></p></section>
 <p class="qmsg" id="lzMsg" role="alert"></p>
 <div class="qnav"><button class="btn primary" data-lz="start" id="lzStart">Los geht's</button><button class="btn" data-lz="close">Schliessen</button></div>
+${badgeHtml()}
 <details class="mini lzstat"><summary>Mein Lernstand</summary><p class="qhint">${statLine()}. Eine Pflanze gilt als sicher, wenn du sie dreimal nacheinander auf Anhieb richtig hattest.</p>
 <p class="qhint lz-reset"><button type="button" class="btn small danger" data-lz="resetstat">Lernstand zurücksetzen</button> Danach gelten alle Pflanzen wieder als neu.</p></details>`;
 }
 /* Anzeige im Setup auffrischen: Startknopf mit Anzahl */
 function lzSync(){
-  const c=LC,pool=lPool(c).length,n=c.scope==="pick"||c.n==="all"?pool:Math.min(+c.n,pool);
+  const c=LC,hear=c.ans==="hear",pool=lPool(hear?Object.assign({},c,{mode:"la"}):c).length,n=c.scope==="pick"||c.n==="all"?pool:Math.min(+c.n,pool);
   const card=$("lzCard");
   card.querySelectorAll('[data-lz="n"]').forEach(b=>b.setAttribute("aria-pressed",String(String(c.n)===b.dataset.v)));
   card.querySelectorAll(".seg").forEach(l=>{const i=l.querySelector("input");l.classList.toggle("on",!!i&&i.checked)});
-  $("lzPool").textContent=!pool?(c.mode==="foto"?"Für «Foto → Namen» braucht es Pflanzen mit Fotos.":c.scope==="pick"?"":"Keine passende Pflanze."):"";
+  $("lzPool").textContent=!pool?(c.mode==="foto"&&!hear?"Für «Foto → Namen» braucht es Pflanzen mit Fotos.":c.scope==="pick"?"":"Keine passende Pflanze."):"";
   $("lzStart").disabled=!pool;
-  $("lzStart").textContent=pool?"Los geht's ("+n+(n===1?" Pflanze)":" Pflanzen)"):"Los geht's";
+  $("lzStart").textContent=pool?(hear?"Hören starten (":"Los geht's (")+n+(n===1?" Pflanze)":" Pflanzen)"):(hear?"Hören starten":"Los geht's");
 }
 /* Liste machen oder bearbeiten: Name oben, Pflanzen ankreuzen, unten speichern. LEDIT: Id der bearbeiteten Liste ("" = neue Liste) */
 const PICKQ={lz:"",qz:""};
@@ -2907,7 +2970,7 @@ ${nav}`;
   const lab=st==="ok"?(anyOv?"Richtig (von dir so gewertet)":"Richtig!"):st==="part"?(g.rows.length>1?"Teilweise richtig":"Fast richtig"):(c.skip?"Nicht gewusst":"Falsch");
   const rows=g.rows.map(r=>{
     const cl=r.score>=1?"ok":r.score>0?"part":"bad",mine=r.typed.trim();
-    return `<div class="rf"><div class="rf-l">${esc(r.l)} <span class="lbl ${cl}">${r.ov?"von dir als richtig gewertet":MARK[cl][1]}</span></div>${c.skip?"":`<div class="rf-a"><small>Deine Antwort</small><span>${mine?esc(mine):"(leer)"}</span></div>`}<div class="rf-r"><small>Richtig</small><span>${esc(r.ref)}</span></div></div>`;
+    return `<div class="rf"><div class="rf-l">${esc(r.l)} <span class="lbl ${cl}">${r.ov?"von dir als richtig gewertet":MARK[cl][1]}</span></div>${c.skip?"":`<div class="rf-a"><small>Deine Antwort</small><span>${mine?esc(mine):"(leer)"}</span></div>`}<div class="rf-r"><small>Richtig</small><span>${esc(r.ref)}</span></div>${c.skip||(r.k!=="la"&&r.k!=="de")?"":spellHtml(r.k,mine,spRefs(r.k,p,c.item.mode))}</div>`;
   }).join("");
   const ovBtn=anyOv?`<button type="button" class="btn small" data-lz="ov">Wertung zurücknehmen</button>`:(wrongAny&&!c.skip?`<button type="button" class="btn small" data-lz="ov">Als richtig werten</button>`:"");
   const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
@@ -2933,9 +2996,9 @@ function lzRender(focus){
   const card=$("lzCard");
   /* Gibt es die Pflanze der laufenden Frage nicht mehr, wird sie übersprungen */
   if(lzView==="run"&&Lr&&Lr.cur&&!(plantOf(Lr.cur.item.id)&&qSpec(Lr.cur.item,L_SPEC))){Lr.total--;Lr.cur=null;lNext();return}
-  if((lzView==="run"&&!(Lr&&Lr.cur))||(lzView==="done"&&!Lr))lzView="setup";
+  if((lzView==="run"&&!(Lr&&Lr.cur))||(lzView==="done"&&!Lr)||(lzView==="hear"&&!H))lzView="setup";
   if(lzView==="run"&&Lr&&Lr.cur&&Lr.cfg.ans==="tap"&&!(Lr.cur.opts&&Lr.cur.opts.length))Lr.cur.opts=tapOpts(Lr.cur.item);
-  card.innerHTML=lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzView==="pick"?lzPick():lzView==="lists"?lzLists():lzSetup();
+  card.innerHTML=lzView==="hear"&&H?hView():lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzView==="pick"?lzPick():lzView==="lists"?lzLists():lzSetup();
   if(lzView==="setup")lzSync();
   if(lzView==="pick")lzPickSync();
   /* Der Fokus bleibt immer im Dialog (sonst gehen Tastatur und Escape nach dem Neuzeichnen verloren) */
@@ -2951,6 +3014,7 @@ function lzOpenDialog(){
   lzShow("setup","#lzStart");
 }
 function lzClose(){
+  hStop();if(lzView==="hear")lzView="setup";
   $("lern").hidden=true;lzOpen=false;qzInert(false);lzPlanEdit=false;renderPlanBar();
   if(lzView==="done")Lr=null;
   clearTimeout(lTimer);lSave();
@@ -2958,6 +3022,7 @@ function lzClose(){
   try{b.focus()}catch(e){}
 }
 function lzClick(e){
+  {const hb=e.target.closest("[data-h]");if(hb){if(!hb.disabled)hClick(hb);return}}
   const el=e.target.closest("[data-lz]");if(!el)return;
   const a=el.dataset.lz;
   if(a==="start")return lStart();
@@ -2971,6 +3036,7 @@ function lzClick(e){
   if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
+    if(LC.ans==="hear"){lcSave();hStart(shuffle(h.slice(0,n)));return}
     lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak",ans:LC.ans},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
     if(!Lr.total){Lr=null;const m=$("lzMsg");if(m)m.textContent="Für diese Art gibt es bei deinen schwierigen Pflanzen nichts zu fragen.";return}
     lNext();return;
@@ -3024,7 +3090,9 @@ function lzChange(e){
   if(t.name==="lzMode"){LC.mode=LMODES.some(m=>m[0]===t.value)?t.value:"la";lcSave();lzRender('input[name=lzMode]:checked');return}
   if(t.name==="lzScope"){LC.scope=["filter","pick"].includes(t.value)?t.value:"all";lcSave();lzRender('input[name=lzScope]:checked');return}
   if(t.name==="lzPrio"){LC.prio=t.checked?"weak":"rand";lcSave();lzSync();return}
-  if(t.name==="lzAns"){LC.ans=t.value==="tap"?"tap":"type";lcSave();lzRender("input[name=lzAns]:checked");return}
+  if(t.name==="lzAns"){LC.ans=t.value==="tap"||(t.value==="hear"&&HEAR_OK)?t.value:"type";lcSave();lzRender("input[name=lzAns]:checked");return}
+  if(t.name==="lzHSpell"){LC.hearSpell=t.checked;lcSave();return}
+  if(t.id==="lzVoice"){t.value?store.set(HV_KEY,t.value):store.del(HV_KEY);return}
   if(t.name==="lzMerk"){t.checked?S.show.add("merk"):S.show.delete("merk");S.peek.clear();saveShow();render();return}
 }
 function lzInput(e){
@@ -3065,6 +3133,461 @@ function setupLern(){
   document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose()}},true);
 }
 setupLern();
+/* ==== Rechtschreib-Hilfe, Pflanze des Tages, Abzeichen und Hör-Modus ==== */
+const pad2=n=>String(n).padStart(2,"0");
+const isoDay=d=>d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());
+
+/* ---- Rechtschreib-Hilfe: zeigt genau, welche Buchstaben fehlen, zu viel oder falsch sind ---- */
+const SP_DROP=/^(x|×|cv\.?|var\.?|subsp\.?|ssp\.?|f\.|cultivars?|gruppe|group|hybriden|sorten?)$/i;
+const spWords=s=>String(s||"").replace(/[‘’'"„“”«»]/g," ").split(/\s+/).map(w=>w.replace(/-(gruppe|group)$/i,"")).filter(w=>w&&!SP_DROP.test(w));
+/* Ausrichtung zweier Wörter (getippt a, richtig b), Vertauschen zweier Nachbarbuchstaben zählt als ein Fehler */
+function spAlign(a,b){
+  const n=a.length,m=b.length,D=[];
+  for(let i=0;i<=n;i++){D.push(new Array(m+1).fill(0));D[i][0]=i}
+  for(let j=0;j<=m;j++)D[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){
+    let v=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,D[i-2][j-2]+1);
+    D[i][j]=v;
+  }
+  const ops=[];let i=n,j=m;
+  while(i>0||j>0){
+    if(i>1&&j>1&&a[i-1]!==b[j-1]&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]&&D[i][j]===D[i-2][j-2]+1){ops.push({t:"swap",i:i-2,j:j-2});i-=2;j-=2;continue}
+    if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(a[i-1]===b[j-1]?0:1)){ops.push({t:a[i-1]===b[j-1]?"ok":"sub",i:i-1,j:j-1});i--;j--;continue}
+    if(j>0&&D[i][j]===D[i][j-1]+1){ops.push({t:"miss",i,j:j-1});j--;continue}
+    ops.push({t:"extra",i:i-1,j});i--;
+  }
+  return {d:D[n][m],ops:ops.reverse()};
+}
+/* Hinweise aus der Ausrichtung: to = getippt (Originalschreibung), ro = richtig (Originalschreibung) */
+function spHints(al,to,ro,marks){
+  const out=[],ops=al.ops.filter(o=>o.t!=="ok");
+  for(let x=0;x<ops.length;x++){
+    const o=ops[x];
+    if(o.t==="miss"){let s=ro[o.j];marks.add(o.j);while(ops[x+1]&&ops[x+1].t==="miss"&&ops[x+1].j===ops[x].j+1){x++;s+=ro[ops[x].j];marks.add(ops[x].j)}out.push(s.trim()?"«"+s+"» fehlt":"Leerzeichen fehlt")}
+    else if(o.t==="extra"){let s=to[o.i];while(ops[x+1]&&ops[x+1].t==="extra"&&ops[x+1].i===ops[x].i+1){x++;s+=to[ops[x].i]}out.push(!s.trim()?"ein Leerzeichen zu viel":s.length===1?"ein «"+s+"» zu viel":"«"+s+"» zu viel")}
+    else if(o.t==="sub"){marks.add(o.j);out.push("«"+ro[o.j]+"» statt «"+to[o.i]+"»")}
+    else if(o.t==="swap"){marks.add(o.j);marks.add(o.j+1);out.push("«"+ro.substr(o.j,2)+"» statt «"+to.substr(o.i,2)+"»")}
+  }
+  return [...new Set(out)];
+}
+/* Lateinischer Name: null = ganz anderer Name (keine Schreibhilfe), {exact:true} = alles richtig geschrieben */
+function spLat(typed,refs){
+  const T=spWords(typed);if(!T.length)return null;
+  const to=T.join(" "),tl=to.toLowerCase();
+  let best=null;
+  for(const ref of refs){const R=spWords(ref);if(!R.length)continue;const ro=R.join(" "),al=spAlign(tl,ro.toLowerCase());if(!best||al.d<best.al.d)best={R,ro,al}}
+  if(!best||best.al.d>Math.max(2,Math.round(best.ro.length*0.34)))return null;
+  const hints=[],marks=new Set();
+  if(/^[a-zäöü]/.test(T[0])&&/^[A-ZÄÖÜ]/.test(best.R[0]))hints.push("Gattung gross schreiben: "+best.R[0]);
+  if(T[1]&&best.R[1]&&/^[A-ZÄÖÜ]/.test(T[1])&&/^[a-zäöü]/.test(best.R[1]))hints.push("Art klein schreiben: "+best.R[1]);
+  hints.push(...spHints(best.al,to,best.ro,marks));
+  if(!hints.length)return {exact:true};
+  let html="",open=false;
+  for(let k=0;k<best.ro.length;k++){const m=marks.has(k);if(m&&!open){html+="<mark>";open=true}if(!m&&open){html+="</mark>";open=false}html+=esc(best.ro[k])}
+  if(open)html+="</mark>";
+  return {exact:false,html,hints};
+}
+/* Deutscher Name: Bindestrich, Leerzeichen, ss/ß und ä/ae sind egal; nur bei kleinen Tippfehlern */
+function spDe(typed,refs){
+  const g=s=>qn(s).replace(/ /g,"");
+  const t=g(typed);if(!t)return null;
+  let best=null;
+  for(const ref of refs){const r=g(ref);if(!r)continue;const al=spAlign(t,r);if(!best||al.d<best.al.d)best={ref,r,al}}
+  if(!best)return null;
+  if(!best.al.d)return {exact:true};
+  if(best.r.length<4||best.al.d>(best.r.length>=8?2:1))return null;
+  return {exact:false,html:esc(best.ref),hints:spHints(best.al,t,best.r,new Set())};
+}
+function spRefs(k,p,mode){
+  if(k==="la")return (mode==="de"?sameDe(p):[p]).flatMap(x=>[x.la].concat((x.syn||[]).filter(looksLat)));
+  return [deMain(p),p.de].concat((p.syn||[]).filter(s=>!looksLat(s)),String(p.de||"").split(/\s*(?:\/|,| oder )\s*/)).filter(Boolean);
+}
+const spExact=(typed,refs)=>{const r=spLat(typed,refs);return !!(r&&r.exact)};
+function spellHtml(k,typed,refs){
+  if(!String(typed||"").trim())return "";
+  const r=k==="la"?spLat(typed,refs):spDe(typed,refs);
+  if(!r||r.exact)return "";
+  const h=r.hints.slice(0,3).concat(r.hints.length>3?["und "+(r.hints.length-3)+" weitere"]:[]);
+  return `<div class="sp"><b>Schreibweise</b><span class="spw${k==="la"?" la":""}">${r.html}</span>${h.length?`<ul>${h.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}</div>`;
+}
+
+/* ---- Erfolge (für die Abzeichen), Lerntage und Serie ---- */
+const ACH_KEY="pk:ach",DAYS_KEY="pk:days",BADGE_KEY="pk:badges";
+function achLoad(){const z={rounds:0,perfect:0,pdtOk:0,hear:0,spRun:0,spBest:0,testBest:0,dBest:0};try{const o=JSON.parse(store.get(ACH_KEY)||"{}");if(o&&typeof o==="object")for(const k of Object.keys(z))if(Number.isFinite(+o[k]))z[k]=Math.max(0,+o[k])}catch(e){}return z}
+function achSave(a){store.set(ACH_KEY,JSON.stringify(a))}
+function daysLoad(){try{const a=JSON.parse(store.get(DAYS_KEY)||"[]");return Array.isArray(a)?a.filter(x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)):[]}catch(e){return []}}
+/* Serie: Tage nacheinander mit Lernen, bis heute (oder bis gestern, wenn heute noch nicht gelernt) */
+function dayStreak(a){
+  const set=new Set(a||daysLoad()),d=new Date();
+  if(!set.has(isoDay(d)))d.setDate(d.getDate()-1);
+  let n=0;while(set.has(isoDay(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function dayMark(){
+  const t=isoDay(new Date());let a=daysLoad();
+  if(!a.includes(t)){a.push(t);a=a.sort().slice(-120);store.set(DAYS_KEY,JSON.stringify(a))}
+  const s=dayStreak(a),A=achLoad();if(s>A.dBest){A.dBest=s;achSave(A)}
+}
+function achRound(L){
+  const A=achLoad();A.rounds++;
+  const f=Object.values(L.first);
+  if(L.cfg.ans!=="tap"&&L.total>=10&&f.length>=L.total&&f.every(x=>x===1))A.perfect++;
+  achSave(A);badgeSoon();
+}
+function achTest(g){
+  if(!Q||Q.items.length<10)return;
+  const nt=noteOf(g.pts,g.max),A=achLoad();
+  if(nt!=null&&nt>A.testBest){A.testBest=nt;achSave(A);badgeSoon()}
+}
+/* Schreibprofi: lateinische Namen nacheinander ohne Tippfehler */
+function spTrack(c){
+  const s=plantOf(c.item.id)?qSpec(c.item,L_SPEC):null;if(!s||!s.sp.some(f=>f.k==="la"))return;
+  const typed=c.skip?"":String(c.ans.la||"").trim(),A=achLoad();
+  A.spRun=typed&&spExact(typed,spRefs("la",s.p,c.item.mode))?A.spRun+1:0;
+  A.spBest=Math.max(A.spBest,A.spRun);achSave(A);
+}
+
+/* ---- Abzeichen ---- */
+const TYP_PL={"Nadelgehölz":"Nadelgehölze","Baum":"Bäume","Strauch":"Sträucher","Kletterpflanze":"Kletterpflanzen","Staude":"Stauden","Gras/Farn":"Gräser und Farne","Zwiebel/Knolle":"Zwiebeln und Knollen","Kraut/Gemüse":"Kräuter und Gemüse","Beet-/Balkonpflanze":"Beet- und Balkonpflanzen","Kübelpflanze":"Kübelpflanzen","Zimmerpflanze":"Zimmerpflanzen","Sukkulente":"Sukkulenten","Wasserpflanze":"Wasserpflanzen","Wildpflanze":"Wildpflanzen"};
+const ICO=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+const BICON={
+  leaf:ICO('<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19 13 11"/>'),
+  crown:ICO('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
+  tree:ICO('<path d="M12 3 6 12h4l-4 6h12l-4-6h4z"/><path d="M12 18v3"/>'),
+  cal:ICO('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  flag:ICO('<path d="M5 21V4h11l-2 4 2 4H5"/>'),
+  star:ICO('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+  medal:ICO('<circle cx="12" cy="15" r="5"/><path d="M8.5 11 6 3h4l2 5 2-5h4l-2.5 8"/>'),
+  sun:ICO('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  pen:ICO('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>'),
+  bulb:ICO('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>'),
+  ear:ICO('<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>')
+};
+function badgeDefs(){
+  const m=statAll(),pl=ALL.filter(p=>!p.deleted),tot=pl.length,sure=p=>!!(m[p.id]&&m[p.id].s>=3),safe=pl.filter(sure).length;
+  const A=achLoad(),days=Math.max(dayStreak(),A.dBest),out=[];
+  for(const n of [10,25,50,100,200,300])if(n<tot)out.push({id:"s"+n,ic:"leaf",t:n+" Pflanzen sicher",d:"Sicher heisst: dreimal nacheinander auf Anhieb richtig geschrieben",v:safe,g:n});
+  if(tot)out.push({id:"sall",ic:"crown",t:"Alle Pflanzen sicher",d:"Jede Pflanze der Liste ist sicher",v:safe,g:tot});
+  for(const t of TYPEN){const ps=pl.filter(p=>p.typ===t);if(ps.length<5)continue;out.push({id:"t:"+t,ic:t==="Nadelgehölz"||t==="Baum"||t==="Strauch"?"tree":"leaf",t:"Alle "+(TYP_PL[t]||t)+" sicher",d:ps.length+" "+(TYP_PL[t]||t),v:ps.filter(sure).length,g:ps.length})}
+  for(const n of [3,7,14,30])out.push({id:"d"+n,ic:"cal",t:n+" Tage am Stück",d:"An "+n+" Tagen nacheinander gelernt",v:days,g:n});
+  out.push({id:"r1",ic:"flag",t:"Erste Lernrunde",d:"Eine Lernrunde fertig gemacht",v:A.rounds,g:1});
+  out.push({id:"perf",ic:"star",t:"Fehlerfrei",d:"Runde mit 10+ Pflanzen, alles auf Anhieb richtig geschrieben",v:A.perfect,g:1});
+  out.push({id:"n5",ic:"medal",t:"Lerntest-Note 5",d:"Lerntest mit 10+ Pflanzen, Note 5 oder besser",v:A.testBest>=5?1:0,g:1});
+  out.push({id:"n6",ic:"medal",t:"Lerntest-Note 6",d:"Lerntest mit 10+ Pflanzen, Note 6",v:A.testBest>=6?1:0,g:1});
+  out.push({id:"pdt7",ic:"sun",t:"7 Pflanzen des Tages",d:"Die Pflanze des Tages am Abend gewusst",v:A.pdtOk,g:7});
+  out.push({id:"sp25",ic:"pen",t:"Schreibprofi",d:"Lateinische Namen nacheinander ohne Tippfehler",v:A.spBest,g:25});
+  out.push({id:"m5",ic:"bulb",t:"5 Merkhilfen",d:"Eigene Merkhilfen geschrieben",v:pl.filter(p=>p.merk).length,g:5});
+  if(HEAR_OK)out.push({id:"h1",ic:"ear",t:"Erste Hörrunde",d:"Eine Runde im Hör-Modus fertig gehört",v:A.hear,g:1});
+  return out;
+}
+function badgeGot(){try{const o=JSON.parse(store.get(BADGE_KEY)||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{}}catch(e){return {}}}
+/* Neue Abzeichen merken; loud: mit Meldung (beim Laden der Seite still) */
+function badgeCheck(loud){
+  const got=badgeGot(),neu=[];
+  for(const b of badgeDefs())if(b.v>=b.g&&!got[b.id]){got[b.id]=Date.now();neu.push(b.t)}
+  if(!neu.length)return;
+  store.set(BADGE_KEY,JSON.stringify(got));
+  if(loud)toast((neu.length===1?"Neues Abzeichen: «":"Neue Abzeichen: «")+neu.join("», «")+"»");
+}
+let badgeT=0;
+function badgeSoon(){clearTimeout(badgeT);badgeT=setTimeout(()=>badgeCheck(true),400)}
+function badgeHtml(){
+  const got=badgeGot(),L=badgeDefs().map(b=>Object.assign(b,{on:!!got[b.id]||b.v>=b.g,at:got[b.id]||0}));
+  const on=L.filter(b=>b.on),off=L.filter(b=>!b.on).sort((a,b)=>b.v/b.g-a.v/a.g);
+  const tile=b=>`<li class="bdg${b.on?" on":""}" title="${esc(b.d)}"><span class="bi">${BICON[b.ic]}</span><b>${esc(b.t)}</b><small>${b.on?(b.at?"geschafft am "+new Date(b.at).toLocaleDateString("de-CH"):"geschafft"):b.g>1?Math.min(b.v,b.g)+" von "+b.g:esc(b.d)}</small>${b.on||b.g<2?"":`<span class="bbar" aria-hidden="true"><i style="width:${Math.round(Math.min(1,b.v/b.g)*100)}%"></i></span>`}</li>`;
+  return `<details class="mini lzstat"><summary>Meine Abzeichen (${on.length} von ${L.length})</summary><ul class="bdgs">${on.concat(off).map(tile).join("")}</ul></details>`;
+}
+
+/* ---- Pflanze des Tages: am Tag anschauen, am Abend den lateinischen Namen schreiben ---- */
+const PDT_KEY="pk:pdt";
+function pdtLoad(){try{const o=JSON.parse(store.get(PDT_KEY)||"null");return o&&typeof o==="object"&&typeof o.id==="string"?o:null}catch(e){return null}}
+function pdtSave(o){store.set(PDT_KEY,JSON.stringify(o))}
+const pdtHash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h};
+/* Jeden Tag eine Pflanze, die noch nicht sicher ist (auf allen Geräten dieselbe, wenn man angemeldet ist) */
+function pdtToday(){
+  const d=isoDay(new Date()),o=pdtLoad(),p=o&&plantOf(o.id);
+  if(o&&o.d===d&&p&&!p.deleted)return o;
+  const pool=ALL.filter(x=>!x.deleted&&x.de&&x.la);if(!pool.length)return null;
+  const m=statAll(),weak=pool.filter(x=>!(m[x.id]&&m[x.id].s>=3)),base=(weak.length?weak:pool).slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+  const q=base[pdtHash(d+"|"+base.length)%base.length],n={d,id:q.id,t0:Date.now(),hid:false,res:null};
+  pdtSave(n);return n;
+}
+/* Die Frage kommt um 17 Uhr, frühestens 2 Stunden nach dem ersten Anschauen */
+function pdtUnlock(o){const e=new Date();e.setHours(17,0,0,0);return Math.max(e.getTime(),(+o.t0||0)+2*36e5)}
+function pdtPhase(o){
+  if(o.res)return "done";
+  const u=pdtUnlock(o),mid=new Date();mid.setHours(24,0,0,0);
+  if(Date.now()>=u)return "ask";
+  return u>=mid.getTime()?"late":"learn";
+}
+let pdtLast="";
+const pdtKey=()=>{const o=pdtLoad();return o?[o.d,o.id,o.hid,!!o.res,pdtPhase(o)].join("|"):""};
+function pdtRender(focus){
+  const el=$("pdt");if(!el)return;
+  const o=pdtToday(),p=o&&plantOf(o.id);
+  pdtLast=pdtKey();
+  if(!o||!p||o.hid){el.hidden=true;el.innerHTML="";return}
+  const ph=pdtPhase(o),streak=dayStreak();
+  const head=`<div class="pdt-h"><b id="pdtT">Pflanze des Tages</b>${streak>1?`<span class="pdt-s">${streak} Tage am Stück gelernt</span>`:""}<button type="button" class="linkbtn" data-pdt="hide">Heute ausblenden</button></div>`;
+  let body;
+  if(ph==="ask"){
+    body=`<p class="pdt-q">Weisst du sie noch? Wie heisst <b>${esc(p.de)}</b> auf Lateinisch?</p>
+<form class="pdt-f" autocomplete="off" onsubmit="return false"><label class="sr" for="pdtIn">Lateinischer Name von ${esc(p.de)}</label><input type="text" id="pdtIn" placeholder="Gattung und Art …" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn primary small" data-pdt="check">Prüfen</button><button type="button" class="btn small" data-pdt="skip">Weiss ich nicht</button></form>
+<p class="qmsg" id="pdtMsg" role="alert"></p>`;
+  }else if(ph==="done"){
+    const r=o.res;
+    body=`<p class="pdt-r ${r.ok?"ok":"bad"}"><span class="mk ${r.ok?"ok":"bad"}" aria-hidden="true">${r.ok?"✓":"✗"}</span><b>${r.ok?"Gewusst!":r.typed?"Noch nicht ganz":"Noch nicht gewusst"}</b></p>
+<p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p>
+${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${merkBox(p)}
+<p class="qhint">Morgen kommt eine neue Pflanze.</p>`;
+  }else{
+    const t=new Date(pdtUnlock(o)),facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn");
+    const th=thumbOf(p);
+    body=`<div class="pdt-n">${th?`<img class="thumb" src="${blobSrc(th.id)}" alt="Foto von ${esc(p.la)}" loading="lazy">`:""}<div><p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p></div></div>
+${merkBox(p)}${facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:""}
+<p class="qhint">${ph==="late"?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Präg sie dir ein. Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite nach dem lateinischen Namen."}</p>`;
+  }
+  el.hidden=false;el.innerHTML=head+body;
+  if(focus){const f=el.querySelector(focus);if(f)try{f.focus()}catch(e){}}
+}
+function pdtCheck(skip){
+  const o=pdtLoad(),p=o&&plantOf(o.id);if(!p||o.res)return;
+  const typed=skip?"":String(($("pdtIn")||{}).value||"").trim();
+  if(!skip&&!typed){const m=$("pdtMsg");if(m)m.textContent="Schreib den lateinischen Namen oder tipp auf «Weiss ich nicht».";const f=$("pdtIn");if(f)f.focus();return}
+  const ok=!!typed&&Math.max(...sameDe(p).map(x=>latScore(typed,x.la,x.syn)))>=1;
+  o.res={ok,typed:typed.slice(0,200),t:Date.now()};pdtSave(o);
+  statPut(p.id,ok,false);
+  const A=achLoad();if(ok)A.pdtOk++;
+  A.spRun=typed&&spExact(typed,spRefs("la",p,"de"))?A.spRun+1:0;A.spBest=Math.max(A.spBest,A.spRun);
+  achSave(A);badgeSoon();
+  pdtRender("#pdtT");
+}
+function setupPdt(){
+  const el=$("pdt");if(!el)return;
+  el.addEventListener("click",e=>{
+    const b=e.target.closest("[data-pdt]");if(!b)return;
+    const a=b.dataset.pdt;
+    if(a==="hide"){const o=pdtLoad();if(o){o.hid=true;pdtSave(o)}pdtRender();toast("Die Pflanze des Tages ist bis morgen ausgeblendet.");return}
+    if(a==="check")return pdtCheck(false);
+    if(a==="skip")return pdtCheck(true);
+  });
+  el.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="pdtIn"){e.preventDefault();pdtCheck(false)}});
+  /* Neuer Tag oder Abend: Karte auffrischen (nicht, während man gerade schreibt) */
+  const tick=()=>{if(document.activeElement&&document.activeElement.id==="pdtIn")return;if(pdtKey()!==pdtLast||(pdtLoad()||{}).d!==isoDay(new Date()))pdtRender()};
+  setInterval(tick,30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+  pdtRender();
+}
+
+/* ---- Hör-Modus: die Seite liest vor, du sagst die Antwort laut, nach der Denkpause kommt die Lösung ---- */
+const HEAR_OK=typeof window.speechSynthesis!=="undefined"&&typeof window.SpeechSynthesisUtterance==="function";
+const HV_KEY="pkh:voice";   /* gewählte Stimme gilt nur für dieses Gerät */
+const HEAR_MD={la:"Du hörst den lateinischen Namen und sagst den deutschen laut.",de:"Du hörst den deutschen Namen und sagst den lateinischen laut.",foto:"Beim Hören gibt es keine Fotos: es kommt Latein und Deutsch gemischt.",mix:"Jede Pflanze kommt zufällig auf Latein oder auf Deutsch."};
+let HV=[],H=null,hCountT=0;
+function hLoadVoices(){try{HV=speechSynthesis.getVoices()||[]}catch(e){HV=[]}}
+/* Beste deutsche Stimme zuerst: Schweiz, dann Deutschland; natürliche und «erweiterte» Stimmen vor einfachen */
+function hScore(v){
+  const l=String(v.lang||"").toLowerCase().replace("_","-"),n=String(v.name||"");
+  if(!l.startsWith("de"))return -1;
+  let s=l==="de-ch"?3:l==="de-de"?2:1;
+  if(/natural|neural|online/i.test(n))s+=6;
+  if(/premium|enhanced|erweitert|verbessert/i.test(n))s+=5;
+  if(/google/i.test(n))s+=3;
+  if(/espeak|compact|kompakt/i.test(n))s-=4;
+  if(v.localService===false)s+=1;
+  return s;
+}
+const hVoices=()=>HV.filter(v=>hScore(v)>=0).sort((a,b)=>hScore(b)-hScore(a));
+const vName=v=>String(v&&v.name||"").replace(/\s+[-–]\s+.*$/,"").trim()||"Stimme";
+function hVoice(){const all=hVoices(),want=store.get(HV_KEY)||"";return (want&&all.find(v=>v.voiceURI===want))||all[0]||null}
+/* Lateinische Namen so aufbereiten, dass eine deutsche Stimme sie gut liest */
+function hLat(la){
+  let s=String(la||"");
+  s=s.replace(/[‘’'"„“”«»]([^‘’'"„“”«»]+)[‘’'"„“”«»]/g,", Sorte $1");
+  s=s.replace(/\bsubsp\.|\bssp\./g,"Unterart").replace(/\bvar\./g,"Varietät").replace(/\bcv\./g,"Sorte");
+  s=s.replace(/(^|\s)[×x](?=\s)/g," ").replace(/\bCultivars?\b/g,"Sorten").replace(/-Gruppe\b/g," Gruppe");
+  return s.replace(/\s+/g," ").replace(/\s+,/g,",").trim();
+}
+/* Buchstabieren: nur Gattung und Art */
+function hSpell(la){
+  return spWords(String(la||"").replace(/[‘’'"].*$/,"")).slice(0,2).map(w=>w.replace(/[^A-Za-zÄÖÜäöü]/g,"").toUpperCase().split("").join(", ")).filter(Boolean).join(". ")+".";
+}
+function hSay(text,rate){
+  return new Promise(res=>{
+    if(!HEAR_OK||!text){res();return}
+    let done=false;
+    const u=new SpeechSynthesisUtterance(text),v=hVoice();
+    if(v){u.voice=v;u.lang=v.lang}else u.lang="de-CH";
+    u.rate=rate;u.pitch=1;u.volume=1;
+    const fin=()=>{if(done)return;done=true;clearTimeout(w);res()};
+    u.onend=fin;u.onerror=fin;
+    /* Manche Geräte melden das Ende nicht: dann nach geschätzter Sprechdauer weiter */
+    const w=setTimeout(fin,Math.min(30000,3000+text.length*130/rate));
+    hUtt=u;   /* Verweis behalten, sonst geht das Ende in Chrome manchmal verloren */
+    try{speechSynthesis.speak(u)}catch(e){fin()}
+  });
+}
+let hUtt=null;
+const hWait=ms=>new Promise(r=>setTimeout(r,ms));
+function hStop(){
+  if(!H)return;
+  H.tok++;clearInterval(hCountT);
+  try{speechSynthesis.cancel()}catch(e){}
+  if(H.lock){try{H.lock.release()}catch(e){}}
+  if(H.ac){try{H.ac.close()}catch(e){}}
+  H=null;
+}
+/* iPhone: Sprechen muss einmal direkt nach einem Tippen beginnen, darum ein stummer Start */
+function hUnlock(){
+  try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.rate=2;speechSynthesis.speak(u)}catch(e){}
+  try{if(!H.ac){const C=window.AudioContext||window.webkitAudioContext;if(C)H.ac=new C()}if(H.ac&&H.ac.state==="suspended")H.ac.resume()}catch(e){}
+}
+async function hLock(){try{if(H&&!H.lock&&navigator.wakeLock){H.lock=await navigator.wakeLock.request("screen");H.lock.addEventListener("release",()=>{if(H)H.lock=null})}}catch(e){}}
+/* leiser, kurzer Ton: gleich kommt die Lösung */
+function hTone(){
+  try{const C=H&&H.ac;if(!C)return;const o=C.createOscillator(),g=C.createGain(),t=C.currentTime;o.type="sine";o.frequency.setValueAtTime(660,t);o.frequency.linearRampToValueAtTime(880,t+0.12);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.07,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);o.connect(g);g.connect(C.destination);o.start(t);o.stop(t+0.22)}catch(e){}
+}
+function hStart(plants){
+  if(!HEAR_OK)return;
+  hStop();
+  const list=plants.filter(p=>p&&p.de&&p.la);
+  if(!list.length){const m=$("lzMsg");if(m)m.textContent="Für den Hör-Modus braucht es Pflanzen mit lateinischem und deutschem Namen.";return}
+  const mode=LC.mode==="foto"?"mix":LC.mode;
+  H={items:list.map(p=>({id:p.id,mode:mode==="mix"?(Math.random()<0.5?"la":"de"):mode})),i:0,ph:"",tok:0,paused:false,again:new Set(),extra:false,heard:0,lock:null,ac:null,
+    pause:LC.hearPause,slow:LC.hearSlow,spell:LC.hearSpell};
+  hUnlock();hLock();
+  lzView="hear";lzRender('[data-h="toggle"]');$("lern").scrollTop=0;
+  hRun();
+}
+function hPaint(){
+  if(!lzOpen||lzView!=="hear"||!H)return;
+  const a=document.activeElement,f=a&&a.dataset&&a.dataset.h?'[data-h="'+a.dataset.h+'"]':null;
+  lzRender(f);
+}
+async function hRun(){
+  if(!H)return;
+  const tok=++H.tok,go=()=>!!H&&H.tok===tok&&!H.paused;
+  while(go()){
+    if(H.i>=H.items.length){
+      /* Pflanzen mit «Nochmals» kommen am Schluss einmal wieder */
+      if(H.again.size&&!H.extra){H.extra=true;const ids=[...H.again];H.again.clear();H.items=H.items.concat(ids.map(id=>({id,mode:(H.items.find(x=>x.id===id)||{}).mode||"de"})));continue}
+      return hDone();
+    }
+    const it=H.items[H.i],p=plantOf(it.id);
+    if(!p||p.deleted){H.i++;continue}
+    const b=H.slow?0.8:1,ask=it.mode==="la"?hLat(p.la):deMain(p),ans=it.mode==="la"?deMain(p):hLat(p.la);
+    if(H.ph!=="answer"){
+      H.ph="ask";hPaint();
+      await hWait(300);if(!go())return;
+      await hSay(ask,it.mode==="la"?b*0.9:b);if(!go())return;
+      H.ph="think";H.tEnd=Date.now()+H.pause*1000;hPaint();hCount();
+      await hWait(H.pause*1000);if(!go())return;
+    }
+    H.ph="answer";clearInterval(hCountT);hPaint();
+    hTone();await hWait(350);if(!go())return;
+    await hSay(ans,it.mode==="la"?b:b*0.9);if(!go())return;
+    if(H.spell&&it.mode==="de"){await hWait(400);if(!go())return;await hSay(hSpell(p.la),b*0.8);if(!go())return}
+    if(S.show.has("merk")&&p.merk){await hWait(450);if(!go())return;await hSay("Merkhilfe: "+p.merk,b);if(!go())return}
+    await hWait(1300);if(!go())return;
+    H.heard++;H.i++;H.ph="";
+  }
+}
+function hCount(){
+  clearInterval(hCountT);
+  const up=()=>{const el=$("hCount");if(!H||H.ph!=="think"){clearInterval(hCountT);return}if(el)el.textContent=String(Math.max(0,Math.ceil((H.tEnd-Date.now())/1000)))};
+  up();hCountT=setInterval(up,250);
+}
+function hDone(){
+  if(!H)return;
+  H.ph="done";clearInterval(hCountT);
+  const A=achLoad();A.hear++;achSave(A);dayMark();badgeSoon();
+  if(H.lock){try{H.lock.release()}catch(e){}}
+  hPaint();
+  hSay("Geschafft.",H.slow?0.8:1);
+}
+/* Pause, Weiter, Zurück, Nächste: immer sauber abbrechen und neu beginnen */
+function hJump(fn){
+  if(!H)return;
+  H.tok++;clearInterval(hCountT);
+  try{speechSynthesis.cancel()}catch(e){}
+  fn();
+  if(!H.paused){hUnlock();hLock();setTimeout(hRun,80)}
+  hPaint();
+}
+function hClick(b){
+  const a=b.dataset.h;
+  if(a==="sample")return hSample();
+  if(a==="hp"){LC.hearPause=[3,5,8].includes(+b.dataset.v)?+b.dataset.v:5;lcSave();lzRender('[data-h="hp"][aria-pressed="true"]');return}
+  if(a==="ht"){LC.hearSlow=b.dataset.v==="slow";lcSave();lzRender('[data-h="ht"][aria-pressed="true"]');return}
+  if(!H)return;
+  if(a==="toggle")return hJump(()=>{H.paused=!H.paused;if(!H.paused&&H.ph!=="answer")H.ph=""});
+  if(a==="next")return hJump(()=>{H.i=Math.min(H.items.length,H.i+1);H.ph=""});
+  if(a==="prev")return hJump(()=>{H.i=Math.max(0,H.i-1);H.ph=""});
+  if(a==="reveal")return hJump(()=>{H.ph="answer"});
+  if(a==="again1"){const it=H.items[H.i];if(!it)return;H.again.has(it.id)?H.again.delete(it.id):H.again.add(it.id);hPaint();return}
+  if(a==="restart"){const ps=H.items.map(x=>plantOf(x.id)).filter(Boolean);const seen=new Set();hStart(shuffle(ps.filter(p=>!seen.has(p.id)&&seen.add(p.id))));return}
+  if(a==="stop"){hStop();lzShow("setup","#lzStart");return}
+}
+function hSample(){
+  if(!HEAR_OK)return;
+  const p=ALL.find(x=>!x.deleted&&x.de&&/^[A-Z][a-z]+ [a-z]+$/.test(x.la))||ALL.find(x=>!x.deleted&&x.de);
+  try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}
+  const v=hVoice(),u=new SpeechSynthesisUtterance(p?hLat(p.la)+". "+deMain(p)+".":"Hallo, so klinge ich.");
+  if(v){u.voice=v;u.lang=v.lang}else u.lang="de-CH";
+  u.rate=LC.hearSlow?0.8:0.95;
+  try{speechSynthesis.speak(u)}catch(e){}
+}
+const HPLAY=ICO('<path d="M7 5l12 7-12 7z" fill="currentColor"/>'),HPAUSE=ICO('<path d="M8 5v14M16 5v14"/>'),HPREV=ICO('<path d="M6 5v14M18 6 9 12l9 6z"/>'),HNEXT=ICO('<path d="M18 5v14M6 6l9 6-9 6z"/>');
+function hView(){
+  if(H.ph==="done"){
+    return `<h2 id="lzTitle">Geschafft!</h2>
+<p class="lead">${H.heard} ${H.heard===1?"Pflanze":"Pflanzen"} gehört. Am meisten bringt es, wenn du die Namen danach auch schreibst.</p>
+<div class="qnav"><button class="btn primary" data-h="restart">Nochmals hören</button><button class="btn" data-h="stop">Zur Übersicht</button><button class="btn" data-lz="close">Schliessen</button></div>`;
+  }
+  const n=H.items.length,i=Math.min(H.i,n-1),it=H.items[i],p=plantOf(it.id)||{la:"",de:""},v=hVoice();
+  const ask=it.mode==="la"?`<p class="qname">${esc(p.la)}</p>`:`<p class="qname deu">${esc(deMain(p))}</p>`;
+  const shown=H.ph==="answer";
+  const ans=shown?(it.mode==="la"?`<p class="hans">${esc(p.de)}</p>`:`<p class="hans"><i>${esc(p.la)}</i></p>`)+merkBox(p):`<p class="hans wait">?</p>`;
+  const st=H.paused?"Pausiert. Tipp auf Weiter.":H.ph==="think"?`Sag die Antwort laut … <span id="hCount">${H.pause}</span> s`:H.ph==="answer"?"Lösung":"Hör zu …";
+  const ag=H.again.has(it.id);
+  return `<h2 class="sr" id="lzTitle">Hören, Pflanze ${i+1} von ${n}</h2>
+<div class="qhead"><span>Hören · Pflanze ${i+1} von ${n}</span><span class="qrow"><button class="btn small danger" data-h="stop">Beenden</button></span></div>
+<div class="prog" role="progressbar" aria-label="Pflanzen gehört" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${H.i}"><i style="width:${Math.round(H.i/n*100)}%"></i></div>
+${ask}
+<p class="hstat" aria-live="polite">${st}</p>
+${H.ph==="think"&&!H.paused?`<div class="hbar" aria-hidden="true"><i style="animation-duration:${H.pause}s"></i></div>`:""}
+<div class="hansbox" aria-live="polite">${ans}</div>
+<div class="hctl"><button type="button" data-h="prev" aria-label="Vorherige Pflanze"${H.i?"":" disabled"}>${HPREV}</button><button type="button" class="hplay" data-h="toggle" aria-label="${H.paused?"Weiter":"Pause"}">${H.paused?HPLAY:HPAUSE}</button><button type="button" data-h="next" aria-label="Nächste Pflanze">${HNEXT}</button></div>
+<div class="qrow hrow"><button type="button" class="btn small" data-h="reveal"${shown?" disabled":""}>Lösung jetzt</button><button type="button" class="btn small" data-h="again1" aria-pressed="${ag}">${ag?"Kommt am Schluss nochmals":"Nochmals hören"}</button></div>
+<p class="qhint">${v?"Stimme: "+esc(vName(v))+". ":""}Der Bildschirm bleibt an, solange du hörst. Wenn du die Seite verlässt, macht der Hör-Modus Pause.</p>`;
+}
+/* Einstellungen im Lernen, wenn «Hören» gewählt ist */
+function hearSet(){
+  const vs=hVoices(),cur=store.get(HV_KEY)||"",best=vs[0];
+  const chip=(h,v,l,on)=>`<button type="button" class="chip big" data-h="${h}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+  const opts=`<option value="">Automatisch${best?" ("+esc(vName(best))+")":""}</option>`+vs.map(v=>`<option value="${esc(v.voiceURI)}"${v.voiceURI===cur?" selected":""}>${esc(vName(v))} (${esc(v.lang)})</option>`).join("");
+  return `<div class="lsub"><b id="lzHP">Denkpause</b><div class="fg" role="group" aria-labelledby="lzHP">${[3,5,8].map(s=>chip("hp",s,s+" Sekunden",LC.hearPause===s)).join("")}</div></div>
+<div class="lsub"><b id="lzHT">Tempo</b><div class="fg" role="group" aria-labelledby="lzHT">${chip("ht","norm","Normal",!LC.hearSlow)}${chip("ht","slow","Langsam",LC.hearSlow)}</div></div>
+<label class="tick"><input type="checkbox" name="lzHSpell"${LC.hearSpell?" checked":""}> Lateinische Namen nach der Lösung buchstabieren</label>
+<div class="lsub"><label for="lzVoice"><b>Stimme</b></label><div class="qrow"><select id="lzVoice">${opts}</select><button type="button" class="btn small" data-h="sample">Probe hören</button></div>
+<p class="qhint" id="lzVoiceInfo">${vs.length?"Die Stimme kommt von deinem Gerät. Klingt sie schlecht, wähl eine andere oder installiere in den Einstellungen des Geräts eine bessere deutsche Stimme.":"Auf diesem Gerät ist keine deutsche Stimme zu finden. Installiere in den Einstellungen des Geräts eine deutsche Sprachausgabe."}</p></div>`;
+}
+function hSyncVoices(){
+  if(!lzOpen||lzView!=="setup"||LC.ans!=="hear")return;
+  const a=document.activeElement;if(a&&a.id==="lzVoice")return;
+  lzRender("#lzStart");
+}
+if(HEAR_OK){
+  hLoadVoices();
+  try{speechSynthesis.addEventListener("voiceschanged",()=>{hLoadVoices();hSyncVoices()})}catch(e){try{speechSynthesis.onvoiceschanged=()=>{hLoadVoices();hSyncVoices()}}catch(e2){}}
+  /* Seite verlassen (Bildschirm aus, andere App): Pause, damit nichts verpasst wird */
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&H&&!H.paused&&H.ph!=="done")hJump(()=>{H.paused=true})});
+}
+
+setupPdt();
+badgeCheck(false);
 
 </script>
 
