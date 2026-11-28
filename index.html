@@ -2,13 +2,17 @@
 button,a,summary,label,select,input{touch-action:manipulation}
 .p{content-visibility:auto;contain-intrinsic-size:auto 86px}
 h1,h2,h3{text-wrap:balance}
+
+.aibar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:-2px 0 12px}
+.aibar .fhint{margin:0}
+.aibar .fhint.ok{color:var(--accent)}
 </style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%236b3fa0%27/%3E%3Cpath d=%27M16 48C16 28 30 16 50 14C48 34 36 48 16 48Z%27 fill=%27%23f3eff9%27/%3E%3Cpath d=%27M16 48L40 24%27 stroke=%27%236b3fa0%27 stroke-width=%273%27/%3E%3C/svg%3E"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#6b3fa0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
-<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </head><body>
 <title>Pflanzenkenntnisse Gärtner EFZ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -428,6 +432,7 @@ h1{overflow-wrap:break-word;min-width:0}
       <div class="fld"><label for="f_la">Lateinischer Name</label><input type="text" id="f_la" required></div>
       <div class="fld"><label for="f_de">Deutscher Name</label><input type="text" id="f_de"></div>
     </div>
+    <div class="aibar" id="aiBar" hidden><button type="button" class="btn small" id="aiBtn">Angaben automatisch ausfüllen</button><span class="fhint" id="aiMsg" role="status" aria-live="polite">Lateinischen Namen eingeben, dann tippen. Füllt nur leere Felder.</span></div>
     <div class="fld"><label for="f_syn">Weitere Namen (mit Komma trennen)</label><input type="text" id="f_syn"></div>
     <div class="two">
       <div class="fld"><label for="f_fam">Familie</label><input type="text" id="f_fam"></div>
@@ -1106,6 +1111,68 @@ async function exportWord(){
   try{await dl.save({filename:"Pflanzenkenntnisse.docx",data:zipFiles(files)});toast(list.length+" Pflanzen gespeichert. In Word öffnen.")}
   catch(err){toast("Die Datei wurde nicht gespeichert.")}
 }
+
+/* ---- Angaben automatisch ausfüllen: Claude-Version fragt Claude (sample), öffentliche Seite fragt /api/angaben ---- */
+let SAMPLE=null;
+const AI_PROMPT=la=>`Du bist Gärtner EFZ in der Schweiz und füllst eine Pflanzen-Lernkartei aus. Pflanze (botanischer Name): «${la}».
+Antworte NUR mit einem JSON-Objekt. Schreibe alles in eigenen Worten, kurz wie im Beispiel, Schweizer Schreibweise (ss statt ß), Stand Schweiz/Mitteleuropa. Wenn du die Pflanze nicht sicher kennst: {"unbekannt":true}. Felder, die nicht passen (z. B. Blüte bei Farnen), leer lassen ("" bzw. [] bzw. null).
+Felder:
+- "la": korrekt geschriebener botanischer Name
+- "de": gebräuchlicher deutscher Name
+- "syn": weitere deutsche Namen (Liste, höchstens 3)
+- "fam": "Lateinisch (Deutsch)", z. B. "Rosaceae (Rosengewächse)"
+- "typ": genau eines von ${JSON.stringify(TYPEN)}
+- "tags": Liste, nur aus ${JSON.stringify(FLOR_T.concat(VERW))}
+- "hoehe": "Höhe × Breite", z. B. "1–2 m × 1–1,5 m" oder "30–40 cm"
+- "farben": Blütenfarben, Liste nur aus ${JSON.stringify(Object.keys(COL))}
+- "bluete": [vonMonat, bisMonat] als Zahlen 1–12, oder null
+- "laub": beginnt mit Immergrün, Sommergrün oder Wintergrün, dann kurz die Blätter
+- "st": Standort als Buchstaben: S=Sonne, H=Halbschatten, A=Schatten, z. B. "SH"
+- "boden": kurz, z. B. "Frisch, humos, kalkarm"
+- "verw": Verwendung, kurz
+- "bes": Besonderes, kurz; schreibe "Giftig" dazu, wenn die Pflanze giftig ist
+Beispiel für Abies alba: {"la":"Abies alba","de":"Weisstanne","syn":["Edeltanne","Tanne"],"fam":"Pinaceae (Kieferngewächse)","typ":"Nadelgehölz","tags":[],"hoehe":"30–50 m × 6–10 m","farben":["gruen"],"bluete":[5,5],"laub":"Immergrün, Nadeln unterseits mit 2 weissen Streifen","st":"HA","boden":"Frisch, tiefgründig, lehmig, kalkarm bis neutral","verw":"Forstbaum, Solitär in Parks","bes":"Zapfen aufrecht, zerfallen am Baum; Herzwurzler, sturmfest"}`;
+function aiClean(o){
+  if(!o||typeof o!=="object"||o.unbekannt)return null;
+  const t=(v,n)=>typeof v==="string"?v.trim().replace(/ß/g,"ss").slice(0,n||200):"";
+  const out={la:t(o.la,80),de:t(o.de,80),syn:Array.isArray(o.syn)?o.syn.map(x=>t(x,60)).filter(Boolean).slice(0,4):[],fam:t(o.fam,80),
+    typ:TYPEN.includes(o.typ)?o.typ:"",tags:Array.isArray(o.tags)?o.tags.filter(x=>FLOR_T.includes(x)||VERW.includes(x)):[],
+    hoehe:t(o.hoehe,60),farben:Array.isArray(o.farben)?o.farben.filter(c=>COL[c]):[],
+    bluete:Array.isArray(o.bluete)&&o.bluete.length===2&&o.bluete.every(m=>Number.isInteger(m)&&m>=1&&m<=12)?o.bluete:null,
+    laub:t(o.laub),st:typeof o.st==="string"?[..."SHA"].filter(c=>o.st.toUpperCase().includes(c)).join(""):"",boden:t(o.boden),verw:t(o.verw),bes:t(o.bes,300)};
+  return out.de||out.fam||out.laub?out:null;
+}
+async function aiFetch(la){
+  if(SAMPLE)return SAMPLE.json(AI_PROMPT(la),{modelTier:"default"});
+  const r=await fetch(window.PK_API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la})});
+  if(!r.ok)throw new Error(r.status===429?"Heute wurden zu viele Pflanzen abgefragt. Morgen geht es wieder.":"Der Dienst antwortet gerade nicht.");
+  return r.json();
+}
+async function aiFill(){
+  const la=$("f_la").value.trim(),btn=$("aiBtn"),msg=$("aiMsg");
+  if(la.length<3){msg.className="fhint";msg.textContent="Zuerst den lateinischen Namen eingeben.";$("f_la").focus();return}
+  btn.disabled=true;msg.className="fhint";msg.textContent="Suche Angaben zu "+la+" …";
+  try{
+    const a=aiClean(await aiFetch(la));
+    if(!a){msg.textContent="Diese Pflanze kenne ich nicht sicher. Bitte Namen prüfen oder von Hand ausfüllen.";return}
+    const isNew=!cur,filled=[];
+    const txt=(id,v,lab)=>{const el=$(id);if(v&&!el.value.trim()){el.value=v;filled.push(lab)}};
+    if(a.la&&a.la!==la&&a.la.toLowerCase()===la.toLowerCase())$("f_la").value=a.la;
+    txt("f_de",a.de,"Name");txt("f_syn",a.syn.join(", "),"weitere Namen");txt("f_fam",a.fam,"Familie");txt("f_hoehe",a.hoehe,"Wuchs");
+    txt("f_laub",a.laub,"Laub");txt("f_boden",a.boden,"Boden");txt("f_verw",a.verw,"Verwendung");txt("f_bes",a.bes,"Besonderes");
+    if(isNew&&a.typ){$("f_typ").value=a.typ;refreshTyp2();filled.push("Pflanzenart")}
+    if(isNew&&a.tags.length){a.tags.forEach(x=>FT.add(x));syncChips($("f_flor"),FT);syncChips($("f_tags"),FT);filled.push("Gruppen")}
+    if(!FC.size&&a.farben.length){a.farben.forEach(c=>FC.add(c));syncChips($("f_farben"),FC);filled.push("Blütenfarbe")}
+    if(!$("f_von").value&&a.bluete){$("f_von").value=a.bluete[0];$("f_bis").value=a.bluete[1];filled.push("Blütezeit")}
+    if(isNew&&a.st){FS.clear();[...a.st].forEach(c=>FS.add(c));syncChips($("f_st"),FS);filled.push("Standort")}
+    msg.className="fhint ok";
+    msg.textContent=filled.length?"Ausgefüllt: "+filled.join(", ")+". Bitte kurz prüfen, dann speichern.":"Alle Felder waren schon ausgefüllt.";
+  }catch(err){msg.className="fhint";msg.textContent=(err&&err.code==="not_granted")?"Automatisch ausfüllen ist hier nicht erlaubt.":"Das hat nicht geklappt. "+(err&&err.message?err.message:"")}
+  finally{btn.disabled=false}
+}
+function syncAi(){$("aiBar").hidden=!(SAMPLE||window.PK_API)}
+$("aiBtn").onclick=aiFill;
+syncAi();
 setupForm();
 $("csvBtn").textContent="Angezeigte Liste für Excel";
 $("csvBtn").onclick=exportCsv;
