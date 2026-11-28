@@ -1,6 +1,6 @@
 /* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird immer zuerst die neuste Version geholt, damit Änderungen sofort ankommen. */
-const CACHE = "pflanzen-v17";
+const CACHE = "pflanzen-v18";
 
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.ico"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
