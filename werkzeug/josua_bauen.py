@@ -2,6 +2,7 @@
 Aufruf: python3 werkzeug/josua_bauen.py <Claude-index.html> [aenderungen.json]
 aenderungen.json (optional): Inhalt der Claude-Datenbank «plants» {id: felder}; wird fest in die Pflanzenliste eingebaut.
 Wie Nurias Seite: Bearbeiten im Browser, Konto (Firebase, Dokument nutzer/{uid}/daten/josua), Fotos mit Konto.
+Farben: werkzeug/josua_stil.py (violett). Die Claude-Seite bekommt die Farben mit: python3 werkzeug/josua_stil.py <Claude-index> <ziel>.
 Nach dem Bauen in sw.js die Versionsnummer erhöhen."""
 import json,re
 import sys,os
@@ -125,4 +126,7 @@ s=s.replace('(ganz unten)','(oben rechts bei «Konto»)')
 s=s.replace('Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.','Zusätzlich zum Konto kannst du alles (Änderungen, Listen, Lernstand) als Datei sichern und später wieder laden, auch auf einem anderen Gerät.')
 s=s.replace('"daten","pflanzen"','"daten","josua"')
 assert '"daten","josua"' in s
+sys.path.insert(0,HERE)
+import josua_stil
+s=josua_stil.apply(s)
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok2")
