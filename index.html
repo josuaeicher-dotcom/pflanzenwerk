@@ -318,6 +318,7 @@ dd{margin:0;overflow-wrap:anywhere}
 .li small{color:var(--mute);font-size:.85rem}
 .lname{margin:8px 0 6px}
 .lname input{font-size:1.05rem}
+.toast .tbtn{margin-left:10px;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:4px 10px;font:inherit;font-weight:600;cursor:pointer}
 .bk{margin-top:28px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .bk h2{font:500 1.25rem/1.2 var(--display);margin:0 0 6px}
 .bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
@@ -869,10 +870,12 @@ merge();setupUI();render();
 /* ---- Bearbeiten, Fotos, Export: nur aktiv, wenn die Fähigkeiten vorhanden sind ---- */
 let tmr=0,cur=null,photoFor=null;
 const FC=new Set(),FS=new Set(),FT=new Set();
-function toast(t){
+function toast(t,withUndo){
   let el=$("toast");
   if(!el){el=document.createElement("div");el.id="toast";el.className="toast";el.setAttribute("role","status");document.body.appendChild(el)}
-  el.textContent=t;el.hidden=false;clearTimeout(tmr);tmr=setTimeout(()=>{el.hidden=true},5000);
+  el.textContent=t;
+  if(withUndo&&UNDO.length){const b=document.createElement("button");b.type="button";b.className="tbtn";b.textContent="Rückgängig";b.onclick=()=>{el.hidden=true;undoLast()};el.append(" ",b)}
+  el.hidden=false;clearTimeout(tmr);tmr=setTimeout(()=>{el.hidden=true},withUndo?8000:5000);
 }
 function fm(t,err){$("formMsg").textContent=t;$("formMsg").className="msg"+(err?" err":"")}
 function arm(btn){
@@ -897,7 +900,7 @@ function gate(){
   const can=!!(db&&canEdit);
   $("csvBtn").hidden=!dl;
   S.edit=can;
-  ensureEditBtns(can);render();
+  ensureEditBtns(can);render();syncUndo();
 }
 function subscribe(){
   db.collection("plants").onSnapshot(snap=>{
@@ -950,7 +953,34 @@ function readForm(){
     farben:Object.keys(COL).filter(c=>FC.has(c)),bluete:von?[von,bis||von]:null,laub:$("f_laub").value.trim(),st:["S","H","A"].filter(c=>FS.has(c)).join("")||"S",
     boden:$("f_boden").value.trim(),verw:$("f_verw").value.trim(),bes:$("f_bes").value.trim()};
 }
-async function writeDoc(id,doc){
+/* ---- Rückgängig: vor jeder Änderung an einer Pflanze wird ihr alter Stand gemerkt (bis 30 Schritte, auf diesem Gerät) ---- */
+const UNDO_KEY="pk:undo";
+let UNDO=[];
+try{const a=JSON.parse(localStorage.getItem(UNDO_KEY)||"[]");if(Array.isArray(a))UNDO=a.filter(x=>x&&typeof x.id==="string"&&typeof x.l==="string").slice(-30)}catch(e){}
+function undoSave(){try{localStorage.setItem(UNDO_KEY,JSON.stringify(UNDO.slice(-30)))}catch(e){}}
+function undoPush(id,label){
+  const p=ALL.find(x=>x.id===id),name=p?p.la:"Pflanze";
+  UNDO.push({id,b:OV.has(id)?JSON.parse(JSON.stringify(OV.get(id))):null,l:name+": "+label,t:Date.now()});
+  if(UNDO.length>30)UNDO=UNDO.slice(-30);
+  undoSave();syncUndo();
+}
+async function undoLast(){
+  if(!db||!canEdit||!UNDO.length)return;
+  const u=UNDO.pop();undoSave();
+  try{await writeDoc(u.id,u.b||{},null);S.open.add(u.id);render();toast("Rückgängig gemacht: "+u.l)}
+  catch(e){UNDO.push(u);undoSave();toast("Rückgängig hat nicht geklappt.")}
+  syncUndo();
+}
+function syncUndo(){
+  let b=$("undoBtn");
+  if(!b){const t=$("trashBtn");if(!t)return;b=document.createElement("button");b.id="undoBtn";b.type="button";b.className=t.className;b.onclick=undoLast;t.after(b)}
+  const last=UNDO[UNDO.length-1];
+  b.hidden=!S.edit||!last;
+  b.textContent="↶ Rückgängig";
+  if(last){b.title="Rückgängig: "+last.l;b.setAttribute("aria-label","Rückgängig: "+last.l)}
+}
+async function writeDoc(id,doc,label){
+  if(label!==null)undoPush(id,label||"geändert");
   const ref=db.collection("plants").doc(id);
   if(!Object.keys(doc).length){if(OV.has(id))await ref.delete();OV.delete(id)}
   else{await ref.set(doc);OV.set(id,doc)}
@@ -969,7 +999,7 @@ async function saveForm(e){
   if(oldImgs.length)doc.imgs=oldImgs;
   if(old.deleted)doc.deleted=true;
   $("saveBtn").disabled=true;fm("Wird gespeichert …");
-  try{await writeDoc(id,doc);S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (oben rechts bei «Konto»).");syncBackup()}
+  try{await writeDoc(id,doc,b?"geändert":"neu hinzugefügt");S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (oben rechts bei «Konto»).",1);syncBackup()}
   catch(err){fm("Das Speichern hat nicht geklappt. "+(err&&err.message?err.message:"")+" Hast du Bearbeitungsrechte auf dieser Seite?",1)}
   $("saveBtn").disabled=false;
 }
@@ -992,7 +1022,7 @@ async function onFile(e){
     try{
       const r=await assets.upload(await shrink(files[i]));
       const old=OV.get(id)||{};
-      await writeDoc(id,Object.assign({},old,{imgs:cleanImgs(old.imgs).concat([{id:r.id,k}])}));
+      await writeDoc(id,Object.assign({},old,{imgs:cleanImgs(old.imgs).concat([{id:r.id,k}])}),"Foto hinzugefügt");
       ok++;S.open.add(id);render();
     }catch(err){toast("Das Foto konnte nicht gespeichert werden. "+(err&&err.message?err.message:""));break}
   }
@@ -1005,19 +1035,18 @@ window.editAction=async(act,id,btn)=>{
   if(act==="photo"){photoFor={id,k:KIND_ID.includes(btn.dataset.k)?btn.dataset.k:"pflanze"};$("fileIn").click();return}
   if((act==="del"||act==="rmimg")&&!arm(btn))return;
   try{
-    if(act==="del"){await writeDoc(id,Object.assign({},old,{deleted:true}));render();toast("Gelöscht. Unter «Gelöschte anzeigen» holst du sie zurück.")}
-    else if(act==="restore"){const d=Object.assign({},old);delete d.deleted;await writeDoc(id,d);render();toast("Wiederhergestellt.")}
+    if(act==="del"){await writeDoc(id,Object.assign({},old,{deleted:true}),"gelöscht");render();toast("Gelöscht.",1)}
+    else if(act==="restore"){const d=Object.assign({},old);delete d.deleted;await writeDoc(id,d,"wiederhergestellt");render();toast("Wiederhergestellt.",1)}
     else if(act==="setkind"){
       const img=btn.dataset.img,k=btn.value;
       if(!KIND_ID.includes(k))return;
       const d=Object.assign({},old,{imgs:cleanImgs(old.imgs).map(x=>x.id===img?{id:x.id,k}:x)});
-      await writeDoc(id,d);render();toast("Foto verschoben: "+KIND_L[k]+".");
+      await writeDoc(id,d,"Foto verschoben");render();toast("Foto verschoben: "+KIND_L[k]+".",1);
     }
     else if(act==="rmimg"){
       const img=btn.dataset.img,d=Object.assign({},old,{imgs:cleanImgs(old.imgs).filter(x=>x.id!==img)});
       if(!d.imgs.length)delete d.imgs;
-      await writeDoc(id,d);render();toast("Foto gelöscht.");
-      try{if(assets)await assets.delete(img)}catch(e){}
+      await writeDoc(id,d,"Foto gelöscht");render();toast("Foto gelöscht.",1);
     }
   }catch(err){toast("Das hat nicht geklappt. "+(err&&err.message?err.message:""))}
 };
@@ -1080,7 +1109,7 @@ syncBackup();
    Ohne Internet oder ohne Anmeldung läuft die Seite wie bisher nur auf dem Gerät. ---- */
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
-const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT"]);
+const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT","pk:undo"]);
 var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
 /* jede Änderung im Speicher startet (verzögert) das Hochladen */

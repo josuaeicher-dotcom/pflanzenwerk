@@ -3,7 +3,7 @@
    Ohne Internet oder ohne Anmeldung läuft die Seite wie bisher nur auf dem Gerät. ---- */
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
-const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT"]);
+const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT","pk:undo"]);
 var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
 /* jede Änderung im Speicher startet (verzögert) das Hochladen */
