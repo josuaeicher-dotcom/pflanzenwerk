@@ -104,8 +104,8 @@ def rep2(old,new):
 rep2('a=document.createElement("button");a.id="addBtn";a.className="btn primary";','a=document.createElement("button");a.id="addBtn";a.className="btn small";')
 rep2('t=document.createElement("button");t.id="trashBtn";t.className="btn";','t=document.createElement("button");t.id="trashBtn";t.className="btn small";')
 rep2('const row=document.querySelector(".hero .row");row.prepend(t);row.prepend(a);','const row=$("tools");row.prepend(t);row.prepend(a);')
-rep2('    <button class="btn" id="csvBtn" hidden>Als Excel-Datei speichern</button>\n','')
-rep2('</header>\n','</header>\n<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>\n')
+rep2('    <button class="btn" id="csvBtn" hidden>Als Excel-Datei speichern</button>\n    <button class="btn" id="wordBtn" hidden>Als Word-Datei speichern</button>\n','')
+rep2('</header>\n','</header>\n<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button><button class="btn small" id="wordBtn" hidden>Als Word-Datei speichern</button></div>\n')
 s=s.replace('</style>\n<main>','.tools{margin:0 0 6px}\n</style>\n<main>',1)
 # Konto (Firebase): Knopf, Dialog, Info und Code
 def rep3(o,n):

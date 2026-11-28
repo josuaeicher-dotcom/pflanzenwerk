@@ -356,7 +356,7 @@ h1{overflow-wrap:break-word;min-width:0}
     <button class="btn konto" id="kontoBtn">Konto</button>
   </div>
 </header>
-<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button></div>
+<div class="row tools" id="tools"><button class="btn small" id="csvBtn" hidden>Als Excel-Datei speichern</button><button class="btn small" id="wordBtn" hidden>Als Word-Datei speichern</button></div>
 <section class="planbar" id="planBar" hidden aria-label="Lernplan"></section>
 
 <div class="bar">
@@ -908,7 +908,7 @@ function ensureEditBtns(can){
 /* Wer bearbeiten darf, sieht Bearbeiten, Löschen und Foto-Knöpfe direkt in der geöffneten Karte (kein Schalter oben auf der Seite) */
 function gate(){
   const can=!!(db&&canEdit);
-  $("csvBtn").hidden=!dl;
+  $("csvBtn").hidden=!dl;$("wordBtn").hidden=!dl;
   S.edit=can;
   ensureEditBtns(can);render();syncUndo();
 }
@@ -1069,9 +1069,48 @@ async function exportCsv(){
   try{await dl.save({filename:"Pflanzenkenntnisse.csv",data:new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"})});toast(list.length+" Pflanzen gespeichert. In Excel öffnen.")}
   catch(err){toast("Die Datei wurde nicht gespeichert.")}
 }
+
+/* Word-Datei (.docx) ohne Bibliothek: kleines ZIP von Hand */
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipFiles(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  for(const [name,text] of files){
+    const nb=enc.encode(name),db=enc.encode(text),c=crc32(db);
+    const loc=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0)]);
+    parts.push(loc,nb,db);
+    cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+    off+=loc.length+nb.length+db.length;
+  }
+  const csize=cen.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts,...cen,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(csize),...u32(off),...u16(0)])],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+async function exportWord(){
+  if(!dl)return;
+  const x=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const run=(t,o)=>`<w:r>${o?`<w:rPr>${o}</w:rPr>`:""}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const list=sorted();
+  const body=[`<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr>${run("Pflanzenkenntnisse")}</w:p>`,`<w:p>${run(list.length+" Pflanzen")}</w:p>`];
+  for(const p of list){
+    body.push(`<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/></w:pPr>${run(p.la,"<w:i/>")}${p.de?run("  "+p.de):""}</w:p>`);
+    const rows=[["Weitere Namen",p.syn.join(", ")],["Familie",p.fam],["Pflanzenart",p.typs.join(", ")],["Wechselflor",p.flor.join(", ")],["Verwendung (Gruppen)",p.vw.join(", ")],["Wuchs",p.hoehe],["Blütenfarbe",colText(p)],["Blütezeit",monthText(p)],["Laub",p.laub],["Standort",[...p.st].map(c=>ST[c]).join(", ")],["Boden",p.boden],["Verwendung",p.verw],["Besonderes",p.bes]];
+    for(const [k,v] of rows)if(v&&String(v).trim())body.push(`<w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${run(k+": ","<w:b/>")}${run(v)}</w:p>`);
+  }
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="de-CH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:sz w:val="48"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:before="280" w:after="60"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/></w:rPr></w:style></w:styles>`;
+  const files=[["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["word/document.xml",doc],["word/styles.xml",styles]];
+  try{await dl.save({filename:"Pflanzenkenntnisse.docx",data:zipFiles(files)});toast(list.length+" Pflanzen gespeichert. In Word öffnen.")}
+  catch(err){toast("Die Datei wurde nicht gespeichert.")}
+}
 setupForm();
 $("csvBtn").textContent="Angezeigte Liste für Excel";
 $("csvBtn").onclick=exportCsv;
+$("wordBtn").textContent="Angezeigte Liste für Word";
+$("wordBtn").onclick=exportWord;
 /* Ohne Konto: Änderungen werden auf diesem Gerät im Browser gespeichert (Schlüssel pk:ov). */
 const OV_KEY="pk:ov";
 function ovLoad(){try{const o=JSON.parse(store.get(OV_KEY)||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{}}catch(e){return {}}}
