@@ -2,7 +2,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#6b3fa0">
+<meta name="theme-color" content="#8a2c7c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
 <script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
@@ -14,22 +14,22 @@
 <style>
 /* Layout: eine Spalte mit Suchleiste oben, danach Pflanzenschilder wie Gärtnerei-Etiketten. Latein gross und kursiv, Blütezeit als Monatsleiste. */
 :root{
-  --bg:#f3eff9; --surface:#ffffff; --ink:#221735; --mute:#5d5373; --line:#dcd3ea;
-  --accent:#6b3fa0; --accent-ink:#ffffff; --accent-soft:#e9dff6; --off:#e3dbef;
-  --warn:#9d3f1b; --warn-soft:#f7e4da; --part:#7a5a00; --part-soft:#f3e7c2; --sheet:rgba(34,23,53,.45);
+  --bg:#f8f0f6; --surface:#ffffff; --ink:#2a1426; --mute:#6a5266; --line:#e8d5e3;
+  --accent:#8a2c7c; --accent-ink:#ffffff; --accent-soft:#f3dcee; --off:#ecdbe8;
+  --warn:#9d3f1b; --warn-soft:#f7e4da; --part:#7a5a00; --part-soft:#f3e7c2; --sheet:rgba(42,20,38,.45);
   --display:"Newsreader",Georgia,"Times New Roman",serif;
   --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#16111f; --surface:#211a2e; --ink:#ede6f7; --mute:#ab9fc0; --line:#382c4c;
-    --accent:#c4a3f0; --accent-ink:#1d1030; --accent-soft:#3a2a57; --off:#352a49;
+    --bg:#1a0f18; --surface:#271724; --ink:#f5e8f2; --mute:#bda2b6; --line:#42283c;
+    --accent:#e59ad6; --accent-ink:#2a0b24; --accent-soft:#4a2343; --off:#43283d;
     --warn:#f1a47f; --warn-soft:#3b2619; --part:#e9c46a; --part-soft:#3a3016; --sheet:rgba(0,0,0,.6); color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#16111f; --surface:#211a2e; --ink:#ede6f7; --mute:#ab9fc0; --line:#382c4c;
-  --accent:#c4a3f0; --accent-ink:#1d1030; --accent-soft:#3a2a57; --off:#352a49;
+  --bg:#1a0f18; --surface:#271724; --ink:#f5e8f2; --mute:#bda2b6; --line:#42283c;
+  --accent:#e59ad6; --accent-ink:#2a0b24; --accent-soft:#4a2343; --off:#43283d;
   --warn:#f1a47f; --warn-soft:#3b2619; --part:#e9c46a; --part-soft:#3a3016; --sheet:rgba(0,0,0,.6); color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
