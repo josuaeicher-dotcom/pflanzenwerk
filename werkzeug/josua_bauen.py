@@ -95,7 +95,7 @@ head='''<link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
 <script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 '''
-k=s.index("<title>");s=s[:k]+head+s[k:]
+k=s.index("</head>");s=s[:k]+head+s[k:]   # in den <head>, sonst zeigt Edge kein Tab-Symbol
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok",len(s))
 s=open(os.path.join(ROOT,"index.html"),encoding="utf-8").read()
 def rep2(old,new):
