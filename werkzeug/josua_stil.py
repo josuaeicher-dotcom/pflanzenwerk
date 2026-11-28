@@ -11,7 +11,7 @@ GREEN_DARK=["--bg:#111b15; --surface:#1a2920; --ink:#e5eee7; --mute:#9bafa2; --l
             "--accent:#7ccfa2; --accent-ink:#0e1f16; --accent-soft:#24402f; --off:#294034;"]
 LILA_DARK=["--bg:#16111f; --surface:#211a2e; --ink:#ede6f7; --mute:#ab9fc0; --line:#382c4c;",
            "--accent:#c4a3f0; --accent-ink:#1d1030; --accent-soft:#3a2a57; --off:#352a49;"]
-ICON='<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27{bg}%27/%3E%3Cpath d=%27M16 48C16 28 30 16 50 14C48 34 36 48 16 48Z%27 fill=%27{fg}%27/%3E%3Cpath d=%27M16 48L40 24%27 stroke=%27{bg}%27 stroke-width=%273%27/%3E%3C/svg%3E"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">'
+ICON='<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">'
 def apply(s):
     for g,b in zip(GREEN_LIGHT,LILA_LIGHT):
         assert s.count(g)==1,g; s=s.replace(g,b)
