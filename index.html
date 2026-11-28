@@ -2715,7 +2715,7 @@ function lzSetup(){
   const res=Lr?`<div class="resume"><p><b>Angefangene Runde:</b> ${Lr.done.length} von ${Lr.total} richtig (Runde ${Lr.round}, ${esc(LMODE_L[Lr.cfg.mode])}${Lr.cfg.ans==="tap"?", Antippen":""})</p><div class="qrow"><button class="btn primary" data-lz="resume">Fortsetzen</button><button class="btn" data-lz="discard">Verwerfen</button></div></div>`:"";
   const seg=(name,list,cur)=>`<div class="segs" role="radiogroup">${list.map(([v,l])=>`<label class="seg${cur===v?" on":""}"><input type="radio" name="${name}" value="${v}"${cur===v?" checked":""}>${l}</label>`).join("")}</div>`;
   const modeD0=(LMODES.find(m=>m[0]===c.mode)||LMODES[0])[2],modeD=c.ans==="tap"?modeD0.replace("schreibst beide Namen","wählst die richtige Pflanze").replace("schreibst","wählst"):modeD0;
-  const ansSeg=`<div class="segs" role="radiogroup" aria-labelledby="lzAL">${[["type","Schreiben"],["tap","Antippen (4 zur Auswahl)"]].map(([v,l])=>`<label class="seg${c.ans===v?" on":""}"><input type="radio" name="lzAns" value="${v}"${c.ans===v?" checked":""}>${l}</label>`).join("")}</div>`;
+  const ansSeg=`<div class="segs" role="radiogroup" aria-labelledby="lzAL">${[["type","Schreiben"],["tap","Antippen (5 zur Auswahl)"]].map(([v,l])=>`<label class="seg${c.ans===v?" on":""}"><input type="radio" name="lzAns" value="${v}"${c.ans===v?" checked":""}>${l}</label>`).join("")}</div>`;
   const ansD=c.ans==="tap"?"Gut zum Aufwärmen. «Sicher» wird eine Pflanze nur beim Schreiben, darum fragt der Lernplan immer schriftlich.":"Du schreibst die Antwort wie an der Prüfung.";
   const nMerk=ALL.filter(p=>!p.deleted&&p.merk).length;
   const merkD=nMerk?nMerk+(nMerk===1?" Pflanze hat":" Pflanzen haben")+" eine Merkhilfe.":S.edit?"Eine Merkhilfe schreibst du in der Pflanzenkarte bei «Bearbeiten».":"Noch keine Pflanze hat eine Merkhilfe.";
@@ -2823,11 +2823,12 @@ function lHead(){
   return `<div class="qhead"><span>Runde ${Lr.round} · Frage ${pos} von ${Lr.roundSize} · ${done} von ${total} richtig</span><span class="qrow"><button class="btn small" data-lz="pause">Pause</button><button class="btn small danger" data-lz="abort">Beenden</button></span></div>
 <div class="prog" role="progressbar" aria-label="Pflanzen geschafft" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${total?Math.round(done/total*100):0}%"></i></div>`;
 }
-/* ---- Antippen: 4 Antworten zur Auswahl ---- */
+/* ---- Antippen: 5 Antworten zur Auswahl ---- */
 /* Gleicher Schlüssel = gleiche Antwort; jede Antwort kommt nur einmal vor */
 const tapKey=(q,mode)=>mode==="la"?keyDe(q):mode==="de"?latTok(q.la).join(" "):latTok(q.la).join(" ")+"|"+keyDe(q);
+const tgrp=t=>TYP_BREAK.filter(b=>TYPEN.indexOf(t)>=b).length;
 const sufLen=(a,b)=>{let n=0;while(n<a.length&&n<b.length&&a[a.length-1-n]===b[b.length-1-n])n++;return n};
-/* Drei falsche Antworten, die ähnlich sind: zuerst gleiche Gattung, dann gleiche Familie, gleiche Pflanzenart oder ein ähnlicher deutscher Name (z. B. «-tanne»).
+/* Vier falsche Antworten, die ähnlich sind: zuerst gleiche Gattung, dann gleiche Familie, gleiche Pflanzenart oder ein ähnlicher deutscher Name (z. B. «-tanne»).
    Eine Antwort, die auch richtig wäre (gleicher deutscher Name), kommt nie vor. */
 function tapOpts(it){
   const p=plantOf(it.id);if(!p)return [];
@@ -2840,13 +2841,13 @@ function tapOpts(it){
     const t=latTok(q.la);let sc=Math.random()*2;
     if(g&&t[0]===g)sc+=5;
     if(fk&&famKey(q.fam)===fk)sc+=3;
-    if(q.typ===p.typ)sc+=2;
+    if(q.typ===p.typ)sc+=2;else if(tgrp(q.typ)===tgrp(p.typ))sc+=1;
     if(ep&&t[1]===ep)sc+=1;
     if(m!=="de"&&dk&&sufLen(dk,keyDe(q))>=5)sc+=2;
     return {q,sc};
   }).sort((x,y)=>y.sc-x.sc);
   const out=[];
-  for(const {q} of cand){const k=tapKey(q,m);if(!k||seen.has(k))continue;seen.add(k);out.push(q.id);if(out.length>=3)break}
+  for(const {q} of cand){const k=tapKey(q,m);if(!k||seen.has(k))continue;seen.add(k);out.push(q.id);if(out.length>=4)break}
   return shuffle([p.id].concat(out));
 }
 /* Beschriftung einer Antwort; full: nach der Antwort beide Namen zeigen */
