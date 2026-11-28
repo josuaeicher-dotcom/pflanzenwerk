@@ -9,12 +9,46 @@ consts = "\n".join([grab(r"const TYPEN=\[[^\]]*\];"), grab(r"const FLOR_T=\[[^\]
                     grab(r"const COL=\{.*?\};")])
 prompt = grab(r"const AI_PROMPT=la=>`.*?`;")
 worker = consts + "\n" + prompt + r'''
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 function pickJson(t) {
-  if (t && typeof t === "object") return t;
+  if (t && typeof t === "object" && !Array.isArray(t) && (t.la || t.de || t.unbekannt)) return t;
   t = String(t || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a < 0 || b <= a) return null;
   try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+}
+/* Text aus den verschiedenen Antwortformen holen (response / output_text / choices) */
+function textOf(r) {
+  if (!r) return "";
+  if (typeof r === "string") return r;
+  if (r.response) return r.response;
+  if (r.output_text) return r.output_text;
+  if (Array.isArray(r.output)) for (const it of r.output) for (const c of (it.content || [])) if (c.type === "output_text" && c.text) return c.text;
+  if (r.choices && r.choices[0] && r.choices[0].message) return r.choices[0].message.content || "";
+  return "";
+}
+async function askClaude(env, prompt) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: env.CLAUDE_MODEL || "claude-sonnet-5-5", max_tokens: 900, messages: [{ role: "user", content: prompt }] })
+  });
+  if (!r.ok) throw Object.assign(new Error("Claude " + r.status), { status: r.status });
+  const j = await r.json();
+  return pickJson((j.content || []).map(c => c.text || "").join(""));
+}
+async function askFree(env, prompt) {
+  let last = null;
+  for (const m of FREE_MODELS) {
+    try {
+      const r = m.includes("gpt-oss")
+        ? await env.AI.run(m, { input: prompt, reasoning: { effort: "low" } })
+        : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 800, temperature: 0.2 });
+      const o = pickJson(textOf(r));
+      if (o) return o;
+    } catch (e) { last = e; }
+  }
+  if (last) throw last;
+  return null;
 }
 export default {
   async fetch(req, env) {
@@ -24,9 +58,11 @@ export default {
     let la = "";
     try { la = String((await req.json()).la || "").trim(); } catch (e) {}
     if (la.length < 3 || la.length > 80 || !/^[\p{L} .'’×x()\-]+$/u.test(la)) return Response.json({ unbekannt: true }, { status: 400 });
+    const prompt = AI_PROMPT(la);
     try {
-      const r = await env.AI.run(MODEL, { messages: [{ role: "user", content: AI_PROMPT(la) }], max_tokens: 800, temperature: 0.2 });
-      const o = pickJson(r && r.response);
+      let o = null;
+      if (env.ANTHROPIC_API_KEY) { try { o = await askClaude(env, prompt); } catch (e) { o = null; } }
+      if (!o) o = await askFree(env, prompt);
       return Response.json(o || { unbekannt: true }, { headers: { "cache-control": "no-store" } });
     } catch (e) {
       const m = String(e && e.message || e);
