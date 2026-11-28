@@ -29,6 +29,15 @@ h1,h2,h3{text-wrap:balance}
 .wk figcaption{font-size:.68rem;line-height:1.3;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
 .wkhint{font-size:.76rem;color:var(--mute);margin:4px 0 0}
 .wkhint a{color:inherit}
+
+.wkform{margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+.wkform h3{margin:0 0 4px}
+.wkfrow{margin:10px 0}
+.wkfrow>b{display:block;margin-bottom:6px}
+.wkfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.wkfg figure{margin:0;min-width:0}
+.wkfg img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;background:var(--off)}
+.wkfg .figact select{flex:1;min-width:0}
 </style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -476,6 +485,7 @@ h1{overflow-wrap:break-word;min-width:0}
     <div class="fld"><label for="f_boden">Boden</label><input type="text" id="f_boden"></div>
     <div class="fld"><label for="f_verw">Verwendung</label><input type="text" id="f_verw"></div>
     <div class="fld"><label for="f_bes">Besonderes</label><textarea id="f_bes"></textarea></div>
+    <section class="wkform" id="f_wk" hidden></section>
     <div class="row">
       <button type="submit" class="btn primary" id="saveBtn">Speichern</button>
       <button type="button" class="btn" id="cancelBtn">Abbrechen</button>
@@ -715,7 +725,7 @@ function gallery(p){
     if(!list.length&&!add)continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab}${list.length?` <span class="n">${list.length}</span>`:""}</h3>${list.length?`<div class="gal">${list.map(im=>fig(im,p)).join("")}</div>`:`<p class="gnone">Noch kein Foto</p>`}${add?`<button class="btn small" data-act="photo" data-k="${k}">Foto hinzufügen: ${lab}</button>`:""}</section>`;
   }
-  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht …</p></section>`;
+  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
   return h?`<div class="gals">${h}</div>`:"";
 }
 /* Zeilen des Steckbriefs einer Pflanze (auch im Lernmodus gebraucht); vis(k) sagt, ob eine Angabe gezeigt wird */
@@ -984,8 +994,29 @@ function openForm(id){
   $("f_laub").value=v.laub;FS.clear();[...v.st].forEach(c=>FS.add(c));syncChips($("f_st"),FS);
   $("f_boden").value=v.boden;$("f_verw").value=v.verw;$("f_bes").value=v.bes;
   fm("");$("sheet").hidden=false;$("f_la").focus();
+  wkForm(p);
 }
 function closeForm(){$("sheet").hidden=true;cur=null}
+/* «Bearbeiten»: Fotos aus dem Internet verschieben oder löschen (gilt sofort, ohne Speichern) */
+const wkOvOf=id=>{const ov=WKO[id]||(WKO[id]={});ov.h=ov.h||[];ov.m=ov.m||{};return ov};
+async function wkForm(p){
+  const box=$("f_wk");if(!box)return;
+  if(!p){box.hidden=true;box.innerHTML="";return}
+  box.hidden=false;
+  const key=p.id+"|"+p.la;let o=WK[key];
+  if(!o){box.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p>`;
+    try{o=await wkLookup(p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim());WK[key]=o;wkSave()}catch(e){box.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden.</p>`;return}
+    if(cur!==p.id)return}
+  const safe=u=>/^https:\/\//.test(u||"")?esc(u):"#";
+  const nh=(wkOvOf(p.id).h||[]).length;
+  box.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="fhint">Ändern gilt sofort. Wähle bei jedem Foto die richtige Reihe oder lösche es.</p>`+
+    WK_KINDS.map(([k,lab])=>{const L=wkList(p,o,k);
+      return `<div class="wkfrow"><b>${lab} <span class="n">${L.length}</span></b>${L.length?`<div class="wkfg">${L.map(x=>`<figure><img src="${safe(x.u)}" alt="${esc(lab)} von ${esc(p.la)}" loading="lazy" referrerpolicy="no-referrer"><div class="figact"><select data-wkmv="${esc(x.u)}" aria-label="Reihe für dieses Foto">${WK_KINDS.map(([kk,ll])=>`<option value="${kk}"${kk===k?" selected":""}>${ll}</option>`).join("")}</select><button type="button" class="btn small danger" data-wkrm="${esc(x.u)}">Löschen</button></div></figure>`).join("")}</div>`:`<p class="gnone">Keine Fotos.</p>`}</div>`}).join("")+
+    (nh?`<p><button type="button" class="linkbtn" data-wkback>Gelöschte Fotos zurückholen (${nh})</button></p>`:"");
+  box.querySelectorAll("[data-wkmv]").forEach(el=>el.onchange=()=>{wkOvOf(p.id).m[el.dataset.wkmv]=el.value;wkoSave();toast("Foto verschoben nach «"+WK_KINDS.find(z=>z[0]===el.value)[1]+"»");wkRepaint(p);wkForm(p)});
+  box.querySelectorAll("[data-wkrm]").forEach(el=>el.onclick=()=>{wkOvOf(p.id).h.push(el.dataset.wkrm);wkoSave();toast("Foto gelöscht");wkRepaint(p);wkForm(p)});
+  const back=box.querySelector("[data-wkback]");if(back)back.onclick=()=>{wkOvOf(p.id).h=[];wkoSave();toast("Gelöschte Fotos sind wieder da");wkRepaint(p);wkForm(p)};
+}
 function readForm(){
   const von=+$("f_von").value,bis=+$("f_bis").value;
   return {la:$("f_la").value.trim(),de:$("f_de").value.trim(),syn:$("f_syn").value.split(",").map(s=>s.trim()).filter(Boolean),fam:$("f_fam").value.trim(),typ:$("f_typ").value,tags:TAGS.filter(t=>FT.has(t)&&t!==$("f_typ").value),hoehe:$("f_hoehe").value.trim(),
@@ -1202,7 +1233,7 @@ syncAi();
    Genauigkeit zuerst: Pl@ntNet-Fotos (über GBIF) haben das Organ vom Fotografen markiert (leaf/flower/habit),
    Wikimedia-Commons-Ordner sind von Menschen sortiert («… – leaves»). Andere Quellen nur, wenn der Bildtitel das Organ nennt.
    Alles mit Fotograf und Lizenz. Eigene Korrekturen (verschieben/entfernen) in pk:wkov, wird mit dem Konto gespeichert. */
-const WK_KEY="pkc:wiki5",WK_DAYS=30,WK_N=3,WK_POOL=18;
+const WK_KEY="pkc:wiki6",WK_DAYS=60,WK_N=3,WK_POOL=18,WK_CHECK=7;
 const WK_KINDS=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"]];
 let WK={};try{WK=JSON.parse(localStorage.getItem(WK_KEY)||"{}")||{}}catch(e){WK={}}
 function wkSave(){try{localStorage.setItem(WK_KEY,JSON.stringify(WK))}catch(e){try{WK={};localStorage.removeItem(WK_KEY)}catch(_){}}}
@@ -1246,7 +1277,7 @@ async function wkCats(cat){
   const subs=((j.query&&j.query.categorymembers)||[]).map(c=>c.title).filter(t=>!WK_BAD.test(t));
   const jobs=[];
   for(const t of subs){const k=wkKindOf(t.replace(/^Category:/,"").replace(cat,""));if(!k)continue;
-    jobs.push(wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit=20&gcmtitle="+encodeURIComponent(t)).then(r=>{out[k].push(...cmItems(r))}).catch(()=>{}))}
+    jobs.push(wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit=20&gcmtitle="+encodeURIComponent(t)).then(r=>{out[k].push(...cmItems(r).map(x=>({...x,z:1})))}).catch(()=>{}))}
   await Promise.all(jobs);return out;
 }
 /* 3) Pl@ntNet-Beobachtungen über GBIF: jedes Foto hat das Organ (leaf/flower/habit) vom Fotografen markiert */
@@ -1261,7 +1292,7 @@ async function wkPlantnet(la){
       const k=PN_ORG[String(m["http://rs.tdwg.org/ac/terms/subjectPart"]||"").toLowerCase()];if(!k)continue;
       const src=String(m["http://rs.tdwg.org/ac/terms/accessURI"]||"");if(!/^https:\/\/bs\.plantnet\.org\/image\/o\//.test(src))continue;
       const lic=String(m["http://ns.adobe.com/xap/1.0/rights/UsageTerms"]||"");if(!/^cc/i.test(lic))continue;
-      out[k].push({u:src.replace("/image/o/","/image/m/"),b:src,a:wkWho(m["http://purl.org/dc/terms/creator"]||m["http://ns.adobe.com/xap/1.0/rights/Owner"]),l:lic.toUpperCase().replace(/^CC-/,"CC "),d:String(m["http://purl.org/dc/terms/source"]||`https://www.gbif.org/occurrence/${o.key}`),s:"Pl@ntNet"});
+      out[k].push({u:src.replace("/image/o/","/image/m/"),b:src,a:wkWho(m["http://purl.org/dc/terms/creator"]||m["http://ns.adobe.com/xap/1.0/rights/Owner"]),l:lic.toUpperCase().replace(/^CC-/,"CC "),d:String(m["http://purl.org/dc/terms/source"]||`https://www.gbif.org/occurrence/${o.key}`),s:"Pl@ntNet",z:1});
     }
   }
   return out;
@@ -1277,7 +1308,7 @@ async function wkInatFlower(la){
   const t=await wkJson(`${INAT}/taxa?q=${encodeURIComponent(la)}&is_active=true&per_page=5`);
   const tx=(t.results||[]).find(x=>fold(x.name)===fold(la));if(!tx)return [];
   const r=await wkJson(`${INAT}/observations?taxon_id=${tx.id}&photos=true&quality_grade=research&photo_license=${INAT_LIC}&per_page=20&order_by=votes&term_id=12&term_value_id=13`);
-  return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean);
+  return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean).map(x=>({...x,z:1}));
 }
 /* 5) Openverse (u. a. Flickr): nur wenn der Bildtitel Art UND Organ nennt */
 async function wkOpenverse(la,k){
@@ -1302,17 +1333,64 @@ async function wkLookup(la){
     wkInatFlower(la).catch(()=>[]),
     wd.img?wkJson(CM+"&titles="+encodeURIComponent("File:"+wd.img)).then(r=>cmItems(r)).catch(()=>[]):Promise.resolve([])]);
   const pool={pflanze:cats.pflanze.concat(pn.pflanze),blatt:cats.blatt.concat(pn.blatt),bluete:cats.bluete.concat(pn.bluete,fl)};
-  /* Hauptbild von Wikidata nur einordnen, wenn sein Dateiname das Organ verrät */
-  for(const x of lead){const k=wkKindOf(x.t||"");if(k)pool[k].unshift({...x,s:"Wikipedia"})}
+  /* Hauptbild von Wikidata: Ordnung nach Dateiname, sonst «Ganze Pflanze» – die Prüfung unten entscheidet */
+  for(const x of lead){const k=wkKindOf(x.t||"")||"pflanze";pool[k].unshift({...x,s:"Wikipedia"})}
   /* zu wenig? dann vorsichtige Zusatzquellen */
   await Promise.all(Object.keys(pool).map(async k=>{
     if(pool[k].length>=WK_N*2)return;
     const [ov,cs]=await Promise.all([wkOpenverse(la,k).catch(()=>[]),wkCommons(la,k).catch(()=>[])]);
     pool[k]=pool[k].concat(cs,ov);
   }));
-  const seen=new Set(),out={w:wd.wiki||"",t:Date.now()};
-  for(const [k] of WK_KINDS)out[k]=pool[k].filter(x=>x&&x.u&&!seen.has(x.u)&&seen.add(x.u)).slice(0,WK_POOL).map(({t,...x})=>x);
+  /* Kandidaten je Reihe, ohne doppelte */
+  const seen=new Set(),cand=[];
+  for(const [k] of WK_KINDS)pool[k]=pool[k].filter(x=>x&&x.u&&!seen.has(x.u)&&seen.add(x.u)).map(x=>({...x,k}));
+  for(const [k] of WK_KINDS)cand.push(...pool[k].slice(0,WK_CHECK));
+  /* KI schaut jedes Foto an: Ganze Pflanze / Blatt / Blüte / anderes */
+  let ver=null;try{ver=await wkVerify(la,cand)}catch(e){ver=null}
+  const out={w:wd.wiki||"",t:Date.now(),v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
+  const clean=({t,z,k,...x})=>x;
+  cand.forEach((x,i)=>{const v=ver&&ver[i];
+    if(v==="x")return;
+    if(v&&out[v]){out[v].push(clean(x));return}
+    if(!ver||x.z)out[x.k].push(clean(x))});
+  /* ungeprüfte Reserve nur aus sicheren Quellen (Pl@ntNet-Organ, Commons-Ordner, iNaturalist «blüht») */
+  for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
   return out;
+}
+/* Prüfen, was ein Foto zeigt. Öffentliche Seite: eigener Cloudflare-Dienst (/api/fotos-pruefen). Claude-Seite: Claude schaut die Fotos an. */
+const WK_VQ=la=>`Look at this photo of the plant "${la}". What does the photo MAINLY show? Reply with exactly one word:
+PLANT = the whole plant or most of it, seen from some distance (a whole tree, a whole shrub, a whole clump, a plant in a bed or pot). A close-up of a single branch or twig is NOT PLANT.
+LEAF = close-up of leaves, needles, fronds or a leafy twig or branch, without open flowers as the main subject. Young shoots count as LEAF.
+FLOWER = close-up of one or more open flowers, flower clusters, catkins or conifer flowers (pollen cones / young female cones in bloom).
+OTHER = fruit, mature cones, berries, seeds, bark, trunk, roots, only buds, a drawing, a herbarium sheet, text, a map, people, animals, or no plant visible.
+One word only.`;
+const wkWord=t=>{t=String(t||"").toUpperCase();return /PLANT/.test(t)?"pflanze":/LEAF/.test(t)?"blatt":/FLOWER/.test(t)?"bluete":/OTHER/.test(t)?"x":null};
+let WK_VLIM=0;
+async function wkVerify(la,cand){
+  if(!cand.length)return null;
+  if(window.PK_API){
+    if(Date.now()<WK_VLIM)return null;
+    const r=await fetch("/api/fotos-pruefen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la,u:cand.map(x=>x.u)})});
+    if(r.status===429)WK_VLIM=Date.now()+36e5;
+    if(!r.ok)return null;
+    const j=await r.json();if(!Array.isArray(j.k)||j.k.length!==cand.length)return null;
+    return j.k.map(x=>x==="pflanze"||x==="blatt"||x==="bluete"||x==="x"?x:null);
+  }
+  if(SAMPLE){
+    let lim=null;try{lim=await SAMPLE.limits()}catch(e){}
+    if(!lim||!lim.images)return null;
+    const blobs=await Promise.all(cand.map(x=>fetch(x.u).then(r=>r.ok?r.blob():null).catch(()=>null)));
+    const idx=[],imgs=[];blobs.forEach((b,i)=>{if(b&&/^image\//.test(b.type)&&b.size<4e6){idx.push(i);imgs.push(b)}});
+    if(!imgs.length)return null;
+    const out=new Array(cand.length).fill(null);
+    for(let s0=0;s0<imgs.length;s0+=8){
+      const part=imgs.slice(s0,s0+8),pi=idx.slice(s0,s0+8);
+      const a=await SAMPLE.json(`${WK_VQ(la)}\n\nYou get ${part.length} photos. Answer ONLY with a JSON array of ${part.length} words (PLANT, LEAF, FLOWER or OTHER), one per photo, in the same order.`,{images:part,modelTier:"quick"});
+      const arr=Array.isArray(a)?a:[];pi.forEach((ci,j)=>{out[ci]=wkWord(arr[j])});
+    }
+    return out;
+  }
+  return null;
 }
 /* Liste je Reihe: eigene Korrekturen anwenden, Fotografen abwechseln */
 function wkList(p,o,k){
@@ -1354,7 +1432,7 @@ function wkPaint(sec,p,o){
     const L=wkList(p,o,k),pages=Math.max(1,Math.ceil(L.length/WK_N)),pg=(sec._pg[k]||0)%pages,S=L.slice(pg*WK_N,pg*WK_N+WK_N);
     const cells=S.map(x=>{all.push({...x,k,cap:p.la+" – "+lab,alt:lab+" von "+p.la});return `<figure><button type="button" class="wkimg" data-wbi="${all.length-1}" title="Foto: ${esc(x.a)} · ${esc(x.l)} · ${esc(x.s)}" aria-label="${esc(lab)} von ${esc(p.la)} gross anzeigen"><img src="${safe(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button></figure>`}).join("");
     return `<div class="wkrow"><div class="wkhead"><b>${lab}</b>${L.length>WK_N?`<button type="button" class="linkbtn" data-wkmore="${k}">Andere Fotos (${pg+1}/${pages})</button>`:""}</div>${S.length?`<div class="wkg">${cells}</div>`:`<p class="gnone">Kein passendes freies Foto gefunden.</p>`}</div>`}).join("");
-  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz, und du kannst ein falsches Foto verschieben oder entfernen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
+  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz. Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
   sec.querySelectorAll("[data-wbi]").forEach(b=>b.onclick=()=>wkShow(all,+b.dataset.wbi,p));
   sec.querySelectorAll("[data-wkmore]").forEach(b=>b.onclick=()=>{sec._pg[b.dataset.wkmore]=(sec._pg[b.dataset.wkmore]||0)+1;wkPaint(sec,p,o)});
   const back=sec.querySelector("[data-wkback]");if(back)back.onclick=()=>{if(WKO[p.id]){WKO[p.id].h=[];wkoSave()}toast("Entfernte Fotos sind wieder da");wkRepaint(p)};

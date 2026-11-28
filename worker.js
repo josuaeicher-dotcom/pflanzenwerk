@@ -20,6 +20,13 @@ Felder:
 - "verw": Verwendung, kurz
 - "bes": Besonderes, kurz; schreibe "Giftig" dazu, wenn die Pflanze giftig ist
 Beispiel für Abies alba: {"la":"Abies alba","de":"Weisstanne","syn":["Edeltanne","Tanne"],"fam":"Pinaceae (Kieferngewächse)","typ":"Nadelgehölz","tags":[],"hoehe":"30–50 m × 6–10 m","farben":["gruen"],"bluete":[5,5],"laub":"Immergrün, Nadeln unterseits mit 2 weissen Streifen","st":"HA","boden":"Frisch, tiefgründig, lehmig, kalkarm bis neutral","verw":"Forstbaum, Solitär in Parks","bes":"Zapfen aufrecht, zerfallen am Baum; Herzwurzler, sturmfest"}`;
+const WK_VQ=la=>`Look at this photo of the plant "${la}". What does the photo MAINLY show? Reply with exactly one word:
+PLANT = the whole plant or most of it, seen from some distance (a whole tree, a whole shrub, a whole clump, a plant in a bed or pot). A close-up of a single branch or twig is NOT PLANT.
+LEAF = close-up of leaves, needles, fronds or a leafy twig or branch, without open flowers as the main subject. Young shoots count as LEAF.
+FLOWER = close-up of one or more open flowers, flower clusters, catkins or conifer flowers (pollen cones / young female cones in bloom).
+OTHER = fruit, mature cones, berries, seeds, bark, trunk, roots, only buds, a drawing, a herbarium sheet, text, a map, people, animals, or no plant visible.
+One word only.`;
+const wkWord=t=>{t=String(t||"").toUpperCase();return /PLANT/.test(t)?"pflanze":/LEAF/.test(t)?"blatt":/FLOWER/.test(t)?"bluete":/OTHER/.test(t)?"x":null};
 const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
 function pickJson(t) {
   if (t && typeof t === "object" && !Array.isArray(t) && (t.la || t.de || t.unbekannt)) return t;
@@ -61,9 +68,49 @@ async function askFree(env, prompt) {
   if (last) throw last;
   return null;
 }
+/* ---- Fotos prüfen: was zeigt ein Foto? (Bildmodell von Cloudflare, Gratis-Kontingent) ---- */
+const VISION = "@cf/meta/llama-3.2-11b-vision-instruct";
+const IMG_HOSTS = /^https:\/\/(upload\.wikimedia\.org|bs\.plantnet\.org|inaturalist-open-data\.s3\.amazonaws\.com|static\.inaturalist\.org|api\.openverse\.org|live\.staticflickr\.com|farm\d+\.staticflickr\.com|api\.gbif\.org)\//;
+function b64(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+async function looks(env, la, u) {
+  const r = await fetch(u, { headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" }, cf: { cacheTtl: 86400, cacheEverything: true } });
+  if (!r.ok) return null;
+  const ct = (r.headers.get("content-type") || "").split(";")[0].trim();
+  if (!/^image\/(jpeg|png|webp)$/.test(ct)) return null;
+  const buf = await r.arrayBuffer();
+  if (buf.byteLength > 1500000) return null;
+  const input = { messages: [{ role: "user", content: WK_VQ(la) }], image: `data:${ct};base64,${b64(buf)}`, max_tokens: 6, temperature: 0 };
+  let res;
+  try { res = await env.AI.run(VISION, input); }
+  catch (e) {
+    if (/agree|licen/i.test(String(e && e.message || e))) { await env.AI.run(VISION, { prompt: "agree" }); res = await env.AI.run(VISION, input); }
+    else throw e;
+  }
+  return wkWord(textOf(res));
+}
+async function fotosPruefen(req, env) {
+  let body = {};
+  try { body = await req.json(); } catch (e) {}
+  const la = String(body.la || "").trim().slice(0, 80);
+  const list = Array.isArray(body.u) ? body.u.slice(0, 25).map(String) : [];
+  if (la.length < 3 || !list.length) return Response.json({ k: [] }, { status: 400 });
+  const out = new Array(list.length).fill(null);
+  let limit = false;
+  for (let i = 0; i < list.length; i += 5) {
+    await Promise.all(list.slice(i, i + 5).map(async (u, j) => {
+      if (!IMG_HOSTS.test(u)) return;
+      try { out[i + j] = await looks(env, la, u); }
+      catch (e) { if (/limit|quota|429|neuron/i.test(String(e && e.message || e))) limit = true; }
+    }));
+    if (limit) break;
+  }
+  if (limit && out.every(x => x === null)) return new Response("Tageslimit", { status: 429 });
+  return Response.json({ k: out }, { headers: { "cache-control": "no-store" } });
+}
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
