@@ -6,6 +6,11 @@ h1,h2,h3{text-wrap:balance}
 .aibar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:-2px 0 12px}
 .aibar .fhint{margin:0}
 .aibar .fhint.ok{color:var(--accent)}
+
+.wk figure{margin:0}
+.wk img{width:100%;max-width:420px;border-radius:10px;display:block;background:var(--off)}
+.wk figcaption{font-size:.78rem;color:var(--mute);margin-top:6px;overflow-wrap:anywhere}
+.wk figcaption a{color:inherit}
 </style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -692,6 +697,7 @@ function gallery(p){
     if(!list.length&&!add)continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab}${list.length?` <span class="n">${list.length}</span>`:""}</h3>${list.length?`<div class="gal">${list.map(im=>fig(im,p)).join("")}</div>`:`<p class="gnone">Noch kein Foto</p>`}${add?`<button class="btn small" data-act="photo" data-k="${k}">Foto hinzufügen: ${lab}</button>`:""}</section>`;
   }
+  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Foto aus Wikipedia</h3><p class="gnone">Foto wird gesucht …</p></section>`;
   return h?`<div class="gals">${h}</div>`:"";
 }
 /* Zeilen des Steckbriefs einer Pflanze (auch im Lernmodus gebraucht); vis(k) sagt, ob eine Angabe gezeigt wird */
@@ -1173,6 +1179,46 @@ async function aiFill(){
 function syncAi(){$("aiBar").hidden=!(SAMPLE||window.PK_API)}
 $("aiBtn").onclick=aiFill;
 syncAi();
+
+/* ---- Fotos aus Wikipedia/Wikimedia Commons (frei lizenziert, mit Urheber-Angabe) ---- */
+const WK_KEY="pkc:wiki",WK_DAYS=30;
+let WK={};try{WK=JSON.parse(localStorage.getItem(WK_KEY)||"{}")||{}}catch(e){WK={}}
+function wkSave(){try{localStorage.setItem(WK_KEY,JSON.stringify(WK))}catch(e){}}
+const wkStrip=h=>{const d=document.createElement("div");d.innerHTML=String(h||"");return (d.textContent||"").replace(/\s+/g," ").trim().slice(0,120)};
+async function wkJson(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+async function wkLookup(la){
+  for(const lang of ["de","en"]){
+    const q=`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=name&titles=${encodeURIComponent(la)}`;
+    const j=await wkJson(q);const pg=Object.values((j.query&&j.query.pages)||{})[0];
+    if(!pg||pg.missing!==undefined||!pg.pageimage)continue;
+    const c=await wkJson(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=640&titles=${encodeURIComponent("File:"+pg.pageimage)}`);
+    const f=Object.values((c.query&&c.query.pages)||{})[0],ii=f&&f.imageinfo&&f.imageinfo[0];
+    if(!ii||!ii.thumburl)continue;
+    const m=ii.extmetadata||{},lic=(m.LicenseShortName&&m.LicenseShortName.value)||"";
+    if(!lic||/fair use|non-free/i.test(lic))continue;
+    return {u:ii.thumburl,a:wkStrip(m.Artist&&m.Artist.value)||"unbekannt",l:wkStrip(lic),d:ii.descriptionurl||"",w:`https://${lang}.wikipedia.org/wiki/${encodeURIComponent(pg.title)}`,t:Date.now()};
+  }
+  return {none:1,t:Date.now()};
+}
+function wkPaint(sec,p,o){
+  if(!o||o.none){sec.innerHTML=`<h3>Foto aus Wikipedia</h3><p class="gnone">Kein freies Foto gefunden.</p>`;return}
+  const safe=u=>/^https:\/\//.test(u)?esc(u):"#";
+  sec.innerHTML=`<h3>Foto aus Wikipedia</h3><figure><img src="${safe(o.u)}" alt="Foto von ${esc(p.la)}" loading="lazy" referrerpolicy="no-referrer"><figcaption>Foto: ${esc(o.a)}, Lizenz ${esc(o.l)} · <a href="${safe(o.d)}" target="_blank" rel="noopener">Quelle</a> · <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a></figcaption></figure>`;
+}
+const WK_BUSY=new Set();
+async function wkFill(sec){
+  sec.dataset.done="1";
+  const p=plantOf(sec.dataset.wiki);if(!p)return;
+  const key=p.id+"|"+p.la,c=WK[key];
+  if(c&&Date.now()-c.t<WK_DAYS*864e5){wkPaint(sec,p,c);return}
+  if(WK_BUSY.has(key))return;WK_BUSY.add(key);
+  try{const o=await wkLookup(p.la.replace(/\s*['‘’"].*$/,"").trim());WK[key]=o;wkSave();
+    document.querySelectorAll(`[data-wiki="${CSS.escape(p.id)}"]`).forEach(x=>wkPaint(x,p,o))}
+  catch(e){sec.innerHTML=`<h3>Foto aus Wikipedia</h3><p class="gnone">Foto konnte nicht geladen werden (keine Verbindung?).</p>`}
+  finally{WK_BUSY.delete(key)}
+}
+function wkScan(){document.querySelectorAll("[data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
+new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
 setupForm();
 $("csvBtn").textContent="Angezeigte Liste für Excel";
 $("csvBtn").onclick=exportCsv;
