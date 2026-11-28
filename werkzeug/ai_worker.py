@@ -7,9 +7,11 @@ def grab(pat):
     m = re.search(pat, s, re.S); assert m, pat; return m.group(0)
 consts = "\n".join([grab(r"const TYPEN=\[[^\]]*\];"), grab(r"const FLOR_T=\[[^\]]*\];"), grab(r"const VERW=\[[^\]]*\];"),
                     grab(r"const COL=\{.*?\};")])
-prompt = grab(r"const AI_PROMPT=la=>`.*?`;") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const wkWord=t=>\{.*?\};")
+prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};")
 worker = consts + "\n" + prompt + r'''
-const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
+/* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
+const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
+const filled = o => o ? Object.keys(o).filter(k => Array.isArray(o[k]) ? o[k].length : !!o[k]).length : 0;
 function pickJson(t) {
   if (t && typeof t === "object" && !Array.isArray(t) && (t.la || t.de || t.unbekannt)) return t;
   t = String(t || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -36,17 +38,23 @@ async function askClaude(env, prompt) {
   const j = await r.json();
   return pickJson((j.content || []).map(c => c.text || "").join(""));
 }
-async function askFree(env, prompt) {
-  let last = null;
+/* Antwort jedes Modells sofort streng prüfen (aiNorm). Sagt das Modell «unbekannt», wird nicht beim nächsten Modell geraten.
+   Ist die Antwort leer oder unbrauchbar, kommt das nächste Modell; die vollständigste Antwort gewinnt. */
+async function askFree(env, prompt, la, facts) {
+  let last = null, best = null;
   for (const m of FREE_MODELS) {
     try {
       const r = m.includes("gpt-oss")
-        ? await env.AI.run(m, { input: prompt, reasoning: { effort: "low" } })
-        : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 800, temperature: 0.2 });
-      const o = pickJson(textOf(r));
-      if (o) return o;
+        ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } })
+        : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 900, temperature: 0.1 });
+      const raw = pickJson(textOf(r));
+      if (raw && raw.unbekannt) return best || { unbekannt: true };
+      const o = aiNorm(raw, la, facts);
+      if (o && filled(o) > filled(best)) best = o;
+      if (best && filled(best) >= 11) return best;
     } catch (e) { last = e; }
   }
+  if (best) return best;
   if (last) throw last;
   return null;
 }
@@ -60,7 +68,7 @@ const IMG_HOSTS = /^https:\/\/(upload\.wikimedia\.org|bs\.plantnet\.org|inatural
 const TYP_EN = {"Nadelgehölz":"a conifer (tree or shrub with needles)","Baum":"a tree","Strauch":"a shrub","Kletterpflanze":"a climbing plant","Staude":"a herbaceous perennial","Gras/Farn":"a grass or fern","Zwiebel/Knolle":"a bulb or tuber plant","Kraut/Gemüse":"a herb or vegetable","Beet-/Balkonpflanze":"a bedding or balcony plant","Kübelpflanze":"a container plant","Zimmerpflanze":"a houseplant","Sukkulente":"a succulent","Wasserpflanze":"an aquatic plant","Wildpflanze":"a wild plant"};
 function b64(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 function qText(la, typ) {
-  return WK_VQ(la) + (TYP_EN[typ] ? `\nNote: ${la} is ${TYP_EN[typ]}. For a tree, PLANT means you see most of the tree (crown and trunk); a single branch is LEAF or FLOWER.` : "");
+  return wkQ(la, typ) + (TYP_EN[typ] && !WK_TN[typ] ? `\nNote: ${la} is ${TYP_EN[typ]}.` : "");
 }
 async function getImg(u) {
   const r = await fetch(u, { headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" }, cf: { cacheTtl: 86400, cacheEverything: true } });
@@ -85,9 +93,15 @@ async function strong(env, q, img) {
   const r = await runAgree(env, VISION2, { messages: [{ role: "user", content: [{ type: "text", text: q + "\nThink carefully about what fills most of the picture, then answer with the one word only." }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 6, temperature: 0 });
   return wkWord(textOf(r));
 }
+function vote(S, F, lab, wl) {
+  const w = {}; const add = (k, n) => { if (k) w[k] = (w[k] || 0) + n; };
+  add(S, 1.2); add(F, 1); add(lab, wl);
+  let best = S, bw = -1; for (const k in w) if (w[k] > bw) { bw = w[k]; best = k; }
+  return best;
+}
 const isLimit = e => /limit|quota|429|neuron|capacity/i.test(String(e && e.message || e));
 /* Ergebnis pro Foto 60 Tage im Cloudflare-Cache merken: Handy und Laptop müssen nicht beide neu prüfen */
-const CKEY = u => new Request("https://pk-fotocheck.cache/v3/" + encodeURIComponent(u));
+const CKEY = u => new Request("https://pk-fotocheck.cache/v4/" + encodeURIComponent(u));
 async function cget(u) { try { const r = await caches.default.match(CKEY(u)); return r ? await r.text() : null; } catch (e) { return null; } }
 async function cput(u, v) { try { await caches.default.put(CKEY(u), new Response(v, { headers: { "cache-control": "public, max-age=5184000" } })); } catch (e) {} }
 async function fotosPruefen(req, env, ctx) {
@@ -108,17 +122,23 @@ async function fotosPruefen(req, env, ctx) {
       let img = null; try { img = await getImg(u); } catch (e) {}
       if (!img) return;
       let res = null;
+      const lab = ["pflanze", "blatt", "bluete"].includes(src[idx]) ? src[idx] : null;
       /* Blätter aus sicherer Quelle: das schnelle Modell reicht, wenn es zustimmt.
          Blüten und ganze Pflanzen werden oft falsch markiert (Knospen, Triebe, Nahaufnahmen) → immer das starke Modell. */
-      if (sure[idx] && src[idx] === "blatt") {
-        try { const a = await fast(env, q, img); if (a === "blatt") res = a; } catch (e) { if (isLimit(e)) { limit = true; return; } }
+      let F = null;
+      if (sure[idx] && lab === "blatt") {
+        try { F = await fast(env, q, img); if (F === "blatt") res = F; } catch (e) { if (isLimit(e)) { limit = true; return; } }
       }
       if (!res) {
-        try { res = await strong(env, q, img); n2++; }
-        catch (e) {
-          if (isLimit(e)) limit = true;
-          try { res = await fast(env, q, img); } catch (e2) { if (isLimit(e2)) limit = true; }
-        }
+        let S = null;
+        try { S = await strong(env, q, img); n2++; } catch (e) { if (isLimit(e)) limit = true; }
+        /* Widerspricht das starke Modell der Quelle, entscheidet eine zweite Meinung (schnelles Modell) mit:
+           Stimmen: starkes Modell 1,2 · schnelles Modell 1 · Quelle 1 (sicher markiert) bzw. 0,5 (nur Dateiname) */
+        if (S && lab && S !== lab) {
+          if (F === null) { try { F = await fast(env, q, img); } catch (e) { if (isLimit(e)) limit = true; } }
+          res = vote(S, F, lab, sure[idx] ? 1 : 0.5);
+        } else if (S) res = S;
+        else { if (F === null) { try { F = await fast(env, q, img); } catch (e) { if (isLimit(e)) limit = true; } } res = F; }
       }
       if (res) { out[idx] = res; ctx && ctx.waitUntil ? ctx.waitUntil(cput(u, res)) : await cput(u, res); }
     }));
@@ -140,11 +160,14 @@ export default {
     let la = "";
     try { la = String((await req.json()).la || "").trim(); } catch (e) {}
     if (la.length < 3 || la.length > 80 || !/^[\p{L} .'’×x()\-]+$/u.test(la)) return Response.json({ unbekannt: true }, { status: 400 });
-    const prompt = AI_PROMPT(la);
     try {
+      /* Name zuerst bei GBIF prüfen: unbekannter Name → nichts erfinden */
+      const facts = await aiFacts(la).catch(() => null);
+      if (facts && facts.none) return Response.json({ unbekannt: true }, { headers: { "cache-control": "no-store" } });
+      const prompt = AI_PROMPT(la, facts);
       let o = null;
-      if (env.ANTHROPIC_API_KEY) { try { o = await askClaude(env, prompt); } catch (e) { o = null; } }
-      if (!o) o = await askFree(env, prompt);
+      if (env.ANTHROPIC_API_KEY) { try { o = aiNorm(await askClaude(env, prompt), la, facts); } catch (e) { o = null; } }
+      if (!o) o = await askFree(env, prompt, la, facts);
       return Response.json(o || { unbekannt: true }, { headers: { "cache-control": "no-store" } });
     } catch (e) {
       const m = String(e && e.message || e);

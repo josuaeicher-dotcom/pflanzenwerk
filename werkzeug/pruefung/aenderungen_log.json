@@ -866,5 +866,27 @@
   "neu": "Starkzehrer; jung ernten (15–20 cm); Blüten essbar; Mehltau; bitter schmeckende Früchte nicht essen (Cucurbitacine)",
   "grund": "Sicherheitshinweis fehlte",
   "quellen": "BfR-Giftpflanzenliste 2021 (Bundesanzeiger) (Cucurbita pepo, Kat. 2)"
+ },
+ {
+  "liste": "N",
+  "id": "tulipa-gruppen",
+  "la": "Tulipa Gruppen",
+  "feld": "bes",
+  "alt": "Zwiebel im Herbst pflanzen; Schnittblumen wachsen in der Vase weiter; Wühlmausschutz",
+  "neu": "Zwiebel im Herbst pflanzen; Schnittblumen wachsen in der Vase weiter; Wühlmausschutz; Zwiebel giftig, Hautkontakt kann Ausschlag auslösen («Tulpenfinger»)",
+  "grund": "Giftigkeit fehlte (bei Josuas Tulipa Cultivars schon vermerkt)",
+  "quellen": "poison.org (Tulip bulb toxicity); Pharmazeutische Zeitung 11.02.2026",
+  "datum": "2026-11-28"
+ },
+ {
+  "liste": "N",
+  "id": "ilex-verticillata",
+  "la": "Ilex verticillata",
+  "feld": "bes",
+  "alt": "Leuchtend rote Beeren an kahlen Zweigen im Winter; zweihäusig, männliche Bestäuberpflanze nötig",
+  "neu": "Leuchtend rote Beeren an kahlen Zweigen im Winter; zweihäusig, männliche Bestäuberpflanze nötig; Beeren schwach giftig",
+  "grund": "Giftigkeit fehlte (wie Ilex aquifolium)",
+  "quellen": "NC State Extension (Ilex verticillata: «low severity poison characteristics»)",
+  "datum": "2026-11-28"
  }
 ]

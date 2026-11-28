@@ -2,32 +2,127 @@ const TYPEN=["Nadelgehölz","Baum","Strauch","Kletterpflanze","Staude","Gras/Far
 const FLOR_T=["Frühlingsflor","Sommerflor","Herbstflor"];
 const VERW=["Heckenpflanze","Bodendecker","Steingarten","Teich-/Uferpflanze","Grabbepflanzung","Gewürzpflanze","Heilpflanze","Schnittblume","Bienenweide","Vogelgehölz","Duftpflanze"];
 const COL={weiss:["#f7f7f2","weiss"],gelb:["#f1cb3c","gelb"],orange:["#ee8a2b","orange"],rosa:["#ec9fb9","rosa"],rot:["#c8352f","rot"],violett:["#7a5aae","violett"],blau:["#4f78cc","blau"],gruen:["#7fa86a","grün"],braun:["#8b6446","braun"]};
-const AI_PROMPT=la=>`Du bist Gärtner EFZ in der Schweiz und füllst eine Pflanzen-Lernkartei aus. Pflanze (botanischer Name): «${la}».
-Antworte NUR mit einem JSON-Objekt. Schreibe alles in eigenen Worten, kurz wie im Beispiel, Schweizer Schreibweise (ss statt ß), Stand Schweiz/Mitteleuropa. Wenn du die Pflanze nicht sicher kennst: {"unbekannt":true}. Felder, die nicht passen (z. B. Blüte bei Farnen), leer lassen ("" bzw. [] bzw. null).
-Felder:
-- "la": korrekt geschriebener botanischer Name
-- "de": gebräuchlicher deutscher Name
-- "syn": weitere deutsche Namen (Liste, höchstens 3)
-- "fam": "Lateinisch (Deutsch)", z. B. "Rosaceae (Rosengewächse)"
-- "typ": genau eines von ${JSON.stringify(TYPEN)}
-- "tags": Liste, nur aus ${JSON.stringify(FLOR_T.concat(VERW))}
-- "hoehe": "Höhe × Breite", z. B. "1–2 m × 1–1,5 m" oder "30–40 cm"
-- "farben": Blütenfarben, Liste nur aus ${JSON.stringify(Object.keys(COL))}
-- "bluete": [vonMonat, bisMonat] als Zahlen 1–12, oder null
-- "laub": beginnt mit Immergrün, Sommergrün oder Wintergrün, dann kurz die Blätter
-- "st": Standort als Buchstaben: S=Sonne, H=Halbschatten, A=Schatten, z. B. "SH"
-- "boden": kurz, z. B. "Frisch, humos, kalkarm"
-- "verw": Verwendung, kurz
-- "bes": Besonderes, kurz; schreibe "Giftig" dazu, wenn die Pflanze giftig ist
-Beispiel für Abies alba: {"la":"Abies alba","de":"Weisstanne","syn":["Edeltanne","Tanne"],"fam":"Pinaceae (Kieferngewächse)","typ":"Nadelgehölz","tags":[],"hoehe":"30–50 m × 6–10 m","farben":["gruen"],"bluete":[5,5],"laub":"Immergrün, Nadeln unterseits mit 2 weissen Streifen","st":"HA","boden":"Frisch, tiefgründig, lehmig, kalkarm bis neutral","verw":"Forstbaum, Solitär in Parks","bes":"Zapfen aufrecht, zerfallen am Baum; Herzwurzler, sturmfest"}`;
-const WK_VQ=la=>`Look at this photo of the plant "${la}". What does the photo MAINLY show? Reply with exactly one word:
-PLANT = the whole plant or most of it, seen from some distance (a whole tree, a whole shrub, a whole clump, a plant in a bed or pot). A close-up of a single branch or twig is NOT PLANT.
-LEAF = close-up of leaves, needles, fronds or a leafy twig or branch, without open flowers as the main subject. Young shoots count as LEAF.
-FLOWER = close-up of one or more open flowers, flower clusters, catkins or conifer flowers (pollen cones / young female cones in bloom).
-OTHER = fruit, mature cones, berries, seeds, bark, trunk, roots, only buds, a drawing, a herbarium sheet, text, a map, people, animals, or no plant visible.
+/*AI-SHARED*/
+/* «Angaben automatisch ausfüllen»: gleicher Code in der Seite (Claude-Version) und im Cloudflare-Dienst (worker.js).
+   1) GBIF prüft den Namen (gibt es die Pflanze? Familie? heute gültiger Name?)  2) KI füllt aus  3) aiNorm prüft und säubert streng:
+   nur erlaubte Werte, gleiche Schreibweise wie die Listen, Unsicheres («?», «unbekannt») fällt weg, Giftigkeit nach BfR-Liste. */
+const AI_DATA={"fam":{"Pinaceae":"Kieferngewächse","Asteraceae":"Korbblütler","Amaryllidaceae":"Amaryllisgewächse","Amaranthaceae":"Fuchsschwanzgewächse","Plantaginaceae":"Wegerichgewächse","Begoniaceae":"Schiefblattgewächse","Betulaceae":"Birkengewächse","Ericaceae":"Heidekrautgewächse","Ranunculaceae":"Hahnenfussgewächse","Euphorbiaceae":"Wolfsmilchgewächse","Fagaceae":"Buchengewächse","Onagraceae":"Nachtkerzengewächse","Crassulaceae":"Dickblattgewächse","Balsaminaceae":"Balsaminengewächse","Verbenaceae":"Eisenkrautgewächse","Apiaceae":"Doldenblütler","Lamiaceae":"Lippenblütler","Geraniaceae":"Storchschnabelgewächse","Urticaceae":"Brennnesselgewächse","Rutaceae":"Rautengewächse","Rosaceae":"Rosengewächse","Apocynaceae":"Hundsgiftgewächse","Primulaceae":"Primelgewächse","Cactaceae":"Kakteengewächse","Violaceae":"Veilchengewächse","Sapindaceae":"Seifenbaumgewächse","Aquifoliaceae":"Stechpalmengewächse","Adoxaceae":"Moschuskrautgewächse","Araceae":"Aronstabgewächse","Moraceae":"Maulbeergewächse","Araliaceae":"Araliengewächse","Poaceae":"Süssgräser","Dennstaedtiaceae":"Adlerfarngewächse","Nephrolepidaceae":"Schwertfarngewächse","Polypodiaceae":"Tüpfelfarngewächse","Liliaceae":"Liliengewächse","Musaceae":"Bananengewächse","Oleaceae":"Ölbaumgewächse","Saxifragaceae":"Steinbrechgewächse","Cupressaceae":"Zypressengewächse","Polygonaceae":"Knöterichgewächse","Asparagaceae":"Spargelgewächse","Iridaceae":"Schwertliliengewächse","Berberidaceae":"Berberitzengewächse","Hamamelidaceae":"Zaubernussgewächse","Cornaceae":"Hartriegelgewächse","Caprifoliaceae":"Geissblattgewächse","Malvaceae":"Malvengewächse","Gesneriaceae":"Gesneriengewächse","Lythraceae":"Weiderichgewächse","Oxalidaceae":"Sauerkleegewächse","Acanthaceae":"Akanthusgewächse","Colchicaceae":"Zeitlosengewächse","Polemoniaceae":"Sperrkrautgewächse","Marantaceae":"Pfeilwurzgewächse","Asphodelaceae":"Affodillgewächse","Brassicaceae":"Kreuzblütler","Scrophulariaceae":"Braunwurzgewächse","Convolvulaceae":"Windengewächse","Cannabaceae":"Hanfgewächse","Zingiberaceae":"Ingwergewächse","Cleomaceae":"Spinnenblumengewächse","Caryophyllaceae":"Nelkengewächse","Montiaceae":"Quellkrautgewächse","Solanaceae":"Nachtschattengewächse","Portulacaceae":"Portulakgewächse","Boraginaceae":"Raublattgewächse","Aizoaceae":"Eiskrautgewächse","Nyctaginaceae":"Wunderblumengewächse","Ginkgoaceae":"Ginkgogewächse","Hydrangeaceae":"Hortensiengewächse","Myrtaceae":"Myrtengewächse","Lauraceae":"Lorbeergewächse","Arecaceae":"Palmengewächse","Campanulaceae":"Glockenblumengewächse","Plumbaginaceae":"Bleiwurzgewächse","Papaveraceae":"Mohngewächse","Paeoniaceae":"Pfingstrosengewächse","Orchidaceae":"Orchideengewächse","Cannaceae":"Blumenrohrgewächse","Buxaceae":"Buchsbaumgewächse","Fabaceae":"Hülsenfrüchtler","Magnoliaceae":"Magnoliengewächse","Vitaceae":"Weinrebengewächse","Taxaceae":"Eibengewächse","Aspleniaceae":"Streifenfarngewächse","Athyriaceae":"Frauenfarngewächse","Cyperaceae":"Sauergräser","Dryopteridaceae":"Wurmfarngewächse","Gentianaceae":"Enziangewächse","Hypericaceae":"Johanniskrautgewächse","Nymphaeaceae":"Seerosengewächse","Anacardiaceae":"Sumachgewächse","Celastraceae":"Spindelbaumgewächse","Platanaceae":"Platanengewächse","Grossulariaceae":"Stachelbeergewächse","Salicaceae":"Weidengewächse","Pteridaceae":"Saumfarngewächse","Bromeliaceae":"Ananasgewächse","Alstroemeriaceae":"Inkaliliengewächse","Araucariaceae":"Araukariengewächse","Rubiaceae":"Rötegewächse","Passifloraceae":"Passionsblumengewächse","Piperaceae":"Pfeffergewächse","Selaginellaceae":"Moosfarngewächse","Commelinaceae":"Commelinagewächse","Theaceae":"Teestrauchgewächse","Cycadaceae":"Palmfarngewächse","Pittosporaceae":"Klebsamengewächse","Strelitziaceae":"Strelitziengewächse","Acoraceae":"Kalmusgewächse","Goodeniaceae":"Goodeniengewächse","Tropaeolaceae":"Kapuzinerkressengewächse","Cucurbitaceae":"Kürbisgewächse","Juglandaceae":"Walnussgewächse","Ulmaceae":"Ulmengewächse","Elaeagnaceae":"Ölweidengewächse","Rhamnaceae":"Kreuzdorngewächse","Thymelaeaceae":"Seidelbastgewächse","Equisetaceae":"Schachtelhalmgewächse","Osmundaceae":"Königsfarngewächse","Blechnaceae":"Rippenfarngewächse","Onocleaceae":"Straussenfarngewächse","Typhaceae":"Rohrkolbengewächse","Juncaceae":"Binsengewächse","Alismataceae":"Froschlöffelgewächse","Menyanthaceae":"Fieberkleegewächse","Pontederiaceae":"Wasserhyazinthengewächse","Nelumbonaceae":"Lotosgewächse","Orobanchaceae":"Sommerwurzgewächse","Polygalaceae":"Kreuzblumengewächse","Resedaceae":"Resedagewächse","Linaceae":"Leingewächse","Sciadopityaceae":"Schirmtannengewächse","Podocarpaceae":"Steineibengewächse","Calycanthaceae":"Gewürzstrauchgewächse","Altingiaceae":"Amberbaumgewächse","Cercidiphyllaceae":"Kuchenbaumgewächse","Paulowniaceae":"Blauglockenbaumgewächse","Bignoniaceae":"Trompetenbaumgewächse","Garryaceae":"Becherkätzchengewächse","Simaroubaceae":"Bittereschengewächse","Elaeocarpaceae":"Ölfruchtgewächse","Melanthiaceae":"Germergewächse","Smilacaceae":"Stechwindengewächse","Hydrocharitaceae":"Froschbissgewächse","Haloragaceae":"Seebeerengewächse","Ceratophyllaceae":"Hornblattgewächse","Lentibulariaceae":"Wasserschlauchgewächse","Droseraceae":"Sonnentaugewächse","Sarraceniaceae":"Schlauchpflanzengewächse","Nepenthaceae":"Kannenpflanzengewächse","Viburnaceae":"Moschuskrautgewächse","Proteaceae":"Silberbaumgewächse","Cistaceae":"Zistrosengewächse","Tamaricaceae":"Tamariskengewächse"},"gift":[["Aconitum","alle Teile",3],["Arum maculatum","alle Teile",2],["Asclepias","Milchsaft, Wurzel",2],["Atropa belladonna","alle Teile",3],["Brugmansia","alle Teile",3],["Bryonia","Rhizom, Wurzel, Früchte",2],["Chelidonium majus","alle Teile",2],["Cicuta virosa","Blätter, Wurzel",3],["Colchicum autumnale","alle Teile",3],["Conium maculatum","alle Teile",3],["Convallaria majalis","Blüten, Samen, Blätter",2],["Cucurbita pepo","Früchte (Zierkürbis, bitter)",2],["Daphne","alle Teile",3],["Datura","alle Teile",3],["Delphinium","alle Teile",2],["Dictamnus albus","Blätter",2],["Digitalis","alle Teile",2],["Euphorbia myrsinites","Milchsaft",2],["Euphorbia lathyris","Milchsaft",2],["Euphorbia fulgens","Milchsaft",2],["Euphorbia milii","Milchsaft",2],["Euphorbia trigona","Milchsaft",2],["Euphorbia leuconeura","Milchsaft",2],["Euphorbia cyparissias","Milchsaft",2],["Fritillaria imperialis","Zwiebel",2],["Gloriosa superba","alle Teile",3],["Helleborus","alle Teile",2],["Heracleum mantegazzianum","alle Teile (phototoxisch)",2],["Heracleum sphondylium","alle Teile (phototoxisch)",2],["Hyoscyamus niger","alle Teile",3],["Ipomoea","alle Teile ausser Wurzel",2],["Juniperus sabina","alle Teile",2],["Laburnum","alle Teile",2],["Mandragora officinarum","Wurzel",2],["Narcissus","Blätter, Zwiebeln",2],["Nerium oleander","alle Teile",2],["Papaver somniferum","Milchsaft, Kapseln, Blätter",2],["Parthenocissus quinquefolia","Früchte",2],["Parthenocissus tricuspidata","Früchte",2],["Phaseolus vulgaris","rohe Samen, Hülsen",2],["Phaseolus coccineus","rohe Samen, Hülsen",2],["Phytolacca americana","alle Teile",2],["Rhododendron","Blätter, Blüten, Nektar",2],["Toxicodendron","Milchsaft, Blätter, Früchte",2],["Rhus toxicodendron","Milchsaft",2],["Ricinus communis","Samen",3],["Robinia pseudoacacia","Samen (auch Rinde)",2],["Ruta graveolens","Blätter, Wurzeln",2],["Sambucus nigra","rohe Früchte, Blätter",2],["Taxus","alle Teile ausser rotem Samenmantel",3],["Thuja","alle Teile",2],["Veratrum album","alle Teile",3],["Wisteria","Samen, Hülsen",2],["Dieffenbachia","alle Teile",2],["Hedera helix","Beeren, Blätter",2],["Genista tinctoria","Samen",2],["Frangula alnus","Früchte, Rinde, Blätter",2],["Ranunculus sceleratus","alle Teile",2],["Lactuca virosa","Milchsaft",2],["Andromeda polifolia","Blüten, Blätter",2],["Solanum tuberosum","Beeren, Keime, grüne Knollen",2],["Prunus laurocerasus","Blätter, Samen",2],["Solanum pseudocapsicum","Beeren",2],["Drimia maritima","Zwiebel",2],["Solanum dulcamara","Beeren",2],["Solanum nigrum","unreife Beeren",2],["Euonymus europaeus","Samen, Blätter, Rinde",2],["Ilex aquifolium","Blätter, Früchte",2],["Nicotiana","ganze Pflanze",3]],"ok":["Abutilon","Acaena","Achimenes","Adiantum","Aeonium","Aeschynanthus","Alchemilla","Alternanthera ficoidea","Althaea","Alyssum","Aphelandra","Araucaria","Argyroderma","Asplenium","Bougainvillea","Butia capitata","Calathea","Calceolaria","Calendula officinalis","Callisia","Callistemon","Camellia","Campanula","Celosia","Chamaedorea","Chamaerops","Chlorophytum","Dypsis lutescens","Chrysalidocarpus lutescens","Ctenanthe","Cocos nucifera","Plectranthus scutellarioides","Coleus","Corylus","Dianthus","Echeveria","Echinacea","Elaeis guineensis","Brahea","Euterpe","Exacum affine","Fragaria","Freesia","Gardenia","Geranium","Gerbera","Sinningia","Hamamelis","Hebe","Hemerocallis","Hibiscus","Howea","Hypoestes","Impatiens","Iresine","Ixora","Kerria japonica","Kniphofia","Lamium","Latania","Leptospermum","Licuala","Limonium","Eustoma","Livistona","Malva","Hyophorbe","Maranta","Medinilla","Melissa","Crocosmia","Musa","Dypsis decaryi","Nephrolepis","Nertera granadensis","Onobrychis","Passiflora incarnata","Pelargonium","Petunia","Phalaenopsis","Phlox","Phoenix","Pilea cadierei","Platycerium","Plectranthus","Potentilla","Rhapis","Rhopalostylis","Rosa","Rosmarinus officinalis","Salvia rosmarinus","Roystonea regia","Sabal","Saintpaulia","Streptocarpus","Salvia","Saxifraga","Schlumbergera","Sempervivum","Spiraea","Strobilanthes","Stromanthe","Tamarix","Tibouchina","Tolmiea menziesii","Trachycarpus fortunei","Tradescantia","Tropaeolum","Typha","Veronica","Wallichia densiflora","Washingtonia"],"giftNot":["Ipomoea batatas","Cucurbita pepo"]};
+const aiFold=s=>String(s||"").toLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/×/g,"x").replace(/\s+/g," ").trim();
+/* botanischer Kern ohne Sorte, Gruppe oder Zusatz: «Tulipa Gruppen» → «Tulipa», «Acer palmatum 'Dissectum'» → «Acer palmatum» */
+function aiBase(la){
+  const w=String(la||"").replace(/['‘’"«»].*$/,"").replace(/\([^)]*\)/g," ").trim().split(/\s+/).filter(Boolean),o=[];
+  if(!w.length)return "";o.push(w[0]);
+  if(/^[x×]$/i.test(w[1]||"")&&/^[a-z][a-z-]+$/.test(w[2]||""))o.push("×",w[2]);
+  else if(/^[a-z][a-z-]+$/.test(w[1]||"")&&!/^(var|subsp|ssp|f|cv|gruppe|gruppen|hybriden|cultivars)\.?$/i.test(w[1])){o.push(w[1]);
+    if(/^(subsp|ssp|var)\.?$/.test(w[2]||"")&&/^[a-z][a-z-]+$/.test(w[3]||""))o.push(/^var/.test(w[2])?"var.":"subsp.",w[3])}
+  return o.join(" ");
+}
+function aiHit(la,list){const f=aiFold(aiBase(la));if(!f)return null;return list.find(x=>{const k=aiFold(Array.isArray(x)?x[0]:x);return f===k||f.startsWith(k+" ")})||null}
+/* GBIF (frei, ohne Schlüssel): Name prüfen. Gibt null zurück, wenn GBIF nicht erreichbar ist (dann ohne Prüfung weiter). */
+async function aiFacts(la){
+  const b=aiBase(la);if(b.length<3)return null;
+  const ctl=typeof AbortController==="function"?new AbortController():null,tm=ctl?setTimeout(()=>ctl.abort(),5000):0;
+  try{
+    const r=await fetch("https://api.gbif.org/v1/species/match?kingdom=Plantae&name="+encodeURIComponent(b.replace(" × "," x ")),ctl?{signal:ctl.signal}:{});
+    if(!r.ok)return null;const j=await r.json();if(!j||typeof j!=="object")return null;
+    if(j.matchType==="NONE"||(j.kingdom&&j.kingdom!=="Plantae"))return {none:true};
+    const acc=j.status==="SYNONYM"&&j.rank==="SPECIES"&&typeof j.species==="string"&&aiFold(j.species)!==aiFold(b)?j.species:"";
+    return {fam:typeof j.family==="string"?j.family:"",acc};
+  }catch(e){return null}finally{if(tm)clearTimeout(tm)}
+}
+const AI_PROMPT=(la,f)=>`Du bist erfahrene Fachperson Gärtner/in EFZ in der Schweiz und füllst eine Pflanzen-Lernkartei für die Lehrabschlussprüfung aus. Pflanze (botanischer Name): «${la}».
+${f&&f.fam?`Geprüft in GBIF: Familie ${f.fam}${f.acc?`; heute gültiger Name ${f.acc}`:""}. Verwende diese Familie.
+`:""}Antworte NUR mit einem JSON-Objekt, ohne Text davor oder danach. Kurz und sachlich wie im Beispiel, eigene Worte, Schweizer Schreibweise (ss statt ß). Angaben für das Schweizer Mittelland (Freiland, Gärtnerpraxis); bei Zimmer- und Kübelpflanzen für die Kultur bei uns.
+WICHTIG: Lieber ein Feld leer lassen ("" bzw. [] bzw. null) als raten. Kein «?», kein «ca.», keine Quellenangaben. Kennst du die Pflanze nicht sicher, antworte nur {"unbekannt":true}.
+Felder und erlaubte Werte:
+- "la": botanischer Name, korrekt geschrieben (Gattung gross, Art klein, Sorten in einfachen Anführungszeichen)
+- "de": gebräuchlicher deutscher Name in der Schweiz
+- "syn": höchstens 3 weitere deutsche Namen (Liste), sonst []
+- "fam": genau so: "Lateinisch (Deutsch)", z. B. "Rosaceae (Rosengewächse)", "Asteraceae (Korbblütler)", "Lamiaceae (Lippenblütler)"
+- "typ": genau einer dieser Werte: ${JSON.stringify(TYPEN)}. Nadelgehölz = Nadelbäume und -sträucher; Strauch = verholzt, mehrtriebig; Staude = mehrjährig, krautig, winterhart; Beet-/Balkonpflanze = bei uns einjährig verwendet; Kübelpflanze = im Sommer draussen, frostfrei überwintern; Zimmerpflanze = ganzjährig im Haus; Wildpflanze = heimische, nicht gepflanzte Wildart
+- "tags": nur passende aus ${JSON.stringify(FLOR_T.concat(VERW))}. Frühlings-/Sommer-/Herbstflor nur für Wechselflor-Pflanzen. Vogelgehölz nur für Gehölze mit Vogelnahrung/-schutz. Sonst []
+- "hoehe": Höhe × Breite mit Gedankenstrich und Einheit, z. B. "1–2 m × 1–1,5 m", "30–40 cm × 20–30 cm" oder nur Höhe "30–40 cm"
+- "farben": Blütenfarben, nur aus ${JSON.stringify(Object.keys(COL))} (gruen = unscheinbare grünliche Blüten). Farne und Pflanzen ohne Blüte: []
+- "bluete": Blütezeit [vonMonat, bisMonat] als Zahlen 1–12, z. B. [5,7]; über Neujahr z. B. [11,3]; ganzjährig [1,12]; Farne: null
+- "laub": beginnt mit "Immergrün", "Sommergrün", "Wintergrün" oder "Halbimmergrün", dann kurz die Blätter (Form, Farbe, Herbstfärbung)
+- "st": Standort nur mit den Buchstaben S (Sonne), H (Halbschatten), A (Schatten), z. B. "S", "SH", "HA"
+- "boden": kurz, z. B. "Frisch, humos, durchlässig, kalkarm"
+- "verw": Verwendung, kurz, z. B. "Hecke, Solitär, Vogelschutzgehölz"
+- "bes": Besonderes, kurz, Teile mit «; » trennen. Ist die Pflanze giftig (BfR, Tox Info Suisse), beginne mit "Giftig (" und den giftigen Teilen, z. B. "Giftig (alle Teile)"; schreibe nichts zu Giftigkeit, wenn du unsicher bist
+Beispiel für Abies alba: {"la":"Abies alba","de":"Weisstanne","syn":["Edeltanne","Tanne"],"fam":"Pinaceae (Kieferngewächse)","typ":"Nadelgehölz","tags":[],"hoehe":"30–50 m × 6–10 m","farben":["gruen"],"bluete":[5,5],"laub":"Immergrün, Nadeln unterseits mit 2 weissen Streifen","st":"HA","boden":"Frisch, tiefgründig, lehmig, kalkarm bis neutral","verw":"Forstbaum, Solitär in Parks","bes":"Zapfen aufrecht, zerfallen am Baum; Herzwurzler, sturmfest"}
+Beispiel für Helleborus niger: {"la":"Helleborus niger","de":"Christrose","syn":["Schneerose"],"fam":"Ranunculaceae (Hahnenfussgewächse)","typ":"Staude","tags":["Grabbepflanzung"],"hoehe":"20–30 cm × 30–40 cm","farben":["weiss","rosa"],"bluete":[12,3],"laub":"Wintergrün, ledrig, fussförmig geteilt","st":"HA","boden":"Frisch, humos, kalkhaltig, durchlässig","verw":"Gehölzrand, Schattenbeet, Gräber","bes":"Giftig (alle Teile); blüht im Winter; ungern verpflanzt"}`;
+const AI_MON={jan:1,feb:2,mar:3,maer:3,apr:4,mai:5,may:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,dez:12,dec:12};
+const AI_COL={weiss:"weiss",white:"weiss",creme:"weiss",cremeweiss:"weiss",elfenbein:"weiss",gelb:"gelb",yellow:"gelb",goldgelb:"gelb",orange:"orange",rosa:"rosa",pink:"rosa",rose:"rosa",lachs:"rosa",rot:"rot",red:"rot",karminrot:"rot",scharlachrot:"rot",violett:"violett",lila:"violett",purpur:"violett",purple:"violett",violet:"violett",flieder:"violett",blau:"blau",blue:"blau",hellblau:"blau",gruen:"gruen",green:"gruen",gruenlich:"gruen",braun:"braun",brown:"braun",rotbraun:"braun"};
+const AI_TYP={nadelbaum:"Nadelgehölz",konifere:"Nadelgehölz",nadelgehoelze:"Nadelgehölz",laubbaum:"Baum",baeume:"Baum",straeucher:"Strauch",kleinstrauch:"Strauch",halbstrauch:"Strauch",kletterer:"Kletterpflanze",schlingpflanze:"Kletterpflanze",gras:"Gras/Farn",ziergras:"Gras/Farn",farn:"Gras/Farn",bambus:"Gras/Farn",zwiebelpflanze:"Zwiebel/Knolle",knollenpflanze:"Zwiebel/Knolle",zwiebel:"Zwiebel/Knolle",geophyt:"Zwiebel/Knolle",kraut:"Kraut/Gemüse",kraeuter:"Kraut/Gemüse",gemuese:"Kraut/Gemüse",gewuerzpflanze:"Kraut/Gemüse",beetpflanze:"Beet-/Balkonpflanze",balkonpflanze:"Beet-/Balkonpflanze",sommerblume:"Beet-/Balkonpflanze",einjaehrige:"Beet-/Balkonpflanze",kuebel:"Kübelpflanze",zimmer:"Zimmerpflanze",kaktus:"Sukkulente",sukkulenten:"Sukkulente",wasser:"Wasserpflanze",sumpfpflanze:"Wasserpflanze",wildkraut:"Wildpflanze",unkraut:"Wildpflanze"};
+const aiKey=s=>aiFold(String(s||"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue")).replace(/[^a-z]/g,"");
+function aiNorm(o,la,f){
+  if(!o||typeof o!=="object"||Array.isArray(o)||o.unbekannt)return null;
+  const unsure=v=>/\?|\bunbekannt\b|\bunsicher\b|keine angabe|nicht bekannt|\bk\. ?a\.|\bn\/a\b|\bunknown\b/i.test(v);
+  const clean=v=>typeof v==="string"?v.replace(/ß/g,"ss").replace(/\s+/g," ").replace(/\s+([,;])/g,"$1").trim().replace(/[\s.;,]+$/,""):"";
+  const up=v=>v?v[0].toUpperCase()+v.slice(1):v;
+  const t=(v,n)=>{v=clean(v);return !v||unsure(v)?"":up(v.slice(0,n||200))};
+  const segs=(v,n)=>{v=clean(v);if(!v)return "";return up(v.split(/\s*;\s*/).filter(x=>x&&!unsure(x)).join("; ").slice(0,n||300))};
+  const L=Object.keys(COL),q=String(la||"");
+  const out={la:t(o.la,80),de:t(o.de,80),syn:[],fam:"",typ:"",tags:[],hoehe:"",farben:[],bluete:null,laub:t(o.laub),st:"",boden:t(o.boden),verw:segs(o.verw,200),bes:segs(o.bes,2000)};
+  if(out.la&&q&&aiFold(out.la)!==aiFold(q)&&aiFold(aiBase(out.la))!==aiFold(aiBase(q)))out.la="";
+  if(out.de&&(aiFold(out.de)===aiFold(q)||aiFold(out.de)===aiFold(out.la)))out.de="";
+  /* weitere Namen: einzeln, ohne Doppel, ohne Namen und lateinischen Namen */
+  const sy=(Array.isArray(o.syn)?o.syn:typeof o.syn==="string"?[o.syn]:[]).flatMap(x=>typeof x==="string"?x.split(/\s*[,;]\s*/):[]).map(x=>t(x,60)).filter(Boolean);
+  const seen=new Set([aiFold(out.de),aiFold(q),aiFold(out.la)]);
+  for(const x of sy){const k=aiFold(x);if(!seen.has(k)){seen.add(k);out.syn.push(x)}if(out.syn.length>=3)break}
+  /* Pflanzenart und Gruppen: nur erlaubte Werte */
+  const typs=TYPEN.map(x=>[aiKey(x),x]);
+  if(typeof o.typ==="string"){const k=aiKey(o.typ);out.typ=(typs.find(x=>x[0]===k)||[])[1]||AI_TYP[k]||""}
+  const TG=FLOR_T.concat(VERW).map(x=>[aiKey(x),x]);
+  for(const x of (Array.isArray(o.tags)?o.tags:[])){const k=aiKey(x),v=(TG.find(y=>y[0]===k)||[])[1];if(v&&!out.tags.includes(v))out.tags.push(v)}
+  /* Wuchs: Gedankenstrich, Malzeichen, Einheit nötig */
+  let h=clean(o.hoehe).replace(/(\d)\s*(?:-|–|—|bis)\s*(\d)/g,"$1–$2").replace(/\s*[x×*]\s*(?=\d)/gi," × ").replace(/(\d)\.(\d)/g,"$1,$2").replace(/(\d)(cm|m)\b/g,"$1 $2");
+  if(/\d/.test(h)&&/\d\s*(cm|m)\b/.test(h)&&!unsure(h)&&h.length<=60)out.hoehe=h;
+  /* Farben */
+  for(const x of (Array.isArray(o.farben)?o.farben:typeof o.farben==="string"?o.farben.split(/[,;/ ]+/):[])){const v=AI_COL[aiKey(x)]||(L.includes(x)?x:"");if(v&&!out.farben.includes(v))out.farben.push(v)}
+  /* Blütezeit: zwei Monate 1–12 (auch Monatsnamen) */
+  const mon=v=>{if(typeof v==="number")return v;if(typeof v!=="string")return NaN;if(/^\d+$/.test(v.trim()))return +v;return AI_MON[aiKey(v).slice(0,4)]||AI_MON[aiKey(v).slice(0,3)]||NaN};
+  let b=o.bluete;if(b&&!Array.isArray(b)&&typeof b==="object")b=[b.von||b.from,b.bis||b.to];if(typeof b==="number")b=[b,b];
+  if(Array.isArray(b)&&b.length===1)b=[b[0],b[0]];
+  if(Array.isArray(b)&&b.length===2){const m=b.map(mon);if(m.every(x=>Number.isInteger(x)&&x>=1&&x<=12))out.bluete=m}
+  /* Standort */
+  if(typeof o.st==="string"){const s=o.st.trim();let r="";
+    if(/^[SHA\s,+/\-–]+$/i.test(s))r=s.toUpperCase();
+    else{const w=aiFold(s);if(/sonn/.test(w))r+="S";if(/halbschatt/.test(w))r+="H";if(/(^|[^b])schatt/.test(w.replace(/halbschatt\w*/g,"")))r+="A";if(/S/.test(r)&&/A/.test(r)&&/\bbis\b/.test(w))r+="H"}
+    out.st=[..."SHA"].filter(c=>r.includes(c)).join("")}
+  /* Familie: «Lateinisch (Deutsch)», deutscher Name wie in den Listen */
+  const fm=/^([A-Z][a-z]+aceae)\b/.exec(clean(o.fam).replace(/^[a-z]/,c=>c.toUpperCase()));
+  let fl=fm?fm[1]:"";
+  if(f&&f.fam&&/aceae$/.test(f.fam)&&fl!==f.fam&&(!fl||!AI_DATA.fam[fl]))fl=f.fam;
+  if(fl){const dm=/\(([^()]+)\)/.exec(clean(o.fam)),de=AI_DATA.fam[fl]||(fm&&fm[1]===fl&&dm&&!unsure(dm[1])?dm[1].trim():"");out.fam=de?`${fl} (${de})`:fl}
+  /* Farne blühen nicht */
+  if(out.typ==="Gras/Farn"&&/farn/i.test(out.fam)){out.bluete=null;out.farben=[]}
+  /* Laub: Grossbuchstabe am Anfang */
+  out.laub=out.laub.replace(/^(immergrün|sommergrün|wintergrün|halbimmergrün)/i,m=>m[0].toUpperCase()+m.slice(1).toLowerCase());
+  /* Giftigkeit nach BfR-Liste ergänzen; bei Pflanzen der Tox-Info-Liste «harmlos» erfundene Gift-Hinweise entfernen */
+  const gh=aiHit(q||out.la,AI_DATA.giftNot)?null:aiHit(q||out.la,AI_DATA.gift);
+  let bs=out.bes?out.bes.split("; "):[];
+  if(gh&&!bs.some(x=>/giftig/i.test(x)&&!/ungiftig|nicht giftig/i.test(x)))bs.unshift(`${gh[2]===3?"Stark giftig":"Giftig"} (${gh[1]})`);
+  if(!gh&&aiHit(q||out.la,AI_DATA.ok))bs=bs.filter(x=>!(/giftig/i.test(x)&&!/ungiftig|nicht giftig|tier|katze|hund|pferd|vogel|vögel/i.test(x)));
+  /* heute gültiger Name (GBIF) */
+  if(f&&f.acc&&!bs.some(x=>x.includes(f.acc)))bs.push("heute gültiger Name: "+f.acc);
+  out.bes="";for(const x of bs){const n2=out.bes?out.bes+"; "+x:x;if(n2.length>500)break;out.bes=n2}
+  const n=["de","fam","typ","hoehe","laub","st","boden","verw","bes"].filter(k=>out[k]).length+(out.bluete?1:0);
+  return n>=3&&(out.de||out.fam||out.laub)?out:null;
+}
+/*/AI-SHARED*/
+const WK_VQ=la=>`Look at this photo. It should show the plant "${la}". Decide what the photo MAINLY shows: the main subject that is in focus and fills most of the picture. Reply with exactly one word:
+PLANT = the whole plant or most of it, seen from some distance: a whole tree with crown and trunk, a whole shrub, a whole clump or rosette, a plant in a bed, a pot or in nature. A close-up of a single branch or twig is NOT PLANT.
+LEAF = close-up of leaves, needles or fronds, or a leafy twig or branch, where open flowers are not the main subject. Young shoots and autumn leaves count as LEAF.
+FLOWER = close-up of one or more open flowers or flower heads, flower clusters, catkins, grass plumes or conifer flowers (pollen cones or young female cones in bloom). Some leaves may be visible around them.
+OTHER = mainly fruit, berries, seeds, seed heads, mature cones, bark, trunk, roots, bulbs, only closed buds, a drawing, a herbarium sheet, text, a map, people, animals, a garden or landscape where this plant is not the main subject, a very blurry or dark photo, or no plant at all.
 One word only.`;
-const wkWord=t=>{t=String(t||"").toUpperCase();return /PLANT/.test(t)?"pflanze":/LEAF/.test(t)?"blatt":/FLOWER/.test(t)?"bluete":/OTHER/.test(t)?"x":null};
-const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
+const WK_TN={"Nadelgehölz":"Note: this is a conifer. A branch with needles is LEAF. Small pollen cones or young female cones in bloom are FLOWER. Mature woody cones are OTHER.","Baum":"Note: this is a tree. PLANT means you see most of the tree (crown and trunk). A single branch with leaves is LEAF, a branch with open flowers is FLOWER.","Strauch":"Note: this is a shrub. PLANT means you see most of the shrub. A single twig is LEAF or FLOWER.","Kletterpflanze":"Note: this is a climbing plant. PLANT means a large part of the plant on a wall, fence or support.","Gras/Farn":"Note: this is a grass or a fern. Grass flower spikes or plumes are FLOWER. A fern frond is LEAF; ferns have no flowers. A whole clump is PLANT.","Zwiebel/Knolle":"Note: this is a bulb or tuber plant. A bare bulb or tuber is OTHER.","Sukkulente":"Note: this is a succulent or cactus. A whole rosette, cactus body or plant in a pot is PLANT; a close-up of single leaves or of the surface is LEAF.","Wasserpflanze":"Note: this is an aquatic plant. Plants floating or growing in water, seen as a group, are PLANT.","Zimmerpflanze":"Note: this is a houseplant. A whole plant in a pot is PLANT.","Kübelpflanze":"Note: this is a container plant. A whole plant in a pot or tub is PLANT."};
+const wkQ=(la,typ)=>WK_VQ(la)+(WK_TN[typ]?"\n"+WK_TN[typ]:"");
+const wkWord=t=>{t=String(t||"").toUpperCase();const W=[[/\b(PLANT|PFLANZE)\b/,"pflanze"],[/\b(LEAF|LEAVES|BLATT)\b/,"blatt"],[/\b(FLOWERS?|BL(Ü|UE)TE)\b/,"bluete"],[/\b(OTHER|ANDERE?S?)\b/,"x"]];let best=null,bi=1e9;for(const [r,v] of W){const m=r.exec(t);if(m&&m.index<bi){bi=m.index;best=v}}return best};
+/* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
+const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
+const filled = o => o ? Object.keys(o).filter(k => Array.isArray(o[k]) ? o[k].length : !!o[k]).length : 0;
 function pickJson(t) {
   if (t && typeof t === "object" && !Array.isArray(t) && (t.la || t.de || t.unbekannt)) return t;
   t = String(t || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
@@ -54,17 +149,23 @@ async function askClaude(env, prompt) {
   const j = await r.json();
   return pickJson((j.content || []).map(c => c.text || "").join(""));
 }
-async function askFree(env, prompt) {
-  let last = null;
+/* Antwort jedes Modells sofort streng prüfen (aiNorm). Sagt das Modell «unbekannt», wird nicht beim nächsten Modell geraten.
+   Ist die Antwort leer oder unbrauchbar, kommt das nächste Modell; die vollständigste Antwort gewinnt. */
+async function askFree(env, prompt, la, facts) {
+  let last = null, best = null;
   for (const m of FREE_MODELS) {
     try {
       const r = m.includes("gpt-oss")
-        ? await env.AI.run(m, { input: prompt, reasoning: { effort: "low" } })
-        : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 800, temperature: 0.2 });
-      const o = pickJson(textOf(r));
-      if (o) return o;
+        ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } })
+        : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 900, temperature: 0.1 });
+      const raw = pickJson(textOf(r));
+      if (raw && raw.unbekannt) return best || { unbekannt: true };
+      const o = aiNorm(raw, la, facts);
+      if (o && filled(o) > filled(best)) best = o;
+      if (best && filled(best) >= 11) return best;
     } catch (e) { last = e; }
   }
+  if (best) return best;
   if (last) throw last;
   return null;
 }
@@ -78,7 +179,7 @@ const IMG_HOSTS = /^https:\/\/(upload\.wikimedia\.org|bs\.plantnet\.org|inatural
 const TYP_EN = {"Nadelgehölz":"a conifer (tree or shrub with needles)","Baum":"a tree","Strauch":"a shrub","Kletterpflanze":"a climbing plant","Staude":"a herbaceous perennial","Gras/Farn":"a grass or fern","Zwiebel/Knolle":"a bulb or tuber plant","Kraut/Gemüse":"a herb or vegetable","Beet-/Balkonpflanze":"a bedding or balcony plant","Kübelpflanze":"a container plant","Zimmerpflanze":"a houseplant","Sukkulente":"a succulent","Wasserpflanze":"an aquatic plant","Wildpflanze":"a wild plant"};
 function b64(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 function qText(la, typ) {
-  return WK_VQ(la) + (TYP_EN[typ] ? `\nNote: ${la} is ${TYP_EN[typ]}. For a tree, PLANT means you see most of the tree (crown and trunk); a single branch is LEAF or FLOWER.` : "");
+  return wkQ(la, typ) + (TYP_EN[typ] && !WK_TN[typ] ? `\nNote: ${la} is ${TYP_EN[typ]}.` : "");
 }
 async function getImg(u) {
   const r = await fetch(u, { headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" }, cf: { cacheTtl: 86400, cacheEverything: true } });
@@ -103,9 +204,15 @@ async function strong(env, q, img) {
   const r = await runAgree(env, VISION2, { messages: [{ role: "user", content: [{ type: "text", text: q + "\nThink carefully about what fills most of the picture, then answer with the one word only." }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 6, temperature: 0 });
   return wkWord(textOf(r));
 }
+function vote(S, F, lab, wl) {
+  const w = {}; const add = (k, n) => { if (k) w[k] = (w[k] || 0) + n; };
+  add(S, 1.2); add(F, 1); add(lab, wl);
+  let best = S, bw = -1; for (const k in w) if (w[k] > bw) { bw = w[k]; best = k; }
+  return best;
+}
 const isLimit = e => /limit|quota|429|neuron|capacity/i.test(String(e && e.message || e));
 /* Ergebnis pro Foto 60 Tage im Cloudflare-Cache merken: Handy und Laptop müssen nicht beide neu prüfen */
-const CKEY = u => new Request("https://pk-fotocheck.cache/v3/" + encodeURIComponent(u));
+const CKEY = u => new Request("https://pk-fotocheck.cache/v4/" + encodeURIComponent(u));
 async function cget(u) { try { const r = await caches.default.match(CKEY(u)); return r ? await r.text() : null; } catch (e) { return null; } }
 async function cput(u, v) { try { await caches.default.put(CKEY(u), new Response(v, { headers: { "cache-control": "public, max-age=5184000" } })); } catch (e) {} }
 async function fotosPruefen(req, env, ctx) {
@@ -126,17 +233,23 @@ async function fotosPruefen(req, env, ctx) {
       let img = null; try { img = await getImg(u); } catch (e) {}
       if (!img) return;
       let res = null;
+      const lab = ["pflanze", "blatt", "bluete"].includes(src[idx]) ? src[idx] : null;
       /* Blätter aus sicherer Quelle: das schnelle Modell reicht, wenn es zustimmt.
          Blüten und ganze Pflanzen werden oft falsch markiert (Knospen, Triebe, Nahaufnahmen) → immer das starke Modell. */
-      if (sure[idx] && src[idx] === "blatt") {
-        try { const a = await fast(env, q, img); if (a === "blatt") res = a; } catch (e) { if (isLimit(e)) { limit = true; return; } }
+      let F = null;
+      if (sure[idx] && lab === "blatt") {
+        try { F = await fast(env, q, img); if (F === "blatt") res = F; } catch (e) { if (isLimit(e)) { limit = true; return; } }
       }
       if (!res) {
-        try { res = await strong(env, q, img); n2++; }
-        catch (e) {
-          if (isLimit(e)) limit = true;
-          try { res = await fast(env, q, img); } catch (e2) { if (isLimit(e2)) limit = true; }
-        }
+        let S = null;
+        try { S = await strong(env, q, img); n2++; } catch (e) { if (isLimit(e)) limit = true; }
+        /* Widerspricht das starke Modell der Quelle, entscheidet eine zweite Meinung (schnelles Modell) mit:
+           Stimmen: starkes Modell 1,2 · schnelles Modell 1 · Quelle 1 (sicher markiert) bzw. 0,5 (nur Dateiname) */
+        if (S && lab && S !== lab) {
+          if (F === null) { try { F = await fast(env, q, img); } catch (e) { if (isLimit(e)) limit = true; } }
+          res = vote(S, F, lab, sure[idx] ? 1 : 0.5);
+        } else if (S) res = S;
+        else { if (F === null) { try { F = await fast(env, q, img); } catch (e) { if (isLimit(e)) limit = true; } } res = F; }
       }
       if (res) { out[idx] = res; ctx && ctx.waitUntil ? ctx.waitUntil(cput(u, res)) : await cput(u, res); }
     }));
@@ -158,11 +271,14 @@ export default {
     let la = "";
     try { la = String((await req.json()).la || "").trim(); } catch (e) {}
     if (la.length < 3 || la.length > 80 || !/^[\p{L} .'’×x()\-]+$/u.test(la)) return Response.json({ unbekannt: true }, { status: 400 });
-    const prompt = AI_PROMPT(la);
     try {
+      /* Name zuerst bei GBIF prüfen: unbekannter Name → nichts erfinden */
+      const facts = await aiFacts(la).catch(() => null);
+      if (facts && facts.none) return Response.json({ unbekannt: true }, { headers: { "cache-control": "no-store" } });
+      const prompt = AI_PROMPT(la, facts);
       let o = null;
-      if (env.ANTHROPIC_API_KEY) { try { o = await askClaude(env, prompt); } catch (e) { o = null; } }
-      if (!o) o = await askFree(env, prompt);
+      if (env.ANTHROPIC_API_KEY) { try { o = aiNorm(await askClaude(env, prompt), la, facts); } catch (e) { o = null; } }
+      if (!o) o = await askFree(env, prompt, la, facts);
       return Response.json(o || { unbekannt: true }, { headers: { "cache-control": "no-store" } });
     } catch (e) {
       const m = String(e && e.message || e);
