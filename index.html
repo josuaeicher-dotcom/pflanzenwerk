@@ -57,13 +57,13 @@ h1,h2,h3{text-wrap:balance}
 <meta name="theme-color" content="#6b3fa0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
-<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </head><body>
 <title>Pflanzenkenntnisse Gärtner EFZ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link id="gfont" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:ital,wght@0,500;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");l.addEventListener("load",()=>{l.media="all"})})()</script>
 <style>
 /* Layout: eine Spalte mit Suchleiste oben, danach Pflanzenschilder wie Gärtnerei-Etiketten. Latein gross und kursiv, Blütezeit als Monatsleiste. */
 :root{
@@ -1558,7 +1558,7 @@ async function wkFill(sec){
   try{await wkGet(p);wkRepaint(p)}
   catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden (keine Verbindung?).</p>`}
 }
-function wkScan(){document.querySelectorAll("[data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
+function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
 new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
 /* ---- Teilen und Übernehmen: Pflanzen und Listen per Code (z. B. über WhatsApp) weitergeben ----
    Der Code enthält nur Pflanzen-Angaben und Listen, keine Konto-Daten, keine eigenen Fotos. */
@@ -3549,7 +3549,7 @@ function hView(){
   const n=H.items.length,i=Math.min(H.i,n-1),it=H.items[i],p=plantOf(it.id)||{la:"",de:""},v=hVoice();
   const ask=it.mode==="la"?`<p class="qname">${esc(p.la)}</p>`:`<p class="qname deu">${esc(deMain(p))}</p>`;
   const shown=H.ph==="answer";
-  const ans=shown?(it.mode==="la"?`<p class="hans">${esc(p.de)}</p>`:`<p class="hans"><i>${esc(p.la)}</i></p>`)+merkBox(p):`<p class="hans wait">?</p>`;
+  const ans=shown?(it.mode==="la"?`<p class="hans">${esc(p.de)}</p>`:`<p class="hans"><i>${esc(p.la)}</i></p>`)+merkBox(p):`<p class="hans wait" aria-hidden="true">?</p>`;
   const st=H.paused?"Pausiert. Tipp auf Weiter.":H.ph==="think"?`Sag die Antwort laut … <span id="hCount">${H.pause}</span> s`:H.ph==="answer"?"Lösung":"Hör zu …";
   const ag=H.again.has(it.id);
   return `<h2 class="sr" id="lzTitle">Hören, Pflanze ${i+1} von ${n}</h2>

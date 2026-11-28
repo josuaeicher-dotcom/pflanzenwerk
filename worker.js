@@ -148,6 +148,10 @@ async function fotosPruefen(req, env, ctx) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/")) {
+      const o = req.headers.get("origin");
+      if ((o && o !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
+    }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env, ctx);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });

@@ -129,4 +129,6 @@ assert '"daten","josua"' in s
 sys.path.insert(0,HERE)
 import josua_stil
 s=josua_stil.apply(s)
+# öffentliche Seite: Endpunkt für «Angaben automatisch ausfüllen» und Foto-Prüfung (sonst fehlen beide)
+if 'window.PK_API="/api/angaben"' not in s: s=s.replace("<script>",'<script>window.PK_API="/api/angaben";</script><script>',1)
 open(os.path.join(ROOT,"index.html"),"w",encoding="utf-8").write(s);print("ok2")
