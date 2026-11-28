@@ -41,6 +41,13 @@ h1,h2,h3{text-wrap:balance}
 
 .wktog{display:flex;align-items:center;gap:8px;font-weight:600;margin:6px 0}
 .wktog input{width:20px;height:20px;accent-color:var(--accent)}
+
+.shbox{border:0;padding:18px;border-radius:14px;background:var(--card,var(--bg));color:var(--ink);width:min(94vw,640px);box-sizing:border-box;max-height:90vh;overflow:auto}
+.shbox::backdrop{background:rgba(0,0,0,.6)}
+.shbox h2{margin:0 0 8px}
+.shnames{font-size:.95rem;overflow-wrap:anywhere}
+.shcode{width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--off);color:var(--ink);resize:vertical;margin:8px 0}
+.shlist{list-style:none;padding:0;margin:8px 0 12px;max-height:40vh;overflow:auto;display:grid;gap:4px;font-size:.95rem}
 </style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -761,7 +768,7 @@ function card(p){
   const gal=vis("fotos")?gallery(p):"";
   /* Knöpfe oben in der geöffneten Karte: versteckte Angaben kurz zeigen, und für Bearbeiter Bearbeiten / Löschen (kein Schalter oben auf der Seite nötig) */
   let acts=(hid?`<button class="btn small" data-act="peek" aria-pressed="${peek}">${peek?"Angaben wieder verbergen":"Versteckte Angaben zeigen ("+hid+")"}</button>`:"");
-  if(S.edit&&!p.deleted)acts+=`<button class="btn small" data-act="edit">Bearbeiten</button><button class="btn small danger" data-act="del">Löschen</button>`;
+  if(S.edit&&!p.deleted)acts+=`<button class="btn small" data-act="edit">Bearbeiten</button><button class="btn small" data-act="share">Teilen</button><button class="btn small danger" data-act="del">Löschen</button>`;
   if(S.edit&&p.deleted)acts+=`<button class="btn small" data-act="restore">Wiederherstellen</button>`;
   if(acts)acts=`<div class="acts">${acts}</div>`;
   const tagTxt=[vis("grp")?p.typs.join(", "):"",vis("st")?sites:""].filter(Boolean).join(" · ");
@@ -1109,6 +1116,7 @@ window.editAction=async(act,id,btn)=>{
   if(!db||!canEdit)return;
   const old=OV.get(id)||{};
   if(act==="edit"){openForm(id);return}
+  if(act==="share"){shareOpen({ids:[id]});return}
   if(act==="photo"){photoFor={id,k:KIND_ID.includes(btn.dataset.k)?btn.dataset.k:"pflanze"};$("fileIn").click();return}
   if((act==="del"||act==="rmimg")&&!arm(btn))return;
   try{
@@ -1464,6 +1472,122 @@ async function wkFill(sec){
 }
 function wkScan(){document.querySelectorAll("[data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
 new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
+/* ---- Teilen und Übernehmen: Pflanzen und Listen per Code (z. B. über WhatsApp) weitergeben ----
+   Der Code enthält nur Pflanzen-Angaben und Listen, keine Konto-Daten, keine eigenen Fotos. */
+const SH_PRE="PK1.";
+const shSender=()=>{const t=($("sub")&&$("sub").textContent)||"";return t.split("·")[0].trim().slice(0,40)||"Jemand"};
+async function shZip(str){
+  const b=new TextEncoder().encode(str);
+  if(typeof CompressionStream==="function"){const cs=new Blob([b]).stream().pipeThrough(new CompressionStream("deflate-raw"));return "z"+b64u(new Uint8Array(await new Response(cs).arrayBuffer()))}
+  return "j"+b64u(b);
+}
+async function shUnzip(code){
+  const t=code[0],raw=b64uDec(code.slice(1));
+  if(t==="j")return new TextDecoder().decode(raw);
+  if(t==="z"&&typeof DecompressionStream==="function"){const ds=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));return await new Response(ds).text()}
+  throw new Error("Dieser Browser kann den Code nicht lesen.");
+}
+function b64u(u8){let s="";for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function b64uDec(s){s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+const shPlain=p=>{const o={};for(const k of FIELDS)o[k]=p[k];return o};
+/* Angaben prüfen, damit ein Code nichts Kaputtes in die Seite bringt */
+function shClean(o){
+  if(!o||typeof o!=="object")return null;
+  const t=(v,n)=>typeof v==="string"?v.trim().slice(0,n||400):"";
+  const la=t(o.la,100);if(!la)return null;
+  return {la,de:t(o.de,100),syn:Array.isArray(o.syn)?o.syn.map(x=>t(x,80)).filter(Boolean).slice(0,12):[],fam:t(o.fam,100),
+    typ:TYPEN.includes(o.typ)?o.typ:"Staude",tags:Array.isArray(o.tags)?o.tags.filter(x=>TAGS.includes(x)):[],hoehe:t(o.hoehe,80),
+    farben:Array.isArray(o.farben)?o.farben.filter(c=>COL[c]):[],
+    bluete:Array.isArray(o.bluete)&&o.bluete.length===2&&o.bluete.every(m=>Number.isInteger(m)&&m>=1&&m<=12)?o.bluete:null,
+    laub:t(o.laub),st:typeof o.st==="string"&&/^[SHA]{1,3}$/.test(o.st)?o.st:"S",boden:t(o.boden),verw:t(o.verw),bes:t(o.bes,600)};
+}
+const shKey=la=>fold(la).replace(/[×x]\s*/g,"x").replace(/\s+/g," ").trim();
+function shBox(){let d=$("shBox");if(d)return d;
+  d=document.createElement("dialog");d.id="shBox";d.className="shbox";d.setAttribute("aria-labelledby","shTitle");
+  d.addEventListener("click",e=>{if(e.target===d)d.close()});
+  document.body.appendChild(d);return d}
+async function shareOpen(what){
+  const plants=what.ids.map(id=>plantOf(id)).filter(p=>p&&!p.deleted);
+  if(!plants.length){toast("Da ist keine Pflanze drin.");return}
+  const data={v:1,n:shSender(),p:plants.map(shPlain)};
+  if(what.list)data.l=[{n:what.list,i:plants.map((_,i)=>i)}];
+  const code=SH_PRE+await shZip(JSON.stringify(data));
+  const what1=what.list?`die Liste «${what.list}» (${plants.length} ${plants.length===1?"Pflanze":"Pflanzen"})`:plants.length===1?`die Pflanze ${plants[0].la}`:`${plants.length} Pflanzen`;
+  const msg=`🌿 ${data.n} teilt ${what1} mit dir.\nSo übernimmst du sie: Öffne deine Pflanzen-Seite → «Meine Listen» → «Übernehmen» und füge diese ganze Nachricht ein.\n\n${code}`;
+  const d=shBox();
+  d.innerHTML=`<h2 id="shTitle">Teilen</h2>
+<p>Du teilst ${esc(what1)}:</p>
+<p class="shnames">${plants.slice(0,12).map(p=>`<i>${esc(p.la)}</i>`).join(", ")}${plants.length>12?` und ${plants.length-12} weitere`:""}</p>
+<p class="qhint">Mitgeschickt werden alle Angaben (so wie sie bei dir sind)${what.list?" und die Liste":""}. Nicht mitgeschickt: dein Konto, dein Lernstand und deine eigenen Fotos.</p>
+<textarea class="shcode" readonly aria-label="Nachricht zum Teilen" rows="5">${esc(msg)}</textarea>
+<div class="qrow">${navigator.share?`<button type="button" class="btn primary" data-sh="send">Senden (z. B. WhatsApp)</button>`:""}<button type="button" class="btn${navigator.share?"":" primary"}" data-sh="copy">Nachricht kopieren</button><button type="button" class="btn" data-sh="close">Schliessen</button></div>
+<p class="qmsg" role="status" id="shMsg"></p>`;
+  d.querySelector('[data-sh="close"]').onclick=()=>d.close();
+  d.querySelector('[data-sh="copy"]').onclick=async()=>{try{await navigator.clipboard.writeText(msg);$("shMsg").textContent="Kopiert. Füge die Nachricht jetzt in WhatsApp oder eine E-Mail ein."}catch(e){const ta=d.querySelector(".shcode");ta.focus();ta.select();$("shMsg").textContent="Markiert. Kopiere die Nachricht mit Ctrl+C (Handy: lange drücken → Kopieren)."}};
+  const sb=d.querySelector('[data-sh="send"]');if(sb)sb.onclick=async()=>{try{await navigator.share({title:"Pflanzen teilen",text:msg})}catch(e){}};
+  if(!d.open)d.showModal();
+}
+async function importOpen(){
+  const d=shBox();
+  d.innerHTML=`<h2 id="shTitle">Übernehmen</h2>
+<p class="qhint">Füge hier die Nachricht ein, die du bekommen hast (der Code beginnt mit «PK1.»).</p>
+<textarea class="shcode" id="shIn" rows="5" aria-label="Nachricht mit Code einfügen" placeholder="🌿 … teilt … mit dir …  PK1.…"></textarea>
+<div class="qrow"><button type="button" class="btn primary" id="shCheck">Prüfen</button><button type="button" class="btn" id="shClose">Schliessen</button></div>
+<p class="qmsg" role="alert" id="shMsg"></p><div id="shPrev"></div>`;
+  $("shClose").onclick=()=>d.close();
+  $("shCheck").onclick=async()=>{
+    const m=/PK1\.([zj][A-Za-z0-9_-]+)/.exec($("shIn").value||"");
+    if(!m){$("shMsg").textContent="Kein Code gefunden. Kopiere die ganze Nachricht, auch die lange Zeichenfolge am Schluss.";return}
+    let data;try{data=JSON.parse(await shUnzip(m[1]))}catch(e){$("shMsg").textContent="Der Code ist unvollständig oder kaputt. Lass ihn dir nochmals schicken.";return}
+    importPreview(data);
+  };
+  if(!d.open)d.showModal();$("shIn").focus();
+}
+function importPreview(data){
+  const box=$("shPrev"),msg=$("shMsg");
+  const P=(Array.isArray(data&&data.p)?data.p:[]).slice(0,500).map(shClean).filter(Boolean);
+  if(!P.length){msg.textContent="In diesem Code sind keine Pflanzen.";box.innerHTML="";return}
+  msg.textContent="";
+  const mine=new Map();for(const p of ALL)if(!p.deleted)mine.set(shKey(p.la),p);
+  const rows=P.map(x=>{const have=mine.get(shKey(x.la));let fill=0;if(have)for(const k of FIELDS){const a=have[k],b=x[k];const empty=a==null||a===""||(Array.isArray(a)&&!a.length);const full=!(b==null||b===""||(Array.isArray(b)&&!b.length));if(empty&&full&&k!=="la")fill++}return {x,have,fill}});
+  const nNew=rows.filter(r=>!r.have).length,nFill=rows.filter(r=>r.have&&r.fill).length;
+  const L=(Array.isArray(data.l)?data.l:[]).slice(0,20).filter(l=>l&&typeof l.n==="string"&&Array.isArray(l.i));
+  const from=typeof data.n==="string"?data.n.slice(0,40):"Jemand";
+  box.innerHTML=`<h3>Von ${esc(from)}: ${P.length} ${P.length===1?"Pflanze":"Pflanzen"}</h3>
+<ul class="shlist">${rows.slice(0,60).map(r=>`<li><i>${esc(r.x.la)}</i>${r.x.de?` – ${esc(r.x.de)}`:""} <span class="pill${r.have?" q":""}">${r.have?(r.fill?"hast du schon · "+r.fill+" Angaben fehlen bei dir":"hast du schon"):"neu"}</span></li>`).join("")}${rows.length>60?`<li>… und ${rows.length-60} weitere</li>`:""}</ul>
+<label class="wktog"${nNew?"":" hidden"}><input type="checkbox" id="shNew" ${nNew?"checked":""}> ${nNew} ${nNew===1?"neue Pflanze":"neue Pflanzen"} hinzufügen</label>
+<label class="wktog"${nFill?"":" hidden"}><input type="checkbox" id="shFill" ${nFill?"checked":""}> Bei ${nFill} ${nFill===1?"Pflanze":"Pflanzen"}, die du schon hast, nur leere Angaben ergänzen (deine Angaben bleiben)</label>
+${L.map((l,i)=>`<label class="wktog"><input type="checkbox" data-shl="${i}" checked> Liste «${esc(String(l.n).slice(0,60))}» übernehmen</label>`).join("")}
+<div class="qrow"><button type="button" class="btn primary" id="shGo">Übernehmen</button></div>`;
+  $("shGo").onclick=async()=>{
+    const b=$("shGo");if(!db){msg.textContent="Hier kann nichts gespeichert werden.";return}
+    b.disabled=true;msg.textContent="Wird übernommen …";
+    const doNew=$("shNew").checked,doFill=$("shFill").checked,idOf=[];let a1=0,a2=0;
+    try{
+      for(const r of rows){
+        if(!r.have){if(!doNew){idOf.push(null);continue}
+          const id="neu-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+          await writeDoc(id,Object.assign({},r.x),"übernommen");idOf.push(id);a1++;continue}
+        idOf.push(r.have.id);
+        if(doFill&&r.fill){const old=OV.get(r.have.id)||{},doc=Object.assign({},old);
+          for(const k of FIELDS){const a=r.have[k],v=r.x[k];const empty=a==null||a===""||(Array.isArray(a)&&!a.length);const full=!(v==null||v===""||(Array.isArray(v)&&!v.length));if(empty&&full&&k!=="la")doc[k]=v}
+          await writeDoc(r.have.id,doc,"ergänzt (übernommen)");a2++}
+      }
+      let a3=0;
+      L.forEach((l,i)=>{const cb=box.querySelector(`[data-shl="${i}"]`);if(!cb||!cb.checked)return;
+        const ids=[...new Set(l.i.map(j=>idOf[j]).filter(Boolean))];if(!ids.length)return;
+        let name=String(l.n).slice(0,50);if(LISTS.some(x=>x.name===name))name=(name+" (von "+from+")").slice(0,60);
+        LISTS.push({id:"l"+Date.now().toString(36)+i,name,ids});a3++});
+      if(a3)listsSave();
+      render();
+      const parts=[a1?a1+(a1===1?" neue Pflanze":" neue Pflanzen"):"",a2?a2+" ergänzt":"",a3?a3+(a3===1?" Liste":" Listen"):""].filter(Boolean);
+      msg.textContent=parts.length?"Übernommen: "+parts.join(", ")+".":"Nichts zu übernehmen.";
+      toast(parts.length?"Übernommen: "+parts.join(", "):"Nichts übernommen");
+      if(lzOpen&&lzView==="lists")lzRender();
+    }catch(e){msg.textContent="Das hat nicht ganz geklappt: "+(e&&e.message?e.message:"")}
+    b.disabled=false;
+  };
+}
 setupForm();
 $("csvBtn").textContent="Angezeigte Liste für Excel";
 $("csvBtn").onclick=exportCsv;
@@ -1561,16 +1685,25 @@ function kontoInfo(msg){
 }
 const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
+/* Konto wechseln: zuletzt benutzte E-Mails merken (nur auf diesem Gerät, ohne Passwort) */
+const KMAILS="pkk:mails";
+const kMails=()=>{try{const a=JSON.parse(localStorage.getItem(KMAILS)||"[]");return Array.isArray(a)?a.filter(x=>typeof x==="string").slice(0,5):[]}catch(e){return []}};
+function kRemember(m){m=String(m||"").trim().toLowerCase();if(!m)return;try{localStorage.setItem(KMAILS,JSON.stringify([m].concat(kMails().filter(x=>x!==m)).slice(0,5)))}catch(e){}}
+function kForget(m){try{localStorage.setItem(KMAILS,JSON.stringify(kMails().filter(x=>x!==m)))}catch(e){}}
 function kontoOpen(){
   const d=$("konto"),c=$("kontoDyn");
+  const others=kMails().filter(m=>!fbUser||m!==String(fbUser.email||"").toLowerCase());
+  let pre="";try{pre=(sessionStorage.getItem("pkk:switch")||"").trim();sessionStorage.removeItem("pkk:switch")}catch(e){}
   c.innerHTML=fbUser?`<h2 id="kontoTitle">Konto und Daten</h2>
 <p>Angemeldet als <b>${esc(fbUser.email)}</b>.</p>
 <p class="qhint">Deine Änderungen, Listen, dein Lernstand und Lernplan werden automatisch online gespeichert. Auf jedem Gerät, auf dem du dich anmeldest, ist alles gleich.</p>
 <p class="qmsg" id="kMsg" role="alert"></p>
-<div class="qrow"><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
-<p class="qhint">Beim Abmelden wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>`
+<div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
+${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
+<p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>`
   :`<h2 id="kontoTitle">Konto und Daten</h2>
 <p class="qhint">Mit einem Konto ist alles auf Handy und Laptop gleich und geht nicht verloren, auch wenn du Browserdaten löschst.</p>
+${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button type="button" class="linkbtn" data-k="pick" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
 <form id="kForm" autocomplete="on" onsubmit="return false">
 <div class="fld"><label for="kMail">E-Mail</label><input type="email" id="kMail" autocomplete="username" required></div>
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
@@ -1578,6 +1711,7 @@ function kontoOpen(){
 <div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>`;
   d.hidden=false;qzInert(true);
+  const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
@@ -1585,11 +1719,22 @@ async function kontoClick(e){
   const b=e.target.closest("[data-k]");if(!b)return;
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
+  if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
-    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kontoClose();toast("Angemeldet.")}
-    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
+    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Angemeldet.")}
+    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
+    else if(a==="switch"){
+      say("Wird gespeichert und gewechselt …");
+      if(syncDirty){clearTimeout(syncTimer);await syncUp()}
+      if(syncDirty){say("Das Speichern im Konto hat nicht geklappt. Bist du online? Versuch es gleich nochmals.");return}
+      kRemember(fbUser&&fbUser.email);
+      await FB.signOut(FB.auth);
+      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:undo");
+      try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
+      location.reload();
+    }
     else if(a==="reset"){if(!mail.trim()){say("Gib oben deine E-Mail ein, dann tipp nochmals auf «Passwort vergessen?».");return}await FB.sendPasswordResetEmail(FB.auth,mail.trim());say("E-Mail zum Zurücksetzen ist unterwegs. Schau auch im Spam-Ordner nach.")}
     else if(a==="out"){
       if(!armBk2(b))return;
@@ -1618,6 +1763,7 @@ $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
 kontoInfo();kontoStart();
+try{if(sessionStorage.getItem("pkk:open")){sessionStorage.removeItem("pkk:open");setTimeout(kontoOpen,300)}}catch(e){}
 
 /* ---- Fotos im Konto: Firebase-Speicher (Storage) kostet etwas, darum liegen die Fotos stark verkleinert direkt in der Datenbank
    (nutzer/{uid}/fotos/{id}, je ein Dokument mit dem Bild als Text). Fotos gibt es nur mit Anmeldung. ---- */
@@ -2585,11 +2731,12 @@ function lzPick(){return pickHtml("lz")}
 let lzFrom="setup";   /* wohin «Fertig» in der Auswahl zurückführt */
 function lzLists(){
   const rows=LISTS.map(l=>{const n=listN(l);return `<li class="li"><div><b>${esc(l.name)}</b><small>${n} ${n===1?"Pflanze":"Pflanzen"}</small></div>
-<div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="${esc(l.id)}"${n?"":" disabled"}>Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="${esc(l.id)}"${n?"":" disabled"}>Test</button><button type="button" class="btn small" data-lz="ledit" data-v="${esc(l.id)}">Bearbeiten</button></div></li>`}).join("");
+<div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="${esc(l.id)}"${n?"":" disabled"}>Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="${esc(l.id)}"${n?"":" disabled"}>Test</button><button type="button" class="btn small" data-lz="ledit" data-v="${esc(l.id)}">Bearbeiten</button><button type="button" class="btn small" data-lz="lshare" data-v="${esc(l.id)}"${n?"":" disabled"}>Teilen</button></div></li>`}).join("");
+  const own=ALL.filter(p=>!p.deleted&&String(p.id).startsWith("neu-")).length;
   return `<h2 id="lzTitle">Meine Listen</h2>
 <p class="lead">Stell dir eigene Listen zusammen, zum Beispiel «Bäume» oder «Woche 3». Danach übst du sie mit einem Tipp: «Lernen» zum Üben, «Test» mit Note.</p>
 ${LISTS.length?`<ul class="lis">${rows}</ul>`:`<p class="empty">Noch keine Liste. Tipp auf «Neue Liste» und kreuz die Pflanzen an.</p>`}
-<div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
+<div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="limport">Übernehmen</button>${own?`<button type="button" class="btn" data-lz="lshareown">Meine ${own} neuen Pflanzen teilen</button>`:""}<button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
 }
 function lzOpenLists(){
   if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true}
@@ -2683,6 +2830,9 @@ function lzClick(e){
   if(a==="start")return lStart();
   if(pickAction("lz",a,el))return;
   if(a==="lnew"){PICK=new Set();LEDIT="";PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzListName");return}
+  if(a==="lshare"){const l=listOf(el.dataset.v);if(!l)return;shareOpen({ids:l.ids,list:l.name});return}
+  if(a==="lshareown"){shareOpen({ids:ALL.filter(p=>!p.deleted&&String(p.id).startsWith("neu-")).map(p=>p.id),list:"Neue Pflanzen von "+shSender()});return}
+  if(a==="limport"){importOpen();return}
   if(a==="ledit"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LEDIT=l.id;PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzPickQ");return}
   if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
   if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
