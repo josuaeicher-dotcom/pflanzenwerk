@@ -9,15 +9,17 @@ h1,h2,h3{text-wrap:balance}
 
 .wkrow{margin:8px 0 12px}
 .wkrow>b{display:block;font-size:.9rem;margin-bottom:6px}
-.wkg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:480px}
+.wkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:660px}
 .wk figure{margin:0;min-width:0}
-.wk img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:var(--off)}
-.wkimg{all:unset;display:block;width:100%;cursor:zoom-in;border-radius:8px}
+.wk img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;background:var(--off)}
+.wkimg{all:unset;display:block;width:100%;cursor:zoom-in;border-radius:10px;transition:transform .12s}
+.wkimg:hover{transform:scale(1.02)}
+@media (prefers-reduced-motion:reduce){.wkimg{transition:none}.wkimg:hover{transform:none}}
 .wkimg:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .wkbox{border:0;padding:12px;border-radius:14px;background:var(--card,var(--bg));color:var(--ink);max-width:min(96vw,1100px);max-height:94vh}
 .wkbox::backdrop{background:rgba(0,0,0,.75)}
 .wkbox figure{margin:0}
-.wkbox img{display:block;max-width:100%;max-height:76vh;margin:0 auto;border-radius:8px;object-fit:contain}
+.wkbox img{display:block;max-width:100%;max-height:80vh;min-width:min(60vw,520px);margin:0 auto;border-radius:8px;object-fit:contain}
 .wkbox figcaption{font-size:.85rem;color:var(--mute);margin:8px 2px;overflow-wrap:anywhere}
 .wkbnav{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .wk figcaption{font-size:.68rem;line-height:1.3;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
@@ -1193,7 +1195,7 @@ $("aiBtn").onclick=aiFill;
 syncAi();
 
 /* ---- Freie Fotos aus dem Internet: Wikipedia, Wikimedia Commons (Kategorien + Suche), iNaturalist, GBIF – immer mit Fotograf und Lizenz ---- */
-const WK_KEY="pkc:wiki3",WK_DAYS=30,WK_N=4;
+const WK_KEY="pkc:wiki4",WK_DAYS=30,WK_N=3;
 let WK={};try{WK=JSON.parse(localStorage.getItem(WK_KEY)||"{}")||{}}catch(e){WK={}}
 function wkSave(){try{localStorage.setItem(WK_KEY,JSON.stringify(WK))}catch(e){try{WK={};localStorage.removeItem(WK_KEY)}catch(_){}}}
 const wkStrip=h=>{const d=document.createElement("div");d.innerHTML=String(h||"");return (d.textContent||"").replace(/\s+/g," ").trim().slice(0,80)};
@@ -1202,8 +1204,8 @@ async function wkJson(u){const r=await fetch(u);if(!r.ok)throw new Error(r.statu
 const wkOkLic=l=>!!l&&!/fair use|non-free|all rights/i.test(l);
 /* keine Zeichnungen, Herbarbelege, Buchseiten, Karten */
 const WK_BAD=/herbar|herbarium|drawing|illustration|zeichnung|köhler|koehler|plate|tafel|tab\.|flora_|journal|manuscript|letter|page|seite|map|karte|stamp|briefmarke|diagram|icon|logo|\.svg|\.tif|\.gif|scan|book|buch|bulletin|catalog|text/i;
-const CM="https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=320";
-const cmBig=u=>u.replace(/\/320px-/,"/1024px-");
+const CM="https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480";
+const cmBig=u=>u.replace(/\/480px-/,"/1280px-");
 function cmItems(j,need){
   const out=[];const pages=Object.values((j.query&&j.query.pages)||{}).sort((x,y)=>(x.index||0)-(y.index||0));
   for(const f of pages){const ii=f.imageinfo&&f.imageinfo[0];if(!ii||!ii.thumburl)continue;
@@ -1251,7 +1253,7 @@ const INAT_LIC="cc0,cc-by,cc-by-sa,cc-by-nc,cc-by-nc-sa,cc-by-nd,cc-by-nc-nd";
 const inLic=c=>c?c.toUpperCase().replace(/^CC-/,"CC ").replace(/-/g,"-"):"";
 function inPhoto(ph,obs){if(!ph||!ph.url||!ph.license_code)return null;
   const u=ph.url.replace(/\/(square|thumb|small|medium|large|original)\./,"/");
-  return {u:u.replace(/\/([^/]+)$/,"/small.$1").replace("/small.small.","/small."),b:ph.url.replace(/\/(square|thumb|small|medium|large|original)\./,"/large."),a:wkWho(ph.attribution),l:inLic(ph.license_code),d:obs?`https://www.inaturalist.org/observations/${obs}`:`https://www.inaturalist.org/photos/${ph.id}`,s:"iNaturalist"}}
+  return {u:u.replace(/\/([^/]+)$/,"/medium.$1").replace("/medium.medium.","/medium."),b:ph.url.replace(/\/(square|thumb|small|medium|large|original)\./,"/large."),a:wkWho(ph.attribution),l:inLic(ph.license_code),d:obs?`https://www.inaturalist.org/observations/${obs}`:`https://www.inaturalist.org/photos/${ph.id}`,s:"iNaturalist"}}
 async function wkInat(la){
   const t=await wkJson(`${INAT}/taxa?q=${encodeURIComponent(la)}&is_active=true&per_page=5`);
   const tx=(t.results||[]).find(x=>fold(x.name)===fold(la))||(t.results||[])[0];
@@ -1274,11 +1276,16 @@ async function wkGbif(la){
     const m=(o.media||[]).find(x=>x.type==="StillImage"&&x.identifier&&/^https?:/.test(x.identifier));if(!m)continue;
     const lic=gbLic(m.license)||gbLic(o.license);if(!lic)continue;
     const c=encodeURIComponent(m.identifier);
-    out.push({u:`https://api.gbif.org/v1/image/unsafe/fit-in/320x320/${c}`,b:`https://api.gbif.org/v1/image/unsafe/fit-in/1200x1200/${c}`,a:wkWho(m.rightsHolder||m.creator||o.recordedBy),l:lic,d:`https://www.gbif.org/occurrence/${o.key}`,s:String(o.datasetName||"GBIF").slice(0,40)});
+    out.push({u:`https://api.gbif.org/v1/image/unsafe/fit-in/480x480/${c}`,b:`https://api.gbif.org/v1/image/unsafe/fit-in/1200x1200/${c}`,a:wkWho(m.rightsHolder||m.creator||o.recordedBy),l:lic,d:`https://www.gbif.org/occurrence/${o.key}`,s:String(o.datasetName||"GBIF").slice(0,40)});
   }
   return out;
 }
-const uniq=a=>{const s=new Set();return a.filter(x=>x&&!s.has(x.u)&&s.add(x.u))};
+/* doppelte weg, höchstens 1 Foto pro Fotograf, damit die Reihe abwechslungsreich ist */
+const uniq=(a,used)=>{const s=used||new Set(),who=new Map();const out=[];
+  for(const x of a){if(!x||s.has(x.u))continue;const k=fold(x.a);if((who.get(k)||0)>=1&&k!=="unbekannt")continue;who.set(k,(who.get(k)||0)+1);out.push(x)}
+  /* falls zu wenig: auch zweite Fotos derselben Person erlauben */
+  if(out.length<WK_N)for(const x of a){if(x&&!out.includes(x)&&!s.has(x.u))out.push(x);if(out.length>=WK_N)break}
+  out.slice(0,WK_N).forEach(x=>s.add(x.u));return out.slice(0,WK_N)};
 async function wkLookup(la){
   const E=()=>[];
   const [wi,cats,inat,gb]=await Promise.all([
@@ -1288,10 +1295,12 @@ async function wkLookup(la){
     wkGbif(la).catch(E)]);
   const need=(k,arr)=>arr.length>=WK_N?Promise.resolve([]):wkCommons(la,{blatt:"leaf OR leaves OR Blatt OR Blätter OR foliage OR needles",bluete:"flower OR flowers OR Blüte OR Blüten OR inflorescence",pflanze:"habitus OR habit OR tree OR shrub OR Baum OR Strauch"}[k]).catch(E);
   const [sl,sf,sp]=await Promise.all([need("blatt",cats.blatt),need("bluete",cats.bluete),need("pflanze",cats.pflanze)]);
-  return {w:wi.w,t:Date.now(),
-    pflanze:uniq(wi.img.concat(cats.pflanze,inat.plant,sp,gb,cats.extra||[])).slice(0,WK_N),
-    blatt:uniq(cats.blatt.concat(sl,inat.leaf)).slice(0,WK_N),
-    bluete:uniq(cats.bluete.concat(inat.flower,sf)).slice(0,WK_N)};
+  const used=new Set();
+  /* Reihenfolge = Verlässlichkeit: sortierte Commons-Ordner zuerst; iNaturalist-Beobachtungen sind oft Nahaufnahmen, darum bei «Ganze Pflanze» zuletzt */
+  const bluete=uniq(cats.bluete.concat(inat.flower,sf),used);
+  const blatt=uniq(cats.blatt.concat(sl,inat.leaf),used);
+  const pflanze=uniq(wi.img.concat(cats.pflanze,sp,gb,cats.extra||[],inat.plant),used);
+  return {w:wi.w,t:Date.now(),pflanze,blatt,bluete};
 }
 /* Grosses Bild beim Antippen */
 function wkBox(){let d=$("wkBox");if(d)return d;
@@ -1314,8 +1323,8 @@ function wkPaint(sec,p,o){
   const all=[];
   const rows=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"]].map(([k,lab])=>{
     const L=(o&&o[k])||[];
-    return `<div class="wkrow"><b>${lab}</b>${L.length?`<div class="wkg">${L.map(x=>{all.push({...x,cap:p.la+" – "+lab,alt:lab+" von "+p.la});return `<figure><button type="button" class="wkimg" data-wbi="${all.length-1}" aria-label="${esc(lab)} von ${esc(p.la)} gross anzeigen"><img src="${safe(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button><figcaption>${esc(x.a)} · ${esc(x.l)}</figcaption></figure>`}).join("")}</div>`:`<span class="gnone">Kein freies Foto gefunden.</span>`}</div>`}).join("");
-  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}<p class="wkhint">Freie Fotos von Wikipedia, Wikimedia Commons, iNaturalist und GBIF. Unter jedem Foto: Fotograf · Lizenz. Antippen macht das Foto gross.${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
+    return `<div class="wkrow"><b>${lab}</b>${L.length?`<div class="wkg">${L.map(x=>{all.push({...x,cap:p.la+" – "+lab,alt:lab+" von "+p.la});return `<figure><button type="button" class="wkimg" data-wbi="${all.length-1}" title="Foto: ${esc(x.a)} · ${esc(x.l)} · ${esc(x.s)}" aria-label="${esc(lab)} von ${esc(p.la)} gross anzeigen"><img src="${safe(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button></figure>`}).join("")}</div>`:`<span class="gnone">Kein freies Foto gefunden.</span>`}</div>`}).join("");
+  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}<p class="wkhint">Freie Fotos aus Wikipedia, Wikimedia Commons, iNaturalist und GBIF. Antippen macht ein Foto gross, dort stehen auch Fotograf und Lizenz.${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
   sec.querySelectorAll("[data-wbi]").forEach(b=>b.onclick=()=>wkShow(all,+b.dataset.wbi));
   sec.querySelectorAll(".wkimg img").forEach(im=>im.onerror=()=>{const f=im.closest("figure");if(f)f.remove()});
 }
