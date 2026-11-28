@@ -452,11 +452,13 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .seg.off{opacity:.5;cursor:not-allowed}
 .lsub{min-width:0}
 #lzVoice{width:100%;max-width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.tools{margin:0 0 6px}
+.tools:not(:has(.btn:not([hidden]))){display:none}
+@media (max-width:600px){.tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 28px 4px 2px;margin:-4px 0 2px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.tools::-webkit-scrollbar{display:none}.tools .btn{flex:0 0 auto;white-space:nowrap}}
 .bk{margin-top:28px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .bk h2{font:500 1.25rem/1.2 var(--display);margin:0 0 6px}
 .bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
 .bk .fhint{margin:8px 0 0}
-.tools{margin:0 0 6px}
 #kontoCard .bk{margin-top:18px;padding:14px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
 #kontoCard .bk h3{font:500 1.15rem/1.2 var(--display);margin:0 0 6px}
 #kontoDyn .qrow{margin-top:10px}
@@ -845,6 +847,8 @@ function card(p){
   const mo=MON.map((n,i)=>`<i class="${inM(p,i+1)?"on":""}">${n[0]}</i>`).join("");
   const dots=p.farben.map(c=>`<span class="dot" title="${COL[c][1]}" style="background:${COL[c][0]}"></span>`).join("");
   const sites=[...p.st].map(c=>ST[c]).join(", ");
+  /* Steckbrief und Fotos nur für geöffnete Karten bauen (schneller bei vielen Pflanzen) */
+  const det=()=>{
   const rows=rowsOf(p,vis);
   const dlh=rows.length?`<dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>`:"";
   const orig="";
@@ -854,11 +858,12 @@ function card(p){
   if(S.edit&&!p.deleted)acts+=`<button class="btn small" data-act="edit">Bearbeiten</button><button class="btn small" data-act="share">Teilen</button><button class="btn small danger" data-act="del">Löschen</button>`;
   if(S.edit&&p.deleted)acts+=`<button class="btn small" data-act="restore">Wiederherstellen</button>`;
   if(acts)acts=`<div class="acts">${acts}</div>`;
+  return acts+dlh+orig+gal};
   const tagTxt=[vis("grp")?p.typs.join(", "):"",vis("st")?sites:""].filter(Boolean).join(" · ");
   const sum=(vis("bluete")?`<span class="mo" title="Blütezeit: ${monthText(p)}">${mo}</span><span class="cols">${dots}</span>`:"")+(tagTxt?`<span class="tag">${esc(tagTxt)}</span>`:"")+(vis("bes")&&giftig(p)?'<span class="pill">giftig</span>':"")+(unsure(p,vis)?'<span class="pill q" title="Angabe unsicher">?</span>':"");
   return `<article class="p${open?" open":""}" data-id="${esc(p.id)}"><button class="head" aria-expanded="${open}"><span class="nm"><span class="la">${esc(p.la)}</span><span class="de">${esc(p.de)||"kein deutscher Name"}</span>
 ${sum?`<span class="sum" style="display:flex">${sum}</span>`:""}</span>${th}</button>
-<div class="det">${acts}${dlh}${orig}${gal}</div></article>`;
+<div class="det">${open?det():""}</div></article>`;
 }
 /* Nur eine Karte neu zeichnen (z. B. nach «Versteckte Angaben zeigen»), ohne die ganze Liste anzufassen */
 function refreshCard(id){
@@ -963,7 +968,7 @@ function setupUI(){
   $("fBod").onchange=e=>{S.bod=e.target.value;render()};
   $("fSort").onchange=e=>{S.sort=e.target.value;prefs();render()};
   $("fLearn").onchange=e=>{S.learn=e.target.value;document.body.dataset.learn=S.learn;prefs();render()};
-  $("q").oninput=e=>{S.q=fold(e.target.value).trim();render()};
+  $("q").oninput=e=>{const v=e.target.value;clearTimeout(setupUI.qT);setupUI.qT=setTimeout(()=>{S.q=fold(v).trim();render()},60)};
   $("active").addEventListener("click",e=>{const b=e.target.closest("button");if(b)removeFilter(b.dataset.k,b.dataset.v)});
   $("vnote").addEventListener("click",e=>{if(e.target.id==="vnoteBtn"){$("vbtn").click();$("vpanel").scrollIntoView({block:"nearest"})}});
   $("fShow").onclick=()=>{$("filters").hidden=true;$("fbtn").setAttribute("aria-expanded","false");const t=$("active").hidden?$("count"):$("active"),bar=document.querySelector(".bar").getBoundingClientRect().bottom;window.scrollTo({top:Math.max(0,t.getBoundingClientRect().top+scrollY-bar-6)})};
@@ -998,6 +1003,8 @@ function onList(e){
   if(!btn)return;
   if(btn.classList.contains("head")){
     S.open.has(id)?S.open.delete(id):S.open.add(id);
+    const det=art.querySelector(".det"),p=S.open.has(id)&&det&&!det.firstChild&&ALL.find(x=>x.id===id);
+    if(p){const t=document.createElement("template");t.innerHTML=card(p);det.replaceChildren(...t.content.firstElementChild.querySelector(".det").childNodes)}
     art.classList.toggle("open",S.open.has(id));btn.setAttribute("aria-expanded",String(S.open.has(id)));return;
   }
   if(btn.dataset.act==="peek"){
