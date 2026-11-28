@@ -57,7 +57,7 @@ h1,h2,h3{text-wrap:balance}
 <meta name="theme-color" content="#6b3fa0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
-<script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </head><body>
 <title>Pflanzenkenntnisse Gärtner EFZ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -378,6 +378,25 @@ h1{overflow-wrap:break-word;min-width:0}
 .count{font-variant-numeric:tabular-nums}
 .btn:active:not([disabled]),.chip:active,.seg:active{transform:scale(.97);transition:transform .08s}
 @media (prefers-reduced-motion:reduce){.btn:active:not([disabled]),.chip:active,.seg:active{transform:none}}
+/* Merkhilfe (eigene Eselsbrücke) nach der Antwort */
+.merk{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--accent-soft);border-left:4px solid var(--accent)}
+.merk b{display:block;font-size:.85rem;font-weight:600;color:var(--accent)}
+.merk p{margin:2px 0 0;overflow-wrap:anywhere}
+/* Antippen: Antworten als grosse Knöpfe, nach der Antwort markiert */
+.opts{display:grid;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+@media (min-width:600px){.opts{grid-template-columns:1fr 1fr}}
+.opt{display:flex;gap:10px;align-items:center;width:100%;min-height:54px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:1.02rem;line-height:1.3;text-align:left;touch-action:manipulation}
+button.opt{cursor:pointer}
+button.opt:hover{border-color:var(--accent)}
+button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.opt .ot{display:grid;min-width:0;overflow-wrap:anywhere}
+.opt .ot small{color:var(--mute);font-size:.86rem}
+.opt .okey{flex:none;display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;border:1px solid var(--line);color:var(--mute);font-size:.8rem;font-variant-numeric:tabular-nums}
+@media (hover:none){.opt .okey{display:none}}
+.opt.ok{background:var(--accent-soft);border-color:var(--accent)}
+.opt.bad{background:var(--warn-soft);border-color:var(--warn)}
+.opt.dim{color:var(--mute)}
+.opt .mk.none{border:1px solid var(--line)}
 .bk{margin-top:28px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .bk h2{font:500 1.25rem/1.2 var(--display);margin:0 0 6px}
 .bk p{margin:0 0 10px;color:var(--mute);font-size:.92rem}
@@ -498,6 +517,7 @@ h1{overflow-wrap:break-word;min-width:0}
     <div class="fld"><label for="f_boden">Boden</label><input type="text" id="f_boden"></div>
     <div class="fld"><label for="f_verw">Verwendung</label><input type="text" id="f_verw"></div>
     <div class="fld"><label for="f_bes">Besonderes</label><textarea id="f_bes"></textarea></div>
+    <div class="fld"><label for="f_merk">Merkhilfe (Eselsbrücke)</label><textarea id="f_merk" maxlength="300" placeholder="z. B. Fichte sticht, Tanne nicht …"></textarea><p class="fhint">Deine eigene Merkhilfe. Sie erscheint beim Lernen nach der Antwort. Ein- und ausschalten kannst du sie unter «Angaben».</p></div>
     <section class="wkform" id="f_wk" hidden></section>
     <div class="row">
       <button type="submit" class="btn primary" id="saveBtn">Speichern</button>
@@ -530,14 +550,14 @@ const VERW_BREAK=[5,8];
 /* tags einer Pflanze: weitere Pflanzenarten (zusätzlich zur Hauptart), Jahreszeiten des Wechselflors und Verwendung */
 const TAGS=TYPEN.concat(FLOR_T,VERW);
 const ST={S:"Sonne",H:"Halbschatten",A:"Schatten"};
-const FIELDS=["la","de","syn","fam","typ","tags","hoehe","farben","bluete","laub","st","boden","verw","bes"];
+const FIELDS=["la","de","syn","fam","typ","tags","hoehe","farben","bluete","laub","st","boden","verw","bes","merk"];
 /* Fotos pro Pflanze: Blatt, Blüte, ganze Pflanze */
 const KINDS=[["blatt","Blatt"],["bluete","Blüte"],["pflanze","Ganze Pflanze"]];
 const KIND_ID=KINDS.map(k=>k[0]);
 const KIND_L=Object.fromEntries(KINDS);
 const MAXIMG=30;
-/* Angaben auf den Karten: jede lässt sich für alle Pflanzen ausblenden (Namen sind immer da). «bluete» gilt auch für Monatsleiste und Farbpunkte, «st» und «grp» auch für die Zeile unter dem Namen, «bes» für die Marke «giftig», «fotos» auch für das Vorschaubild. */
-const SHOW=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["fotos","Fotos"]];
+/* Angaben auf den Karten: jede lässt sich für alle Pflanzen ausblenden (Namen sind immer da). «bluete» gilt auch für Monatsleiste und Farbpunkte, «st» und «grp» auch für die Zeile unter dem Namen, «bes» für die Marke «giftig», «fotos» auch für das Vorschaubild. «merk» (eigene Merkhilfe) gilt auch im Lernen und im Ergebnis des Lerntests. */
+const SHOW=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["merk","Merkhilfe"],["fotos","Fotos"]];
 const SHOW_ID=SHOW.map(s=>s[0]);
 /* Höhe: Pflanze zählt zu einer Stufe, wenn ihr Bereich (von–bis) die Stufe berührt. Werte in cm. */
 const HOE=[["1",0,30],["2",30,100],["3",100,300],["4",300,1e9]];
@@ -649,7 +669,7 @@ function sane(p){
   p.flor=FLOR_T.filter(t=>p.tags.includes(t));
   p.vw=VERW.filter(t=>p.tags.includes(t));
   p.typs=[p.typ].concat(TYPEN.filter(t=>t!==p.typ&&p.tags.includes(t)));
-  for(const k of ["la","de","fam","hoehe","laub","boden","verw","bes"])p[k]=String(p[k]==null?"":p[k]).slice(0,600);
+  for(const k of ["la","de","fam","hoehe","laub","boden","verw","bes","merk"])p[k]=String(p[k]==null?"":p[k]).slice(0,600);
   p.hr=hRange(p.hoehe);
   return p;
 }
@@ -754,8 +774,11 @@ function rowsOf(p,vis){
   if(vis("boden"))rows.push(["Boden",p.boden]);
   if(vis("verw"))rows.push(["Verwendung",p.verw]);
   if(vis("bes"))rows.push(["Besonderes",p.bes]);
+  if(vis("merk")&&p.merk)rows.push(["Merkhilfe",p.merk]);
   return rows;
 }
+/* Merkhilfe nach einer Antwort (Lernen und Lerntest), nur wenn sie unter «Angaben» eingeschaltet ist */
+function merkBox(p){return p&&p.merk&&S.show.has("merk")?`<div class="merk"><b>Merkhilfe</b><p>${esc(p.merk)}</p></div>`:""}
 function card(p){
   const open=S.open.has(p.id),peek=S.peek.has(p.id);
   const vis=k=>peek||S.show.has(k);
@@ -826,7 +849,7 @@ function removeFilter(k,v){
   else{S[k]="";$({mon:"fMon",hoe:"fHoe",lau:"fLau",bod:"fBod",fam:"fFam"}[k]).value=""}
   render();
 }
-function saveShow(){store.set("pk:show",JSON.stringify([...S.show]))}
+function saveShow(){store.set("pk:show",JSON.stringify({on:[...S.show],all:SHOW_ID}))}
 function sorted(){
   const list=ALL.filter(p=>visible(p));
   list.sort((a,b)=>S.sort==="typ"?(TYPEN.indexOf(a.typ)-TYPEN.indexOf(b.typ))||fold(a.la).localeCompare(fold(b.la)):key(a).localeCompare(key(b)));
@@ -897,7 +920,10 @@ function setupUI(){
   $("vAll").onclick=()=>{S.show=new Set(SHOW_ID);S.peek.clear();saveShow();render()};
   $("vNone").onclick=()=>{S.show=new Set();S.peek.clear();saveShow();render()};
   $("vbtn").onclick=()=>{if(!$("filters").hidden){$("filters").hidden=true;$("fbtn").setAttribute("aria-expanded","false")}const h=$("vpanel").hidden;$("vpanel").hidden=!h;$("vbtn").setAttribute("aria-expanded",String(h));render()};
-  try{const a=JSON.parse(store.get("pk:show")||"null");if(Array.isArray(a))S.show=new Set(a.filter(k=>SHOW_ID.includes(k)))}catch(e){}
+  try{const a=JSON.parse(store.get("pk:show")||"null");
+    /* alte Einstellung (nur eine Liste): neue Angaben wie die Merkhilfe sind zuerst an, ausser bei «Nur Namen». Neu wird mitgespeichert, welche Angaben es gab. */
+    if(Array.isArray(a)){const b=a.filter(k=>SHOW_ID.includes(k));S.show=new Set(b.length?b.concat(["merk"]):b)}
+    else if(a&&Array.isArray(a.on)){const known=Array.isArray(a.all)?a.all:[];S.show=new Set(SHOW_ID.filter(k=>a.on.includes(k)||!known.includes(k)))}}catch(e){}
   $("reset").onclick=()=>{S.typ.clear();S.flor.clear();S.vw.clear();S.st.clear();S.col.clear();S.sp.clear();S.mon=S.fam=S.hoe=S.lau=S.bod="";["fMon","fFam","fHoe","fLau","fBod"].forEach(id=>{$(id).value=""});document.querySelectorAll("#filters .chip").forEach(c=>c.setAttribute("aria-pressed","false"));render()};
   try{const pf=JSON.parse(store.get("pk:prefs")||"{}");if(["la","de","typ"].includes(pf.sort)){S.sort=pf.sort;$("fSort").value=pf.sort}if(["de","la"].includes(pf.learn)){S.learn=pf.learn;$("fLearn").value=pf.learn;document.body.dataset.learn=pf.learn}}catch(e){}
   $("list").addEventListener("click",onList);
@@ -999,13 +1025,13 @@ function refreshTyp2(){
 function openForm(id){
   const p=id?ALL.find(x=>x.id===id):null;cur=id||null;
   $("sheetTitle").textContent=p?"Bearbeiten: "+(p.de||p.la):"Neue Pflanze";
-  const v=p||{la:"",de:"",syn:[],fam:"",typ:"Staude",tags:[],hoehe:"",farben:[],bluete:null,laub:"",st:"S",boden:"",verw:"",bes:""};
+  const v=p||{la:"",de:"",syn:[],fam:"",typ:"Staude",tags:[],hoehe:"",farben:[],bluete:null,laub:"",st:"S",boden:"",verw:"",bes:"",merk:""};
   $("f_la").value=v.la;$("f_de").value=v.de;$("f_syn").value=v.syn.join(", ");$("f_fam").value=v.fam;$("f_typ").value=v.typ;$("f_hoehe").value=v.hoehe;
   FT.clear();v.tags.forEach(t=>FT.add(t));syncChips($("f_flor"),FT);syncChips($("f_tags"),FT);refreshTyp2();
   FC.clear();v.farben.forEach(c=>FC.add(c));syncChips($("f_farben"),FC);
   $("f_von").value=v.bluete?v.bluete[0]:"";$("f_bis").value=v.bluete?v.bluete[1]:"";
   $("f_laub").value=v.laub;FS.clear();[...v.st].forEach(c=>FS.add(c));syncChips($("f_st"),FS);
-  $("f_boden").value=v.boden;$("f_verw").value=v.verw;$("f_bes").value=v.bes;
+  $("f_boden").value=v.boden;$("f_verw").value=v.verw;$("f_bes").value=v.bes;$("f_merk").value=v.merk||"";
   fm("");$("sheet").hidden=false;$("f_la").focus();
   wkForm(p);
 }
@@ -1038,7 +1064,7 @@ function readForm(){
   const von=+$("f_von").value,bis=+$("f_bis").value;
   return {la:$("f_la").value.trim(),de:$("f_de").value.trim(),syn:$("f_syn").value.split(",").map(s=>s.trim()).filter(Boolean),fam:$("f_fam").value.trim(),typ:$("f_typ").value,tags:TAGS.filter(t=>FT.has(t)&&t!==$("f_typ").value),hoehe:$("f_hoehe").value.trim(),
     farben:Object.keys(COL).filter(c=>FC.has(c)),bluete:von?[von,bis||von]:null,laub:$("f_laub").value.trim(),st:["S","H","A"].filter(c=>FS.has(c)).join("")||"S",
-    boden:$("f_boden").value.trim(),verw:$("f_verw").value.trim(),bes:$("f_bes").value.trim()};
+    boden:$("f_boden").value.trim(),verw:$("f_verw").value.trim(),bes:$("f_bes").value.trim(),merk:$("f_merk").value.trim().slice(0,300)};
 }
 /* ---- Rückgängig: vor jeder Änderung an einer Pflanze wird ihr alter Stand gemerkt (bis 30 Schritte, auf diesem Gerät) ---- */
 const UNDO_KEY="pk:undo";
@@ -1080,7 +1106,7 @@ async function saveForm(e){
   const id=cur||("neu-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5));
   const b=BASE.find(x=>x.id===id),old=OV.get(id)||{};
   let doc;
-  if(b){doc={};for(const k of FIELDS){const set=k==="farben"||k==="tags",x=set?[...f[k]].sort():f[k],y=set?[...(b[k]||[])].sort():b[k];if(JSON.stringify(x)!==JSON.stringify(y))doc[k]=f[k]}}
+  if(b){doc={};for(const k of FIELDS){const set=k==="farben"||k==="tags",x=set?[...f[k]].sort():f[k],y=set?[...(b[k]||[])].sort():(b[k]===undefined?"":b[k]);if(JSON.stringify(x)!==JSON.stringify(y))doc[k]=f[k]}}
   else doc=Object.assign({},f);
   const oldImgs=cleanImgs(old.imgs);
   if(oldImgs.length)doc.imgs=oldImgs;
@@ -1142,8 +1168,9 @@ async function exportCsv(){
   if(!dl)return;
   const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"';
   const head=["Lateinischer Name","Deutscher Name","Weitere Namen","Familie","Pflanzenart","Wechselflor","Verwendung (Gruppen)","Wuchs","Blütenfarbe","Blütezeit","Laub","Standort","Boden","Verwendung","Besonderes"];
-  const list=sorted();
-  const lines=[head.map(q).join(";")].concat(list.map(p=>[p.la,p.de,p.syn.join(", "),p.fam,p.typs.join(", "),p.flor.length?["Wechselflor"].concat(p.flor).join(", "):"",p.vw.join(", "),p.hoehe,colText(p),monthText(p),p.laub,[...p.st].map(c=>ST[c]).join(", "),p.boden,p.verw,p.bes].map(q).join(";")));
+  const list=sorted(),withM=list.some(p=>p.merk);
+  if(withM)head.push("Merkhilfe");
+  const lines=[head.map(q).join(";")].concat(list.map(p=>[p.la,p.de,p.syn.join(", "),p.fam,p.typs.join(", "),p.flor.length?["Wechselflor"].concat(p.flor).join(", "):"",p.vw.join(", "),p.hoehe,colText(p),monthText(p),p.laub,[...p.st].map(c=>ST[c]).join(", "),p.boden,p.verw,p.bes].concat(withM?[p.merk]:[]).map(q).join(";")));
   try{await dl.save({filename:"Pflanzenkenntnisse.csv",data:new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"})});toast(list.length+" Pflanzen gespeichert. In Excel öffnen.")}
   catch(err){toast("Die Datei wurde nicht gespeichert.")}
 }
@@ -1172,7 +1199,7 @@ async function exportWord(){
   const body=[`<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr>${run("Pflanzenkenntnisse")}</w:p>`,`<w:p>${run(list.length+" Pflanzen")}</w:p>`];
   for(const p of list){
     body.push(`<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:keepNext/></w:pPr>${run(p.la,"<w:i/>")}${p.de?run("  "+p.de):""}</w:p>`);
-    const rows=[["Weitere Namen",p.syn.join(", ")],["Familie",p.fam],["Pflanzenart",p.typs.join(", ")],["Wechselflor",p.flor.join(", ")],["Verwendung (Gruppen)",p.vw.join(", ")],["Wuchs",p.hoehe],["Blütenfarbe",colText(p)],["Blütezeit",monthText(p)],["Laub",p.laub],["Standort",[...p.st].map(c=>ST[c]).join(", ")],["Boden",p.boden],["Verwendung",p.verw],["Besonderes",p.bes]];
+    const rows=[["Weitere Namen",p.syn.join(", ")],["Familie",p.fam],["Pflanzenart",p.typs.join(", ")],["Wechselflor",p.flor.join(", ")],["Verwendung (Gruppen)",p.vw.join(", ")],["Wuchs",p.hoehe],["Blütenfarbe",colText(p)],["Blütezeit",monthText(p)],["Laub",p.laub],["Standort",[...p.st].map(c=>ST[c]).join(", ")],["Boden",p.boden],["Verwendung",p.verw],["Besonderes",p.bes],["Merkhilfe",p.merk]];
     for(const [k,v] of rows)if(v&&String(v).trim())body.push(`<w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${run(k+": ","<w:b/>")}${run(v)}</w:p>`);
   }
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -1503,7 +1530,7 @@ function shClean(o){
     typ:TYPEN.includes(o.typ)?o.typ:"Staude",tags:Array.isArray(o.tags)?o.tags.filter(x=>TAGS.includes(x)):[],hoehe:t(o.hoehe,80),
     farben:Array.isArray(o.farben)?o.farben.filter(c=>COL[c]):[],
     bluete:Array.isArray(o.bluete)&&o.bluete.length===2&&o.bluete.every(m=>Number.isInteger(m)&&m>=1&&m<=12)?o.bluete:null,
-    laub:t(o.laub),st:typeof o.st==="string"&&/^[SHA]{1,3}$/.test(o.st)?o.st:"S",boden:t(o.boden),verw:t(o.verw),bes:t(o.bes,600)};
+    laub:t(o.laub),st:typeof o.st==="string"&&/^[SHA]{1,3}$/.test(o.st)?o.st:"S",boden:t(o.boden),verw:t(o.verw),bes:t(o.bes,600),merk:t(o.merk,300)};
 }
 const shKey=la=>fold(la).replace(/[×x]\s*/g,"x").replace(/\s+/g," ").trim();
 function shBox(){let d=$("shBox");if(d)return d;
@@ -2322,7 +2349,7 @@ function viewResult(){
       return `<div class="rf"><div class="rf-l">${esc(w.l)} <span class="lbl ${c}">${w.ov?"von dir als richtig gewertet":MARK[c][1]}</span></div><div class="rf-a"><small>Deine Antwort</small><span>${typed?esc(typed):"(leer)"}</span></div><div class="rf-r"><small>Richtig</small><span>${esc(w.ref)}</span></div>${btn}</div>`;
     }).join("");
     const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="${blobSrc(r.it.img.id)}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
-    return `<article class="rq ${cls}${open?" open":""}"><button class="rq-h" data-qz="tog" data-i="${r.idx}" aria-expanded="${open}"><span class="mk ${cls}" title="${MARK[cls][1]}">${MARK[cls][0]}<span class="sr"> ${MARK[cls][1]}</span></span><span class="rq-n"><i>${esc(r.p.la)}</i><small>${esc(r.p.de||"kein deutscher Name")} · ${MODE_L[r.it.mode]}${r.hints?" · "+r.hints+(r.hints>1?" Tipps":" Tipp"):""}</small></span><span class="rq-p">${fmtP(r.pts)} / ${r.max}</span></button><div class="rq-d">${r.hints?`<p class="qhint">Tipps benutzt: ${r.hints}${r.pen>0?" · "+fmtP(r.pen)+" Punkte abgezogen":" · kein Abzug, weil nichts richtig war"}</p>`:""}${img}${rows}</div></article>`;
+    return `<article class="rq ${cls}${open?" open":""}"><button class="rq-h" data-qz="tog" data-i="${r.idx}" aria-expanded="${open}"><span class="mk ${cls}" title="${MARK[cls][1]}">${MARK[cls][0]}<span class="sr"> ${MARK[cls][1]}</span></span><span class="rq-n"><i>${esc(r.p.la)}</i><small>${esc(r.p.de||"kein deutscher Name")} · ${MODE_L[r.it.mode]}${r.hints?" · "+r.hints+(r.hints>1?" Tipps":" Tipp"):""}</small></span><span class="rq-p">${fmtP(r.pts)} / ${r.max}</span></button><div class="rq-d">${r.hints?`<p class="qhint">Tipps benutzt: ${r.hints}${r.pen>0?" · "+fmtP(r.pen)+" Punkte abgezogen":" · kein Abzug, weil nichts richtig war"}</p>`:""}${img}${rows}${merkBox(r.p)}</div></article>`;
   }).join("");
   return `<h2 id="qzTitle">Ergebnis</h2>
 <div class="score"><div class="grade" aria-label="Note">${note==null?"–":note.toFixed(1)}<small>Note</small></div><div><p><b>${fmtP(g.pts)} von ${g.max} Punkten</b> (${pct} %)</p><p class="qhint">${MODE_L[Q.cfg.mode]} · ${Q.items.length} Pflanzen · Note = Punkte ÷ Maximum × 5 + 1 (60 % ergeben 4.0)</p>${th?`<p class="qhint">Tipps benutzt: ${th}${tp>0?" · "+fmtP(tp)+" Punkte abgezogen":""}</p>`:""}</div></div>
@@ -2500,12 +2527,12 @@ const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und s
 const LMODE_L=Object.fromEntries(LMODES.map(m=>[m[0],m[1]]));
 const LNS=[5,10,20,30,50,"all"];
 const L_SPEC={fields:[]};   /* nur die Namen abfragen */
-let LC={mode:"la",n:20,scope:"all",prio:"rand"};
+let LC={mode:"la",n:20,scope:"all",prio:"rand",ans:"type"};
 let Lr=null;          /* laufende Lernrunde */
 let lzOpen=false,lzView="setup",lzFocusBack=null,lTimer=0;
 
 /* ---- Einstellungen und Speicher (nur Bequemlichkeit auf diesem Gerät) ---- */
-function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio}))}
+function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans}))}
 function pickSave(){store.set(PICK_KEY,JSON.stringify([...PICK]))}
 /* Eigene Listen: benannte Auswahlen, auf diesem Gerät gespeichert. LACT: die zuletzt geladene Liste */
 const LIST_KEY="pk:lists";
@@ -2530,6 +2557,7 @@ function lcLoad(){
     if(LNS.map(String).includes(String(o.n)))LC.n=o.n==="all"?"all":+o.n;
     if(o.scope==="filter"||o.scope==="pick")LC.scope=o.scope;
     if(o.prio==="weak")LC.prio="weak";
+    if(o.ans==="tap")LC.ans="tap";
   }catch(e){}
 }
 function lSave(){if(Lr)store.set("pk:learn",JSON.stringify(Lr));else store.del("pk:learn")}
@@ -2547,14 +2575,16 @@ function lValid(o){
     const ans={},ov={};
     if(o.cur.ans&&typeof o.cur.ans==="object")for(const k of Object.keys(o.cur.ans).slice(0,5))if(typeof o.cur.ans[k]==="string")ans[k]=o.cur.ans[k].slice(0,400);
     if(o.cur.ov&&typeof o.cur.ov==="object")for(const k of Object.keys(o.cur.ov).slice(0,5))if(o.cur.ov[k]===1)ov[k]=1;
-    cur={item:lItemClean(o.cur.item),ans,ov,hints:Math.max(0,Math.min(HINT_MAX,Math.floor(+o.cur.hints)||0)),checked:o.cur.checked===true,skip:o.cur.skip===true};
+    const op=Array.isArray(o.cur.opts)?o.cur.opts.filter(id=>typeof id==="string"&&plantOf(id)).slice(0,6):[];
+    cur={item:lItemClean(o.cur.item),ans,ov,hints:Math.max(0,Math.min(HINT_MAX,Math.floor(+o.cur.hints)||0)),checked:o.cur.checked===true,skip:o.cur.skip===true,
+      opts:op.length>=2&&op.includes(o.cur.item.id)?op:null,pick:typeof o.cur.pick==="string"&&op.includes(o.cur.pick)?o.cur.pick:""};
   }
   if(!cur&&!queue.length&&!wrong.length)return null;   /* nichts mehr offen */
   const first={},tries={};
   const fo=o.first&&typeof o.first==="object"?o.first:{},tr=o.tries&&typeof o.tries==="object"?o.tries:{};
   for(const id of Object.keys(fo).slice(0,400))if(plantOf(id))first[id]=fo[id]===1?1:fo[id]===2?2:0;   /* 1 gleich richtig, 2 richtig mit Tipp, 0 falsch */
   for(const id of Object.keys(tr).slice(0,400))if(plantOf(id))tries[id]=Math.max(0,Math.min(99,Math.floor(+tr[id])||0));
-  return {cfg:{mode:o.cfg.mode,n:o.cfg.n==="all"?"all":(+o.cfg.n||20),scope:o.cfg.scope==="filter"?"filter":"all",prio:o.cfg.prio==="weak"?"weak":"rand"},
+  return {cfg:{mode:o.cfg.mode,n:o.cfg.n==="all"?"all":(+o.cfg.n||20),scope:o.cfg.scope==="filter"?"filter":"all",prio:o.cfg.prio==="weak"?"weak":"rand",ans:o.cfg.ans==="tap"?"tap":"type"},
     total:done.length+queue.length+wrong.length+(cur?1:0),round:Math.max(1,Math.min(99,Math.floor(+o.round)||1)),
     roundSize:Math.max(queue.length+(cur?1:0),Math.floor(+o.roundSize)||0),queue,wrong,done,first,tries,
     tipps:Math.max(0,Math.floor(+o.tipps)||0),cur,t:+o.t||Date.now(),lastId:typeof o.lastId==="string"?o.lastId.slice(0,120):""};
@@ -2579,7 +2609,7 @@ function lItem(p,mode){
 }
 function lBuild(cfg,plants){
   const items=plants.map(p=>lItem(p,cfg.mode));
-  return {cfg:{mode:cfg.mode,n:cfg.n,scope:cfg.scope,prio:cfg.prio},total:items.length,round:1,roundSize:items.length,queue:items,wrong:[],done:[],first:{},tries:{},tipps:0,cur:null,t:Date.now(),lastId:""};
+  return {cfg:{mode:cfg.mode,n:cfg.n,scope:cfg.scope,prio:cfg.prio,ans:cfg.ans==="tap"?"tap":"type"},total:items.length,round:1,roundSize:items.length,queue:items,wrong:[],done:[],first:{},tries:{},tipps:0,cur:null,t:Date.now(),lastId:""};
 }
 let lzPlanEdit=false;
 function planStart(){
@@ -2588,12 +2618,12 @@ function planStart(){
   let pool=base.filter(p=>!(m[p.id]&&m[p.id].s>=3));if(!pool.length)pool=base;
   const n=Math.min(pool.length,i.rest||10);
   lcSave();
-  Lr=lBuild({mode:LC.mode==="foto"?"la":LC.mode,n,scope:"all",prio:"weak"},pickPlants(pool,n,"weak"));
+  Lr=lBuild({mode:LC.mode==="foto"?"la":LC.mode,n,scope:"all",prio:"weak",ans:"type"},pickPlants(pool,n,"weak"));
   if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true;$("lern").hidden=false;qzInert(true)}
   lNext();
 }
 function lStart(){
-  const cfg={mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio},pool=lPool(cfg);
+  const cfg={mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans},pool=lPool(cfg);
   if(!pool.length){const m=$("lzMsg");if(m)m.textContent="Keine passende Pflanze für diese Auswahl.";return}
   lcSave();
   const n=cfg.n==="all"||cfg.scope==="pick"?pool.length:Math.min(+cfg.n||20,pool.length);
@@ -2614,13 +2644,14 @@ function lNext(){
     }
     const it=Lr.queue.shift(),s=plantOf(it.id)?qSpec(it,L_SPEC):null;
     if(!s||!s.sp.length){Lr.total--;continue}   /* die Pflanze gibt es nicht mehr */
-    Lr.cur={item:it,ans:{},ov:{},hints:0,checked:false,skip:false};Lr.lastId=it.id;
-    lSave();lzShow("run","[data-f]");return;
+    Lr.cur={item:it,ans:{},ov:{},hints:0,checked:false,skip:false,opts:Lr.cfg.ans==="tap"?tapOpts(it):null,pick:""};Lr.lastId=it.id;
+    lSave();lzShow("run","[data-f],[data-lz=pick]");return;
   }
 }
 /* Bewertung der aktuellen Frage: richtig (alle Namen stimmen), fast (nur teilweise) oder falsch. Von Hand als richtig gewertete Felder zählen voll. */
 function lGrade(c){
   const s=plantOf(c.item.id)?qSpec(c.item,L_SPEC):null;if(!s)return null;
+  if(Lr&&Lr.cfg.ans==="tap")return {rows:[],state:!c.skip&&c.pick===c.item.id?"ok":"bad",tap:true};
   const rows=s.sp.map(f=>{
     const typed=c.ans[f.k]||"",auto=f.sc(typed),ov=c.ov[f.k]===1,score=ov?1:(auto==null?0:auto);
     return {k:f.k,l:f.l,typed,ref:f.ref,auto,ov,score};
@@ -2641,7 +2672,8 @@ function lCheck(skip){
 function lAdvance(){
   const c=Lr.cur,g=lGrade(c),id=c.item.id,ok=!!g&&g.state==="ok";
   Lr.tries[id]=(Lr.tries[id]||0)+1;Lr.tipps+=c.hints;
-  if(!(id in Lr.first)){Lr.first[id]=ok?(c.hints?2:1):0;statPut(id,ok,c.hints>0)}
+  /* Antippen: Fehler zählen für den Lernstand, richtige Antworten nicht («sicher» wird eine Pflanze nur beim Schreiben) */
+  if(!(id in Lr.first)){Lr.first[id]=ok?(c.hints?2:1):0;if(!(ok&&Lr.cfg.ans==="tap"))statPut(id,ok,c.hints>0)}
   if(ok)Lr.done.push(id);else Lr.wrong.push(c.item);
   Lr.cur=null;
   lNext();
@@ -2680,9 +2712,13 @@ function lzCounts(){
 }
 function lzSetup(){
   const c=LC,k=lzCounts();
-  const res=Lr?`<div class="resume"><p><b>Angefangene Runde:</b> ${Lr.done.length} von ${Lr.total} richtig (Runde ${Lr.round}, ${esc(LMODE_L[Lr.cfg.mode])})</p><div class="qrow"><button class="btn primary" data-lz="resume">Fortsetzen</button><button class="btn" data-lz="discard">Verwerfen</button></div></div>`:"";
+  const res=Lr?`<div class="resume"><p><b>Angefangene Runde:</b> ${Lr.done.length} von ${Lr.total} richtig (Runde ${Lr.round}, ${esc(LMODE_L[Lr.cfg.mode])}${Lr.cfg.ans==="tap"?", Antippen":""})</p><div class="qrow"><button class="btn primary" data-lz="resume">Fortsetzen</button><button class="btn" data-lz="discard">Verwerfen</button></div></div>`:"";
   const seg=(name,list,cur)=>`<div class="segs" role="radiogroup">${list.map(([v,l])=>`<label class="seg${cur===v?" on":""}"><input type="radio" name="${name}" value="${v}"${cur===v?" checked":""}>${l}</label>`).join("")}</div>`;
-  const modeD=(LMODES.find(m=>m[0]===c.mode)||LMODES[0])[2];
+  const modeD0=(LMODES.find(m=>m[0]===c.mode)||LMODES[0])[2],modeD=c.ans==="tap"?modeD0.replace("schreibst beide Namen","wählst die richtige Pflanze").replace("schreibst","wählst"):modeD0;
+  const ansSeg=`<div class="segs" role="radiogroup" aria-labelledby="lzAL">${[["type","Schreiben"],["tap","Antippen (4 zur Auswahl)"]].map(([v,l])=>`<label class="seg${c.ans===v?" on":""}"><input type="radio" name="lzAns" value="${v}"${c.ans===v?" checked":""}>${l}</label>`).join("")}</div>`;
+  const ansD=c.ans==="tap"?"Gut zum Aufwärmen. «Sicher» wird eine Pflanze nur beim Schreiben, darum fragt der Lernplan immer schriftlich.":"Du schreibst die Antwort wie an der Prüfung.";
+  const nMerk=ALL.filter(p=>!p.deleted&&p.merk).length;
+  const merkD=nMerk?nMerk+(nMerk===1?" Pflanze hat":" Pflanzen haben")+" eine Merkhilfe.":S.edit?"Eine Merkhilfe schreibst du in der Pflanzenkarte bei «Bearbeiten».":"Noch keine Pflanze hat eine Merkhilfe.";
   const src=seg("lzScope",[["all","Alle ("+k.all+")"],["filter","Gefilterte ("+k.nf+")"],["pick","Meine Listen ("+LISTS.length+")"]],c.scope);
   const srcD=c.scope==="filter"?"Es kommen nur Pflanzen dran, die du gerade im Filter eingestellt hast, zum Beispiel nur «Baum»."
     :c.scope==="pick"?"":"Es kommen Pflanzen aus allen "+k.all+" dran.";
@@ -2695,7 +2731,9 @@ function lzSetup(){
 <ul><li>Nach jeder Pflanze sofort sehen, ob es stimmt</li><li>Falsche Pflanzen kommen wieder, bis alle sitzen</li><li>Nur die Namen, Tipps gratis, keine Note</li></ul></div>
 ${res}
 <section class="ls" aria-labelledby="lsA"><h3 class="lsh" id="lsA">Was wird gefragt?</h3>
-${seg("lzMode",LMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p></section>
+${seg("lzMode",LMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p>
+<div class="lsub"><b id="lzAL">Wie antwortest du?</b>${ansSeg}<p class="qhint">${esc(ansD)}</p></div>
+<div class="lsub"><label class="tick"><input type="checkbox" name="lzMerk"${S.show.has("merk")?" checked":""}> Merkhilfen nach der Antwort zeigen</label><p class="qhint">${esc(merkD)}</p></div></section>
 <section class="ls" aria-labelledby="lsB"><h3 class="lsh" id="lsB">Schnell starten</h3>${lzQuick()}</section>
 <section class="ls" aria-labelledby="lsC"><h3 class="lsh" id="lsC">Eigene Runde</h3>
 ${src}
@@ -2785,41 +2823,99 @@ function lHead(){
   return `<div class="qhead"><span>Runde ${Lr.round} · Frage ${pos} von ${Lr.roundSize} · ${done} von ${total} richtig</span><span class="qrow"><button class="btn small" data-lz="pause">Pause</button><button class="btn small danger" data-lz="abort">Beenden</button></span></div>
 <div class="prog" role="progressbar" aria-label="Pflanzen geschafft" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${total?Math.round(done/total*100):0}%"></i></div>`;
 }
-function lQuestion(c,p){
+/* ---- Antippen: 4 Antworten zur Auswahl ---- */
+/* Gleicher Schlüssel = gleiche Antwort; jede Antwort kommt nur einmal vor */
+const tapKey=(q,mode)=>mode==="la"?keyDe(q):mode==="de"?latTok(q.la).join(" "):latTok(q.la).join(" ")+"|"+keyDe(q);
+const sufLen=(a,b)=>{let n=0;while(n<a.length&&n<b.length&&a[a.length-1-n]===b[b.length-1-n])n++;return n};
+/* Drei falsche Antworten, die ähnlich sind: zuerst gleiche Gattung, dann gleiche Familie, gleiche Pflanzenart oder ein ähnlicher deutscher Name (z. B. «-tanne»).
+   Eine Antwort, die auch richtig wäre (gleicher deutscher Name), kommt nie vor. */
+function tapOpts(it){
+  const p=plantOf(it.id);if(!p)return [];
+  const m=it.mode,seen=new Set([tapKey(p,m)]);
+  if(m==="de")sameDe(p).forEach(q=>seen.add(tapKey(q,m)));
+  const lt=latTok(p.la),g=lt[0]||"",ep=lt[1]||"",fk=famKey(p.fam),dk=keyDe(p);
+  /* nur das Grundwort des richtigen Namens (z. B. «Rose» bei «Hunds-Rose») wäre halb richtig: kommt nicht vor */
+  const dw=qn(p.de).split(" ").filter(Boolean),base=dw.length>1?dw[dw.length-1]:"";
+  const cand=ALL.filter(q=>!q.deleted&&q.id!==p.id&&(m!=="la"||q.de)&&!(m!=="de"&&base&&keyDe(q)===base)).map(q=>{
+    const t=latTok(q.la);let sc=Math.random()*2;
+    if(g&&t[0]===g)sc+=5;
+    if(fk&&famKey(q.fam)===fk)sc+=3;
+    if(q.typ===p.typ)sc+=2;
+    if(ep&&t[1]===ep)sc+=1;
+    if(m!=="de"&&dk&&sufLen(dk,keyDe(q))>=5)sc+=2;
+    return {q,sc};
+  }).sort((x,y)=>y.sc-x.sc);
+  const out=[];
+  for(const {q} of cand){const k=tapKey(q,m);if(!k||seen.has(k))continue;seen.add(k);out.push(q.id);if(out.length>=3)break}
+  return shuffle([p.id].concat(out));
+}
+/* Beschriftung einer Antwort; full: nach der Antwort beide Namen zeigen */
+function tapLabel(q,mode,full){
+  if(full||mode==="foto")return `<i>${esc(q.la)}</i><small>${esc(q.de||"kein deutscher Name")}</small>`;
+  return mode==="la"?`<span>${esc(q.de)}</span>`:`<i>${esc(q.la)}</i>`;
+}
+/* Tipps im Lernen; beim Antippen ohne Buchstaben-Tipps (die würden die Antwort verraten) */
+function lLevels(c,s){
+  const lv=hintLevels(s.p,c.item.mode,new Set(s.sp.map(f=>f.k)));
+  return Lr&&Lr.cfg.ans==="tap"?lv.filter(l=>l.k!=="b1"&&l.k!=="b2"):lv;
+}
+function lQuestion(c,p,tap){
   const it=c.item;
-  if(it.mode==="la")return `<p class="qname">${esc(p.la)}</p><p class="qkind">Schreibe den deutschen Namen.</p>`;
-  if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">Schreibe den lateinischen Namen.</p>`;
-  return it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen, wenn du sie weisst.</p>`;
+  if(it.mode==="la")return `<p class="qname">${esc(p.la)}</p><p class="qkind">${tap?"Welcher deutsche Name passt?":"Schreibe den deutschen Namen."}</p>`;
+  if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">${tap?"Welcher lateinische Name passt?":"Schreibe den lateinischen Namen."}</p>`;
+  return it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. ${tap?"Welche Pflanze ist das?":"Schreibe den lateinischen"+(p.de?" und den deutschen":"")+" Namen."}</p>`
+    :`<p class="qkind">Das Foto gibt es nicht mehr. ${tap?"Wähle trotzdem, wenn du die Pflanze kennst.":"Schreibe die Namen, wenn du sie weisst."}</p>`;
 }
 function lzAsk(){
-  const c=Lr.cur,p=plantOf(c.item.id),s=qSpec(c.item,L_SPEC);
-  const lv=hintLevels(p,c.item.mode,new Set(s.sp.map(f=>f.k)));
+  const c=Lr.cur,p=plantOf(c.item.id),s=qSpec(c.item,L_SPEC),tap=Lr.cfg.ans==="tap";
+  const lv=lLevels(c,s);
+  const body=tap?`<div class="opts" role="group" aria-label="Antworten">${(c.opts||[]).map((id,i)=>{const q=plantOf(id);return q?`<button type="button" class="opt" data-lz="pick" data-v="${esc(id)}"><span class="okey" aria-hidden="true">${i+1}</span><span class="ot">${tapLabel(q,c.item.mode)}</span></button>`:""}).join("")}</div>`
+    :`<form id="lzForm" autocomplete="off" onsubmit="return false">${s.sp.map(f=>inputHtml(f,{ans:c.ans},"lz_")).join("")}</form>`;
   return `<h2 class="sr" id="lzTitle">Lernen, Runde ${Lr.round}</h2>${lHead()}
-${lQuestion(c,p)}
+${lQuestion(c,p,tap)}
 <div class="tipbox" id="lzTipBox" aria-live="polite">${tipInner(lv,Math.min(c.hints,lv.length),"data-lz","")}</div>
-<form id="lzForm" autocomplete="off" onsubmit="return false">${s.sp.map(f=>inputHtml(f,{ans:c.ans},"lz_")).join("")}</form>
+${body}
 <p class="qmsg" id="lzMsg" role="alert"></p>
-<div class="qnav"><button class="btn primary" data-lz="check">Prüfen</button><button class="btn" data-lz="skip">Weiss ich nicht</button></div>`;
+<div class="qnav">${tap?"":`<button class="btn primary" data-lz="check">Prüfen</button>`}<button class="btn" data-lz="skip">Weiss ich nicht</button></div>`;
 }
 function lzFeedback(){
   const c=Lr.cur,p=plantOf(c.item.id),g=lGrade(c);
   const st=g.state,anyOv=g.rows.some(r=>r.ov),wrongAny=g.rows.some(r=>r.score<1);
-  const lab=st==="ok"?(anyOv?"Richtig (von dir so gewertet)":"Richtig!"):st==="part"?(g.rows.length>1?"Teilweise richtig":"Fast richtig"):(c.skip?"Nicht gewusst":"Falsch");
   const last=!Lr.queue.length&&!Lr.wrong.length&&st==="ok";
+  const facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk");
+  const mini=facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:"";
+  const again=st!=="ok"?`<p class="qhint">Diese Pflanze kommt in dieser Lernrunde noch einmal dran.</p>`:"";
+  const nav=`<div class="qnav"><button class="btn primary" data-lz="next">${last?"Abschliessen":"Weiter"}</button></div>`;
+  if(g.tap){
+    /* Antippen: die Antworten nochmals, die richtige markiert, bei allen beide Namen */
+    const lab=st==="ok"?"Richtig!":c.skip?"Nicht gewusst":"Falsch";
+    const m=c.item.mode;
+    const prompt=m==="la"?`<p class="qname">${esc(p.la)}</p>`:m==="de"?`<p class="qname deu">${esc(p.de)}</p>`
+      :c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
+    const opts=(c.opts||[]).map(id=>{const q=plantOf(id);if(!q)return "";
+      const cl=id===c.item.id?"ok":id===c.pick?"bad":"dim";
+      const mk=cl==="ok"?`<span class="mk ok" aria-hidden="true">✓</span><span class="sr">Richtig:</span>`:cl==="bad"?`<span class="mk bad" aria-hidden="true">✗</span><span class="sr">Deine Wahl, falsch:</span>`:`<span class="mk none" aria-hidden="true"></span>`;
+      return `<li class="opt ${cl}">${mk}<span class="ot">${tapLabel(q,m,true)}</span></li>`}).join("");
+    return `<h2 class="sr" id="lzTitle">Ergebnis: ${lab}</h2>${lHead()}
+<div class="fbk ${st}" role="status"><span class="mk ${st}">${MARK[st][0]}</span><b>${lab}</b></div>
+${again}${prompt}
+<ul class="opts done" aria-label="Antworten">${opts}</ul>
+${merkBox(p)}${mini}
+${nav}`;
+  }
+  const lab=st==="ok"?(anyOv?"Richtig (von dir so gewertet)":"Richtig!"):st==="part"?(g.rows.length>1?"Teilweise richtig":"Fast richtig"):(c.skip?"Nicht gewusst":"Falsch");
   const rows=g.rows.map(r=>{
     const cl=r.score>=1?"ok":r.score>0?"part":"bad",mine=r.typed.trim();
     return `<div class="rf"><div class="rf-l">${esc(r.l)} <span class="lbl ${cl}">${r.ov?"von dir als richtig gewertet":MARK[cl][1]}</span></div>${c.skip?"":`<div class="rf-a"><small>Deine Antwort</small><span>${mine?esc(mine):"(leer)"}</span></div>`}<div class="rf-r"><small>Richtig</small><span>${esc(r.ref)}</span></div></div>`;
   }).join("");
   const ovBtn=anyOv?`<button type="button" class="btn small" data-lz="ov">Wertung zurücknehmen</button>`:(wrongAny&&!c.skip?`<button type="button" class="btn small" data-lz="ov">Als richtig werten</button>`:"");
-  const facts=rowsOf(p,k=>S.show.has(k));
-  const mini=facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:"";
   const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
   return `<h2 class="sr" id="lzTitle">Ergebnis: ${lab}</h2>${lHead()}
 <div class="fbk ${st}" role="status"><span class="mk ${st}">${MARK[st][0]}</span><b>${lab}</b></div>
-${st!=="ok"?`<p class="qhint">Diese Pflanze kommt in dieser Lernrunde noch einmal dran.</p>`:""}
+${again}
 <div class="ans">${img}<p class="qname">${esc(p.la)}</p><p class="qde">${esc(p.de||"kein deutscher Name")}</p></div>
-${rows}${ovBtn?`<div class="qrow rf-ov">${ovBtn}</div>`:""}${mini}
-<div class="qnav"><button class="btn primary" data-lz="next">${last?"Abschliessen":"Weiter"}</button></div>`;
+${rows}${ovBtn?`<div class="qrow rf-ov">${ovBtn}</div>`:""}${merkBox(p)}${mini}
+${nav}`;
 }
 function lzDone(){
   const L=Lr,n=L.total,first=Object.values(L.first).filter(x=>x===1).length;
@@ -2837,6 +2933,7 @@ function lzRender(focus){
   /* Gibt es die Pflanze der laufenden Frage nicht mehr, wird sie übersprungen */
   if(lzView==="run"&&Lr&&Lr.cur&&!(plantOf(Lr.cur.item.id)&&qSpec(Lr.cur.item,L_SPEC))){Lr.total--;Lr.cur=null;lNext();return}
   if((lzView==="run"&&!(Lr&&Lr.cur))||(lzView==="done"&&!Lr))lzView="setup";
+  if(lzView==="run"&&Lr&&Lr.cur&&Lr.cfg.ans==="tap"&&!(Lr.cur.opts&&Lr.cur.opts.length))Lr.cur.opts=tapOpts(Lr.cur.item);
   card.innerHTML=lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="done"?lzDone():lzView==="pick"?lzPick():lzView==="lists"?lzLists():lzSetup();
   if(lzView==="setup")lzSync();
   if(lzView==="pick")lzPickSync();
@@ -2873,7 +2970,7 @@ function lzClick(e){
   if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
-    lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak"},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
+    lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak",ans:LC.ans},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
     if(!Lr.total){Lr=null;const m=$("lzMsg");if(m)m.textContent="Für diese Art gibt es bei deinen schwierigen Pflanzen nichts zu fragen.";return}
     lNext();return;
   }
@@ -2886,20 +2983,24 @@ function lzClick(e){
   if(a==="planedit"){lzPlanEdit=true;lzShow("setup","#lzDate");return}
   if(a==="plandel"){if(!qArm(el,"Wirklich löschen?"))return;store.del(PLAN_KEY);lzPlanEdit=false;renderPlanBar();lzShow("setup","#lzDate");return}
   if(a==="close"||a==="pause")return lzClose();
-  if(a==="resume"){if(!Lr)return;if(!Lr.cur)return lNext();lzShow("run",Lr.cur.checked?"[data-lz=next]":"[data-f]");return}
+  if(a==="resume"){if(!Lr)return;if(!Lr.cur)return lNext();lzShow("run",Lr.cur.checked?"[data-lz=next]":"[data-f],[data-lz=pick]");return}
   if(a==="discard"){if(!qArm(el,"Wirklich verwerfen?"))return;Lr=null;lSave();lzShow("setup","#lzStart");return}
   if(a==="n"){LC.n=el.dataset.v==="all"?"all":+el.dataset.v;lzSync();return}
   if(a==="resetstat"){if(!qArm(el,"Wirklich zurücksetzen?"))return;store.del(STAT_KEY);lzShow("setup","#lzStart");return}
   if(a==="abort"){if(!qArm(el,"Wirklich beenden?"))return;Lr=null;lSave();lzShow("setup","#lzStart");return}
   if(a==="tip"){
     const c=Lr&&Lr.cur,s=c&&qSpec(c.item,L_SPEC);if(!s)return;
-    const lv=hintLevels(s.p,c.item.mode,new Set(s.sp.map(f=>f.k)));
+    const lv=lLevels(c,s);
     if(c.hints>=lv.length)return;
     c.hints++;lSave();
     const box=$("lzTipBox");box.innerHTML=tipInner(lv,c.hints,"data-lz","");
     const nb=box.querySelector("button");
-    if(nb&&!nb.disabled)nb.focus();else{const f=$("lzCard").querySelector("[data-f]");if(f)f.focus()}
+    if(nb&&!nb.disabled)nb.focus();else{const f=$("lzCard").querySelector("[data-f],[data-lz=pick]");if(f)f.focus()}
     return;
+  }
+  if(a==="pick"){
+    const c=Lr&&Lr.cur;if(!c||c.checked||Lr.cfg.ans!=="tap"||!(c.opts||[]).includes(el.dataset.v))return;
+    c.pick=el.dataset.v;c.checked=true;c.skip=false;lSave();lzShow("run","[data-lz=next]");return;
   }
   if(a==="check")return lCheck(false);
   if(a==="skip")return lCheck(true);
@@ -2922,6 +3023,8 @@ function lzChange(e){
   if(t.name==="lzMode"){LC.mode=LMODES.some(m=>m[0]===t.value)?t.value:"la";lcSave();lzRender('input[name=lzMode]:checked');return}
   if(t.name==="lzScope"){LC.scope=["filter","pick"].includes(t.value)?t.value:"all";lcSave();lzRender('input[name=lzScope]:checked');return}
   if(t.name==="lzPrio"){LC.prio=t.checked?"weak":"rand";lcSave();lzSync();return}
+  if(t.name==="lzAns"){LC.ans=t.value==="tap"?"tap":"type";lcSave();lzRender("input[name=lzAns]:checked");return}
+  if(t.name==="lzMerk"){t.checked?S.show.add("merk"):S.show.delete("merk");S.peek.clear();saveShow();render();return}
 }
 function lzInput(e){
   const t=e.target;
@@ -2932,6 +3035,10 @@ function lzBackFromPick(){LEDIT="";if(lzFrom==="lists"){lzFrom="setup";lzShow("l
 function lzKey(e){
   if(e.key==="Enter"&&e.target.id==="lzListName"){e.preventDefault();const q=$("lzPickQ");if(q)q.focus();return}
   if(e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose();return}
+  /* Antippen: die Tasten 1 bis 4 wählen eine Antwort */
+  if(/^[1-9]$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&Lr.cfg.ans==="tap"){
+    const b=$("lzCard").querySelectorAll('[data-lz="pick"]')[+e.key-1];if(b){e.preventDefault();b.click()}return;
+  }
   /* Gedrückt gehaltene Enter-Taste soll nicht mehrere Fragen überspringen */
   if(e.key==="Enter"&&e.repeat){e.preventDefault();return}
   if(e.key==="Enter"&&lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&e.target.matches&&e.target.matches("input[data-f]")){
