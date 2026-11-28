@@ -1,0 +1,870 @@
+[
+ {
+  "liste": "J",
+  "id": "kalanchoe-ceratophylla",
+  "la": "Kalanchoe ceratophylla",
+  "feld": "hoehe",
+  "alt": "?",
+  "neu": "20–100 cm",
+  "grund": "Angabe fehlte («?»)",
+  "quellen": "Flora of China (eFloras/iPlant), worldfloradb.net"
+ },
+ {
+  "liste": "J",
+  "id": "kalanchoe-ceratophylla",
+  "la": "Kalanchoe ceratophylla",
+  "feld": "laub",
+  "alt": "Immergrün, sukkulent, Blätter tief eingeschnitten?",
+  "neu": "Immergrün, sukkulent, Blätter fiederlappig mit schmalen, fein gesägten Abschnitten",
+  "grund": "unsicher («?»)",
+  "quellen": "Flora of China (eFloras/iPlant), worldfloradb.net"
+ },
+ {
+  "liste": "J",
+  "id": "kalanchoe-ceratophylla",
+  "la": "Kalanchoe ceratophylla",
+  "feld": "farben",
+  "alt": [],
+  "neu": [
+   "gelb"
+  ],
+  "grund": "fehlte",
+  "quellen": "Flora of China (eFloras/iPlant), worldfloradb.net"
+ },
+ {
+  "liste": "J",
+  "id": "kalanchoe-ceratophylla",
+  "la": "Kalanchoe ceratophylla",
+  "feld": "bluete",
+  "alt": null,
+  "neu": [
+   3,
+   3
+  ],
+  "grund": "fehlte",
+  "quellen": "Flora of China (eFloras/iPlant), worldfloradb.net"
+ },
+ {
+  "liste": "J",
+  "id": "kalanchoe-ceratophylla",
+  "la": "Kalanchoe ceratophylla",
+  "feld": "bes",
+  "alt": "In deiner Liste fehlt der deutsche Name; Angaben unsicher, bitte in iGarten prüfen?",
+  "neu": "Heimat: Südchina, Taiwan, Indien und Südostasien; in China Zier- und Heilpflanze; kein gebräuchlicher deutscher Name",
+  "grund": "Platzhaltertext mit Verweis auf iGarten ersetzt",
+  "quellen": "Flora of China (eFloras/iPlant), worldfloradb.net; Phytotaxa 698 (2025)"
+ },
+ {
+  "liste": "J",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "bes",
+  "alt": "Giftig für Haustiere (Saponine); zugempfindlich; Kopfstecklinge; Name 'Gerandeter Drachenbaum' gilt auch für Dracaena marginata?",
+  "neu": "Schwach giftig (Saponine), auch für Haustiere; zugempfindlich; Kopfstecklinge; früher Dracaena marginata",
+  "grund": "Dracaena marginata ist dieselbe Pflanze (alter Name); auch für Menschen schwach giftig",
+  "quellen": "WFO (Synonym D. marginata); NC State Extension"
+ },
+ {
+  "liste": "N",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "bes",
+  "alt": "Giftig für Haustiere (Saponine); zugempfindlich; Kopfstecklinge; Name 'Gerandeter Drachenbaum' gilt auch für Dracaena marginata?",
+  "neu": "Schwach giftig (Saponine), auch für Haustiere; zugempfindlich; Kopfstecklinge; früher Dracaena marginata",
+  "grund": "Dracaena marginata ist dieselbe Pflanze (alter Name); auch für Menschen schwach giftig",
+  "quellen": "WFO (Synonym D. marginata); NC State Extension"
+ },
+ {
+  "liste": "J",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "laub",
+  "alt": "Immergrün, schmal lanzettlich, grün mit gelben Rändern",
+  "neu": "Immergrün, schmal schwertförmig, dunkelgrün mit rötlichem Rand (Sorten auch rosa, weiss oder gelb gestreift)",
+  "grund": "Rand ist rötlich, nicht gelb (gelb nur bei Sorten)",
+  "quellen": "NC State Extension; Wikipedia EN"
+ },
+ {
+  "liste": "N",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "laub",
+  "alt": "Immergrün, schmal lanzettlich, grün mit gelben Rändern",
+  "neu": "Immergrün, schmal schwertförmig, dunkelgrün mit rötlichem Rand (Sorten auch rosa, weiss oder gelb gestreift)",
+  "grund": "Rand ist rötlich, nicht gelb (gelb nur bei Sorten)",
+  "quellen": "NC State Extension; Wikipedia EN"
+ },
+ {
+  "liste": "J",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "farben",
+  "alt": [
+   "gruen",
+   "weiss"
+  ],
+  "neu": [
+   "weiss"
+  ],
+  "grund": "Blüten klein und weiss («grün» war die Blattfarbe)",
+  "quellen": "NC State Extension"
+ },
+ {
+  "liste": "N",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "farben",
+  "alt": [
+   "gruen",
+   "weiss"
+  ],
+  "neu": [
+   "weiss"
+  ],
+  "grund": "Blüten klein und weiss («grün» war die Blattfarbe)",
+  "quellen": "NC State Extension"
+ },
+ {
+  "liste": "J",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "syn",
+  "alt": [
+   "Madagaskar-Drachenbaum",
+   "Dracaena reflexa",
+   "Pleomele reflexa"
+  ],
+  "neu": [
+   "Dracaena marginata",
+   "Madagaskar-Drachenbaum",
+   "Dracaena reflexa",
+   "Pleomele reflexa"
+  ],
+  "grund": "häufigster alter Name ergänzt",
+  "quellen": "WFO"
+ },
+ {
+  "liste": "N",
+  "id": "dracaena-reflexa-var-angustifolia",
+  "la": "Dracaena reflexa var. angustifolia",
+  "feld": "syn",
+  "alt": [],
+  "neu": [
+   "Dracaena marginata"
+  ],
+  "grund": "häufigster alter Name ergänzt",
+  "quellen": "WFO"
+ },
+ {
+  "liste": "J",
+  "id": "monstera-esqueleto",
+  "la": "Monstera esqueleto",
+  "feld": "bes",
+  "alt": "Giftig (Kalziumoxalat); Kletterpflanze; Handelsname 'esqueleto' wird für M. epipremnoides verwendet?",
+  "neu": "Giftig (Kalziumoxalat); Kletterpflanze; noch unbeschriebene Art (verwandt mit M. lechleriana), lange fälschlich als M. epipremnoides verkauft; korrekt: Monstera 'Esqueleto'",
+  "grund": "Frage geklärt",
+  "quellen": "Aroid Cultivar Registry; Wikipedia EN «Monstera 'Esqueleto'»"
+ },
+ {
+  "liste": "J",
+  "id": "monstera-esqueleto",
+  "la": "Monstera esqueleto",
+  "feld": "syn",
+  "alt": [
+   "Monstera epipremnoides"
+  ],
+  "neu": [
+   "Monstera 'Esqueleto'",
+   "Monstera epipremnoides"
+  ],
+  "grund": "korrekte Schreibweise ergänzt",
+  "quellen": "Aroid Cultivar Registry"
+ },
+ {
+  "liste": "J",
+  "id": "alocasia-platinum",
+  "la": "Alocasia platinum",
+  "feld": "bes",
+  "alt": "Giftig (Kalziumoxalat); hohe Luftfeuchtigkeit und Wärme; Ruhephase im Winter; Blüte selten; Sortenname 'Platinum'?",
+  "neu": "Giftig (Kalziumoxalat); hohe Luftfeuchtigkeit und Wärme; Ruhephase im Winter; Blüte selten; korrekt: Alocasia 'Platinum' (Sorte einer noch unbeschriebenen Art aus Borneo)",
+  "grund": "Frage geklärt",
+  "quellen": "Foliage Factory, Araflora (Händlerangaben)"
+ },
+ {
+  "liste": "J",
+  "id": "monstera-deliciosa-thai-constellation",
+  "la": "Monstera deliciosa 'Thai Constellation'",
+  "feld": "bes",
+  "alt": "Giftig (Kalziumoxalat); panaschierte Sorte, Sprenkelung gilt als stabil?; braucht helles Licht; Stütze nötig",
+  "neu": "Giftig (Kalziumoxalat); panaschierte Sorte aus Gewebekultur (Thailand), Panaschierung stabil; braucht helles Licht; Stütze nötig",
+  "grund": "Frage geklärt",
+  "quellen": "Costa Farms; Horticulturae 2023 (MDPI)"
+ },
+ {
+  "liste": "J",
+  "id": "miscanthus-sinensis",
+  "la": "Miscanthus sinensis",
+  "feld": "bes",
+  "alt": "Horstbildend; Halme im Winter stehen lassen, im Frühjahr zurückschneiden; \"Riesen-Chinaschilf\" ist meist M. × giganteus?",
+  "neu": "Horstbildend; Halme im Winter stehen lassen, im Frühjahr zurückschneiden; «Riesen-Chinaschilf» heisst eigentlich Miscanthus × giganteus, M. sinensis ist das Chinaschilf",
+  "grund": "Frage geklärt (deutscher Name aus deiner Liste bleibt)",
+  "quellen": "EPPO-Datenbank; Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "miscanthus-sinensis",
+  "la": "Miscanthus sinensis",
+  "feld": "bes",
+  "alt": "Horstbildend; Halme im Winter stehen lassen, im Frühjahr zurückschneiden; \"Riesen-Chinaschilf\" ist meist M. × giganteus?",
+  "neu": "Horstbildend; Halme im Winter stehen lassen, im Frühjahr zurückschneiden",
+  "grund": "Hinweis betraf nur Josuas deutschen Namen",
+  "quellen": "EPPO-Datenbank"
+ },
+ {
+  "liste": "J",
+  "id": "dianthus-barbatus",
+  "la": "Dianthus barbatus",
+  "feld": "bes",
+  "alt": "Zweijährig kultiviert: blüht im 2. Jahr, versamt sich selbst; duftet; Bienen- und Schmetterlingsweide; Dianthus barbatus heisst üblicherweise Bartnelke, Steinnelke ist eher D. sylvestris?",
+  "neu": "Zweijährig kultiviert: blüht im 2. Jahr, versamt sich selbst; duftet; Bienen- und Schmetterlingsweide; üblicher Name Bartnelke, «Stein-Nelke» heisst sonst Dianthus sylvestris",
+  "grund": "Frage geklärt (deutscher Name aus deiner Liste bleibt)",
+  "quellen": "Naturhistorisches Museum Wien (Flora); i-flora; NaturaDB"
+ },
+ {
+  "liste": "N",
+  "id": "dianthus-barbatus",
+  "la": "Dianthus barbatus",
+  "feld": "bes",
+  "alt": "Zweijährig kultiviert: blüht im 2. Jahr, versamt sich selbst; duftet; Bienen- und Schmetterlingsweide; Dianthus barbatus heisst üblicherweise Bartnelke, Steinnelke ist eher D. sylvestris?",
+  "neu": "Zweijährig kultiviert: blüht im 2. Jahr, versamt sich selbst; duftet; Bienen- und Schmetterlingsweide",
+  "grund": "Hinweis betraf nur Josuas deutschen Namen",
+  "quellen": "Naturhistorisches Museum Wien (Flora)"
+ },
+ {
+  "liste": "J",
+  "id": "bougainvillea-glabra",
+  "la": "Bougainvillea glabra",
+  "feld": "bes",
+  "alt": "Farbige Hochblätter (Brakteen) statt Blütenblättern, die eigentlichen Blüten sind klein und weiss; spreizklimmender Kletterstrauch mit Dornen; frostempfindlich: hell und kühl (8–12 °C) überwintern und fast trocken halten; blüht am neuen Holz, Rückschnitt im Frühjahr; Trockenphasen fördern die Blüte; Pflanzensaft kann die Haut reizen?",
+  "neu": "Farbige Hochblätter (Brakteen) statt Blütenblättern, die eigentlichen Blüten sind klein und weiss; spreizklimmender Kletterstrauch mit Dornen; frostempfindlich: hell und kühl (8–12 °C) überwintern und fast trocken halten; blüht am neuen Holz, Rückschnitt im Frühjahr; Trockenphasen fördern die Blüte; Stiche an den Dornen können die Haut reizen, sonst ungiftig",
+  "grund": "Frage geklärt",
+  "quellen": "UC ANR; Tox Info Suisse (Liste harmloser Pflanzen)"
+ },
+ {
+  "liste": "N",
+  "id": "bougainvillea-glabra",
+  "la": "Bougainvillea glabra",
+  "feld": "bes",
+  "alt": "Farbige Hochblätter (Brakteen) statt Blütenblättern, die eigentlichen Blüten sind klein und weiss; spreizklimmender Kletterstrauch mit Dornen; frostempfindlich: hell und kühl (8–12 °C) überwintern und fast trocken halten; blüht am neuen Holz, Rückschnitt im Frühjahr; Trockenphasen fördern die Blüte; Pflanzensaft kann die Haut reizen?",
+  "neu": "Farbige Hochblätter (Brakteen) statt Blütenblättern, die eigentlichen Blüten sind klein und weiss; spreizklimmender Kletterstrauch mit Dornen; frostempfindlich: hell und kühl (8–12 °C) überwintern und fast trocken halten; blüht am neuen Holz, Rückschnitt im Frühjahr; Trockenphasen fördern die Blüte; Stiche an den Dornen können die Haut reizen, sonst ungiftig",
+  "grund": "Frage geklärt",
+  "quellen": "UC ANR; Tox Info Suisse (Liste harmloser Pflanzen)"
+ },
+ {
+  "liste": "J",
+  "id": "ipomoea-indica",
+  "la": "Ipomoea indica",
+  "feld": "bes",
+  "alt": "Schnellwüchsige Schlingpflanze (windet); Einzelblüten öffnen morgens und welken am Nachmittag, die Farbe wechselt von blau zu purpur; frostempfindlich: einjährig kultiviert oder hell und frostfrei überwintern; wärmebedürftig; Samen giftig?",
+  "neu": "Schnellwüchsige Schlingpflanze (windet); Einzelblüten öffnen morgens und welken am Nachmittag, die Farbe wechselt von blau zu purpur; frostempfindlich: einjährig kultiviert oder hell und frostfrei überwintern; wärmebedürftig; giftig, besonders die Samen (Lysergsäureamide)",
+  "grund": "Frage geklärt",
+  "quellen": "BfR-Giftpflanzenliste 2021 (Bundesanzeiger) (Ipomoea, Kat. 2); Gartenjournal"
+ },
+ {
+  "liste": "J",
+  "id": "begonia-semperflorens-gruppe",
+  "la": "Begonia Semperflorens-Gruppe",
+  "feld": "bes",
+  "alt": "Einjährig kultiviert; regenverträglich; mehltauanfällig?",
+  "neu": "Einjährig kultiviert; regenverträglich; robust, bei Nässe Grauschimmel oder Mehltau möglich",
+  "grund": "Frage geklärt",
+  "quellen": "Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "begonia-semperflorens-gruppe",
+  "la": "Begonia Semperflorens-Gruppe",
+  "feld": "bes",
+  "alt": "Einjährig kultiviert; regenverträglich; mehltauanfällig?",
+  "neu": "Einjährig kultiviert; regenverträglich; robust, bei Nässe Grauschimmel oder Mehltau möglich",
+  "grund": "Frage geklärt",
+  "quellen": "Gartenjournal"
+ },
+ {
+  "liste": "J",
+  "id": "viola-palustris",
+  "la": "Viola palustris",
+  "feld": "bes",
+  "alt": "Ausläufer; braucht dauernde Feuchtigkeit; regional selten und gefährdet?",
+  "neu": "Ausläufer; braucht dauernde Feuchtigkeit (Moore, Sumpfwiesen)",
+  "grund": "unsichere Angabe zur Gefährdung entfernt (laut Roter Liste ungefährdet)",
+  "quellen": "Info Flora (Flora Helvetica); NaturaDB"
+ },
+ {
+  "liste": "N",
+  "id": "aster-dumosus-gruppe",
+  "la": "Aster Dumosus-Gruppe",
+  "feld": "bes",
+  "alt": "Kissenförmiger Wuchs; späte Bienenweide; mehltauanfällig?",
+  "neu": "Kissenförmiger Wuchs; späte Bienenweide; anfällig für Asternwelke, Mehltau möglich",
+  "grund": "Frage geklärt",
+  "quellen": "Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "iresine-diffusa",
+  "la": "Iresine diffusa",
+  "feld": "bes",
+  "alt": "Blattschmuckpflanze; deutscher Name in der Liste stimmt nicht ganz (Eudikotyledonen ist eine Pflanzengruppe)?; schnittverträglich, frostempfindlich",
+  "neu": "Blattschmuckpflanze; schnittverträglich, frostempfindlich",
+  "grund": "interne Notiz entfernt",
+  "quellen": "–"
+ },
+ {
+  "liste": "N",
+  "id": "chamaecyparis-obtusa-nana-gracilis",
+  "la": "Chamaecyparis obtusa 'Nana Gracilis'",
+  "feld": "bes",
+  "alt": "Langsamwüchsig; Zwergform; giftig?",
+  "neu": "Langsamwüchsig; Zwergform; giftig (ätherische Öle, ähnlich wie Thuja)",
+  "grund": "Frage geklärt",
+  "quellen": "BfR-Giftgarten (Lebensbaum/Scheinzypresse); Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "fritillaria-imperialis",
+  "la": "Fritillaria imperialis",
+  "feld": "bes",
+  "alt": "Giftig; hängende Glocken unter einem Blattschopf; Zwiebel riecht (soll Wühlmäuse vertreiben?); Zwiebel schräg pflanzen",
+  "neu": "Giftig; hängende Glocken unter einem Blattschopf; Zwiebel riecht stark (soll Wühlmäuse fernhalten); Zwiebel schräg pflanzen",
+  "grund": "Fragezeichen entfernt",
+  "quellen": "–"
+ },
+ {
+  "liste": "N",
+  "id": "nymphaea-lotus",
+  "la": "Nymphaea lotus",
+  "feld": "bes",
+  "alt": "Nymphaea lotus ist tropisch (nicht winterhart?); bei winterharten Seerosen Rhizom im Teich lassen; Blüten öffnen sich je nach Art tags oder nachts",
+  "neu": "Tropische Seerose (Tigerlotus) aus Afrika, nicht winterhart: braucht warmes Wasser (über 20 °C), im Winter warm halten; Blüten öffnen sich nachts; auch als Aquarienpflanze",
+  "grund": "Frage geklärt, Text bezog sich auf winterharte Seerosen",
+  "quellen": "Wikipedia EN; Gartenjournal; Palmengarten Frankfurt"
+ },
+ {
+  "liste": "N",
+  "id": "nymphaea-lotus",
+  "la": "Nymphaea lotus",
+  "feld": "farben",
+  "alt": [
+   "weiss",
+   "rosa",
+   "rot"
+  ],
+  "neu": [
+   "weiss"
+  ],
+  "grund": "Tigerlotus blüht weiss",
+  "quellen": "Wikipedia EN (white Egyptian lotus)"
+ },
+ {
+  "liste": "N",
+  "id": "nymphaea-lotus",
+  "la": "Nymphaea lotus",
+  "feld": "laub",
+  "alt": "Sommergrün, rund, schwimmend",
+  "neu": "Immergrün bei Wärme, Schwimmblätter rundlich, Rand gezähnt",
+  "grund": "tropische Art, Blattrand gezähnt",
+  "quellen": "Wikipedia EN (Synonym N. dentata)"
+ },
+ {
+  "liste": "N",
+  "id": "physalis-alkekengi-var-franchetii",
+  "la": "Physalis alkekengi var. franchetii",
+  "feld": "bes",
+  "alt": "Orangerote Fruchtlampions (vergrösserter Kelch); giftig ausser reife Beere?; wuchert über Ausläufer",
+  "neu": "Orangerote Fruchtlampions (vergrösserter Kelch); Blätter und unreife Früchte schwach giftig, nur vollreife Beeren essbar; wuchert über Ausläufer",
+  "grund": "Frage geklärt",
+  "quellen": "Gartenjournal; t-online"
+ },
+ {
+  "liste": "N",
+  "id": "cotinus-coggygria-royal-purple",
+  "la": "Cotinus coggygria 'Royal Purple'",
+  "feld": "bes",
+  "alt": "Federartige «Perücken» aus Fruchtständen; Blattschmuck; giftig?",
+  "neu": "Federartige «Perücken» aus Fruchtständen; Blattschmuck; alle Teile leicht giftig",
+  "grund": "Frage geklärt",
+  "quellen": "NaturaDB"
+ },
+ {
+  "liste": "N",
+  "id": "juniperus-procumbens-nana",
+  "la": "Juniperus procumbens 'Nana'",
+  "feld": "bes",
+  "alt": "Flach kriechender Wuchs; giftig?",
+  "neu": "Flach kriechender Wuchs; giftig wie die meisten Wacholder (nur Beeren des Gemeinen Wacholders essbar)",
+  "grund": "Frage geklärt",
+  "quellen": "NaturaDB; Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "anemone-coronaria",
+  "la": "Anemone coronaria",
+  "feld": "bes",
+  "alt": "Giftig; Knollen vor dem Pflanzen einweichen; schwarze Mitte; nicht winterhart?",
+  "neu": "Giftig; Knollen vor dem Pflanzen einweichen; schwarze Mitte; bedingt winterhart: in milden Lagen mit Reisig schützen, sonst Knollen im Herbst ausgraben",
+  "grund": "Frage geklärt",
+  "quellen": "Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "carex-brunnea-variegata",
+  "la": "Carex brunnea 'Variegata'",
+  "feld": "bes",
+  "alt": "Sauergras; als Zimmer- und Gartenpflanze verwendet; Winterhärte begrenzt?",
+  "neu": "Sauergras; als Zimmer- und Gartenpflanze verwendet; bedingt winterhart (bis etwa –10 °C)",
+  "grund": "Frage geklärt",
+  "quellen": "RHS (Winterhärte H4)"
+ },
+ {
+  "liste": "N",
+  "id": "cissus-alata",
+  "la": "Cissus alata",
+  "feld": "bes",
+  "alt": "Rankt mit Ranken; robust; heute Cissus rhombifolia?",
+  "neu": "Rankt mit Ranken; robust; früher Cissus rhombifolia (Königswein)",
+  "grund": "umgekehrt: Cissus alata ist der gültige Name",
+  "quellen": "POWO; WFO; GRIN"
+ },
+ {
+  "liste": "N",
+  "id": "cissus-alata",
+  "la": "Cissus alata",
+  "feld": "syn",
+  "alt": [],
+  "neu": [
+   "Cissus rhombifolia",
+   "Königswein"
+  ],
+  "grund": "alter Name ergänzt",
+  "quellen": "POWO; WFO"
+ },
+ {
+  "liste": "N",
+  "id": "muehlenbeckia-complexa",
+  "la": "Muehlenbeckia complexa",
+  "feld": "bes",
+  "alt": "Verflochtene drahtige Triebe; schnittverträglich; leicht winterhart?",
+  "neu": "Verflochtene drahtige Triebe; schnittverträglich; nicht zuverlässig winterhart (nur leichter Frost bis etwa –5 °C), hell und frostfrei überwintern",
+  "grund": "Frage geklärt",
+  "quellen": "RHS (H3); Gartenjournal"
+ },
+ {
+  "liste": "N",
+  "id": "punica-granatum",
+  "la": "Punica granatum",
+  "feld": "bes",
+  "alt": "Früchte reifen nur bei viel Wärme; dornige Zweige; bis etwa –10 °C?",
+  "neu": "Früchte reifen nur bei viel Wärme; dornige Zweige; bedingt winterhart (je nach Sorte bis etwa –10 bis –15 °C), im Kübel kühl und frostfrei überwintern",
+  "grund": "Frage geklärt",
+  "quellen": "Gartenjournal; Händlerangaben zu Sorten"
+ },
+ {
+  "liste": "N",
+  "id": "solanum-melongena",
+  "la": "Solanum melongena",
+  "feld": "bes",
+  "alt": "Sehr wärmebedürftig; Früchte roh leicht giftig?; Stacheln am Kelch",
+  "neu": "Sehr wärmebedürftig; Früchte nicht roh essen; Blätter und Blüten giftig (Solanin); Stacheln am Kelch",
+  "grund": "Frage geklärt",
+  "quellen": "PharmaWiki (CH); Stiftung Warentest; Apotheken Umschau"
+ },
+ {
+  "liste": "N",
+  "id": "oenothera-lindheimeri",
+  "la": "Oenothera lindheimeri",
+  "feld": "bes",
+  "alt": "Heute Gaura lindheimeri; Blüten tanzen an dünnen Stielen; kurzlebig; Nässe im Winter schadet",
+  "neu": "Früher Gaura lindheimeri; Blüten tanzen an dünnen Stielen; kurzlebig; Nässe im Winter schadet",
+  "grund": "umgekehrt: Oenothera lindheimeri ist der gültige Name",
+  "quellen": "13 Namen-Datenbanken über Global Names Verifier (POWO/WCVP, WFO, COL, GBIF, GRIN, ITIS, Tropicos, IPNI …)"
+ },
+ {
+  "liste": "N",
+  "id": "oenothera-lindheimeri",
+  "la": "Oenothera lindheimeri",
+  "feld": "syn",
+  "alt": [],
+  "neu": [
+   "Gaura lindheimeri"
+  ],
+  "grund": "alter Name ergänzt",
+  "quellen": "13 Namen-Datenbanken über Global Names Verifier (POWO/WCVP, WFO, COL, GBIF, GRIN, ITIS, Tropicos, IPNI …)"
+ },
+ {
+  "liste": "N",
+  "id": "leucophyta-brownii",
+  "la": "Leucophyta brownii",
+  "feld": "bes",
+  "alt": "Silbrige Struktur; trockenheitsliebend; heute Calocephalus brownii",
+  "neu": "Silbrige Struktur; trockenheitsliebend; auch Calocephalus brownii genannt",
+  "grund": "Leucophyta brownii ist bei POWO, WFO und GRIN der gültige Name",
+  "quellen": "13 Namen-Datenbanken über Global Names Verifier (POWO/WCVP, WFO, COL, GBIF, GRIN, ITIS, Tropicos, IPNI …)"
+ },
+ {
+  "liste": "N",
+  "id": "dracaena-braunii",
+  "la": "Dracaena braunii",
+  "feld": "bes",
+  "alt": "Als «Glücksbambus» verkauft (kein Bambus); wächst auch im Wasser; heute Dracaena sanderiana",
+  "neu": "Als «Glücksbambus» verkauft (kein Bambus); wächst auch im Wasser; auch Dracaena sanderiana genannt",
+  "grund": "Dracaena braunii ist überall gültig, D. sanderiana gilt teils als Synonym",
+  "quellen": "13 Namen-Datenbanken über Global Names Verifier (POWO/WCVP, WFO, COL, GBIF, GRIN, ITIS, Tropicos, IPNI …)"
+ },
+ {
+  "liste": "N",
+  "id": "scaevola-saligna",
+  "la": "Scaevola saligna",
+  "feld": "bes",
+  "alt": "Fächerförmige halbe Blüten; heute Scaevola aemula; regenfest",
+  "neu": "Fächerförmige halbe Blüten; die Balkon-Fächerblume ist meist Scaevola aemula; regenfest",
+  "grund": "S. aemula ist kein neuer Name für S. saligna, sondern die übliche Balkonart",
+  "quellen": "13 Namen-Datenbanken über Global Names Verifier (POWO/WCVP, WFO, COL, GBIF, GRIN, ITIS, Tropicos, IPNI …); Wikipedia DE"
+ },
+ {
+  "liste": "J",
+  "id": "allium-schoenoprasum",
+  "la": "Allium schoenoprasum",
+  "feld": "fam",
+  "alt": "Amaryllidaceae (Lauchgewächse)",
+  "neu": "Amaryllidaceae (Amaryllisgewächse)",
+  "grund": "«Lauchgewächse» ist die alte Familie Alliaceae",
+  "quellen": "Wikidata; Wikipedia DE; APG IV"
+ },
+ {
+  "liste": "N",
+  "id": "allium-schoenoprasum",
+  "la": "Allium schoenoprasum",
+  "feld": "fam",
+  "alt": "Amaryllidaceae (Lauchgewächse)",
+  "neu": "Amaryllidaceae (Amaryllisgewächse)",
+  "grund": "«Lauchgewächse» ist die alte Familie Alliaceae",
+  "quellen": "Wikidata; Wikipedia DE; APG IV"
+ },
+ {
+  "liste": "N",
+  "id": "schefflera-arboricola",
+  "la": "Schefflera arboricola",
+  "feld": "fam",
+  "alt": "Araliaceae (Efeugewächse)",
+  "neu": "Araliaceae (Araliengewächse)",
+  "grund": "gleich wie Efeu in derselben Liste",
+  "quellen": "Wikidata; Wikipedia DE"
+ },
+ {
+  "liste": "N",
+  "id": "fatsia-japonica",
+  "la": "Fatsia japonica",
+  "feld": "fam",
+  "alt": "Araliaceae (Efeugewächse)",
+  "neu": "Araliaceae (Araliengewächse)",
+  "grund": "gleich wie Efeu in derselben Liste",
+  "quellen": "Wikidata; Wikipedia DE"
+ },
+ {
+  "liste": "N",
+  "id": "schefflera-actinophylla",
+  "la": "Schefflera actinophylla",
+  "feld": "fam",
+  "alt": "Araliaceae (Efeugewächse)",
+  "neu": "Araliaceae (Araliengewächse)",
+  "grund": "gleich wie Efeu in derselben Liste",
+  "quellen": "Wikidata; Wikipedia DE"
+ },
+ {
+  "liste": "N",
+  "id": "schefflera-elegantissima",
+  "la": "Schefflera elegantissima",
+  "feld": "fam",
+  "alt": "Araliaceae (Efeugewächse)",
+  "neu": "Araliaceae (Araliengewächse)",
+  "grund": "gleich wie Efeu in derselben Liste",
+  "quellen": "Wikidata; Wikipedia DE"
+ },
+ {
+  "liste": "N",
+  "id": "hemerocallis-cultivars",
+  "la": "Hemerocallis Cultivars",
+  "feld": "fam",
+  "alt": "Asphodelaceae (Grasbaumgewächse)",
+  "neu": "Asphodelaceae (Affodillgewächse)",
+  "grund": "«Grasbaumgewächse» ist die alte Familie Xanthorrhoeaceae",
+  "quellen": "Wikidata; Wikipedia DE; APG IV"
+ },
+ {
+  "liste": "N",
+  "id": "haworthia-attenuata-var-attenuata",
+  "la": "Haworthia attenuata var. attenuata",
+  "feld": "fam",
+  "alt": "Asphodelaceae (Grasbaumgewächse)",
+  "neu": "Asphodelaceae (Affodillgewächse)",
+  "grund": "«Grasbaumgewächse» ist die alte Familie Xanthorrhoeaceae",
+  "quellen": "Wikidata; Wikipedia DE; APG IV"
+ },
+ {
+  "liste": "N",
+  "id": "phormium-tenax",
+  "la": "Phormium tenax",
+  "feld": "fam",
+  "alt": "Asphodelaceae (Grasbaumgewächse)",
+  "neu": "Asphodelaceae (Affodillgewächse)",
+  "grund": "«Grasbaumgewächse» ist die alte Familie Xanthorrhoeaceae",
+  "quellen": "Wikidata; Wikipedia DE; APG IV"
+ },
+ {
+  "liste": "N",
+  "id": "mahonia-aquifolium",
+  "la": "Mahonia aquifolium",
+  "feld": "fam",
+  "alt": "Berberidaceae (Sauerdorngewächse)",
+  "neu": "Berberidaceae (Berberitzengewächse)",
+  "grund": "üblicher deutscher Name, wie bei Josua",
+  "quellen": "Wikidata; Wikipedia DE"
+ },
+ {
+  "liste": "N",
+  "id": "ribes-sanguineum",
+  "la": "Ribes sanguineum",
+  "feld": "fam",
+  "alt": "Grossulariaceae (Stachelbeerengewächse)",
+  "neu": "Grossulariaceae (Stachelbeergewächse)",
+  "grund": "Schreibweise",
+  "quellen": "Wikipedia DE"
+ },
+ {
+  "liste": "J",
+  "id": "scabiosa-atropurpurea",
+  "la": "Scabiosa atropurpurea",
+  "feld": "bluete",
+  "alt": [
+   7,
+   10
+  ],
+  "neu": [
+   6,
+   10
+  ],
+  "grund": "blüht ab Juni",
+  "quellen": "Wikipedia DE (Juni–Okt.), Wikipedia FR, iNaturalist (Blüh-Beobachtungen Europa)"
+ },
+ {
+  "liste": "J",
+  "id": "rumex-acetosa",
+  "la": "Rumex acetosa",
+  "feld": "bluete",
+  "alt": [
+   5,
+   7
+  ],
+  "neu": [
+   5,
+   8
+  ],
+  "grund": "blüht bis August",
+  "quellen": "Wikipedia DE (Mai–Aug.), Wikipedia IT"
+ },
+ {
+  "liste": "N",
+  "id": "geranium-sanguineum",
+  "la": "Geranium sanguineum",
+  "feld": "bluete",
+  "alt": [
+   5,
+   8
+  ],
+  "neu": [
+   5,
+   9
+  ],
+  "grund": "blüht bis September",
+  "quellen": "Wikipedia DE (Mai–Sept.), Wikipedia EN, Wikipedia IT"
+ },
+ {
+  "liste": "N",
+  "id": "cortaderia-selloana",
+  "la": "Cortaderia selloana",
+  "feld": "bluete",
+  "alt": [
+   9,
+   10
+  ],
+  "neu": [
+   8,
+   10
+  ],
+  "grund": "blüht ab August",
+  "quellen": "Wikipedia DE (Aug.–Nov.), Wikipedia FR, iNaturalist (Blüh-Beobachtungen Europa)"
+ },
+ {
+  "liste": "N",
+  "id": "digitalis-purpurea",
+  "la": "Digitalis purpurea",
+  "feld": "bluete",
+  "alt": [
+   6,
+   7
+  ],
+  "neu": [
+   6,
+   8
+  ],
+  "grund": "blüht bis August",
+  "quellen": "Wikipedia DE (Juni–Aug.), Wikipedia FR, iNaturalist (Blüh-Beobachtungen Europa)"
+ },
+ {
+  "liste": "N",
+  "id": "acer-pseudoplatanus",
+  "la": "Acer pseudoplatanus",
+  "feld": "bluete",
+  "alt": [
+   5,
+   5
+  ],
+  "neu": [
+   4,
+   5
+  ],
+  "grund": "blüht April bis Mai",
+  "quellen": "Wikipedia DE, Wikipedia EN, iNaturalist (Blüh-Beobachtungen Europa)"
+ },
+ {
+  "liste": "N",
+  "id": "callicarpa-bodinieri-var-giraldii",
+  "la": "Callicarpa bodinieri var. giraldii",
+  "feld": "farben",
+  "alt": [
+   "rosa"
+  ],
+  "neu": [
+   "rosa",
+   "violett"
+  ],
+  "grund": "Blüten hell-lila",
+  "quellen": "Wikipedia DE"
+ },
+ {
+  "liste": "N",
+  "id": "plectranthus-scutellarioides",
+  "la": "Plectranthus scutellarioides",
+  "feld": "farben",
+  "alt": [
+   "blau"
+  ],
+  "neu": [
+   "blau",
+   "violett"
+  ],
+  "grund": "Blüten bläulich bis violett (wie bei Josuas Coleus)",
+  "quellen": "Wikipedia DE"
+ },
+ {
+  "liste": "J",
+  "id": "berberis-aquifolium",
+  "la": "Berberis aquifolium",
+  "feld": "bes",
+  "alt": "Frühe Blüte, Bienenweide; blaue Beeren; Ausläufer; sehr schattenverträglich",
+  "neu": "Frühe Blüte, Bienenweide; blaue Beeren; Ausläufer; sehr schattenverträglich; Beeren essbar, übrige Pflanzenteile schwach giftig",
+  "grund": "Giftigkeit fehlte",
+  "quellen": "Wikipedia DE; BfR «Risiko Pflanze» (Beeren ungiftig)"
+ },
+ {
+  "liste": "N",
+  "id": "mahonia-aquifolium",
+  "la": "Mahonia aquifolium",
+  "feld": "bes",
+  "alt": "Blauschwarz bereifte Beeren; sehr robust; Rostpilz",
+  "neu": "Blauschwarz bereifte Beeren; sehr robust; Rostpilz; Beeren essbar, übrige Pflanzenteile schwach giftig",
+  "grund": "Giftigkeit fehlte",
+  "quellen": "Wikipedia DE; BfR «Risiko Pflanze» (Beeren ungiftig)"
+ },
+ {
+  "liste": "N",
+  "id": "viburnum-opulus-roseum",
+  "la": "Viburnum opulus 'Roseum'",
+  "feld": "bes",
+  "alt": "Gefüllte Ballblüten, steril, ohne Früchte; Schneeballblattkäfer",
+  "neu": "Gefüllte Ballblüten, steril, ohne Früchte; Schneeballblattkäfer; Rinde und Blätter schwach giftig",
+  "grund": "Giftigkeit fehlte",
+  "quellen": "Wikipedia DE (Toxizitätsgrad giftig), Wikipedia EN"
+ },
+ {
+  "liste": "N",
+  "id": "agave-americana",
+  "la": "Agave americana",
+  "feld": "bes",
+  "alt": "Blüht nur einmal nach vielen Jahren, stirbt danach ab; hell und kühl, trocken überwintern; Dornen an Blattspitzen",
+  "neu": "Blüht nur einmal nach vielen Jahren, stirbt danach ab; hell und kühl, trocken überwintern; Dornen an Blattspitzen; Saft stark hautreizend, wenig giftig",
+  "grund": "Giftigkeit fehlte",
+  "quellen": "Wikipedia DE (Abschnitt Giftigkeit)"
+ },
+ {
+  "liste": "J",
+  "id": "aloe-vera",
+  "la": "Aloe vera",
+  "feld": "bes",
+  "alt": "Staunässe vermeiden; im Zimmer selten blühend; Gel für die Haut; Kindel zur Vermehrung",
+  "neu": "Staunässe vermeiden; im Zimmer selten blühend; Gel für die Haut; Kindel zur Vermehrung; gelber Blattsaft (Aloin) abführend, schwach giftig",
+  "grund": "Giftigkeit fehlte",
+  "quellen": "Wikipedia EN"
+ },
+ {
+  "liste": "N",
+  "id": "aloe-vera",
+  "la": "Aloe vera",
+  "feld": "bes",
+  "alt": "Staunässe vermeiden; im Zimmer selten blühend; Gel für die Haut; Kindel zur Vermehrung",
+  "neu": "Staunässe vermeiden; im Zimmer selten blühend; Gel für die Haut; Kindel zur Vermehrung; gelber Blattsaft (Aloin) abführend, schwach giftig",
+  "grund": "Giftigkeit fehlte",
+  "quellen": "Wikipedia EN"
+ },
+ {
+  "liste": "N",
+  "id": "schefflera-arboricola",
+  "la": "Schefflera arboricola",
+  "feld": "bes",
+  "alt": "Sehr robust; verträgt Rückschnitt",
+  "neu": "Schwach giftig (Kalziumoxalat), Saft kann die Haut reizen; Sehr robust; verträgt Rückschnitt",
+  "grund": "Giftigkeit fehlte (bei Josua schon vorhanden)",
+  "quellen": "Wikipedia EN; NC State Extension"
+ },
+ {
+  "liste": "J",
+  "id": "acer-rubrum",
+  "la": "Acer rubrum",
+  "feld": "bes",
+  "alt": "Blüte vor dem Laubaustrieb (rote Büschel), frühe Bienenweide; kalkempfindlich (Chlorose); Herbstfärbung nur auf sauren Böden gut",
+  "neu": "Blüte vor dem Laubaustrieb (rote Büschel), frühe Bienenweide; kalkempfindlich (Chlorose); Herbstfärbung nur auf sauren Böden gut; welkes Laub für Pferde giftig",
+  "grund": "fehlte",
+  "quellen": "Wikipedia EN/FR/IT"
+ },
+ {
+  "liste": "N",
+  "id": "acer-pseudoplatanus",
+  "la": "Acer pseudoplatanus",
+  "feld": "bes",
+  "alt": "Heimisch; hängende Blütentrauben; Flügelfrüchte im spitzen Winkel",
+  "neu": "Heimisch; hängende Blütentrauben; Flügelfrüchte im spitzen Winkel; Samen, Keimlinge und Laub für Pferde giftig (Weidemyopathie)",
+  "grund": "fehlte",
+  "quellen": "Liebegg (Kanton Aargau); CliniTox Uni Zürich; TiHo Hannover"
+ },
+ {
+  "liste": "N",
+  "id": "cucurbita-pepo",
+  "la": "Cucurbita pepo",
+  "feld": "bes",
+  "alt": "Starkzehrer; jung ernten (15–20 cm); Blüten essbar; Mehltau",
+  "neu": "Starkzehrer; jung ernten (15–20 cm); Blüten essbar; Mehltau; bitter schmeckende Früchte nicht essen (Cucurbitacine)",
+  "grund": "Sicherheitshinweis fehlte",
+  "quellen": "BfR-Giftpflanzenliste 2021 (Bundesanzeiger) (Cucurbita pepo, Kat. 2)"
+ }
+]
