@@ -67,7 +67,7 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
 
   let r = await hol(), t = await r.text();
   ok(r.status === 200 && /^text\/html/.test(r.headers.get('content-type') || ''), 'Browser bekommt eine Seite');
-  ok(t.includes('<h1>Fotoprüfung</h1>') && t.includes('lang="de-CH"'), 'Titel Fotoprüfung, Sprache de-CH');
+  ok(t.includes('<h1>KI-Übersicht</h1>') && t.includes('lang="de-CH"'), 'Titel KI-Übersicht, Sprache de-CH');
   ok(t.includes(`1 von ${total} Pflanzen ist fertig geprüft.`), 'Satz: 1 von ' + total + ' Pflanzen ist fertig geprüft');
   ok(t.includes('Bei 1 Pflanze warten noch Fotos auf die KI.'), 'Satz: bei 1 Pflanze warten noch Fotos');
   const schale = (t.match(/<div class="schale"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '';
@@ -76,7 +76,7 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok(t.includes(`${total - 2} noch nicht dran`), 'Legende: noch nicht dran');
   const mulden = c => (schale.match(new RegExp(`<b${c ? ` class="${c}"` : ''}>`, 'g')) || []).length;
   ok((total + mulden('') + mulden('m')) % 24 === 0 && (total + mulden('') + mulden('d')) % 36 === 0, 'leere Mulden füllen die letzte Reihe (Handy 24, PC 36)');
-  ok(/brauchbar[\s\S]{0,80}>1</.test(t) && /aussortiert[\s\S]{0,80}>1</.test(t) && /warten auf die KI[\s\S]{0,80}>3</.test(t), 'Fotos: brauchbar 1, aussortiert 1, warten 3');
+  ok(/>1 brauchbar</.test(t) && /1 aussortiert</.test(t) && /Warteschlange[\s\S]{0,120}>3 Fotos</.test(t), 'Fotos: brauchbar 1, aussortiert 1, warten 3');
   ok(t.includes('Stand: Sonntag, 29. November, 20:03\u00a0Uhr'), 'Stand in Schweizer Zeit');
   ok(t.includes('06:00–20:45') && t.includes('21:00–01:00'), 'Zeitplan Winterzeit: 06:00–20:45 und 21:00–01:00');
   ok((t.match(/läuft gerade/g) || []).length === 1 && /20:45<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'tagsüber: Tagschicht läuft gerade');
@@ -96,14 +96,14 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   d.setze('cf_leer', d.heute());
   env0.GROQ_API_KEY = 'x'; d.setze('groq_pause', jetzt + 30 * 60e3);
   t = await (await hol()).text();
-  ok(t.includes('Tageslimit erreicht, wieder frei ab 01:00\u00a0Uhr') && t.includes('Pause bis 20:33\u00a0Uhr'), 'Tageslimit und Groq-Pause mit Uhrzeit');
+  ok(t.includes('Tageslimit erreicht bis morgen 01:00\u00a0Uhr') && t.includes('Pause bis 20:33\u00a0Uhr'), 'Tageslimit und Groq-Pause mit Uhrzeit');
 
   jetzt = Date.parse('2026-07-01T20:30:00Z');
   t = await (await hol()).text();
   ok(t.includes('07:00–21:45') && t.includes('22:00–02:00') && /02:00<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'Sommerzeit: 07:00–21:45, Nachtschicht 22:00–02:00 läuft gerade');
 
   t = await (await hol('/api/fotos-stand', { accept: HTML }, { ...env, FOTOS: { idFromName: n => n, get: () => ({ stand: async () => ({ fotos: 'x', pflanzen: { fertig: -3, total: 'y' }, heute: {} }) }) } })).text();
-  ok(!/NaN|undefined/.test(t) && t.includes('<h1>Fotoprüfung</h1>'), 'seltsame Zahlen: Seite bleibt heil');
+  ok(!/NaN|undefined|Infinity/.test(t) && t.includes('<h1>KI-Übersicht</h1>'), 'seltsame Zahlen: Seite bleibt heil');
   Date.now = echt;
 }
 

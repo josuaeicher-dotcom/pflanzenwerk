@@ -68,8 +68,8 @@ d = neu();
 const r1 = await d.arbeit(false), r2 = await d.arbeit(false), r3 = await d.arbeit(false), r4 = await d.arbeit(false);
 ok(r1.la === LISTE[0].la && r3.la === LISTE[0].la && r4.la === LISTE[1].la, 'nach 3 Abbrüchen nächste Pflanze');
 
-// 5) Cloudflare leer, kein Groq, nichts Neues → Ruhe, keine KI
-d = neu(); alleFertig(d, T); d.setze('cf_leer', d.heute());
+// 5) Cloudflare leer, keine Reserve frei (Groq ohne Schlüssel, OVH in Pause), nichts Neues → Ruhe, keine KI
+d = neu(); alleFertig(d, T); d.setze('cf_leer', d.heute()); d.setze('ovh_pause', T + 36e5);
 for (let i = 0; i < 10; i++) d.vormerken('https://upload.wikimedia.org/r' + i + '.jpg', 'Acer campestre', 'Baum', 1);
 aiCalls = 0; a = await d.arbeit(true);
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });

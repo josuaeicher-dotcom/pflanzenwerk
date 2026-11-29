@@ -1,6 +1,6 @@
 /* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird immer zuerst die neuste Version geholt, damit Änderungen sofort ankommen. */
-const CACHE = "pflanzen-v53";
+const CACHE = "pflanzen-v54";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 
@@ -9,6 +9,8 @@ self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c =>
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FOTO).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  /* KI-Übersicht und KI-Antworten (/api/) nie im Offline-Speicher ablegen: immer frisch vom Server */
+  if (new URL(e.request.url).origin === location.origin && new URL(e.request.url).pathname.startsWith("/api/")) return;
   if (new URL(e.request.url).origin !== location.origin) {
     /* Fotos von anderen Seiten: zuerst die gespeicherte Kopie (für unterwegs), sonst normal laden */
     if (e.request.destination !== "image") return;

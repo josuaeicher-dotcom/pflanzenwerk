@@ -157,7 +157,16 @@ function pickObj(t) {
   if (a < 0 || b <= a) return null;
   try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
 }
-async function pruefen(req, env) {
+/* Foto-Gedächtnis (eine Instanz für alle Seiten); null wenn nicht gebunden */
+const gedaechtnis = env => env.FOTOS ? env.FOTOS.get(env.FOTOS.idFromName("alle")) : null;
+/* Cloudflare-Text gelungen → zählen; Limit → Reserve-KIs im Gedächtnis fragen. Fehler im Gedächtnis stören die Antwort nie. */
+async function textReserve(env, ctx, art, prompt, cfErr) {
+  const st = gedaechtnis(env); if (!st) return null;
+  if (!cfErr) { const p = st.text({ art, cfOk: true }).catch(() => null); if (ctx && ctx.waitUntil) ctx.waitUntil(p); return null; }
+  if (!isLimit(cfErr)) return null;
+  try { return await st.text({ art, prompt, cfFehler: String(cfErr && cfErr.message || cfErr).slice(0, 120) }); } catch (e) { return null; }
+}
+async function pruefen(req, env, ctx) {
   let b = {}; try { b = await req.json(); } catch (e) {}
   const la = String(b.la || "").trim(), f = String(b.feld || "");
   if (la.length < 3 || la.length > 80 || !/^[\p{L}\d .'’‘"×x()\-]+$/u.test(la) || !Object.prototype.hasOwnProperty.call(CHK_F, f)) return new Response("Ungültig", { status: 400 });
@@ -171,7 +180,7 @@ async function pruefen(req, env) {
   try {
     const facts = await aiFacts(la).catch(() => null);
     const prompt = CHK_PROMPT(p, f, hint, facts);
-    let o = null;
+    let o = null, vonCf = false;
     if (env.ANTHROPIC_API_KEY) { try { o = chkNorm(await askClaude(env, prompt), f, p, facts); } catch (e) { o = null; } }
     let last = null;
     if (!o) for (const m of FREE_MODELS.slice(0, 2)) {
@@ -179,10 +188,11 @@ async function pruefen(req, env) {
         const r = m.includes("gpt-oss")
           ? await env.AI.run(m, { input: prompt, reasoning: { effort: "high" } })
           : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 700, temperature: 0.1 });
-        o = chkNorm(pickObj(textOf(r)), f, p, facts); if (o) break;
+        o = chkNorm(pickObj(textOf(r)), f, p, facts); if (o) { last = null; vonCf = true; break; }
       } catch (e) { last = e; }
     }
-    if (!o && last) throw last;
+    if (o && vonCf) await textReserve(env, ctx, "pruefen", null, null);
+    if (!o && last) { const t = await textReserve(env, ctx, "pruefen", prompt, last); if (t && t.text) o = chkNorm(pickObj(t.text), f, p, facts); if (!o) throw last; }
     return Response.json(o || { urteil: "unsicher", vorschlag: null, has: false, grund: "" }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const m = String(e && e.message || e);
@@ -198,35 +208,142 @@ async function rate(env, la, k, img) {
   const f = r && r.answers && r.answers.fit; return f && typeof f.score === "number" ? Math.round(f.score * 100) / 100 : null;
 }
 /* ---- Foto-Gedächtnis (Durable Object mit SQLite): jedes Foto nur einmal prüfen – für alle Seiten, Geräte und Leute.
-   Neue Fotos prüft die Cloudflare-Jury; ist deren Tageskontingent leer, Groq (gleiches Qwen-Modell wie in der Jury);
+   Neue Fotos prüft die Cloudflare-Jury; ist deren Tageskontingent leer, die Reserve-KIs (KI_LISTE, der Reihe nach);
    sonst kommen sie in die Warteschlange für die Nachtschicht. ---- */
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions", GROQ_MODEL = "qwen/qwen3.8-27b", URTEIL_V = 5;
+const URTEIL_V = 5;
 const istTagesLimit = e => /4006|daily|neuron/i.test(String(e && e.message || e));
 const istKurzLimit = e => /\b429\b|capacity|3040|rate.?limit|too many requests/i.test(String(e && e.message || e));
-async function groqJudge(env, la, typ, img) {
-  const body = { model: GROQ_MODEL, messages: [{ role: "user", content: [{ type: "text", text: qText(la, typ) }, { type: "image_url", image_url: { url: img } }] }], temperature: 0, max_completion_tokens: 20, reasoning_effort: "none", reasoning_format: "hidden" };
-  const send = b => fetch(GROQ_URL, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.GROQ_API_KEY }, body: JSON.stringify(b) });
-  let r = await send(body);
-  if (r.status === 400) {
-    const t = await r.text();
-    if (!/reasoning/i.test(t)) throw new Error("Groq 400 " + t.slice(0, 120));
-    const { reasoning_effort, reasoning_format, ...rest } = body; r = await send(rest);
-  }
+/* ---- Reserve-KIs: springen ein, wenn Cloudflare am Limit ist. Alle gratis (ohne Kreditkarte, dauerhaft).
+   Fehlt ein Schlüssel, wird die KI übersprungen. Jede hat ihre eigene Pause und höchstens «gleich» Anfragen auf einmal.
+   tag/monat = bekannte Gratis-Grenzen (für die Übersicht), tokFoto = Schätzung Tokens pro Foto, bis gemessen. ---- */
+const KI_LISTE = [
+  { id: "groq", name: "Groq", secret: "GROQ_API_KEY", url: "https://api.groq.com/openai/v1/chat/completions", bild: "qwen/qwen3.8-27b", text: "openai/gpt-oss-120b",
+    maxTok: "max_completion_tokens", extraBild: { reasoning_effort: "none", reasoning_format: "hidden" }, extraText: { reasoning_effort: "medium" }, gleich: 3,
+    tag: { anfragen: 1000, tokens: 200000 }, tokFoto: 2300, reset: "utc", link: "https://console.groq.com/keys", limits: "1000 Anfragen und 200'000 Tokens pro Tag, 8000 Tokens pro Minute" },
+  { id: "mistral", name: "Mistral", secret: "MISTRAL_API_KEY", url: "https://api.mistral.ai/v1/chat/completions", bild: "mistral-small-latest", text: "mistral-small-latest",
+    bildStr: true, gleich: 1, tokFoto: 1800, link: "https://console.mistral.ai/api-keys", limits: "Gratis-Plan «Experiment»: ca. 1 Anfrage pro Sekunde, Tokens pro Monat begrenzt (genaue Zahl im Mistral-Konto)" },
+  { id: "github", name: "GitHub Models", secret: "GITHUB_MODELS_TOKEN", eingestellt: "30.07.2026", link: "https://github.blog/changelog/2026-07-30-github-models-is-now-retired/", limits: "seit 30. Juli 2026 eingestellt" },
+  { id: "zai", name: "Z.ai (GLM)", secret: "ZAI_API_KEY", url: "https://api.z.ai/api/paas/v4/chat/completions", bild: "glm-4.6v-flash", text: "glm-4.7-flash",
+    bildRoh: true, extra: { thinking: { type: "disabled" } }, maxBild: 60, gleich: 1, tag: { anfragen: 1000, geschaetzt: true }, tokFoto: 1600, link: "https://z.ai/manage-apikey/apikey-list", limits: "Flash-Modelle gratis; Grenzen nicht veröffentlicht (ca. 1 Anfrage gleichzeitig, ca. 1000 pro Tag)" },
+  { id: "ovh", name: "OVHcloud", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", bild: "Qwen3.8-27B", text: "Qwen3.8-27B",
+    extra: { chat_template_kwargs: { enable_thinking: false } }, maxBild: 400, gleich: 1, proMinute: 2, tokFoto: 1500, link: "https://www.ovhcloud.com/de/public-cloud/ai-endpoints/", limits: "ohne Konto und ohne Schlüssel: 2 Anfragen pro Minute" },
+  { id: "cohere", name: "Cohere", secret: "COHERE_API_KEY", url: "https://api.cohere.com/v2/chat", art: "cohere", bild: "command-a-vision-07-2025", text: "command-a-vision-07-2025",
+    gleich: 2, monat: { anfragen: 1000 }, tokFoto: 1600, link: "https://dashboard.cohere.com/api-keys", limits: "Trial-Schlüssel: 1000 Anfragen pro Monat, 20 pro Minute" }
+];
+/* Rate-Limit-Header (x-ratelimit-*, ratelimit*) einer Antwort, gekürzt */
+function kiHeader(h) { const o = {}; if (h && h.forEach) h.forEach((v, k) => { if (/ratelimit/i.test(k) && Object.keys(o).length < 12) o[k.toLowerCase()] = String(v).slice(0, 40); }); return o; }
+/* Dauer aus «2m59.56s», «1h2m», «30s», «120ms» oder Sekunden → Millisekunden */
+function dauerMs(v) {
+  v = String(v == null ? "" : v).trim(); if (!v) return 0;
+  if (/^\d+(\.\d+)?$/.test(v)) return +v * 1000;
+  let ms = 0, ok = false; const re = /(\d+(?:\.\d+)?)(ms|h|m|s)/g; let m;
+  while ((m = re.exec(v))) { ok = true; ms += +m[1] * { ms: 1, s: 1e3, m: 6e4, h: 36e5 }[m[2]]; }
+  return ok ? ms : 0;
+}
+const kiFehler = (m, pauseMs, grund) => Object.assign(new Error(m), { pauseMs, grund });
+/* Eine Reserve-KI fragen. bild = data-URL oder null (nur Text). Gibt { text, tok, hdr } zurück, wirft bei Fehler (mit pauseMs). */
+async function kiFrage(env, ki, frage, bild, maxTok) {
+  const content = bild ? [{ type: "text", text: frage }, { type: "image_url", image_url: ki.bildStr ? bild : { url: ki.bildRoh ? bild.slice(bild.indexOf(",") + 1) : bild } }] : frage;
+  const extra = { ...(ki.extra || {}), ...((bild ? ki.extraBild : ki.extraText) || {}) };
+  const body = { model: bild ? ki.bild : ki.text, messages: [{ role: "user", content }], temperature: 0, [ki.maxTok || "max_tokens"]: maxTok, ...extra };
+  const headers = { "content-type": "application/json" };
+  if (ki.secret) headers.authorization = "Bearer " + env[ki.secret];
+  const send = b => fetch(ki.url, { method: "POST", headers, body: JSON.stringify(b) });
+  let r;
+  try {
+    r = await send(body);
+    if (r.status === 400 && Object.keys(extra).length) {
+      const t = await r.text();
+      if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 0, "");
+      const b2 = { ...body }; for (const k of Object.keys(extra)) delete b2[k]; r = await send(b2);
+    }
+  } catch (e) { if (e && e.pauseMs != null) throw e; throw kiFehler(ki.name + " nicht erreichbar", 5 * 60e3, "nicht erreichbar"); }
+  const hdr = kiHeader(r.headers);
   if (r.status === 429) {
-    const t = await r.text(); let ms = Math.max(60e3, (+r.headers.get("retry-after") || 0) * 1000);
-    if (/per day|\bTPD\b|\bRPD\b/i.test(t)) ms = Math.max(ms, 36e5);
-    throw Object.assign(new Error("Groq 429"), { pauseMs: Math.min(ms, 216e5) });
+    const t = await r.text().catch(() => "");
+    let ms = Math.max(60e3, dauerMs(r.headers.get("retry-after")), dauerMs(r.headers.get("x-ratelimit-reset-requests")) && r.headers.get("x-ratelimit-remaining-requests") === "0" ? dauerMs(r.headers.get("x-ratelimit-reset-requests")) : 0);
+    let grund = "Limit pro Minute";
+    if (/per day|daily|\bTPD\b|\bRPD\b|quota|insufficient|balance|1113/i.test(t)) { ms = Math.max(ms, 36e5); grund = "Tageslimit"; }
+    if (/\/ ?month|per month|monthly/i.test(t)) { const d = new Date(Date.now()); ms = Math.max(ms, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - Date.now()); grund = "Monatslimit"; }
+    throw Object.assign(kiFehler(ki.name + " 429", Math.min(ms, 31 * 864e5), grund), { hdr });
   }
-  if (r.status === 401 || r.status === 403) throw Object.assign(new Error("Groq " + r.status), { pauseMs: 36e5 });
-  if (r.status === 404 || r.status === 410) throw Object.assign(new Error("Groq " + r.status), { pauseMs: 216e5 }); // Modell weg: 6 Std.
-  if (!r.ok) throw new Error("Groq " + r.status);
-  const j = await r.json(), c = j && j.choices && j.choices[0] && j.choices[0].message;
-  return wkWord(String(c && c.content || "").replace(/<think>[\s\S]*?<\/think>/gi, " "));
+  if (r.status === 401 || r.status === 403) throw kiFehler(ki.name + " " + r.status, 36e5, ki.secret ? "Schlüssel ungültig" : "gesperrt");
+  if (r.status === 404 || r.status === 410) throw kiFehler(ki.name + " " + r.status, 216e5, "Modell nicht gefunden");
+  if (r.status >= 500) throw kiFehler(ki.name + " " + r.status, 5 * 60e3, "Störung beim Anbieter");
+  if (!r.ok) throw kiFehler(ki.name + " " + r.status, 0, "");
+  const j = await r.json().catch(() => null);
+  let text = "", tok = 0;
+  if (ki.art === "cohere") {
+    text = ((j && j.message && j.message.content) || []).map(c => c && c.text || "").join("");
+    const u = j && j.usage && (j.usage.tokens || j.usage.billed_units) || {}; tok = (+u.input_tokens || 0) + (+u.output_tokens || 0);
+  } else {
+    const c = j && j.choices && j.choices[0] && j.choices[0].message; text = String(c && c.content || "");
+    const u = j && j.usage || {}; tok = +u.total_tokens || (+u.prompt_tokens || 0) + (+u.completion_tokens || 0);
+  }
+  return { text: text.replace(/<think>[\s\S]*?(<\/think>|$)/gi, " ").trim(), tok: Math.max(0, Math.round(tok)) || 0, hdr };
+}
+/* Cloudflare-Neuronen: Workers AI meldet sie nicht. Darum zählt jeder Aufruf «Einheiten» (Clef/Scout 1, Qwen 1,5, Angaben 6, Prüfen 8),
+   Neuronen = Einheiten × Faktor. Faktor zuerst geschätzt (35), gemessen sobald das Tageslimit erreicht wird (10'000 / Einheiten des Tages). */
+const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FOTOS_PRO_PFLANZE = 12, ANGABEN_E = 6;
+const TEST_MAX = 20, TEST_ABSTAND = 15e3, RESERVE_TEXT_MAX = 100;
+const TEST_TEXT = "Wie heisst die Pflanze «Acer campestre» auf Deutsch? Antworte nur mit dem deutschen Namen.";
+/* Zahlen der KI-Übersicht: für jede KI Status, heute genutzt, übrig und «reicht noch für ca. X Fotos».
+   Grundlage: gemessene Durchschnitte (Einheiten bzw. Tokens pro Foto), sonst die Schätzung in KI_LISTE. Gesamt = Summe der KIs, die heute noch können. */
+function kiRechnung(s, jetzt) {
+  s = s || {};
+  const z = x => Number.isFinite(+x) ? Math.max(0, +x) : 0, H = s.heute || {}, cf = s.cf || {}, out = [];
+  const tag0 = jetzt - jetzt % 864e5, tagEnde = tag0 + 864e5, d = new Date(jetzt), monatEnde = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1);
+  const kal = z(cf.kal) || CF_FAKTOR, gemessen = z(cf.kalN) > 0, eFoto = z(cf.fotoN) >= 5 && z(cf.fotoE) > 0 ? z(cf.fotoE) / z(cf.fotoN) : 1.15;
+  const verbraucht = s.cfLeer ? CF_NEURONEN : Math.min(CF_NEURONEN, Math.round(z(cf.einheiten) * kal)), uebrig = CF_NEURONEN - verbraucht;
+  out.push({ id: "cf", name: "Cloudflare Workers AI", rolle: "Jury (immer zuerst)", status: s.cfLeer ? "Tageslimit erreicht" : z(s.cfPause) > jetzt ? "kurze Pause" : "bereit",
+    stufe: s.cfLeer ? "aus" : z(s.cfPause) > jetzt ? "pause" : "an", pause: s.cfLeer ? tagEnde : z(s.cfPause) > jetzt ? z(s.cfPause) : 0,
+    heute: z(H.cf), texte: z(H.angabenCf) + z(H.pruefenCf), wahl: z(H.wahl), verbraucht, uebrig, limit: CF_NEURONEN, einheit: "Neuronen",
+    proFoto: Math.round(eFoto * kal), fotos: Math.floor(uebrig / (eFoto * kal)), angaben: Math.floor(uebrig / (ANGABEN_E * kal)), geschaetzt: !gemessen, reset: tagEnde,
+    basis: gemessen ? "Neuronen pro Foto gemessen" : "Neuronen pro Foto geschätzt" });
+  for (const k of s.kis || []) {
+    const ki = KI_LISTE.find(x => x.id === k.id) || {}, avg = z(k.n) >= 3 && z(k.tok) > 0 ? z(k.tok) / z(k.n) : (ki.tokFoto || 2000);
+    const h = k.hdr || {}, frisch = z(k.ht) >= tag0, rest = re => { for (const [n, v] of Object.entries(h)) if (/remaining/.test(n) && re.test(n)) { const x = parseFloat(v); if (Number.isFinite(x)) return Math.max(0, x); } return null; };
+    const genutzt = z(k.heute) + z(k.texte), pause = z(k.pause) > jetzt ? z(k.pause) : 0;
+    const r = { id: k.id, name: k.name, rolle: "Reserve", heute: z(k.heute), texte: z(k.texte), tokHeute: z(k.tokHeute), monat: z(k.monat), proFoto: Math.round(avg), einheit: "Tokens",
+      geschaetzt: !(z(k.n) >= 3), fotos: null, uebrig: null, limit: null, reset: null, basis: "", grund: k.grund || "", pause };
+    if (k.eingestellt) Object.assign(r, { status: "eingestellt seit " + k.eingestellt, stufe: "weg", fotos: 0 });
+    else if (k.schluessel === false) Object.assign(r, { status: "kein Schlüssel eingetragen", stufe: "leer", fotos: 0 });
+    else {
+      Object.assign(r, pause ? { status: (/limit/i.test(k.grund) ? k.grund : k.grund ? "Pause: " + k.grund : "Pause"), stufe: "pause" } : { status: "bereit", stufe: "an" });
+      if (ki.tag && ki.tag.tokens) {
+        let req = frisch ? rest(/request/) : null; if (req == null) req = ki.tag.anfragen - genutzt;
+        const tok = ki.tag.tokens - z(k.tokHeute);
+        Object.assign(r, { fotos: Math.max(0, Math.min(req, Math.floor(tok / avg))), uebrig: Math.max(0, tok), limit: ki.tag.tokens, reset: frisch && h["x-ratelimit-reset-requests"] ? z(k.ht) + dauerMs(h["x-ratelimit-reset-requests"]) : tagEnde, basis: "aus Anfragen und Tokens pro Tag" });
+      } else if (ki.monat) {
+        const u = Math.max(0, ki.monat.anfragen - z(k.monat));
+        Object.assign(r, { fotos: u, uebrig: u, limit: ki.monat.anfragen, einheit: "Anfragen diesen Monat", reset: monatEnde, basis: "1 Anfrage = 1 Foto, Monatsgrenze" });
+      } else if (ki.proMinute) {
+        Object.assign(r, { fotos: Math.min(ki.proMinute * Math.ceil((tagEnde - jetzt) / 6e4), 480), einheit: "Anfragen pro Minute", limit: ki.proMinute, geschaetzt: true, basis: ki.proMinute + " pro Minute, höchstens 4 Stunden Nachtschicht" });
+      } else if (ki.tag) {
+        const u = Math.max(0, ki.tag.anfragen - genutzt);
+        Object.assign(r, { fotos: u, uebrig: u, limit: ki.tag.anfragen, einheit: "Anfragen", reset: tagEnde, geschaetzt: true, basis: "Tagesgrenze geschätzt (nicht veröffentlicht)" });
+      } else {
+        const m = rest(/month|monat/), dt = rest(/day|tag/);
+        if (dt != null) Object.assign(r, { fotos: Math.floor(dt / avg), uebrig: dt, basis: "aus den Antwort-Headern (Tag)" });
+        else if (m != null) Object.assign(r, { fotos: Math.floor(m / avg), uebrig: m, einheit: "Tokens diesen Monat", reset: monatEnde, basis: "aus den Antwort-Headern (Monat)" });
+        else r.basis = "Grenze nur im eigenen Konto sichtbar";
+      }
+      if (pause && /Tages|Monats/.test(k.grund)) r.fotos = 0;
+      /* Angaben ausfüllen: 1 Anfrage pro Mal; bei Groq zählen auch die Tokens (ca. 4000 pro Mal) */
+      if (r.fotos != null) r.angaben = ki.tag && ki.tag.tokens ? Math.min(r.fotos, Math.floor(Math.max(0, ki.tag.tokens - z(k.tokHeute)) / 4000)) : r.fotos;
+    }
+    out.push(r);
+  }
+  const fertig = z(s.pflanzen && s.pflanzen.fertig), alle = z(s.fotos) + z(s.unklar), proPflanze = fertig >= 5 && alle >= fertig ? alle / fertig : FOTOS_PRO_PFLANZE;
+  const fotos = out.reduce((a, r) => a + (r.fotos > 0 ? r.fotos : 0), 0);
+  out.push({ id: "gesamt", fotos, pflanzen: Math.floor(fotos / proPflanze), proPflanze: Math.round(proPflanze * 10) / 10, angaben: out.reduce((a, r) => a + (r.angaben > 0 ? r.angaben : 0), 0), angabenCf: out[0].angaben,
+    unbekannt: out.filter(r => r.fotos == null).map(r => r.name), geschaetzt: true });
+  return out;
 }
 export class FotoGedaechtnis extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.sql = ctx.storage.sql; this.laufend = new Map(); this.MAX_OFFEN = 3000; this.MAX_NEU_TAG = 2000;
+    this.sql = ctx.storage.sql; this.laufend = new Map(); this.busy = {}; this.MAX_OFFEN = 3000; this.MAX_NEU_TAG = 2000;
     for (const q of ["CREATE TABLE IF NOT EXISTS foto(u TEXT PRIMARY KEY, k TEXT, q REAL, von TEXT, v INTEGER, t INTEGER)",
       "CREATE TABLE IF NOT EXISTS offen(u TEXT PRIMARY KEY, la TEXT, typ TEXT, prio INTEGER, n INTEGER DEFAULT 0, t INTEGER)",
       "CREATE INDEX IF NOT EXISTS offen_prio ON offen(prio, t)",
@@ -238,10 +355,80 @@ export class FotoGedaechtnis extends DurableObject {
   heute() { return new Date(this.jetzt()).toISOString().slice(0, 10); }
   wert(name) { const r = this.sql.exec("SELECT wert FROM stand WHERE name=?", name).toArray(); return r.length ? r[0].wert : null; }
   setze(name, v) { this.sql.exec("INSERT INTO stand(name, wert) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET wert=excluded.wert", name, String(v)); }
-  zaehler() { let z = null; try { z = JSON.parse(this.wert("heute") || "null"); } catch (e) {} return z && z.d === this.heute() ? z : { d: this.heute(), cf: 0, groq: 0, nacht: 0, neuOffen: 0 }; }
-  zaehle(k, n = 1) { const z = this.zaehler(); z[k] = (z[k] || 0) + n; this.setze("heute", JSON.stringify(z)); }
+  json(name, leer) { try { const v = JSON.parse(this.wert(name) || "null"); return v == null ? leer : v; } catch (e) { return leer; } }
+  /* Tageszähler. Beim Tageswechsel kommt der alte Tag (klein) in den Verlauf: höchstens 14 Tage, eine Zeile. */
+  zaehler() {
+    const z = this.json("heute", null), d = this.heute(), neu = { d, cf: 0, groq: 0, nacht: 0, neuOffen: 0 };
+    if (z && z.d === d) return z;
+    if (z && z.d) {
+      const v = this.json("verlauf", []).filter(x => x && x.d !== z.d), r = KI_LISTE.reduce((a, k) => a + (+z[k.id] || 0), 0);
+      v.push({ d: z.d, f: (+z.cf || 0) + r, cf: +z.cf || 0, r, n: +z.nacht || 0, a: +z.angaben || 0, p: +z.pruefen || 0, w: +z.wahl || 0, e: +z.fehler || 0, h: +z.hit || 0,
+        cn: +z.cfFotoN || 0, ce: +z.cfFotoE || 0, ne: Math.round((+z.cfE || 0) * this.cfKal().k), ...Object.fromEntries(KI_LISTE.filter(k => z[k.id]).map(k => ["k_" + k.id, +z[k.id]])) });
+      this.setze("verlauf", JSON.stringify(v.slice(-14))); this.setze("heute", JSON.stringify(neu));
+    }
+    return neu;
+  }
+  zaehle(k, n = 1) { this.zaehleViele({ [k]: n }); }
+  zaehleViele(o) { const z = this.zaehler(); for (const k of Object.keys(o)) if (o[k]) z[k] = Math.round(((z[k] || 0) + o[k]) * 100) / 100; this.setze("heute", JSON.stringify(z)); }
+  /* Faktor Neuronen pro Einheit: geschätzt, bis das Tageslimit einmal erreicht wurde, dann gemessen (gleitender Mittelwert über bis 5 Tage) */
+  cfKal() { const k = this.json("cf_kal", null); return k && k.k > 0 ? k : { k: CF_FAKTOR, n: 0 }; }
+  cfLeerMelden() {
+    if (this.wert("cf_leer") === this.heute()) return;
+    const e = +this.zaehler().cfE || 0;
+    if (e >= 20) { const a = this.cfKal(), m = CF_NEURONEN / e, w = Math.min(a.n, 4); this.setze("cf_kal", JSON.stringify({ k: a.n ? (a.k * w + m) / (w + 1) : m, n: a.n + 1 })); }
+    this.setze("cf_leer", this.heute());
+  }
+  cfFehler(e) { if (istTagesLimit(e)) this.cfLeerMelden(); else if (istKurzLimit(e)) this.setze("cf_pause", this.jetzt() + 5 * 60e3); else return false; return true; }
+  /* Fehler der letzten Stunden: höchstens 20, höchstens alle 5 Sekunden ein Eintrag (Gratis-Grenze beim Schreiben) */
+  fehler(wo, m) {
+    const now = this.jetzt(); if (now - (this.fLetzt || 0) < 5e3) return; this.fLetzt = now;
+    const f = this.json("fehler", []); f.push({ t: now, wo, m: String(m || "").slice(0, 90) }); this.setze("fehler", JSON.stringify(f.slice(-20))); this.zaehle("fehler");
+  }
+  kiStand(id) { return this.json("ki_" + id, {}); }
+  kiPause(id) { return +(this.wert(id + "_pause") || 0); }
+  kiZu(ki, text) {
+    if (ki.eingestellt || !ki.url || (ki.secret && !this.env[ki.secret]) || (this.busy[ki.id] || 0) >= (ki.gleich || 1)) return true;
+    /* Text- und Bildmodell haben eigene Grenzen: ein Text-Limit pausiert nur die Texte */
+    if (this.kiPause(ki.id) > this.jetzt() || (text && this.kiPause(ki.id + "_t") > this.jetzt())) return true;
+    if (!text && this.sub != null && this.sub < 3) return true;
+    if (ki.monat) { const s = this.kiStand(ki.id); if (s.m === this.heute().slice(0, 7) && (s.mn || 0) >= ki.monat.anfragen) return true; }
+    return false;
+  }
+  reserveFrei() { return KI_LISTE.some(k => !this.kiZu(k)); }
+  /* eine Reserve-KI fragen, Header, Tokens und Pausen merken (2 geschriebene Zeilen pro Aufruf) */
+  async kiRuf(ki, frage, img, maxTok) {
+    this.busy[ki.id] = (this.busy[ki.id] || 0) + 1;
+    if (this.sub != null) this.sub -= 2; // höchstens 2 Teilanfragen pro Aufruf (mit Wiederholung bei 400)
+    const now = this.jetzt(), mo = this.heute().slice(0, 7);
+    try {
+      const a = await kiFrage(this.env, ki, frage, img, maxTok), s = this.kiStand(ki.id);
+      if (s.m !== mo) { s.m = mo; s.mn = 0; }
+      s.mn = (s.mn || 0) + 1; s.grund = ""; s.t = now;
+      if (Object.keys(a.hdr).length) { s.hdr = a.hdr; s.ht = now; }
+      if (img) { s.n = (s.n || 0) + 1; s.tok = (s.tok || 0) + a.tok; }
+      this.setze("ki_" + ki.id, JSON.stringify(s));
+      this.zaehleViele({ [ki.id + (img ? "" : "_t")]: 1, [ki.id + (img ? "_tok" : "_ttok")]: a.tok });
+      return a;
+    } catch (e) {
+      const s = this.kiStand(ki.id); s.grund = e && e.grund || "Fehler"; s.ft = now;
+      if (e && e.hdr && Object.keys(e.hdr).length) { s.hdr = e.hdr; s.ht = now; }
+      this.setze("ki_" + ki.id, JSON.stringify(s));
+      /* Text-Fehler mit Grenze pausieren nur die Texte; Schlüssel- und Netzfehler gelten für beides */
+      const nurText = !img && /Tages|Monats|Minute/.test(e && e.grund || "");
+      this.setze(ki.id + (nurText ? "_t_pause" : "_pause"), now + (e && e.pauseMs || 10 * 60e3));
+      this.fehler("KI", ki.name + ": " + (e && e.grund || String(e && e.message || e)));
+      return null;
+    } finally { this.busy[ki.id]--; }
+  }
+  proben() { return this.json("proben", []); }
+  /* Testfotos für «Selber testen»: Fotos, die die Jury sicher beurteilt hat (höchstens 8, selten neu geschrieben) */
+  probe(u, la, typ, k) {
+    if (!["pflanze", "blatt", "bluete"].includes(k)) return;
+    const p = this.proben(); if (p.length >= 8 && (+this.zaehler().cf || 0) % 50) return;
+    this.setze("proben", JSON.stringify([...p.filter(x => x.u !== u), { u, la, typ, k }].slice(-8)));
+  }
   cfZu() { return this.wert("cf_leer") === this.heute() || +(this.wert("cf_pause") || 0) > this.jetzt(); }
-  groqZu() { return !this.env.GROQ_API_KEY || +(this.wert("groq_pause") || 0) > this.jetzt(); }
+  groqZu() { return this.kiZu(KI_LISTE[0]); }
   lies(urls) {
     const m = new Map();
     for (let i = 0; i < urls.length; i += 90) {
@@ -265,15 +452,22 @@ export class FotoGedaechtnis extends DurableObject {
     this.nOffen++;
     return true;
   }
-  /* Ein Foto beurteilen: Cloudflare-Jury, sonst Groq; null = kein Kontingent frei */
-  async urteil(la, typ, img) {
+  /* Ein Foto beurteilen: Cloudflare-Jury, sonst die Reserve-KIs der Reihe nach; null = kein Kontingent frei.
+     Eine unbrauchbare Antwort einer Reserve-KI zählt nicht als Urteil: dann kommt die nächste. */
+  async urteil(la, typ, img, u) {
     if (!this.cfZu()) {
-      try { const r = await judge(this.env, la, typ, img); this.zaehle("cf"); return { k: r.k || null, q: r.q, von: "cf", n: r.n }; }
-      catch (e) { if (istTagesLimit(e)) this.setze("cf_leer", this.heute()); else if (istKurzLimit(e)) this.setze("cf_pause", this.jetzt() + 5 * 60e3); else throw e; }
+      try {
+        const r = await judge(this.env, la, typ, img), e = r.n >= 3 ? 3.5 : r.n;
+        this.zaehleViele({ cf: 1, cfE: e, cfFotoN: 1, cfFotoE: e }); if (u) this.probe(u, la, typ, r.k);
+        return { k: r.k || null, q: r.q, von: "cf", n: r.n };
+      } catch (e) { if (!this.cfFehler(e)) throw e; }
     }
-    if (!this.groqZu()) {
-      try { const k = await groqJudge(this.env, la, typ, img); this.zaehle("groq"); return { k: k || null, q: null, von: "groq", n: 1 }; }
-      catch (e) { if (e && e.pauseMs) this.setze("groq_pause", this.jetzt() + e.pauseMs); else throw e; }
+    for (const ki of KI_LISTE) {
+      if (this.kiZu(ki)) continue;
+      const a = await this.kiRuf(ki, qText(la, typ), img, ki.maxBild || 20);
+      const k = a && wkWord(a.text);
+      if (k) return { k, q: null, von: ki.id, n: 1 };
+      if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); }
     }
     return null;
   }
@@ -283,7 +477,7 @@ export class FotoGedaechtnis extends DurableObject {
     const p = (async () => {
       let img = null; try { img = await getImg(u); } catch (e) {}
       if (!img) return { fehlt: true };
-      let r; try { r = await this.urteil(la, typ, img); } catch (e) { return { fehler: true }; }
+      let r; try { r = await this.urteil(la, typ, img, u); } catch (e) { this.fehler("Foto-Prüfung", e && e.message || e); return { fehler: true }; }
       if (!r) return { offen: this.vormerken(u, la, typ, prio) };
       this.merke(u, r); return r;
     })();
@@ -296,6 +490,8 @@ export class FotoGedaechtnis extends DurableObject {
     const k = new Array(list.length).fill(null), q = new Array(list.length).fill(null);
     if (la.length < 3 || !list.length) return { k, q, n2: 0, hit: 0, offen: 0 };
     const gut = [...new Set(list.filter(u => IMG_HOSTS.test(u)))], mem = this.lies(gut), res = new Map();
+    /* Gratis-Grenze: 50 Teilanfragen pro Aufruf. Bilder laden + Reserve-KIs dürfen zusammen höchstens 45 brauchen. */
+    this.sub = 45 - gut.filter(u => !mem.has(u)).length;
     let hit = 0, n2 = 0, offen = 0;
     const neu = gut.filter(u => !mem.has(u));
     for (let i = 0; i < neu.length; i += 5) await Promise.all(neu.slice(i, i + 5).map(async u => { const r = await this.beurteile(u, la, typ, 0); res.set(u, r); if (r && r.n) n2 += r.n - 1; }));
@@ -306,6 +502,7 @@ export class FotoGedaechtnis extends DurableObject {
       if (r.offen) { offen++; return; }
       if (r.von) { k[i] = r.k || null; q[i] = r.q == null ? null : r.q; }
     });
+    if (hit) this.zaehle("hit", hit);
     return { k, q, n2, hit, offen };
   }
   async holen(urls) {
@@ -330,11 +527,8 @@ export class FotoGedaechtnis extends DurableObject {
         if (!img) return 0;
         try {
           const v = await rate(this.env, la, k, img);
-          if (v != null) { rated++; this.sql.exec("INSERT OR REPLACE INTO wahl(k, u, s, t) VALUES(?, ?, ?, ?)", k, u, v, this.jetzt()); this.zaehle("cf"); return v; }
-        } catch (e) {
-          if (istTagesLimit(e)) { this.setze("cf_leer", this.heute()); limit = true; }
-          else if (istKurzLimit(e)) { this.setze("cf_pause", this.jetzt() + 5 * 60e3); limit = true; }
-        }
+          if (v != null) { rated++; this.sql.exec("INSERT OR REPLACE INTO wahl(k, u, s, t) VALUES(?, ?, ?, ?)", k, u, v, this.jetzt()); this.zaehleViele({ wahl: 1, cfE: 1 }); return v; }
+        } catch (e) { if (this.cfFehler(e)) limit = true; }
         return 0;
       }));
       S[ii] = sc; let bi = 0; sc.forEach((v, i) => { if (v > sc[bi]) bi = i; }); return bi;
@@ -351,7 +545,7 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Was soll der Cron jetzt tun? Vorrang: prüfen (wenn genug offen) > neue Pflanze suchen > Rest prüfen > alte Pflanze wieder prüfen (nach 30 Tagen) */
   async arbeit(nacht) {
-    const now = this.jetzt(), frei = !this.cfZu() || !this.groqZu(), offen = this.anzahlOffen();
+    const now = this.jetzt(), frei = !this.cfZu() || this.reserveFrei(), offen = this.anzahlOffen();
     if (nacht && frei && offen >= 8) return { art: "pruefen" };
     const P = new Map(this.sql.exec("SELECT la, n, fertig, t, vt FROM pflanze").toArray().map(r => [r.la, r]));
     const geht = r => r.n < 3 || r.vt < now - 7 * 864e5;
@@ -380,8 +574,9 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Nacht: bis 4 Fotos aus der Warteschlange prüfen; Bild 3-mal nicht ladbar oder Fehler → «unklar» */
   async schicht() {
-    if (this.cfZu() && this.groqZu()) return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true };
+    if (this.cfZu() && !this.reserveFrei()) return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true };
     const rows = this.sql.exec("SELECT u, la, typ, n FROM offen ORDER BY prio, t LIMIT 4").toArray();
+    this.sub = 45 - rows.length;
     let geprueft = 0;
     await Promise.all(rows.map(async r => {
       if (this.laufend.has(r.u)) return;
@@ -389,7 +584,7 @@ export class FotoGedaechtnis extends DurableObject {
         const fehl = () => { if (r.n + 1 >= 3) this.merke(r.u, { k: null, q: null, von: "unklar" }); else this.sql.exec("UPDATE offen SET n=n+1 WHERE u=?", r.u); };
         let img = null; try { img = await getImg(r.u); } catch (e) {}
         if (!img) { fehl(); return null; }
-        let x = null; try { x = await this.urteil(r.la, r.typ, img); } catch (e) { fehl(); return null; }
+        let x = null; try { x = await this.urteil(r.la, r.typ, img, r.u); } catch (e) { this.fehler("Nachtschicht", e && e.message || e); fehl(); return null; }
         if (x) { this.merke(r.u, x); geprueft++; this.zaehle("nacht"); }
         return x;
       })();
@@ -397,6 +592,60 @@ export class FotoGedaechtnis extends DurableObject {
       try { await p; } finally { this.laufend.delete(r.u); }
     }));
     return { geprueft, offen: this.anzahlOffen() };
+  }
+  /* Texte (Angaben ausfüllen, «Stimmt etwas nicht?»): Cloudflare läuft im Worker; hier wird gezählt,
+     ein Cloudflare-Limit gemerkt und bei Limit die Reserve-KIs gefragt */
+  async text(b) {
+    const art = b && b.art === "pruefen" ? "pruefen" : "angaben";
+    if (b && b.cfFehler) this.cfFehler(String(b.cfFehler));
+    if (b && b.cfOk) { this.zaehleViele({ [art]: 1, cfE: CF_E[art], [art + "Cf"]: 1 }); return { ok: true }; }
+    const p = String(b && b.prompt || "").slice(0, 24000);
+    /* öffentlich erreichbar: höchstens 100 Reserve-Texte pro Tag, damit genug für die Fotos bleibt */
+    if (p && (+this.zaehler().reserveText || 0) >= RESERVE_TEXT_MAX) { this.zaehle(art + "Leer"); return null; }
+    this.sub = null;
+    if (p) for (const ki of KI_LISTE) {
+      if (this.kiZu(ki, true)) continue;
+      const a = await this.kiRuf(ki, p, null, 1500);
+      if (a && a.text) { this.zaehleViele({ [art]: 1, reserveText: 1 }); return { text: a.text, von: ki.id }; }
+    }
+    this.zaehle(art + "Leer");
+    return null;
+  }
+  /* letzter Lauf der Nacht-/Tagschicht (eine Zeile pro Takt) */
+  lauf(nacht, info) { this.setze(nacht ? "lauf_nacht" : "lauf_tag", JSON.stringify({ t: this.jetzt(), ...info })); return true; }
+  /* «Selber testen» auf der KI-Übersicht: streng gedrosselt (20 pro Tag, 15 Sekunden Abstand) */
+  async test(b) {
+    const z = this.zaehler(), now = this.jetzt(), id = String(b && b.ki || ""), art = b && b.art === "text" ? "text" : "foto";
+    const ki = KI_LISTE.find(k => k.id === id), name = id === "cf" ? "Cloudflare" : ki ? ki.name : "";
+    if (!name) return { fehler: "Diese KI gibt es nicht." };
+    if ((z.tests || 0) >= TEST_MAX) return { fehler: `Heute wurden schon ${TEST_MAX} Tests gemacht. Morgen geht es wieder.` };
+    if (ki && ki.eingestellt) return { fehler: `${name} ist seit ${ki.eingestellt} eingestellt.` };
+    if (ki && ki.secret && !this.env[ki.secret]) return { fehler: `Für ${name} ist noch kein Schlüssel eingetragen.` };
+    if (ki && this.kiPause(id) > now) return { fehler: `${name} macht gerade Pause.` };
+    if (!ki && this.cfZu()) return { fehler: "Cloudflare ist für heute am Limit." };
+    if (now - (+this.wert("test_t") || 0) < TEST_ABSTAND) return { fehler: "Bitte 15 Sekunden warten bis zum nächsten Test." };
+    const P = this.proben(), probe = P.length ? P[(z.tests || 0) % P.length] : null;
+    if (art === "foto" && !probe) return { fehler: "Noch kein Testfoto da: die Jury muss zuerst ein Foto sicher beurteilen." };
+    this.setze("test_t", now); this.zaehle("tests"); this.sub = null;
+    const t0 = Date.now(), aus = { ki: id, name, art };
+    try {
+      if (art === "text") {
+        let text = "";
+        if (!ki) { text = textOf(await this.env.AI.run(FREE_MODELS[1], { messages: [{ role: "user", content: TEST_TEXT }], max_tokens: 30, temperature: 0 })); this.zaehleViele({ cfE: 1 }); }
+        else { const a = await this.kiRuf(ki, TEST_TEXT, null, 60); if (!a) return { ...aus, fehler: `${name}: ${this.kiStand(id).grund || "keine Antwort"}`, ms: Date.now() - t0 }; text = a.text; }
+        text = String(text || "").replace(/\s+/g, " ").trim().slice(0, 120);
+        return { ...aus, frage: "Acer campestre auf Deutsch?", antwort: text, erwartet: "Feldahorn", richtig: /feld[\s-]?ahorn/i.test(text), ms: Date.now() - t0 };
+      }
+      let img = null; try { img = await getImg(probe.u); } catch (e) {}
+      if (!img) return { ...aus, fehler: "Das Testfoto liess sich nicht laden.", ms: Date.now() - t0 };
+      let k = null;
+      if (!ki) { const r = await judge(this.env, probe.la, probe.typ, img); k = r.k; this.zaehleViele({ cfE: r.n >= 3 ? 3.5 : r.n }); }
+      else { const a = await this.kiRuf(ki, qText(probe.la, probe.typ), img, ki.maxBild || 20); if (!a) return { ...aus, fehler: `${name}: ${this.kiStand(id).grund || "keine Antwort"}`, ms: Date.now() - t0 }; k = wkWord(a.text); }
+      return { ...aus, la: probe.la, u: probe.u, antwort: k || "unklar", erwartet: probe.k, richtig: k === probe.k, ms: Date.now() - t0 };
+    } catch (e) {
+      if (!ki) this.cfFehler(e);
+      return { ...aus, fehler: name + ": " + String(e && e.message || e).slice(0, 80), ms: Date.now() - t0 };
+    }
   }
   async stand() {
     /* öffentlich erreichbar: die teuren Zählungen höchstens jede Minute und 50-mal pro Tag (Gratis-Grenze), sonst die letzten Zahlen */
@@ -409,85 +658,260 @@ export class FotoGedaechtnis extends DurableObject {
       t = this.standZuletzt = { zeit: now, fotos: f.a, unklar: f.b - f.a, fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"),
         wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)") };
     }
-    return { zeit: t.zeit, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
+    const s = { zeit: t.zeit, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
       pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length },
       heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY };
+    /* Zahlen für die KI-Übersicht: jede KI, Cloudflare-Messung, Verlauf, Fehler, letzte Läufe */
+    const z = s.heute, mo = this.heute().slice(0, 7), verlauf = this.json("verlauf", []), kal = this.cfKal();
+    s.kis = KI_LISTE.map(ki => {
+      const k = this.kiStand(ki.id);
+      return { id: ki.id, name: ki.name, eingestellt: ki.eingestellt || null, schluessel: ki.secret ? !!this.env[ki.secret] : null, pause: this.kiPause(ki.id), grund: k.grund || "",
+        hdr: k.hdr || {}, ht: k.ht || 0, t: k.t || 0, heute: +z[ki.id] || 0, texte: +z[ki.id + "_t"] || 0, tokHeute: +z[ki.id + "_tok"] || 0, monat: k.m === mo ? k.mn || 0 : 0, n: k.n || 0, tok: k.tok || 0 };
+    });
+    const vv = verlauf.slice(-14);
+    s.cf = { einheiten: +z.cfE || 0, kal: kal.k, kalN: kal.n, fotoN: vv.reduce((a, v) => a + (+v.cn || 0), 0) + (+z.cfFotoN || 0), fotoE: vv.reduce((a, v) => a + (+v.ce || 0), 0) + (+z.cfFotoE || 0) };
+    s.verlauf = vv; s.fehler = this.json("fehler", []); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
+    s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
+    s.rechnung = kiRechnung(s, now);
+    return s;
   }
 }
-/* Stand-Seite für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
-   Herzstück ist die Anzuchtplatte: ein Topf pro Pflanze (Erde = noch nicht dran, Keimling = Fotos warten, Pflanze = fertig geprüft). */
-const STAND_CSS = `:root{--bg:#edf2ee;--ink:#15271e;--mute:#52625a;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;--display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#111b15;--ink:#e5eee7;--mute:#9bafa2;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f}}
+/* KI-Übersicht für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
+   Oben die eine grosse Zahl (wie viele Fotos heute noch gehen), darunter ein Streifen mit dem Anteil jeder KI,
+   dann jede KI als Zeile, was im Hintergrund läuft, Verlauf, die Anzuchtplatte (ein Topf pro Pflanze), Selber testen, Schlüssel-Anleitung. */
+const STAND_CSS = `:root{--bg:#edf2ee;--paper:#f7faf7;--ink:#15271e;--mute:#4f5f57;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;
+--k-cf:#2a6849;--k-groq:#5d9b74;--k-mistral:#b57a12;--k-zai:#5a6fa6;--k-ovh:#3f8c93;--k-cohere:#a5566c;--leer:#dfe7e1;
+--display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#111b15;--paper:#16231b;--ink:#e5eee7;--mute:#9db0a4;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f;
+--k-cf:#7ccfa2;--k-groq:#4f9c70;--k-mistral:#e0a73c;--k-zai:#8fa2dc;--k-ovh:#6fc0c6;--k-cohere:#dc8ea3;--leer:#22342a}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--body)}
-main{max-width:38rem;margin:0 auto;padding:20px max(18px,env(safe-area-inset-right)) 56px max(18px,env(safe-area-inset-left))}
-a{color:var(--accent);text-underline-offset:3px}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:2px}
-h1{font:500 2.5rem/1.05 var(--display);margin:22px 0 10px;letter-spacing:-.01em}
-.intro{color:var(--mute);margin:0 0 32px}
-.satz{font:500 1.65rem/1.2 var(--display);margin:0;text-wrap:balance}.unter{color:var(--mute);margin:6px 0 0}
-.schale{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:16px;padding:8px;background:var(--schale);border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+main{max-width:44rem;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible+span{outline:3px solid var(--accent);outline-offset:3px;border-radius:3px}
+.weg{display:inline-block;padding:10px 0}
+h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
+.intro{color:var(--mute);margin:0 0 30px;max-width:36rem}
+.held{margin:0;font:500 2.1rem/1.12 var(--display);text-wrap:balance}
+.held strong{font-weight:500;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+.held-unter{margin:10px 0 0;font-size:1.05rem;color:var(--mute)}.held-unter b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.streifen{display:flex;height:22px;margin:22px 0 10px;border-radius:6px;overflow:hidden;background:var(--leer);gap:2px}
+.streifen span{display:block;min-width:4px}
+.anteile{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.92rem;color:var(--mute)}
+.anteile li{display:flex;align-items:center;gap:7px}.anteile i{width:12px;height:12px;border-radius:3px;flex:none}
+.anteile b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-mistral{background:var(--k-mistral)}.k-zai{background:var(--k-zai)}.k-ovh{background:var(--k-ovh)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
+h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
+.h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
+.kis{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.ki{padding:16px 0 18px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:baseline}
+.ki h3{margin:0;font:600 1.08rem/1.3 var(--body);display:flex;align-items:center;gap:9px}
+.ki h3 i{width:12px;height:12px;border-radius:3px;flex:none}
+.rolle{font-weight:400;color:var(--mute);font-size:.9rem}
+.status{grid-column:1;display:flex;align-items:center;gap:7px;font-size:.95rem}
+.status::before{content:"";width:9px;height:9px;border-radius:50%;flex:none}
+.s-an::before{background:var(--accent)}.s-pause::before{background:var(--part)}.s-aus::before{background:var(--warn)}.s-leer::before,.s-weg::before{box-shadow:inset 0 0 0 2px var(--mute)}
+.s-weg{color:var(--mute)}
+.reicht{grid-column:2;grid-row:1/3;text-align:right;align-self:center}
+.reicht b{display:block;font:500 1.7rem/1 var(--display);font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+.reicht small{display:block;color:var(--mute);font-size:.82rem;margin-top:3px}
+.mess{grid-column:1/-1;margin-top:10px}
+.balken{height:8px;border-radius:4px;background:var(--leer);overflow:hidden}.balken span{display:block;height:100%;background:var(--ink);opacity:.72}
+.zahlen{grid-column:1/-1;margin:8px 0 0;color:var(--mute);font-size:.9rem;font-variant-numeric:tabular-nums}
+.zahlen b{color:var(--ink);font-weight:600}
+dl{margin:0}
+.werte div{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.werte dt{flex:1;min-width:0}.werte dt small{display:block;color:var(--mute);font-size:.86rem}
+.werte dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;max-width:60%}
+.werte dd small{display:block;font-weight:400;color:var(--mute);font-size:.86rem}
+.fehler{list-style:none;margin:0;padding:0}.fehler li{padding:7px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:4.2rem 1fr;gap:10px;font-size:.95rem}
+.fehler time{font-variant-numeric:tabular-nums;color:var(--mute)}.ruhig{color:var(--mute);margin:6px 0 0}
+.verlauf{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:130px}
+.verlauf li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;min-width:0}
+.verlauf .bar{width:100%;max-width:26px;border-radius:3px 3px 0 0;background:var(--k-cf);min-height:2px}
+.verlauf .bar{display:flex;flex-direction:column;overflow:hidden}.verlauf .bar .r{display:block;background:var(--k-groq)}
+.verlauf small{font-size:.72rem;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.verlauf .n{font-size:.72rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.satz{font:500 1.35rem/1.25 var(--display);margin:0;text-wrap:balance}.unter{color:var(--mute);margin:6px 0 0}
+.schale{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:14px;padding:8px;background:var(--schale);border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .schale i,.legende i{aspect-ratio:1;border-radius:2px;background:var(--erde)}
 .schale b{aspect-ratio:1;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}.schale .d{display:none}
 .schale .w,.legende .w{background:radial-gradient(circle,var(--spross) 0 24%,transparent 29%),var(--erde)}
 .schale .f,.legende .f{background:radial-gradient(circle,var(--spross) 0 55%,transparent 60%),var(--erde)}
 .legende{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:.92rem}
 .legende li{display:flex;align-items:center;gap:8px}.legende i{display:block;width:18px;border-radius:4px;box-shadow:0 0 0 2px var(--schale)}
-h2{font:500 1.35rem/1.2 var(--display);margin:40px 0 8px}
-dl{margin:0}dl div{display:flex;align-items:baseline;gap:8px;padding:5px 0}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
-.werte dt{flex:1;display:flex;align-items:baseline;gap:8px;min-width:0}
-.werte dt::after{content:"";flex:1;border-bottom:2px dotted var(--line);transform:translateY(-.3em)}
-.ki div{display:grid;gap:4px;padding:8px 0}.ki dt small{display:block;color:var(--mute);font-size:.85rem}
-.ki dd{display:flex;align-items:flex-start;gap:8px}.ki dd::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;margin-top:.45em}
-.an::before{background:var(--accent)}.pause::before{background:var(--part)}.aus::before{background:var(--warn)}.leer::before{box-shadow:inset 0 0 0 2px var(--mute)}
+.test{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:10px}
+.test fieldset{border:0;margin:0 0 14px;padding:0}.test legend{font-weight:600;margin-bottom:6px;padding:0}
+.test label.z{display:block;font-weight:600;margin-bottom:6px}
+select,button{font:inherit;color:inherit}
+select{width:100%;max-width:22rem;min-height:44px;padding:8px 10px;border:1px solid var(--mute);border-radius:8px;background:var(--bg)}
+.wahl{display:flex;flex-wrap:wrap;gap:8px}
+.wahl label{position:relative;display:inline-flex}
+.wahl input{position:absolute;opacity:0;inset:0;margin:0}
+.wahl span{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--mute);border-radius:999px;cursor:pointer}
+.wahl input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+button{min-height:44px;padding:10px 20px;border:0;border-radius:999px;background:var(--accent);color:var(--bg);font-weight:600;cursor:pointer}
+.ergebnis{margin:16px 0 0;padding:14px 16px;border-radius:10px;border-left:4px solid var(--accent);background:var(--bg)}
+.ergebnis.nein{border-left-color:var(--warn)}.ergebnis p{margin:0}.ergebnis p+p{margin-top:4px;color:var(--mute);font-size:.92rem}
+.klein{color:var(--mute);font-size:.92rem;margin:10px 0 0}
+details{border-bottom:1px solid var(--line)}details:first-of-type{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:12px 0;font-weight:600;list-style-position:outside;margin-left:1.1rem}
+summary small{font-weight:400;color:var(--mute);margin-left:6px}
+details ol{margin:0 0 14px;padding-left:1.4rem}details li{margin:4px 0}
+code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:2px 5px;word-break:break-all}
 .plan{list-style:none;margin:0;padding:0}.plan li{display:grid;grid-template-columns:7.2rem 1fr;gap:2px 14px;padding:6px 0}
 .zeit{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .jetzt{grid-column:2;display:flex;align-items:center;gap:6px;color:var(--accent);font-weight:600;font-size:.9rem}
 .jetzt::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-.klein{color:var(--mute);font-size:.92rem;margin:10px 0 0}.stand{margin:44px 0 0;color:var(--mute);font-size:.92rem}.stand a{white-space:nowrap}
-@media (min-width:560px){h1{font-size:2.9rem}.schale{grid-template-columns:repeat(36,1fr);gap:3px;padding:10px}.schale .m{display:none}.schale .d{display:block}
-.ki div{grid-template-columns:1fr auto;gap:16px;align-items:start}.ki dd{max-width:20rem}}`;
-const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
-function standSeite(s, jetzt) {
+.stand{margin:48px 0 0;color:var(--mute);font-size:.92rem}.stand a{white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (min-width:600px){h1{font-size:3rem}.held{font-size:2.7rem}.schale{grid-template-columns:repeat(36,1fr);gap:3px;padding:10px}.schale .m{display:none}.schale .d{display:block}
+.ki{grid-template-columns:1fr 11rem}.test{padding:22px 24px}}`;
+const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
+const KI_FARBE = id => "k-" + (/^(cf|groq|mistral|zai|ovh|cohere)$/.test(id) ? id : "github");
+/* Anleitung zum Eintragen der Schlüssel: wo man ihn bekommt (Links), genauer Secret-Name */
+const KI_ANLEITUNG = {
+  groq: ["Auf console.groq.com mit E-Mail anmelden (gratis, ohne Kreditkarte).", "Links «API Keys», dann «Create API Key», Namen eingeben, Schlüssel kopieren."],
+  mistral: ["Auf console.mistral.ai anmelden und den Gratis-Plan «Experiment» wählen (Handynummer bestätigen, keine Kreditkarte).", "«API Keys», dann «Create new key», Schlüssel kopieren."],
+  zai: ["Auf z.ai anmelden (gratis). Die Flash-Modelle kosten nichts.", "«API Keys», dann «Create API Key», Schlüssel kopieren."],
+  cohere: ["Auf dashboard.cohere.com anmelden (gratis, ohne Kreditkarte).", "«API Keys»: dort ist schon ein «Trial key», diesen kopieren."]
+};
+/* Zeit-Formatierer einmal bauen (spart Rechenzeit, Gratis-Grenze 10 ms) */
+let ZF = null;
+function zeitFormate() {
+  if (ZF) return ZF;
+  const f = o => { const F = new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", ...o }); return ms => F.format(ms); };
+  return ZF = { uhr: f({ hour: "2-digit", minute: "2-digit" }), tag: f({ weekday: "long", day: "numeric", month: "long" }), datum: f({ day: "numeric", month: "numeric" }), datumT: f({ day: "numeric", month: "numeric", year: "numeric" }) };
+}
+function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+function standSeite(s, jetzt, test) {
   s = s || {};
-  const z = x => Number.isFinite(+x) ? Math.max(0, Math.floor(+x)) : 0, nf = n => n.toLocaleString("de-CH"), ein = (n, a, b) => n === 1 ? a : b;
+  const z = x => Number.isFinite(+x) ? Math.max(0, Math.floor(+x)) : 0, nf = n => z(n).toLocaleString("de-CH"), ein = (n, a, b) => z(n) === 1 ? a : b;
   const P = s.pflanzen || {}, H = s.heute || {}, D = 36e5, d0 = jetzt - jetzt % (24 * D), h = new Date(jetzt).getUTCHours();
-  const fmt = o => ms => new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", ...o }).format(ms);
-  const U = "\u00a0Uhr", uhr = fmt({ hour: "2-digit", minute: "2-digit" }), tag = fmt({ weekday: "long", day: "numeric", month: "long" }), datum = fmt({ day: "numeric", month: "numeric" });
+  const U = "\u00a0Uhr", { uhr, tag, datum, datumT } = zeitFormate();
+  const wann = ms => !z(ms) ? "" : datum(ms) === datum(jetzt) ? uhr(ms) + U : (datum(ms) === datum(jetzt + 864e5) ? "morgen " : datum(ms) === datum(jetzt - 864e5) ? "gestern " : datumT(ms) + ", ") + uhr(ms) + U;
+  let R = Array.isArray(s.rechnung) ? s.rechnung : null;
+  if (!R) { try { R = kiRechnung(s, jetzt); } catch (e) { R = []; } }
+  const G = R.find(r => r && r.id === "gesamt") || { fotos: 0, pflanzen: 0, angaben: 0, unbekannt: [] }, KIS = R.filter(r => r && r.id !== "gesamt");
   const total = z(P.total), nach = Math.min(z(P.fertig), total), wartend = Math.min(z(P.wartend), nach), fertig = nach - wartend, rest = total - nach;
+  /* --- oben: die eine Zahl --- */
+  const held = `<p class="held">Heute reicht es noch für <strong>ca. ${nf(G.fotos)} ${ein(G.fotos, "Foto", "Fotos")}</strong>.</p>
+<p class="held-unter">Das sind etwa <b>${nf(G.pflanzen)}</b> ${ein(G.pflanzen, "Pflanze", "Pflanzen")} (ca. ${String(G.proPflanze || FOTOS_PRO_PFLANZE).replace(".", ",")} Fotos pro Pflanze) oder ca. <b>${nf(G.angaben)}</b> Mal Angaben ausfüllen.${G.unbekannt && G.unbekannt.length ? ` Ohne ${esc(G.unbekannt.join(" und "))}: dort ist die Grenze nur im eigenen Konto sichtbar.` : ""}</p>`;
+  const teile = KIS.filter(r => z(r.fotos) > 0);
+  const streifen = G.fotos > 0 ? `<div class="streifen" aria-hidden="true">${teile.map(r => `<span class="${KI_FARBE(r.id)}" style="flex:${z(r.fotos)}"></span>`).join("")}</div>
+<ul class="anteile">${teile.map(r => `<li><i class="${KI_FARBE(r.id)}"></i>${esc(r.name)} <b>${nf(r.fotos)}</b></li>`).join("")}</ul>` : `<div class="streifen" aria-hidden="true"></div><p class="klein">Alle KIs sind für heute am Limit oder ohne Schlüssel. Fotos warten in der Warteschlange.</p>`;
+  /* --- jede KI als Zeile --- */
+  const kiZeile = r => {
+    const st = esc(r.status) + (r.pause && r.stufe !== "an" ? ` bis ${wann(r.pause)}` : ""), cls = { an: "s-an", pause: "s-pause", aus: "s-aus", leer: "s-leer", weg: "s-weg" }[r.stufe] || "s-leer";
+    const ca = r.geschaetzt ? "ca. " : "";
+    const reicht = r.stufe === "weg" || r.stufe === "leer" ? "" : r.fotos == null ? `<div class="reicht"><b>?</b><small>Grenze unbekannt</small></div>`
+      : `<div class="reicht"><b>${ca}${nf(r.fotos)}</b><small>${ein(r.fotos, "Foto", "Fotos")} ${r.id === "cohere" ? "diesen Monat" : "heute noch"}</small></div>`;
+    let bar = "", zahlen = [];
+    const genutzt = `heute ${nf(r.heute)} ${ein(r.heute, "Foto", "Fotos")}` + (z(r.texte) ? `, ${nf(r.texte)} ${ein(r.texte, "Text", "Texte")}` : "") + (z(r.wahl) ? `, ${nf(r.wahl)} Karteikarten-Noten` : "");
+    if (r.id === "cf") {
+      bar = `<div class="mess"><div class="balken" role="img" aria-label="${nf(r.verbraucht)} von ${nf(r.limit)} Neuronen verbraucht"><span style="width:${Math.min(100, Math.round(z(r.verbraucht) / z(r.limit || 1) * 100))}%"></span></div></div>`;
+      zahlen = [genutzt, `<b>${r.geschaetzt ? "ca. " : ""}${nf(r.verbraucht)}</b> von ${nf(r.limit)} Neuronen verbraucht, <b>${r.geschaetzt ? "ca. " : ""}${nf(r.uebrig)}</b> übrig`, `${r.geschaetzt ? "ca. " : ""}${nf(r.proFoto)} Neuronen pro Foto (${r.geschaetzt ? "geschätzt, wird gemessen sobald das Tageslimit einmal erreicht ist" : "gemessen"})`, `neu ab ${wann(r.reset)}`];
+    } else if (r.stufe !== "weg" && r.stufe !== "leer") {
+      if (z(r.limit) && r.uebrig != null && r.einheit !== "Anfragen pro Minute") bar = `<div class="mess"><div class="balken" role="img" aria-label="${nf(z(r.limit) - z(r.uebrig))} von ${nf(r.limit)} ${esc(r.einheit)} gebraucht"><span style="width:${Math.min(100, Math.round((z(r.limit) - z(r.uebrig)) / z(r.limit) * 100))}%"></span></div></div>`;
+      zahlen = [genutzt + (z(r.tokHeute) ? `, ${nf(r.tokHeute)} Tokens` : ""),
+        r.uebrig != null ? `<b>${nf(r.uebrig)}</b> ${esc(r.einheit)} übrig${z(r.limit) ? ` von ${nf(r.limit)}` : ""}` : "",
+        `${r.geschaetzt ? "ca. " : ""}${nf(r.proFoto)} Tokens pro Foto (${r.geschaetzt ? "geschätzt" : "gemessen"}), ${esc(r.basis)}`,
+        r.reset ? `neu ab ${wann(r.reset)}` : ""];
+    } else zahlen = [r.stufe === "weg" ? "wird nicht mehr gefragt" : "wird übersprungen, bis der Schlüssel eingetragen ist"];
+    return `<li class="ki"><h3><i class="${KI_FARBE(r.id)}" aria-hidden="true"></i>${esc(r.name)} <span class="rolle">${esc(r.rolle || "")}</span></h3><p class="status ${cls}" style="margin:0">${st}</p>${reicht}${bar}<p class="zahlen">${zahlen.filter(Boolean).map(x => x.charAt(0) === "<" ? x : x.charAt(0).toUpperCase() + x.slice(1)).join(". ")}.</p></li>`;
+  };
+  /* --- was im Hintergrund läuft --- */
+  const wert = (k, v, u, ku) => `<div><dt>${k}${ku ? `<small>${ku}</small>` : ""}</dt><dd>${v}${u ? `<small>${u}</small>` : ""}</dd></div>`;
+  const L = s.laeufe || {}, lauf = (x, leer) => {
+    if (!x || !z(x.t)) return [leer, ""];
+    const was = x.art === "suchen" ? `${x.wieder ? "nochmals " : ""}nachgeschlagen: ${esc(x.la || "")}${x.fotos != null ? `, ${nf(x.fotos)} Fotos gefunden` : ""}${x.neu != null ? `, ${nf(x.neu)} neu` : ""}`
+      : x.art === "pruefen" ? `${nf(x.geprueft)} ${ein(x.geprueft, "Foto", "Fotos")} geprüft${x.offen != null ? `, ${nf(x.offen)} warten noch` : ""}` : "nichts zu tun (Ruhe)";
+    return [wann(x.t), was];
+  };
+  const [ln, lnw] = lauf(L.nacht, "noch nie"), [lt, ltw] = lauf(L.tag, "noch nie");
+  const fotoHeute = z(H.cf) + KIS.filter(r => r.id !== "cf").reduce((a, r) => a + z(r.heute), 0);
+  const seit = (datum(d0) === datum(jetzt) ? "" : "gestern ") + uhr(d0) + U;
+  const lauft = `<dl class="werte">
+${wert("Foto-Prüfung", `${nf(fotoHeute)} neu geprüft`, `${nf(H.hit)} aus dem Gedächtnis`, `seit ${seit}, beim Öffnen einer Pflanze`)}
+${wert("Angaben ausfüllen", `${nf(H.angaben)} Mal`, z(H.angabenLeer) ? `${nf(H.angabenLeer)} Mal ohne freie KI` : "", "/api/angaben")}
+${wert("«Stimmt etwas nicht?»", `${nf(H.pruefen)} Mal`, z(H.pruefenLeer) ? `${nf(H.pruefenLeer)} Mal ohne freie KI` : "", "/api/pruefen")}
+${wert("Karteikarten-Wahl", `${nf(H.wahl)} Noten`, "", "das beste Foto pro Karte")}
+${wert("Nachtschicht", ln, lnw, `heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")} geprüft`)}
+${wert("Tagschicht", lt, ltw, "schlägt Pflanzen nach, ohne KI")}
+${wert("Warteschlange", `${nf(s.offen)} ${ein(s.offen, "Foto", "Fotos")}`, wartend ? `bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")}` : "", "warten auf eine freie KI")}
+${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`, "jedes Foto wird nur einmal geprüft")}
+</dl>`;
+  const F = (Array.isArray(s.fehler) ? s.fehler : []).filter(f => f && z(f.t) > jetzt - 24 * D).slice(-8).reverse();
+  const fehler = F.length ? `<ul class="fehler">${F.map(f => `<li><time>${uhr(z(f.t))}</time><span>${esc(f.wo)}: ${esc(f.m)}</span></li>`).join("")}</ul>` : `<p class="ruhig">Keine Fehler in den letzten 24 Stunden.</p>`;
+  /* --- Verlauf: 14 Tage, heute rechts --- */
+  const V = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).concat([{ d: "heute", f: fotoHeute, r: fotoHeute - z(H.cf), heute: true }]);
+  const vmax = Math.max(1, ...V.map(v => z(v.f)));
+  const verlauf = `<ol class="verlauf">${V.map(v => { const tt = v.heute ? "heute" : String(v.d).slice(8, 10).replace(/^0/, "") + "." + String(v.d).slice(5, 7).replace(/^0/, "") + ".", kurz = v.heute ? "heute" : String(v.d).slice(8, 10).replace(/^0/, "");
+    const fr = z(v.f), rr = Math.min(fr, z(v.r)), ht = Math.round(fr / vmax * 96);
+    return `<li><span class="n" aria-hidden="true">${fr ? nf(fr) : ""}</span><span class="bar" style="height:${Math.max(2, ht)}px" aria-hidden="true">${rr ? `<span class="r" style="height:${Math.round(rr / fr * 100)}%"></span>` : ""}</span><small aria-hidden="true">${kurz}</small><span class="sr">${tt}: ${nf(fr)} Fotos geprüft${rr ? `, davon ${nf(rr)} von Reserve-KIs` : ""}</span></li>`; }).join("")}</ol>
+<ul class="anteile" style="margin-top:10px"><li><i class="k-cf"></i>Cloudflare</li><li><i class="k-groq"></i>Reserve-KIs</li></ul>`;
+  /* --- Anzuchtplatte --- */
   const satz = !total ? "Die Pflanzenliste fehlt noch." : fertig === total ? `Alle ${nf(total)} Pflanzen sind fertig geprüft.` : `${nf(fertig)} von ${nf(total)} Pflanzen ${ein(fertig, "ist", "sind")} fertig geprüft.`;
   const topf = (n, c) => (c ? `<i class="${c}"></i>` : "<i></i>").repeat(n), mulde = (n, c) => (c ? `<b class="${c}"></b>` : "<b></b>").repeat(n);
-  /* leere Mulden füllen die letzte Reihe, damit die Platte ein Rechteck bleibt (Handy 24, PC 36 Töpfe pro Reihe) */
   const pm = (24 - total % 24) % 24, pd = (36 - total % 36) % 36, mulden = mulde(Math.min(pm, pd), "") + (pm > pd ? mulde(pm - pd, "m") : mulde(pd - pm, "d"));
-  const cf = s.cfLeer ? ["aus", `Tageslimit erreicht, wieder frei ab ${uhr(d0 + 24 * D)}${U}`] : z(s.cfPause) > jetzt ? ["pause", `kurze Pause bis ${uhr(z(s.cfPause))}${U}`] : ["an", "bereit"];
-  const gq = !s.groqSchluessel ? ["leer", "kein Schlüssel eingetragen"] : z(s.groqPause) > jetzt ? ["pause", `Pause bis ${uhr(z(s.groqPause))}${U}`] : ["an", "bereit"];
-  const wert = (k, v) => `<div><dt>${k}</dt><dd>${nf(v)}</dd></div>`, ki = (k, u, [c, t]) => `<div><dt>${k}<small>${u}</small></dt><dd class="${c}">${t}</dd></div>`;
+  /* --- Selber testen --- */
+  const testbar = KIS.filter(r => r.stufe !== "weg");
+  const tz = s.tests || {}, testsUebrig = Math.max(0, z(tz.max || TEST_MAX) - z(tz.heute));
+  let erg = "";
+  if (test) {
+    if (test.fehler) erg = `<div class="ergebnis nein" role="status"><p>${esc(test.fehler)}</p>${test.ms ? `<p>nach ${nf(test.ms)} ms</p>` : ""}</div>`;
+    else if (test.art === "text") erg = `<div class="ergebnis${test.richtig ? "" : " nein"}" role="status"><p>${esc(test.name)} antwortet: «${esc(test.antwort)}». ${test.richtig ? "Richtig." : "Erwartet war «Feldahorn»."}</p><p>Dauer ${nf(test.ms)} ms</p></div>`;
+    else { const W = { pflanze: "ganze Pflanze", blatt: "Blatt", bluete: "Blüte", x: "anderes", unklar: "unklar" };
+      erg = `<div class="ergebnis${test.richtig ? "" : " nein"}" role="status"><p>${esc(test.name)} sieht auf dem Foto von <i>${esc(test.la)}</i>: ${esc(W[test.antwort] || test.antwort)}. ${test.richtig ? "Gleich wie die Jury." : `Die Jury sagte: ${esc(W[test.erwartet] || test.erwartet)}.`}</p><p>Dauer ${nf(test.ms)} ms. <a href="${esc(test.u)}">Testfoto ansehen</a></p></div>`; }
+  }
+  const sel = test && test.ki || "cf", artSel = test && test.art || "foto";
+  const testForm = `<form class="test" method="post" action="/api/fotos-stand">
+<label class="z" for="ki">KI</label><select id="ki" name="ki">${testbar.map(r => `<option value="${esc(r.id)}"${r.id === sel ? " selected" : ""}>${esc(r.name)}${r.stufe === "leer" ? " (kein Schlüssel)" : r.stufe === "aus" ? " (am Limit)" : r.stufe !== "an" ? " (Pause)" : ""}</option>`).join("")}</select>
+<fieldset style="margin-top:14px"><legend>Was prüfen?</legend><div class="wahl"><label><input type="radio" name="art" value="foto"${artSel !== "text" ? " checked" : ""}><span>Testfoto</span></label><label><input type="radio" name="art" value="text"${artSel === "text" ? " checked" : ""}><span>Testpflanze (Text)</span></label></div></fieldset>
+<button type="submit">Test starten</button>
+<p class="klein">Testfoto: ein Foto, das die Jury schon sicher beurteilt hat (${nf(s.proben)} bereit). Testpflanze: «Wie heisst Acer campestre auf Deutsch?». Heute noch ${nf(testsUebrig)} von ${nf(tz.max || TEST_MAX)} Tests.</p>${erg}</form>`;
+  /* --- Schlüssel --- */
+  const CF_WEG = "Cloudflare öffnen: dash.cloudflare.com → Workers &amp; Pages → <b>josua-eicher</b> → Settings → Variables and Secrets → «+ Add».";
+  const schl = KI_LISTE.filter(k => k.secret && !k.eingestellt).map(k => { const r = KIS.find(x => x.id === k.id) || {}, A = KI_ANLEITUNG[k.id] || [];
+    return `<details><summary>${esc(k.name)} <small>${r.stufe === "leer" ? "noch kein Schlüssel" : "Schlüssel eingetragen"}</small></summary><ol>
+<li><a href="${esc(k.link)}">${esc(k.link.replace(/^https:\/\//, ""))}</a> öffnen. ${esc(A[0] || "")}</li><li>${esc(A[1] || "")}</li>
+<li>${CF_WEG}</li><li>Typ <b>Secret</b>, Name <code>${esc(k.secret)}</code>, Wert = der kopierte Schlüssel. «Deploy» drücken.</li></ol>
+<p class="klein" style="margin:-6px 0 14px">Gratis: ${esc(k.limits)}.</p></details>`; }).join("");
+  const ohne = KI_LISTE.filter(k => !k.secret || k.eingestellt).map(k => k.eingestellt ? `<li>${esc(k.name)}: ${esc(k.limits)}. Ein Schlüssel nützt nichts mehr (Secret <code>${esc(k.secret)}</code> kann gelöscht werden).</li>` : `<li>${esc(k.name)}: braucht keinen Schlüssel (${esc(k.limits)}).</li>`).join("");
   const plan = (zeit, text, an) => `<li><span class="zeit">${zeit}</span><span>${text}</span>${an ? '<span class="jetzt">läuft gerade</span>' : ""}</li>`;
-  const seit = (datum(d0) === datum(jetzt) ? "" : "gestern, ") + uhr(d0);
   return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#edf2ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111b15" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex">
-<title>Fotoprüfung: Stand</title><link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<title>KI-Übersicht</title><link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
-<body><main><a href="/">Zur Lernseite</a><h1>Fotoprüfung</h1>
-<p class="intro">Die KI schaut sich die Fotos aus dem Internet an und sortiert sie nach ganzer Pflanze, Blatt und Blüte. Falsche Fotos fliegen raus. Öffnest du eine Pflanze, kommen ihre Fotos sofort dran.</p>
-<p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
-${total ? `<div class="schale" aria-hidden="true">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
+<body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
+<p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Alles ist gratis.</p>
+${held}${streifen}
+<h2>Die KIs</h2><p class="h2-unter">Cloudflare prüft zuerst. Ist es am Limit, springen die anderen der Reihe nach ein.</p><ol class="kis">${KIS.map(kiZeile).join("")}</ol>
+<h2>Was im Hintergrund läuft</h2>${lauft}
+<h2>Fehler der letzten 24 Stunden</h2>${fehler}
+<h2>Verlauf</h2><p class="h2-unter">Geprüfte Fotos pro Tag, die letzten 14 Tage.</p>${verlauf}
+<h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
+${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
-<h2>Fotos</h2><dl class="werte">${wert("brauchbar", z(s.fotos))}${wert("aussortiert", z(s.unklar))}${wert("warten auf die KI", z(s.offen))}${wert(`angeschaut seit ${seit}${U}`, z(H.cf) + z(H.groq))}${wert("davon in der Nachtschicht", z(H.nacht))}</dl>
-<h2>KI</h2><dl class="ki">${ki("Cloudflare", "gratis, mit Tageslimit", cf)}${ki("Groq", "Reserve, wenn Cloudflare am Limit ist", gq)}</dl>
-<h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 20 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 20)}${plan(uhr(d0 + 24 * D), "Das Tageslimit der KI beginnt neu.", false)}</ol>
+<h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}
+<h2>So richtest du die Schlüssel ein</h2><p class="h2-unter">Fehlt ein Schlüssel, wird die KI übersprungen. Schlüssel nie in einen Chat oder in GitHub schreiben.</p>${schl}<ul class="klein">${ohne}</ul>
+<h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 20 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 20)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
-<p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="">Neu laden</a></p></main></body></html>`;
+<p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main></body></html>`;
 }
 /* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
 async function fotosApi(env, was, req, seite) {
   if (!env.FOTOS) return new Response("Foto-Gedächtnis fehlt", { status: 502 });
-  let body = {}; if (req) { try { body = await req.json(); } catch (e) {} }
+  let body = {};
+  if (req && was === "test") { try { const f = await req.formData(); body = { ki: String(f.get("ki") || "").slice(0, 20), art: String(f.get("art") || "").slice(0, 10) }; } catch (e) {} }
+  else if (req) { try { body = await req.json(); } catch (e) {} }
   try {
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
+    const test = was === "test" ? await st.test(body) : null;
     const r = was === "pruefen" ? await st.pruefen(body) : was === "waehlen" ? await st.waehlen(body) : await st.stand();
     if (r && r.limit) return new Response("Tageslimit", { status: 429 });
-    if (seite) return new Response(standSeite(r, Date.now()), { headers: STAND_KOPF });
+    if (seite) return new Response(standSeite(r, Date.now(), test), { headers: STAND_KOPF });
     return Response.json(r, { headers: { "cache-control": "no-store" } });
   } catch (e) { return new Response("Foto-Gedächtnis: " + String(e && e.message || e).slice(0, 120), { status: 502 }); }
 }
@@ -496,23 +920,29 @@ export default {
   async scheduled(controller, env, ctx) {
     if (!env.FOTOS || !LISTE.length) return;
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
-    const a = await st.arbeit(controller.cron === "* 20-23 * * *");
+    const nacht = controller.cron === "* 20-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
       let c = null; try { c = await wkCands(a.la); } catch (e) {}
-      if (c && c.cand.length) await st.vormerkenPflanze(a.la, a.typ, c.cand.map(x => ({ u: x.u })), a.wieder);
-    } else if (a.art === "pruefen") await st.schicht();
+      info.la = a.la; info.wieder = !!a.wieder; info.fotos = c && c.cand ? c.cand.length : 0;
+      if (c && c.cand.length) info.neu = (await st.vormerkenPflanze(a.la, a.typ, c.cand.map(x => ({ u: x.u })), a.wieder)).neu;
+    } else if (a.art === "pruefen") { const r = await st.schicht(); info.geprueft = r.geprueft; info.offen = r.offen; }
+    try { await st.lauf(nacht, info); } catch (e) {}
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     /* Herkunft prüfen: andere Webseiten dürfen die KI nicht brauchen. Ausnahme: die Stand-Seite (nur Zahlen, auch per Link aus dem Chat) */
     if (url.pathname.startsWith("/api/") && !(req.method === "GET" && url.pathname === "/api/fotos-stand")) {
       const o = req.headers.get("origin");
-      if ((o && o !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
+      const fs = req.headers.get("sec-fetch-site");
+      /* «Origin: null» schicken manche Browser bei Formularen der eigenen Seite: nur mit sec-fetch-site same-origin erlaubt */
+      if ((o && o !== url.origin && !(o === "null" && fs === "same-origin")) || fs === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */
     if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""));
-    if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env);
+    if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env, ctx);
+    /* KI-Übersicht: «Selber testen» (Formular, gleiche Herkunft, im Gedächtnis gedrosselt) */
+    if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
@@ -526,7 +956,10 @@ export default {
       const prompt = AI_PROMPT(la, facts);
       let o = null;
       if (env.ANTHROPIC_API_KEY) { try { o = aiNorm(await askClaude(env, prompt), la, facts); } catch (e) { o = null; } }
-      if (!o) o = await askFree(env, prompt, la, facts);
+      if (!o) {
+        try { o = await askFree(env, prompt, la, facts); await textReserve(env, ctx, "angaben", null, null); }
+        catch (e) { const t = await textReserve(env, ctx, "angaben", prompt, e); if (t && t.text) o = aiNorm(pickJson(t.text), la, facts); if (!o) throw e; }
+      }
       return Response.json(o || { unbekannt: true }, { headers: { "cache-control": "no-store" } });
     } catch (e) {
       const m = String(e && e.message || e);

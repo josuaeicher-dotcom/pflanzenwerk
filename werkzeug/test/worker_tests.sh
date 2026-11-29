@@ -3,9 +3,10 @@
 cd "$(dirname "$0")/../.." || exit 1
 N=${1:-/home/claude/https-nuria-willi-pflanzenwerk}
 f=0
-for t in t_wkcands t_gedaechtnis t_nacht t_routen t_stand t_jury test_worker t_chk; do
+for t in t_wkcands t_gedaechtnis t_nacht t_routen t_stand t_kis t_jury test_worker t_chk; do
   r=$(node --no-warnings werkzeug/test/$t.mjs 2>&1 | tail -1); echo "$t: $r"
   case "$r" in "ALLE OK"|"ALL OK") ;; *) f=$((f+1));; esac
 done
+r=$(node --no-warnings werkzeug/test/t_sw_api.mjs . "$N" | tail -1); echo "t_sw_api: $r"; [ "$r" = "ALLE OK" ] || f=$((f+1))
 r=$(python3 werkzeug/test/t_konfig.py "$PWD" "$N" | tail -1); echo "t_konfig: $r"; [ "$r" = "ALLE OK" ] || f=$((f+1))
 [ $f = 0 ] && echo "WORKER-TESTS ALLE OK" || { echo "WORKER-TESTS FEHLER $f"; exit 1; }
