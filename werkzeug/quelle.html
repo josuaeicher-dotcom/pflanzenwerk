@@ -389,6 +389,7 @@ h1{overflow-wrap:break-word;min-width:0}
 .kkrow{display:flex;gap:8px;align-items:center;margin:6px 0}.kkrow .search{flex:1;margin:0}
 .kkl{max-height:38vh;overflow:auto;border-top:1px solid var(--line);padding-top:4px}
 .kkl label{display:flex;gap:8px;align-items:center;padding:5px 2px;min-height:34px}.kkl input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.kkfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));column-gap:10px}.kkfs legend{grid-column:1/-1}
 .kkf{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:6px 12px 10px}
 .kkf label{display:flex;gap:8px;align-items:center;padding:4px 0;min-height:32px}
 .kkf input{width:18px;height:18px;accent-color:var(--accent)}
@@ -3608,16 +3609,16 @@ async function kkPhotos(list,job,step){
   try{localStorage.setItem(KK_PICK,JSON.stringify(picks))}catch(e){}
   return {out,ki};
 }
-function kkHtml(list,front,mode,ph){
+function kkHtml(list,front,mode,ph,F){F=F||kkFields();
   const card=p=>{
     const f=ph&&ph.get(p.id)||{},imgs=WK_KINDS.filter(([k])=>f[k]);
     const showName=front!=="foto"||!imgs.length,useDe=front==="de"&&p.de;
     const nm=showName?(useDe?`<b>${esc(p.de)}</b>`:`<b><i>${esc(p.la)}</i></b>`):"";
     const pics=imgs.length?`<div class="ph">${imgs.map(([k,l])=>`<figure><img src="${esc(f[k])}" alt="${esc(l)}"><figcaption>${esc(l)}</figcaption></figure>`).join("")}</div>`:"";
     const other=!showName?`<p class="o"><i>${esc(p.la)}</i>${p.de?" – "+esc(p.de):""}</p>`:useDe?`<p class="o"><i>${esc(p.la)}</i></p>`:(p.de?`<p class="o">${esc(p.de)}</p>`:"");
-    const rows=rowsOf(p,k=>S.show.has(k)&&k!=="merk").filter(r=>r[0]!=="Auch bekannt als");
-    const nh=S.show.has("merk")?nameHelpTxt(p):"";
-    const back=`${other}<dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>${p.merk&&S.show.has("merk")?`<p class="m">Merkhilfe: ${esc(p.merk)}</p>`:""}${nh?`<p class="m">${esc(nh)}</p>`:""}`;
+    const rows=rowsOf(p,k=>F.has(k)&&k!=="merk");
+    const nh=F.has("nh")?nameHelpTxt(p):"";
+    const back=`${other}${rows.length?`<dl>${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>`:""}${p.merk&&F.has("merk")?`<p class="m">Merkhilfe: ${esc(p.merk)}</p>`:""}${nh?`<p class="m">${esc(nh)}</p>`:""}`;
     return [`<div class="c f${showName?"":" nur"}">${nm}${pics}</div>`,`<div class="c b">${back}</div>`]};
   const C=list.map(card);let body="";
   if(mode==="falten")body=`<div class="falt">${C.map(c=>`<div class="r">${c[0]}${c[1]}</div>`).join("")}</div>`;
@@ -3642,6 +3643,11 @@ body{margin:0 auto;max-width:190mm;font:8.5pt/1.3 system-ui,"Segoe UI",sans-seri
 <script>/* Text auf der Rückseite verkleinern, bis er auf die Karte passt */function fit(){document.querySelectorAll(".c.b").forEach(c=>{let f=8.5;c.style.fontSize="";while(c.scrollHeight>c.clientHeight+1&&f>5.5){f-=.25;c.style.fontSize=f+"pt"}})}fit();addEventListener("load",()=>{fit();setTimeout(()=>{try{print()}catch(e){}},500)})<\/script></body></html>`;
 }
 let KK=null;
+/* Welche Angaben auf die Rückseite kommen: selber wählen, wird gemerkt (mit Konto auf allen Geräten) */
+const KK_F=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["merk","Merkhilfe"],["nh","Name erklärt"]];
+function kkFields(){let a=null;try{a=JSON.parse(store.get("pk:kkf")||"null")}catch(e){a=null}
+  if(Array.isArray(a))return new Set(a.filter(k=>KK_F.some(f=>f[0]===k)));
+  const d=new Set(KK_F.map(f=>f[0]).filter(k=>k!=="syn"&&(k==="nh"?S.show.has("merk"):S.show.has(k))));return d}
 function kkOpen(){
   const all=sorted().filter(p=>!p.deleted),d=shBox();
   d.innerHTML=`<h2 id="shTitle">Karteikarten drucken</h2>
@@ -3651,8 +3657,9 @@ function kkOpen(){
 <p class="qhint">Angeboten wird die angezeigte Liste (Suche und Filter). Hier wählst du einzelne Pflanzen ab oder aus.</p>
 <fieldset class="kkf"><legend>Vorderseite</legend><label><input type="radio" name="kkFront" value="la" checked> Lateinischer Name</label><label><input type="radio" name="kkFront" value="de"> Deutscher Name</label><label><input type="radio" name="kkFront" value="foto"> Nur Fotos (Name auf der Rückseite)</label></fieldset>
 <fieldset class="kkf"><legend>Fotos</legend><label><input type="checkbox" id="kkFoto" checked> 3 Fotos auf die Vorderseite: ganze Pflanze, Blatt, Blüte</label></fieldset>
+<fieldset class="kkf kkfs"><legend>Auf die Rückseite</legend>${(()=>{const F=kkFields();return KK_F.map(([k,l])=>`<label><input type="checkbox" data-kf="${k}"${F.has(k)?" checked":""}> ${l}</label>`).join("")})()}</fieldset>
 <fieldset class="kkf"><legend>Art</legend><label><input type="radio" name="kkMode" value="falten" checked> Zum Falten (jeder Drucker, 5 Karten pro Blatt)</label><label><input type="radio" name="kkMode" value="dup"> Beidseitig drucken (8 Karten pro Blatt)</label></fieldset>
-<p class="qhint">Die Fotos: zuerst deine eigenen, sonst wählt eine KI unter den geprüften Internet-Fotos das beste aus. Auf der Rückseite stehen die Angaben, die unter «Angaben» eingeschaltet sind.</p>
+<p class="qhint">Die Fotos: zuerst deine eigenen, sonst wählt eine KI unter den geprüften Internet-Fotos das beste aus. Deine Wahl für die Rückseite wird gemerkt.</p>
 <div class="offbar" aria-hidden="true"><i id="kkBar"></i></div>
 <p class="qmsg" role="status" aria-live="polite" id="kkMsg"></p>
 <div class="qrow"><button type="button" class="btn primary" id="kkPrep">Karten vorbereiten</button><button type="button" class="btn primary" id="kkGo" hidden>Drucken oder als PDF speichern</button>${dl?`<button type="button" class="btn" id="kkSave" hidden>Als Datei speichern</button>`:""}<button type="button" class="btn" id="kkClose">Schliessen</button></div>`;
@@ -3660,6 +3667,7 @@ function kkOpen(){
   const sel=()=>{const on=new Set([...d.querySelectorAll("#kkL input:checked")].map(x=>x.value));return all.filter(p=>on.has(p.id))};
   const reset=()=>{KK.html="";$("kkGo").hidden=true;if($("kkSave"))$("kkSave").hidden=true;$("kkPrep").hidden=false;$("kkN").textContent=sel().length};
   d.querySelectorAll("input").forEach(x=>{if(x.id!=="kkQ")x.addEventListener("change",reset)});
+  d.querySelectorAll("[data-kf]").forEach(x=>x.addEventListener("change",()=>store.set("pk:kkf",JSON.stringify([...d.querySelectorAll("[data-kf]:checked")].map(y=>y.dataset.kf)))));
   $("kkQ").oninput=e=>{const q=fold(e.target.value).trim();d.querySelectorAll("#kkL label").forEach(l=>{l.hidden=!!q&&!fold(l.textContent).includes(q)})};
   const setAll=v=>{d.querySelectorAll("#kkL label").forEach(l=>{if(!l.hidden)l.querySelector("input").checked=v});reset()};
   $("kkAll").onclick=()=>setAll(true);$("kkNone").onclick=()=>setAll(false);
@@ -3671,7 +3679,7 @@ function kkOpen(){
     if(foto){const job={stop:false};KK.job=job;let i=0;msg.textContent="Fotos werden ausgesucht …";
       const r=await kkPhotos(list,job,()=>{i++;bar.style.width=Math.round(i/list.length*100)+"%";msg.textContent=`Fotos werden ausgesucht … ${i} von ${list.length}`});
       KK.job=null;if(job.stop){$("kkPrep").disabled=false;return}ph=r.out;ki=r.ki}
-    KK.html=kkHtml(list,front,mode,ph);$("kkPrep").disabled=false;$("kkPrep").hidden=true;$("kkGo").hidden=false;if($("kkSave"))$("kkSave").hidden=false;
+    KK.html=kkHtml(list,front,mode,ph,new Set([...d.querySelectorAll("[data-kf]:checked")].map(y=>y.dataset.kf)));$("kkPrep").disabled=false;$("kkPrep").hidden=true;$("kkGo").hidden=false;if($("kkSave"))$("kkSave").hidden=false;
     const nf=ph?[...ph.values()].reduce((s,o)=>s+Object.keys(o).length,0):0;
     msg.textContent=`Bereit: ${list.length} Karten${ph?`, ${nf} Fotos`:""}${ki?` (die KI hat ${ki}× das beste Foto gewählt)`:""}.`;$("kkGo").focus()};
   $("kkGo").onclick=()=>{const h=KK.html;if(!h)return;

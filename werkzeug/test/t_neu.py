@@ -88,7 +88,7 @@ try:
                 pop.pdf(path="/home/claude/work/test/%s_karten.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close()
             # beidseitig, 9 Pflanzen ohne Fotos -> 2 Bogen = 4 Seiten
-            pg.click("#kkAll"); pg.uncheck("#kkFoto"); pg.check('input[name="kkMode"][value="dup"]')
+            pg.click("#kkAll"); pg.uncheck("#kkFoto"); pg.check('input[name="kkMode"][value="dup"]'); pg.uncheck('[data-kf="st"]'); pg.check('[data-kf="fam"]')
             nine = pg.evaluate("()=>[...document.querySelectorAll('#kkL input')].slice(0,9).map(x=>x.value)")
             pg.click("#kkNone")
             for x in nine: pg.check('#kkL input[value="%s"]' % x)
@@ -98,9 +98,14 @@ try:
             pop = pi.value; pop.wait_for_load_state(); pop.wait_for_timeout(500)
             r = pop.evaluate("()=>({secs:document.querySelectorAll('.dup').length,f:document.querySelectorAll('.c.f').length,b:document.querySelectorAll('.c.b:not(.leer)').length})")
             if r != {"secs": 4, "f": 9, "b": 9}: bad.append("Karteikarten beidseitig: %r" % r)
+            dts = pop.evaluate("()=>[...new Set([...document.querySelectorAll('dt')].map(x=>x.textContent))]")
+            if "Standort" in dts or "Familie" not in dts: bad.append("Angaben-Wahl Rückseite: %r" % dts)
             if W == 1100:
                 pop.pdf(path="/home/claude/work/test/%s_dup.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close(); pg.click("#kkClose")
+            pg.click("#kkBtn"); pg.wait_for_timeout(150)
+            if pg.is_checked('[data-kf="st"]') or not pg.is_checked('[data-kf="fam"]'): bad.append("Wahl Rückseite nicht gemerkt")
+            pg.check('[data-kf="st"]'); pg.click("#kkClose")
             # --- Rückgängig bei Internet-Fotos ---
             if pub and pg.evaluate("()=>S.edit"):
                 pg.evaluate("id=>{openForm(id)}", ids[0]); pg.wait_for_timeout(300)
