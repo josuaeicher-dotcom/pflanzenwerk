@@ -230,7 +230,8 @@ async function runAgree(env, model, input) {
   }
 }
 async function fast(env, q, img) {
-  return wkWord(textOf(await runAgree(env, VISION, { messages: [{ role: "user", content: q }], image: img, max_tokens: 6, temperature: 0 })));
+  /* Bild als Teil der Nachricht (das alte Feld «image» lehnt das Modell inzwischen ab) */
+  return wkWord(textOf(await runAgree(env, VISION, { messages: [{ role: "user", content: [{ type: "text", text: q }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 6, temperature: 0 })));
 }
 async function strong(env, q, img) {
   const r = await runAgree(env, VISION2, { messages: [{ role: "user", content: [{ type: "text", text: q + "\nThink carefully about what fills most of the picture, then answer with the one word only." }, { type: "image_url", image_url: { url: img } }] }], max_tokens: 6, temperature: 0 });

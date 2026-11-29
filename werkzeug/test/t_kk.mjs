@@ -2,7 +2,7 @@ import W from './w.mjs';
 const store=new Map();globalThis.caches={default:{match:async r=>store.has(r.url)?new Response(store.get(r.url)):null,put:async(r,v)=>{store.set(r.url,await v.text())}}};
 globalThis.fetch=async(u)=>{u=String(u.url||u);if(/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u))return new Response(new Uint8Array([1,2,3]),{headers:{'content-type':'image/jpeg'}});throw new Error('unexpected '+u)};
 let score={},calls=0;
-const env={ASSETS:{fetch:async()=>new Response('a')},AI:{run:async(m,inp)=>{calls++;const q=inp.messages[0].content;if(score.err)throw new Error(score.err);return {response:String(score[q.includes('leaves')?'blatt':'x'].shift())}}}};
+const env={ASSETS:{fetch:async()=>new Response('a')},AI:{run:async(m,inp)=>{calls++;const c=inp.messages[0].content,q=Array.isArray(c)?c[0].text:c;if(score.err)throw new Error(score.err);return {response:String(score[q.includes('leaves')?'blatt':'x'].shift())}}}};
 const post=b=>W.fetch(new Request('https://x.workers.dev/api/fotos-waehlen',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}),env,{waitUntil(){}});
 let fails=0;const ok=(c,m)=>{if(!c){fails++;console.log('FAIL',m)}else console.log('ok',m)};
 const U=['https://upload.wikimedia.org/a.jpg','https://upload.wikimedia.org/b.jpg','https://thumb.wikimedia.org/c.jpg'];
