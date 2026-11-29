@@ -136,10 +136,16 @@ try:
                 if not (r["open"] and "Testus planta" in r["prev"] and r["hash"] == "" and r["copy"]): bad.append("Link öffnen: %r" % {k: (v[:80] if isinstance(v, str) else v) for k, v in r.items()})
                 pg.add_script_tag(content=AXE); axe(pg, "Übernehmen per Link", bad)
                 pg.evaluate("()=>document.getElementById('shBox').close()")
+            # --- Blüht jetzt ---
+            pg.click("#nowBtn"); pg.wait_for_timeout(300)
+            r = pg.evaluate("()=>{const m=new Date().getMonth()+1;return {mon:S.mon,pressed:document.getElementById('nowBtn').getAttribute('aria-pressed'),ok:[...document.querySelectorAll('#list .p')].every(a=>inM(plantOf(a.dataset.id),m)),n:document.querySelectorAll('#list .p').length,sel:document.getElementById('fMon').value}}")
+            if not (r["mon"] == r["sel"] and r["mon"] and r["pressed"] == "true" and r["ok"]): bad.append("Blüht jetzt: %r" % r)
+            pg.click("#nowBtn"); pg.wait_for_timeout(200)
+            if pg.evaluate("()=>S.mon") != "" or pg.get_attribute("#nowBtn", "aria-pressed") != "false": bad.append("Blüht jetzt aus geht nicht")
             # --- Farbwahl: Icon und Handy-Leiste ---
             pg.click(".farbwahl summary"); pg.click('.farbwahl button[data-f="Grün"]'); pg.wait_for_timeout(400)
             r = pg.evaluate("()=>({ic:[...document.querySelectorAll('link[rel~=icon]')].map(l=>l.href.slice(0,22)),meta:[...document.querySelectorAll('meta[name=theme-color]')].map(m=>m.content),n:document.querySelectorAll('.farbwahl .fw button').length})")
-            if r["n"] != 10: bad.append("Farben: %r" % r)
+            if r["n"] != 22: bad.append("Farben: %r" % r)
             if pub and not (r["ic"] == ["data:image/svg+xml,%3C"] and r["meta"] and r["meta"][0].startswith("#")): bad.append("Icon/Leiste: %r" % r)
             pg.click('.farbwahl button[data-f=""]')
             if W == 390: pg.screenshot(path="/home/claude/work/test/%s_390.png" % name, full_page=False)

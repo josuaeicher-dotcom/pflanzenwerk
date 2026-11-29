@@ -508,7 +508,8 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   <div class="row">
     <input class="search" id="q" type="search" placeholder="Latein oder Deutsch suchen" aria-label="Pflanze suchen" autocomplete="off">
     <span class="bbtns"><button class="btn" id="fbtn" aria-expanded="false" aria-controls="filters">Filter</button>
-    <button class="btn" id="vbtn" aria-expanded="false" aria-controls="vpanel">Angaben</button></span>
+    <button class="btn" id="vbtn" aria-expanded="false" aria-controls="vpanel">Angaben</button>
+    <button class="btn" id="nowBtn" aria-pressed="false">Blüht jetzt</button></span>
   </div>
 </div>
 
@@ -970,7 +971,10 @@ function sorted(){
   return list;
 }
 let HM=null;   /* Lernstand für den Filter «schwierig für mich», einmal pro Zeichnen gelesen */
-function render(){
+/* «Blüht jetzt»: ein Tipp filtert auf die Pflanzen, die in diesem Monat blühen (z. B. für einen Rundgang im Betrieb) */
+const MON_L=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+function syncNow(){const b=$("nowBtn");if(!b)return;const m=String(new Date().getMonth()+1);b.setAttribute("aria-pressed",String(S.mon===m));b.title="Zeigt nur Pflanzen, die im "+MON_L[+m-1]+" blühen"}
+function render(){syncNow();
   HM=statAll();const list=sorted();HM=null;renderPlanBar();
   const total=ALL.filter(p=>!p.deleted).length;
   $("count").textContent=S.trash?list.length+" gelöschte Pflanzen":list.length+" von "+total+" Pflanzen";
@@ -1014,6 +1018,7 @@ function setupUI(){
   opt("fLau",[["i","immergrün"],["s","sommergrün"]]);
   opt("fBod",[["t","trocken / mager"],["f","frisch"],["n","feucht / nass"],["s","sauer / kalkfrei"],["k","kalkverträglich"]]);
   $("fMon").onchange=e=>{S.mon=e.target.value;render()};
+  $("nowBtn").onclick=()=>{const m=String(new Date().getMonth()+1);S.mon=S.mon===m?"":m;$("fMon").value=S.mon;render();toast(S.mon?"Blüht im "+MON_L[+m-1]+": "+sorted().length+" Pflanzen":"Filter «Blüht jetzt» aus")};
   $("fFam").onchange=e=>{S.fam=e.target.value;render()};
   $("fHoe").onchange=e=>{S.hoe=e.target.value;render()};
   $("fLau").onchange=e=>{S.lau=e.target.value;render()};
@@ -3978,7 +3983,7 @@ async function shHash(){
 </style>
 <script>
 (()=>{
-const F=[["Violett",270],["Blau",215],["Petrol",185],["Grün",140],["Oliv",80],["Orange",22],["Rot",355],["Pink",325],["Braun",28,.45]];
+const F=[["Violett",270],["Flieder",285],["Pflaume",300],["Indigo",240],["Blau",215],["Schiefer",210,.3],["Petrol",185],["Türkis",170],["Mint",155],["Grün",140],["Waldgrün",120,.7],["Oliv",80],["Senf",45],["Orange",22],["Koralle",10],["Rot",355],["Himbeer",340],["Pink",325],["Braun",28,.45],["Sand",38,.3],["Grau",0,0]];
 const K="pk:farbe",root=document.documentElement;
 const get=()=>{try{return localStorage.getItem(K)||""}catch(e){return ""}};
 const set=v=>{try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch(e){}};
