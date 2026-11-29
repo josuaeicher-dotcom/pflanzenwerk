@@ -202,8 +202,8 @@ async function fotosWaehlen(req, env, ctx) {
   const la = String(body.la || "").trim().slice(0, 80);
   const items = Array.isArray(body.items) ? body.items.slice(0, 3) : [];
   if (la.length < 3 || !items.length) return Response.json({ b: [] }, { status: 400 });
-  let limit = false, rated = 0;
-  const b = await Promise.all(items.map(async it => {
+  let limit = false, rated = 0; const S = [], diag = { noimg: 0, nonum: 0, err: "" };
+  const b = await Promise.all(items.map(async (it, ii) => {
     const k = it && Object.prototype.hasOwnProperty.call(KK_ORG, it.k) ? it.k : null;
     const us = Array.isArray(it && it.u) ? it.u.slice(0, 3).map(String) : [];
     if (!k || us.length < 2) return 0;
@@ -211,15 +211,15 @@ async function fotosWaehlen(req, env, ctx) {
       if (!IMG_HOSTS.test(u)) return 0;
       const c = await pget(k, u); if (c != null) { rated++; return c; }
       let img = null; try { img = await getImg(u); } catch (e) {}
-      if (!img) return 0;
-      try { const v = await rate(env, la, k, img); if (v != null) { rated++; ctx && ctx.waitUntil ? ctx.waitUntil(pput(k, u, v)) : await pput(k, u, v); return v; } }
-      catch (e) { if (isLimit(e)) limit = true; }
+      if (!img) { diag.noimg++; return 0; }
+      try { const v = await rate(env, la, k, img); if (v == null) diag.nonum++; if (v != null) { rated++; ctx && ctx.waitUntil ? ctx.waitUntil(pput(k, u, v)) : await pput(k, u, v); return v; } }
+      catch (e) { if (isLimit(e)) limit = true; diag.err = diag.err || String(e && e.message || e).slice(0, 120); }
       return 0;
     }));
-    let best = 0; sc.forEach((v, i) => { if (v > sc[best]) best = i; }); return best;
+    S[ii] = sc; let best = 0; sc.forEach((v, i) => { if (v > sc[best]) best = i; }); return best;
   }));
   if (limit && !rated) return new Response("Tageslimit", { status: 429 });
-  return Response.json({ b }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ b, s: S, d: diag }, { headers: { "cache-control": "no-store" } });
 }
 export default {
   async fetch(req, env, ctx) {
