@@ -80,10 +80,11 @@ try:
                 pg.click("#kkGo")
             pop = pi.value; pop.wait_for_load_state(); pop.wait_for_timeout(900)
             r = pop.evaluate("()=>({rows:document.querySelectorAll('.falt .r').length,imgs:[...document.querySelectorAll('.ph img')].map(i=>i.getAttribute('src').split('/').pop()),ok:[...document.querySelectorAll('.ph img')].every(i=>i.complete&&i.naturalWidth>0),printed:window.__printed||0,h:Math.round(document.querySelector('.falt .r').getBoundingClientRect().height)})")
-            exp = [("%d-%s3.jpg" % (n, k)) for n in range(len(ids)) for k in "plf"]
+            # Claude-Seiten dürfen keine fremden Bilder laden: dort nur eigene Fotos (hier keine) auf den Karten
+            exp = [("%d-%s3.jpg" % (n, k)) for n in range(len(ids)) for k in "plf"] if pub else []
             if not (r["rows"] == len(ids) and sorted(r["imgs"]) == sorted(exp) and r["ok"] and r["printed"] >= 1 and 185 <= r["h"] <= 192): bad.append("Karteikarten mit Fotos: %r erwartet %r" % (r, exp))
             if pub and not any("waehlen" in c for c in calls): bad.append("KI-Fotowahl nicht gefragt")
-            if not pub and not pg.evaluate("()=>window.__kkq||0"): bad.append("Claude-Fotowahl nicht gefragt")
+            if not pub and pg.evaluate("()=>window.__kkq||0"): bad.append("Claude-Fotowahl gefragt, obwohl keine Internet-Fotos")
             if W == 1100:
                 pop.pdf(path="/home/claude/work/test/%s_karten.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close()

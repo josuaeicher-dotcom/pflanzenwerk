@@ -671,6 +671,11 @@ const BASE=[{"id":"abies-alba","la":"Abies alba","de":"Weisstanne","syn":["Edelt
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fold=s=>String(s||"").toLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[̀-ͯ]/g,"");
+/* Internet-Fotos gehen nur auf der öffentlichen Seite: Claude-Seiten dürfen keine fremden Seiten abfragen und keine fremden Bilder laden.
+   PUB_URL = die öffentliche Seite (Nurias Bau setzt ihre Adresse ein). */
+const PUB_URL="https://josua-eicher.pflanzenwerk.workers.dev/";
+function wkNet(){return !!window.PK_API}
+function wkClaude(){return `<section class="gk wk-claude"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos aus dem Internet gibt es nur auf der öffentlichen Seite, weil Claude-Seiten keine Bilder von fremden Seiten laden dürfen. <a href="${PUB_URL}" target="_blank" rel="noopener">Zur öffentlichen Seite</a></p></section>`}
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const PICK_KEY="pk:pick";
 let PICK=new Set();   /* Pflanzen, die gerade in der Liste angekreuzt sind, die man bearbeitet */
@@ -885,7 +890,7 @@ function gallery(p){
     if(!list.length&&!add)continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab}${list.length?` <span class="n">${list.length}</span>`:""}</h3>${list.length?`<div class="gal">${list.map(im=>fig(im,p)).join("")}</div>`:`<p class="gnone">Noch kein Foto</p>`}${add?`<button class="btn small" data-act="photo" data-k="${k}">Foto hinzufügen: ${lab}</button>`:""}</section>`;
   }
-  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
+  if(!p.deleted)h+=wkNet()?`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`:wkClaude();
   return h?`<div class="gals">${h}</div>`:"";
 }
 /* Zeilen des Steckbriefs einer Pflanze (auch im Lernmodus gebraucht); vis(k) sagt, ob eine Angabe gezeigt wird */
@@ -1183,6 +1188,7 @@ async function wkForm(p){
   const box=$("f_wk");if(!box)return;
   if(!p){box.hidden=true;box.innerHTML="";return}
   box.hidden=false;
+  if(!wkNet()){box.innerHTML=wkClaude();return}
   const tog=`<label class="wktog"><input type="checkbox" id="f_wkon"${wkOff(p.id)?"":" checked"}> Internet-Fotos bei dieser Pflanze zeigen</label>`;
   const bindTog=()=>{const t=$("f_wkon");if(t)t.onchange=()=>{wkoChange(p.id,t.checked?"Internet-Fotos eingeschaltet":"Internet-Fotos ausgeschaltet",()=>{const ov=wkOvOf(p.id);if(t.checked)delete ov.off;else ov.off=true});toast(t.checked?"Internet-Fotos wieder eingeschaltet":"Bei dieser Pflanze kommen keine Internet-Fotos mehr",1);wkRepaint(p);wkForm(p)}};
   if(wkOff(p.id)){box.innerHTML=`<h3>Fotos aus dem Internet</h3>${tog}<p class="fhint">Ausgeschaltet: Hier kommen keine Internet-Fotos, auch nicht nach späteren Updates. Deine eigenen Fotos bleiben.</p>`;bindTog();return}
@@ -1660,7 +1666,8 @@ async function wkLookup(la,typ){
   /* KI schaut jedes Foto an: Ganze Pflanze / Blatt / Blüte / anderes */
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
   /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */
-  const out={w:wd.wiki||"",t:ver?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
+  const teil=!!(ver&&ver.offen>0);
+  const out={w:wd.wiki||"",t:ver&&!teil?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
   const clean=({t,z,k,...x})=>x;
   cand.forEach((x,i)=>{const v=ver&&ver[i];
     if(v==="x")return;
@@ -1669,6 +1676,8 @@ async function wkLookup(la,typ){
   /* ungeprüfte Reserve nur aus sicheren Quellen (Pl@ntNet-Organ, Commons-Ordner, iNaturalist «blüht») */
   /* geprüfte Fotos nach Qualitätsnote der KI (beste zuerst) */
   for(const [k] of WK_KINDS){const L=out[k].map((x,i)=>[x,i]);L.sort((a,b)=>((b[0].q??-1)-(a[0].q??-1))||a[1]-b[1]);out[k]=L.map(a=>a[0])}
+  /* Teil-Ergebnis: Reihen mit zu wenig geprüften Fotos mit noch offenen Fotos aus sicheren Quellen auffüllen (morgen kommt das geprüfte Ergebnis) */
+  if(teil)cand.forEach((x,i)=>{if(ver[i]==null&&x.z&&out[x.k].length<WK_N)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve (sichere Quellen) nur, wenn gar keine KI-Prüfung möglich war: lieber weniger, dafür richtige Fotos */
   if(!ver)for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
   return out;
@@ -1697,8 +1706,11 @@ async function wkVerify(la,cand,typ){
       if(!r)return null;if(r.status===429){WK_VLIM=Date.now()+36e5;return null}if(!r.ok)return null;
       const j=await r.json().catch(()=>null);return j&&Array.isArray(j.k)&&j.k.length===P.length?j:null}));
     if(res.every(x=>!x))return null;
+    /* offen = noch nicht geprüft (Kontingent leer → Nachtschicht) oder Anfrage fehlgeschlagen: dann nur 1 Tag merken */
+    let offen=0;res.forEach((j,pi)=>{offen+=j?(+j.offen||0):parts[pi].length});
     const ks=[],qs=[];res.forEach((j,pi)=>parts[pi].forEach((_,i)=>{const k=j&&j.k[i],q=j&&Array.isArray(j.q)?j.q[i]:null;ks.push(k==="pflanze"||k==="blatt"||k==="bluete"||k==="x"?k:null);qs.push(typeof q==="number"&&q>=0&&q<=4?q:null)}));
-    ks.q=qs;return ks;
+    if(ks.every(k=>k===null))return null;
+    ks.q=qs;ks.offen=offen;return ks;
   }
   if(SAMPLE){
     let lim=null;try{lim=await SAMPLE.limits()}catch(e){}
@@ -3552,7 +3564,7 @@ function pdtPhotos(p){
     const list=(p.imgs||[]).filter(i=>i.k===k);if(!list.length)continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab} <span class="n">${list.length}</span></h3><div class="gal">${list.map(im=>`<figure><img src="${blobSrc(im.id)}" alt="Foto von ${esc(p.la)}: ${esc(KIND_L[im.k])}" loading="lazy"></figure>`).join("")}</div></section>`;
   }
-  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
+  if(!p.deleted)h+=wkNet()?`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`:wkClaude();
   return h?`<div class="gals pdt-gals">${h}</div>`:"";
 }
 /* Steckbrief bei «Pflanze des Tages»: Angaben und darunter die Fotos, erst sichtbar wenn man ihn öffnet */
@@ -3881,7 +3893,7 @@ async function kkPhotos(list,job,step){
     const r={};
     for(const [k] of WK_KINDS){const own=(p.imgs||[]).find(i=>i.k===k);if(own)r[k]=kkOwn(own)}
     const need=WK_KINDS.map(x=>x[0]).filter(k=>!r[k]);
-    if(need.length&&!wkOff(p.id)){
+    if(need.length&&!wkOff(p.id)&&wkNet()){
       const key=p.id+"|"+p.la;let o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
       if(!o&&neu<60&&navigator.onLine!==false){neu++;try{o=await wkGet(p)}catch(e){o=null}}
       if(o){

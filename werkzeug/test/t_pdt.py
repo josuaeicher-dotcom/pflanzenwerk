@@ -23,15 +23,19 @@ try:
           const el=document.getElementById('pdt'),d=el.querySelector('details.mini');
           const vis0=[...el.querySelectorAll('img')].filter(i=>i.checkVisibility()).length,inD=!!d.querySelector('.pdt-gals');
           d.open=true;await new Promise(r=>setTimeout(r,600));
-          return {la:p.la,vis0,inD,rows:el.querySelectorAll('.wkrow').length,imgs:[...el.querySelectorAll('.wkimg img')].filter(i=>i.checkVisibility()).length}}""")
+          return {la:p.la,vis0,inD,hinweis:!!el.querySelector('details.mini .wk-claude'),rows:el.querySelectorAll('.wkrow').length,imgs:[...el.querySelectorAll('.wkimg img')].filter(i=>i.checkVisibility()).length}}""")
         pg.add_script_tag(content=AXE)
         v = pg.evaluate("async()=>{const r=await axe.run('#pdt',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(x=>x.id)}")
-        pg.click("#pdt .wkimg"); pg.wait_for_timeout(200)
-        lb = pg.evaluate("()=>!!document.querySelector('dialog[open]')")
-        pg.keyboard.press("Escape")
+        claude = "Claude" in name  # Claude-Seiten: keine fremden Bilder erlaubt, dort steht ein Hinweis
+        lb = True
+        if not claude:
+            pg.click("#pdt .wkimg"); pg.wait_for_timeout(200)
+            lb = pg.evaluate("()=>!!document.querySelector('dialog[open]')")
+            pg.keyboard.press("Escape")
         pg.evaluate("()=>document.getElementById('pdt').scrollIntoView()")
         pg.screenshot(path=f"/home/claude/work/test/pdtg_{name}.png", full_page=False)
-        good = r.get("rows") == 3 and r.get("imgs", 0) >= 9 and r["vis0"] == 0 and r["inD"] and lb and not v and not errs
+        fotos = (r.get("rows") == 3 and r.get("imgs", 0) >= 9 and not r.get("hinweis")) if not claude else (r.get("rows") == 0 and r.get("hinweis"))
+        good = fotos and r["vis0"] == 0 and r["inD"] and lb and not v and not errs
         ok &= good
         print(name, "OK" if good else "FEHLER", r, v, lb, errs)
     b.close()
