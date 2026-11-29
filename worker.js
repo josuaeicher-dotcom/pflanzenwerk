@@ -629,21 +629,95 @@ export class FotoGedaechtnis extends DurableObject {
     return { geprueft, offen: this.anzahlOffen() };
   }
   async stand() {
-    const c = q => this.sql.exec(q).one().n, f = this.sql.exec("SELECT COUNT(k) AS a, COUNT(*) AS b FROM foto").one();
-    /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
-    return { fotos: f.a, unklar: f.b - f.a, offen: this.anzahlOffen(),
-      pflanzen: { fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"), wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)"), total: typeof LISTE === "undefined" ? 0 : LISTE.length },
+    /* öffentlich erreichbar: die teuren Zählungen höchstens jede Minute und 50-mal pro Tag (Gratis-Grenze), sonst die letzten Zahlen */
+    const now = this.jetzt();
+    let t = this.standZuletzt;
+    if (!t || (now - t.zeit >= 60e3 && !(this.zaehler().stand >= 50))) {
+      this.zaehle("stand");
+      const c = q => this.sql.exec(q).one().n, f = this.sql.exec("SELECT COUNT(k) AS a, COUNT(*) AS b FROM foto").one();
+      /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
+      t = this.standZuletzt = { zeit: now, fotos: f.a, unklar: f.b - f.a, fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"),
+        wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)") };
+    }
+    return { zeit: t.zeit, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
+      pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length },
       heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY };
   }
 }
+/* Stand-Seite für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
+   Herzstück ist die Anzuchtplatte: ein Topf pro Pflanze (Erde = noch nicht dran, Keimling = Fotos warten, Pflanze = fertig geprüft). */
+const STAND_CSS = `:root{--bg:#edf2ee;--ink:#15271e;--mute:#52625a;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;--display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#111b15;--ink:#e5eee7;--mute:#9bafa2;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--body)}
+main{max-width:38rem;margin:0 auto;padding:20px max(18px,env(safe-area-inset-right)) 56px max(18px,env(safe-area-inset-left))}
+a{color:var(--accent);text-underline-offset:3px}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:2px}
+h1{font:500 2.5rem/1.05 var(--display);margin:22px 0 10px;letter-spacing:-.01em}
+.intro{color:var(--mute);margin:0 0 32px}
+.satz{font:500 1.65rem/1.2 var(--display);margin:0;text-wrap:balance}.unter{color:var(--mute);margin:6px 0 0}
+.schale{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:16px;padding:8px;background:var(--schale);border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.schale i,.legende i{aspect-ratio:1;border-radius:2px;background:var(--erde)}
+.schale b{aspect-ratio:1;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}.schale .d{display:none}
+.schale .w,.legende .w{background:radial-gradient(circle,var(--spross) 0 24%,transparent 29%),var(--erde)}
+.schale .f,.legende .f{background:radial-gradient(circle,var(--spross) 0 55%,transparent 60%),var(--erde)}
+.legende{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:.92rem}
+.legende li{display:flex;align-items:center;gap:8px}.legende i{display:block;width:18px;border-radius:4px;box-shadow:0 0 0 2px var(--schale)}
+h2{font:500 1.35rem/1.2 var(--display);margin:40px 0 8px}
+dl{margin:0}dl div{display:flex;align-items:baseline;gap:8px;padding:5px 0}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.werte dt{flex:1;display:flex;align-items:baseline;gap:8px;min-width:0}
+.werte dt::after{content:"";flex:1;border-bottom:2px dotted var(--line);transform:translateY(-.3em)}
+.ki div{display:grid;gap:4px;padding:8px 0}.ki dt small{display:block;color:var(--mute);font-size:.85rem}
+.ki dd{display:flex;align-items:flex-start;gap:8px}.ki dd::before{content:"";width:10px;height:10px;border-radius:50%;flex:none;margin-top:.45em}
+.an::before{background:var(--accent)}.pause::before{background:var(--part)}.aus::before{background:var(--warn)}.leer::before{box-shadow:inset 0 0 0 2px var(--mute)}
+.plan{list-style:none;margin:0;padding:0}.plan li{display:grid;grid-template-columns:7.2rem 1fr;gap:2px 14px;padding:6px 0}
+.zeit{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.jetzt{grid-column:2;display:flex;align-items:center;gap:6px;color:var(--accent);font-weight:600;font-size:.9rem}
+.jetzt::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.klein{color:var(--mute);font-size:.92rem;margin:10px 0 0}.stand{margin:44px 0 0;color:var(--mute);font-size:.92rem}.stand a{white-space:nowrap}
+@media (min-width:560px){h1{font-size:2.9rem}.schale{grid-template-columns:repeat(36,1fr);gap:3px;padding:10px}.schale .m{display:none}.schale .d{display:block}
+.ki div{grid-template-columns:1fr auto;gap:16px;align-items:start}.ki dd{max-width:20rem}}`;
+const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
+function standSeite(s, jetzt) {
+  s = s || {};
+  const z = x => Number.isFinite(+x) ? Math.max(0, Math.floor(+x)) : 0, nf = n => n.toLocaleString("de-CH"), ein = (n, a, b) => n === 1 ? a : b;
+  const P = s.pflanzen || {}, H = s.heute || {}, D = 36e5, d0 = jetzt - jetzt % (24 * D), h = new Date(jetzt).getUTCHours();
+  const fmt = o => ms => new Intl.DateTimeFormat("de-CH", { timeZone: "Europe/Zurich", ...o }).format(ms);
+  const U = "\u00a0Uhr", uhr = fmt({ hour: "2-digit", minute: "2-digit" }), tag = fmt({ weekday: "long", day: "numeric", month: "long" }), datum = fmt({ day: "numeric", month: "numeric" });
+  const total = z(P.total), nach = Math.min(z(P.fertig), total), wartend = Math.min(z(P.wartend), nach), fertig = nach - wartend, rest = total - nach;
+  const satz = !total ? "Die Pflanzenliste fehlt noch." : fertig === total ? `Alle ${nf(total)} Pflanzen sind fertig geprüft.` : `${nf(fertig)} von ${nf(total)} Pflanzen ${ein(fertig, "ist", "sind")} fertig geprüft.`;
+  const topf = (n, c) => (c ? `<i class="${c}"></i>` : "<i></i>").repeat(n), mulde = (n, c) => (c ? `<b class="${c}"></b>` : "<b></b>").repeat(n);
+  /* leere Mulden füllen die letzte Reihe, damit die Platte ein Rechteck bleibt (Handy 24, PC 36 Töpfe pro Reihe) */
+  const pm = (24 - total % 24) % 24, pd = (36 - total % 36) % 36, mulden = mulde(Math.min(pm, pd), "") + (pm > pd ? mulde(pm - pd, "m") : mulde(pd - pm, "d"));
+  const cf = s.cfLeer ? ["aus", `Tageslimit erreicht, wieder frei ab ${uhr(d0 + 24 * D)}${U}`] : z(s.cfPause) > jetzt ? ["pause", `kurze Pause bis ${uhr(z(s.cfPause))}${U}`] : ["an", "bereit"];
+  const gq = !s.groqSchluessel ? ["leer", "kein Schlüssel eingetragen"] : z(s.groqPause) > jetzt ? ["pause", `Pause bis ${uhr(z(s.groqPause))}${U}`] : ["an", "bereit"];
+  const wert = (k, v) => `<div><dt>${k}</dt><dd>${nf(v)}</dd></div>`, ki = (k, u, [c, t]) => `<div><dt>${k}<small>${u}</small></dt><dd class="${c}">${t}</dd></div>`;
+  const plan = (zeit, text, an) => `<li><span class="zeit">${zeit}</span><span>${text}</span>${an ? '<span class="jetzt">läuft gerade</span>' : ""}</li>`;
+  const seit = (datum(d0) === datum(jetzt) ? "" : "gestern, ") + uhr(d0);
+  return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#edf2ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111b15" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex">
+<title>Fotoprüfung: Stand</title><link rel="icon" href="/favicon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
+<body><main><a href="/">Zur Lernseite</a><h1>Fotoprüfung</h1>
+<p class="intro">Die KI schaut sich die Fotos aus dem Internet an und sortiert sie nach ganzer Pflanze, Blatt und Blüte. Falsche Fotos fliegen raus. Öffnest du eine Pflanze, kommen ihre Fotos sofort dran.</p>
+<p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
+${total ? `<div class="schale" aria-hidden="true">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
+<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
+<h2>Fotos</h2><dl class="werte">${wert("brauchbar", z(s.fotos))}${wert("aussortiert", z(s.unklar))}${wert("warten auf die KI", z(s.offen))}${wert(`angeschaut seit ${seit}${U}`, z(H.cf) + z(H.groq))}${wert("davon in der Nachtschicht", z(H.nacht))}</dl>
+<h2>KI</h2><dl class="ki">${ki("Cloudflare", "gratis, mit Tageslimit", cf)}${ki("Groq", "Reserve, wenn Cloudflare am Limit ist", gq)}</dl>
+<h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 20 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 20)}${plan(uhr(d0 + 24 * D), "Das Tageslimit der KI beginnt neu.", false)}</ol>
+<p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
+<p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="">Neu laden</a></p></main></body></html>`;
+}
 /* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
-async function fotosApi(env, was, req) {
+async function fotosApi(env, was, req, seite) {
   if (!env.FOTOS) return new Response("Foto-Gedächtnis fehlt", { status: 502 });
   let body = {}; if (req) { try { body = await req.json(); } catch (e) {} }
   try {
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
     const r = was === "pruefen" ? await st.pruefen(body) : was === "waehlen" ? await st.waehlen(body) : await st.stand();
     if (r && r.limit) return new Response("Tageslimit", { status: 429 });
+    if (seite) return new Response(standSeite(r, Date.now()), { headers: STAND_KOPF });
     return Response.json(r, { headers: { "cache-control": "no-store" } });
   } catch (e) { return new Response("Foto-Gedächtnis: " + String(e && e.message || e).slice(0, 120), { status: 502 }); }
 }
@@ -666,7 +740,8 @@ export default {
       if ((o && o !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
-    if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null);
+    /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */
+    if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""));
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);

@@ -49,5 +49,87 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok(log.filter(q => /from foto\b/i.test(q)).length === 1, 'Fotos in einer einzigen Abfrage gezählt');
 }
 
+/* C: Stand-Seite. Browser (Accept text/html) bekommt eine Seite, Programme weiter JSON */
+{
+  const echt = Date.now; let jetzt = Date.parse('2026-11-29T19:03:00Z'); Date.now = () => jetzt;
+  const { ctx } = mitLog();
+  const env0 = {};
+  const d = new W.FotoGedaechtnis(ctx, env0);
+  const A = urls(3), B = urls(5).slice(3);
+  await d.vormerkenPflanze('Acer campestre', 'Baum', A, false);
+  await d.vormerkenPflanze('Betula pendula', 'Baum', B, false);
+  d.merke(B[0].u, { k: 'blatt', q: 3, von: 'cf' }); d.merke(B[1].u, { k: null, q: null, von: 'unklar' });
+  const total = (await d.stand()).pflanzen.total;
+  const env = { ASSETS: { fetch: async () => new Response('asset') }, FOTOS: { idFromName: n => n, get: () => d } };
+  const O = 'https://josua-eicher.pflanzenwerk.workers.dev';
+  const HTML = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+  const hol = (p = '/api/fotos-stand', h = { accept: HTML }, e = env) => W.default.fetch(new Request(O + p, { headers: h }), e, { waitUntil() {} });
+
+  let r = await hol(), t = await r.text();
+  ok(r.status === 200 && /^text\/html/.test(r.headers.get('content-type') || ''), 'Browser bekommt eine Seite');
+  ok(t.includes('<h1>Fotoprüfung</h1>') && t.includes('lang="de-CH"'), 'Titel Fotoprüfung, Sprache de-CH');
+  ok(t.includes(`1 von ${total} Pflanzen ist fertig geprüft.`), 'Satz: 1 von ' + total + ' Pflanzen ist fertig geprüft');
+  ok(t.includes('Bei 1 Pflanze warten noch Fotos auf die KI.'), 'Satz: bei 1 Pflanze warten noch Fotos');
+  const schale = (t.match(/<div class="schale"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '';
+  ok((schale.match(/<i\b/g) || []).length === total, 'Anzuchtplatte hat ' + total + ' Töpfe');
+  ok((schale.match(/class="f"/g) || []).length === 1 && (schale.match(/class="w"/g) || []).length === 1, 'ein Topf fertig, einer mit wartenden Fotos');
+  ok(t.includes(`${total - 2} noch nicht dran`), 'Legende: noch nicht dran');
+  const mulden = c => (schale.match(new RegExp(`<b${c ? ` class="${c}"` : ''}>`, 'g')) || []).length;
+  ok((total + mulden('') + mulden('m')) % 24 === 0 && (total + mulden('') + mulden('d')) % 36 === 0, 'leere Mulden füllen die letzte Reihe (Handy 24, PC 36)');
+  ok(/brauchbar[\s\S]{0,80}>1</.test(t) && /aussortiert[\s\S]{0,80}>1</.test(t) && /warten auf die KI[\s\S]{0,80}>3</.test(t), 'Fotos: brauchbar 1, aussortiert 1, warten 3');
+  ok(t.includes('Stand: Sonntag, 29. November, 20:03\u00a0Uhr'), 'Stand in Schweizer Zeit');
+  ok(t.includes('06:00–20:45') && t.includes('21:00–01:00'), 'Zeitplan Winterzeit: 06:00–20:45 und 21:00–01:00');
+  ok((t.match(/läuft gerade/g) || []).length === 1 && /20:45<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'tagsüber: Tagschicht läuft gerade');
+  ok(t.includes('Cloudflare') && /bereit/.test(t) && t.includes('kein Schlüssel eingetragen'), 'KI: Cloudflare bereit, Groq ohne Schlüssel');
+  ok(!/<script/i.test(t) && !/NaN|undefined/.test(t), 'kein Skript, keine kaputten Zahlen');
+  const csp = r.headers.get('content-security-policy') || '';
+  ok(/default-src 'none'/.test(csp) && /frame-ancestors 'none'/.test(csp) && !/script-src/.test(csp), 'strenge CSP ohne Skripte');
+  ok(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('cache-control') === 'no-store' && /accept/i.test(r.headers.get('vary') || ''), 'nosniff, no-store, Vary: Accept');
+
+  r = await hol('/api/fotos-stand?json');
+  ok(/json/.test(r.headers.get('content-type') || '') && (await r.json()).pflanzen.wartend === 1, '?json gibt weiter JSON');
+  r = await hol('/api/fotos-stand', {});
+  ok(/json/.test(r.headers.get('content-type') || ''), 'ohne Accept (Programme): JSON');
+  r = await hol('/api/fotos-stand', { accept: HTML, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' });
+  ok(r.status === 200 && /^text\/html/.test(r.headers.get('content-type') || ''), 'Link aus dem Chat (cross-site): Seite');
+
+  d.setze('cf_leer', d.heute());
+  env0.GROQ_API_KEY = 'x'; d.setze('groq_pause', jetzt + 30 * 60e3);
+  t = await (await hol()).text();
+  ok(t.includes('Tageslimit erreicht, wieder frei ab 01:00\u00a0Uhr') && t.includes('Pause bis 20:33\u00a0Uhr'), 'Tageslimit und Groq-Pause mit Uhrzeit');
+
+  jetzt = Date.parse('2026-07-01T20:30:00Z');
+  t = await (await hol()).text();
+  ok(t.includes('07:00–21:45') && t.includes('22:00–02:00') && /02:00<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'Sommerzeit: 07:00–21:45, Nachtschicht 22:00–02:00 läuft gerade');
+
+  t = await (await hol('/api/fotos-stand', { accept: HTML }, { ...env, FOTOS: { idFromName: n => n, get: () => ({ stand: async () => ({ fotos: 'x', pflanzen: { fertig: -3, total: 'y' }, heute: {} }) }) } })).text();
+  ok(!/NaN|undefined/.test(t) && t.includes('<h1>Fotoprüfung</h1>'), 'seltsame Zahlen: Seite bleibt heil');
+  Date.now = echt;
+}
+
+/* D: Die Stand-Seite ist öffentlich. Viele Aufrufe dürfen die Gratis-Grenze nicht aufbrauchen:
+   höchstens jede Minute neu zählen, höchstens 50-mal pro Tag, sonst die letzten Zahlen */
+{
+  const echt = Date.now; let jetzt = Date.parse('2026-11-29T19:03:00Z'); Date.now = () => jetzt;
+  const { ctx, log } = mitLog();
+  const d = new W.FotoGedaechtnis(ctx, {});
+  await d.vormerkenPflanze('Acer campestre', 'Baum', urls(3), false);
+  const fotoAbfragen = () => log.filter(q => /from foto\b/i.test(q)).length;
+  log.length = 0;
+  const s1 = await d.stand();
+  ok(s1.zeit === jetzt && fotoAbfragen() === 1, 'erster Aufruf zählt neu und nennt die Zeit');
+  jetzt += 30e3; log.length = 0;
+  const s2 = await d.stand();
+  ok(s2.zeit === s1.zeit && fotoAbfragen() === 0, 'nach 30 Sekunden: dieselben Zahlen, nichts gelesen');
+  jetzt += 31e3;
+  ok((await d.stand()).zeit === jetzt, 'nach über einer Minute: neu gezählt');
+  for (let i = 0; i < 60; i++) { jetzt += 61e3; await d.stand(); }
+  const z = (await d.stand()).zeit; jetzt += 61e3; log.length = 0;
+  ok((await d.stand()).zeit === z && fotoAbfragen() === 0 && d.zaehler().stand === 50, 'nach 50 Mal am Tag: nur noch die letzten Zahlen');
+  jetzt = Date.parse('2026-11-30T00:05:00Z');
+  ok((await d.stand()).zeit === jetzt, 'neuer Tag (ab 01:00 Uhr): wieder frisch');
+  Date.now = echt;
+}
+
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);
