@@ -368,6 +368,28 @@ async function fotosWaehlen(req, env, ctx) {
   if (limit && !rated) return new Response("Tageslimit", { status: 429 });
   return Response.json({ b, s: S, d: diag }, { headers: { "cache-control": "no-store" } });
 }
+/* VORÜBERGEHEND: Test verschiedener Bildmodelle (wird nach dem Vergleich wieder entfernt) */
+const TEST_M = { l32: "@cf/meta/llama-3.2-11b-vision-instruct", scout: VISION2, mistral: "@cf/mistralai/mistral-small-3.1-24b-instruct", qwen: "@cf/qwen/qwen3.8-27b", clef: "@cf/cloudflare/clef", clefflash: "@cf/cloudflare/clef-flash", kimi: "@cf/moonshotai/kimi-k2.6", deepseek: "@cf/deepseek-ai/deepseek-v4.1-flash-1017", inkling: "@cf/inkling/inkling-2-small", moon: "@cf/moondream/moondream3.1-9B-A2B" };
+async function fotoTest(req, env) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const u = String(b.u || ""), la = String(b.la || "").slice(0, 80), typ = String(b.typ || ""), key = String(b.m || ""), fmt = String(b.f || "");
+  const model = b.id ? String(b.id) : TEST_M[key];
+  if (!model || !IMG_HOSTS.test(u)) return Response.json({ err: "bad" }, { status: 400 });
+  const img = await getImg(u).catch(() => null); if (!img) return Response.json({ err: "noimg" });
+  const q = b.q ? String(b.q).slice(0, 4000) : qText(la, typ);
+  const t0 = Date.now(); let input;
+  if (key.startsWith("clef") || fmt === "clef") {
+    const raw = img.split(",")[1];
+    const im = fmt === "bytes" ? [...Uint8Array.from(atob(raw), c => c.charCodeAt(0))] : fmt === "b64" ? raw : img;
+    input = { model: key === "clefflash" ? "clef-flash" : "clef", images: [im], state: b.state || ("Photo from a plant picture collection. It should show the plant " + la + (typ ? " (" + typ + ")" : "") + "."),
+      questions: b.questions || { organ: { type: "choice", instructions: "What does this photo MAINLY show? The main subject that is in focus and fills most of the picture.", criteria: { pflanze: "the whole plant or most of it seen from some distance (whole tree, shrub, clump, rosette, plant in pot or bed)", blatt: "close-up of leaves, needles, fronds or a leafy twig, open flowers are not the main subject", bluete: "close-up of open flowers, flower heads, flower clusters, catkins or grass plumes", anderes: "fruit, berries, seeds, mature cones, bark, roots, bulbs, closed buds only, drawing, herbarium, text, people, landscape, blurry, or no plant" } } } };
+  } else {
+    input = { messages: [{ role: "user", content: [{ type: "text", text: q }, { type: "image_url", image_url: { url: img } }] }], max_tokens: b.max || 300, temperature: 0 };
+    if (b.re) input.reasoning_effort = b.re;
+  }
+  try { const r = await runAgree(env, model, input); return Response.json({ ms: Date.now() - t0, txt: typeof r === "object" && !r.answers ? textOf(r) : null, raw: JSON.stringify(r).slice(0, 1500) }); }
+  catch (e) { return Response.json({ ms: Date.now() - t0, err: String(e && e.message || e).slice(0, 400) }); }
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -378,6 +400,7 @@ export default {
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env, ctx);
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosWaehlen(req, env, ctx);
+    if (url.pathname === "/api/foto-test" && req.method === "POST") return fotoTest(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
