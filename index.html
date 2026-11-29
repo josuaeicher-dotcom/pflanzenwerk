@@ -3698,31 +3698,34 @@ badgeCheck(false);
 </style>
 <script>
 (()=>{
-const F=[["Violett",270],["Blau",215],["Petrol",185],["Grün",140],["Oliv",80],["Orange",22],["Rot",355],["Pink",325],["Braun",28,1]];
+const F=[["Violett",270],["Flieder",285],["Pflaume",300],["Indigo",240],["Blau",215],["Schiefer",210,.3],["Petrol",185],["Türkis",170],["Mint",155],["Grün",140],["Waldgrün",120,.7],["Oliv",80],["Senf",45],["Orange",22],["Koralle",10],["Rot",355],["Himbeer",340],["Pink",325],["Braun",28,.45],["Sand",38,.3],["Grau",0,0]];
 const K="pk:farbe",root=document.documentElement;
 const get=()=>{try{return localStorage.getItem(K)||""}catch(e){return ""}};
 const set=v=>{try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch(e){}};
 const dark=()=>root.dataset.theme==="dark"||(root.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
 const VARS=["--bg","--surface","--ink","--mute","--line","--accent","--accent-ink","--accent-soft","--off"];
-const pal=(h,br,d)=>{const s=br?.45:1,c=(S,L)=>`hsl(${h} ${Math.round(S*s)}% ${L}%)`;
+const pal=(h,br,d)=>{const s=br===undefined?1:br,c=(S,L)=>`hsl(${h} ${Math.round(S*s)}% ${L}%)`;
   return d?[c(30,9),c(28,14),c(50,94),c(18,72),c(25,25),c(65,78),c(50,12),c(30,26),c(22,22)]
-          :[c(40,96),"#ffffff",c(40,14),c(15,36),c(30,86),c(55,h>=60&&h<=200?28:36),"#ffffff",c(55,91),c(30,88)]};
+          :[c(40,96),"#ffffff",c(40,14),c(15,36),c(30,86),c(55,s<.5?34:h>=40&&h<=200?28:36),"#ffffff",c(55,91),c(30,88)]};
 let ICON=null,ICON0=null;
-const icon=col=>{const l=document.querySelector('link[rel="icon"][type="image/svg+xml"]');if(!l)return;
-  if(ICON0===null)ICON0=l.href;
-  if(!col){l.href=ICON0;return}
-  const go=t=>{l.href="data:image/svg+xml,"+encodeURIComponent(t.replace(/(<rect[^>]*fill=")[^"]*/,"$1"+col))};
+let OLD=null,MINE=null;
+const icon=col=>{if(OLD===null){OLD=[...document.querySelectorAll('link[rel~="icon"]')];const l=OLD.find(x=>/svg/.test(x.type||x.href));ICON0=l?l.href:""}
+  if(!ICON0)return;
+  if(!col){if(MINE){MINE.remove();MINE=null;OLD.forEach(x=>document.head.appendChild(x))}return}
+  const go=t=>{const n=document.createElement("link");n.rel="icon";n.type="image/svg+xml";n.href="data:image/svg+xml,"+encodeURIComponent(t.replace(/(<rect[^>]*fill=")[^"]*/,"$1"+col));
+    OLD.forEach(x=>x.remove());if(MINE)MINE.remove();document.head.appendChild(n);MINE=n};
   if(ICON)go(ICON);else fetch(ICON0).then(r=>r.ok?r.text():null).then(t=>{if(t&&t.includes("<svg")){ICON=t;if(get())go(t)}}).catch(()=>{})};
-const meta=document.querySelector('meta[name="theme-color"]'),META0=meta&&meta.content;
+const meta0=document.querySelector('meta[name="theme-color"]'),META0=meta0&&meta0.content;
+const setMeta=c=>{if(!c)return;document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.remove());const m=document.createElement("meta");m.name="theme-color";m.content=c;document.head.appendChild(m)};
 const hex=c=>{const x=document.createElement("i");x.style.color=c;document.body.appendChild(x);const m=getComputedStyle(x).color.match(/\d+/g);x.remove();return "#"+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,"0")).join("")};
 function apply(){const v=get(),f=F.find(x=>x[0]===v);
-  if(!f){VARS.forEach(k=>root.style.removeProperty(k));icon(null);if(meta)meta.content=META0}
+  if(!f){VARS.forEach(k=>root.style.removeProperty(k));icon(null);setMeta(META0)}
   else{const p=pal(f[1],f[2],dark());VARS.forEach((k,i)=>root.style.setProperty(k,p[i]));
-    const light=hex(pal(f[1],f[2],false)[5]);icon(light);if(meta)meta.content=light}
+    const light=hex(pal(f[1],f[2],false)[5]);icon(light);setMeta(light)}
   document.querySelectorAll(".farbwahl .fw button").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.f||"")===(f?f[0]:""))))}
 function ui(){const h=document.querySelector("header");if(!h||document.querySelector(".farbwahl"))return;
   const d=document.createElement("details");d.className="farbwahl";
-  d.innerHTML=`<summary>Farbe der Seite</summary><div class="fw" role="group" aria-label="Farbe der Seite wählen"><button type="button" class="std" data-f="" aria-pressed="false">Standard</button>${F.map(f=>`<button type="button" data-f="${f[0]}" aria-label="${f[0]}" title="${f[0]}" aria-pressed="false" style="background:hsl(${f[1]} ${f[2]?25:55}% 40%)"></button>`).join("")}</div>`;
+  d.innerHTML=`<summary>Farbe der Seite</summary><div class="fw" role="group" aria-label="Farbe der Seite wählen"><button type="button" class="std" data-f="" aria-pressed="false">Standard</button>${F.map(f=>`<button type="button" data-f="${f[0]}" aria-label="${f[0]}" title="${f[0]}" aria-pressed="false" style="background:${pal(f[1],f[2],false)[5]}"></button>`).join("")}</div>`;
   h.after(d);
   d.addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;set(b.dataset.f);apply()})}
 ui();apply();
