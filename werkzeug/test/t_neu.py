@@ -70,7 +70,7 @@ try:
               const mk=(k,n)=>[1,2,3].map(i=>({u:'https://upload.wikimedia.org/'+n+'-'+k+i+'.jpg',b:'https://upload.wikimedia.org/'+n+'-'+k+i+'.jpg',a:'F'+i,l:'CC BY',d:'',s:'Wikimedia Commons'}));
               L.forEach((p,n)=>{WK[p.id+'|'+p.la]={w:'',t:Date.now(),v:1,pflanze:mk('p',n),blatt:mk('l',n),bluete:mk('f',n)}});
               localStorage.removeItem('pkc:kkpick');if(!pg_claude_sample_set()){};return L.map(p=>p.id)}""".replace("if(!pg_claude_sample_set()){};", "" if pub else "SAMPLE={limits:async()=>({images:true}),json:async(q,o)=>{window.__kkq=(window.__kkq||0)+1;return {best:3}}};"))
-            pg.click("#kkBtn"); pg.wait_for_timeout(150); axe(pg, "Karteikarten-Fenster", bad)
+            pg.click("#mDruck summary"); pg.click("#kkBtn"); pg.wait_for_timeout(150); axe(pg, "Karteikarten-Fenster", bad)
             pg.click(".kkpick summary"); pg.click("#kkNone")
             for x in ids: pg.check('#kkL input[value="%s"]' % x)
             if pg.inner_text("#kkN") != str(len(ids)): bad.append("Auswahl zählt falsch: %s" % pg.inner_text("#kkN"))
@@ -103,7 +103,7 @@ try:
             if W == 1100:
                 pop.pdf(path="/home/claude/work/test/%s_dup.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close(); pg.click("#kkClose")
-            pg.click("#kkBtn"); pg.wait_for_timeout(150)
+            pg.click("#mDruck summary"); pg.click("#kkBtn"); pg.wait_for_timeout(150)
             if pg.is_checked('[data-kf="st"]') or not pg.is_checked('[data-kf="fam"]'): bad.append("Wahl Rückseite nicht gemerkt")
             pg.check('[data-kf="st"]'); pg.click("#kkClose")
             # --- Rückgängig bei Internet-Fotos ---
@@ -128,7 +128,7 @@ try:
                   WK[key]={w:'',t:Date.now(),v:1,pflanze:[{u:'https://upload.wikimedia.org/a1.jpg',b:'https://upload.wikimedia.org/a1.jpg',a:'A',l:'CC BY',d:'',s:'Wikimedia Commons'}],blatt:[{u:'https://upload.wikimedia.org/a2.jpg',b:'https://upload.wikimedia.org/a2.jpg',a:'A',l:'CC BY',d:'',s:'Wikimedia Commons'}],bluete:[]};
                   S.q=fold('abies alba');render()}""")
                 pg.wait_for_timeout(200)
-                pg.click("#offBtn"); pg.wait_for_timeout(200); axe(pg, "Fotos-Fenster", bad)
+                pg.click("#mMehr summary"); pg.click("#offBtn"); pg.wait_for_timeout(200); axe(pg, "Fotos-Fenster", bad)
                 pg.click("#offGo"); pg.wait_for_function("()=>/Fertig/.test(document.getElementById('offMsg').textContent)", timeout=8000)
                 r = pg.evaluate("async()=>{const c=await caches.open('pk-fotos');return {n:(await c.keys()).length,msg:document.getElementById('offMsg').textContent}}")
                 if r["n"] != 2: bad.append("Fotos gespeichert: %r" % r)
@@ -159,7 +159,7 @@ try:
             r = pg.evaluate("()=>({btn:document.getElementById('meldBtn').textContent,hid:document.getElementById('meldBtn').hidden,n:JSON.parse(store.get('pk:meld')||'[]').length})")
             if not (r["n"] == 1 and not r["hid"] and "(1)" in r["btn"]): bad.append("Prüfliste: %r" % r)
             pg.evaluate("()=>document.getElementById('meldBtn').scrollIntoView()")
-            pg.click("#meldBtn"); pg.wait_for_timeout(150); axe(pg, "Prüfliste", bad)
+            pg.click("#mMehr summary"); pg.click("#meldBtn"); pg.wait_for_timeout(150); axe(pg, "Prüfliste", bad)
             pg.click("#mlL button[data-ml]"); pg.wait_for_timeout(150)
             r = pg.evaluate("()=>({hid:document.getElementById('meldBtn').hidden,n:JSON.parse(store.get('pk:meld')||'[]').length})")
             if not (r["n"] == 0 and r["hid"]): bad.append("Prüfliste erledigt: %r" % r)
@@ -184,11 +184,14 @@ try:
             pg.click("#nowBtn"); pg.wait_for_timeout(200)
             if pg.evaluate("()=>S.mon") != "" or pg.get_attribute("#nowBtn", "aria-pressed") != "false": bad.append("Blüht jetzt aus geht nicht")
             # --- Farbwahl: Icon und Handy-Leiste ---
-            pg.click(".farbwahl summary"); pg.click('.farbwahl button[data-f="Grün"]'); pg.wait_for_timeout(400)
+            pg.click("#mMehr summary"); pg.click(".farbwahl summary"); pg.click('.farbwahl button[data-f="Grün"]'); pg.wait_for_timeout(400)
             r = pg.evaluate("()=>({ic:[...document.querySelectorAll('link[rel~=icon]')].map(l=>l.href.slice(0,22)),meta:[...document.querySelectorAll('meta[name=theme-color]')].map(m=>m.content),n:document.querySelectorAll('.farbwahl .fw button').length})")
             if r["n"] != 22: bad.append("Farben: %r" % r)
             if pub and not (r["ic"] == ["data:image/svg+xml,%3C"] and r["meta"] and r["meta"][0].startswith("#")): bad.append("Icon/Leiste: %r" % r)
+            r2 = pg.evaluate("()=>({mehrOffen:document.getElementById('mMehr').open,druck:document.getElementById('mDruck').open})")
             pg.click('.farbwahl button[data-f=""]')
+            pg.keyboard.press("Escape")
+            if pg.evaluate("()=>document.getElementById('mMehr').open"): bad.append("Menü schliesst mit Esc nicht")
             if W == 390: pg.screenshot(path="/home/claude/work/test/%s_390.png" % name, full_page=False)
             if errs: bad.append("JS-Fehler: %r" % errs)
             print(name, W, "OK" if not bad else bad); allbad += len(bad)

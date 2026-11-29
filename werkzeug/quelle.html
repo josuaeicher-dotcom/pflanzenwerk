@@ -471,7 +471,19 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #lzVoice{width:100%;max-width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
 .tools{margin:0 0 6px}
 .tools:not(:has(.btn:not([hidden]))){display:none}
-@media (max-width:600px){.tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 28px 4px 2px;margin:-4px 0 2px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}.tools::-webkit-scrollbar{display:none}.tools .btn{flex:0 0 auto;white-space:nowrap}}
+.tools{align-items:center}
+.menu{position:relative}
+.menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.menu[open]>summary{border-color:var(--accent);background:var(--accent-soft)}
+.menu-p{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:230px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.menu-p>.btn{justify-content:flex-start;text-align:left;width:100%}
+.menu-p .farbwahl{margin:4px 0 0}
+#mMehr .menu-p{left:auto;right:0}
+@media (max-width:600px){.tools{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none;padding:0;margin:0 0 8px}#mMehr .menu-p{max-width:calc(100vw - 32px)}.tools{gap:6px}.tools>.btn,.tools>.menu>summary{padding-left:10px;padding-right:10px}}
+.hero .row #kontoBtn{margin-left:auto}
+@media (max-width:600px){.hero .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}.hero .row .btn:not(#kontoBtn){width:100%;justify-content:center}}
 </style>
 <main>
 <header class="hero">
@@ -3823,6 +3835,38 @@ async function shHash(){
   meldSync();
   setTimeout(()=>{shHash().catch(()=>{})},300);
   addEventListener("hashchange",()=>{shHash().catch(()=>{})});
+})();
+
+/* ---- Knöpfe ordnen: oben die Lern-Knöpfe, Konto für sich; Werkzeuge in zwei Menüs statt einer langen Reihe ---- */
+(()=>{
+  const tools=$("tools");if(!tools)return;
+  const mk=(id,label)=>{const d=document.createElement("details");d.className="menu";d.id=id;
+    d.innerHTML=`<summary class="btn small">${label}</summary><div class="menu-p" role="group" aria-label="${label}"></div>`;return d};
+  const druck=mk("mDruck","Drucken / Excel"),mehr=mk("mMehr","Mehr");
+  const pD=druck.querySelector(".menu-p"),pM=mehr.querySelector(".menu-p");
+  tools.append(druck,mehr);
+  const IN_D=["kkBtn","csvBtn","wordBtn"],IN_M=["offBtn","trashBtn","meldBtn"];
+  function place(){
+    IN_D.forEach(id=>{const b=$(id);if(b&&b.parentElement!==pD)pD.appendChild(b)});
+    IN_M.forEach(id=>{const b=$(id);if(b&&b.parentElement!==pM)pM.appendChild(b)});
+    const fw=document.querySelector(".farbwahl");if(fw&&fw.parentElement!==pM)pM.appendChild(fw);
+    const a=$("addBtn"),u=$("undoBtn");if(a&&tools.firstElementChild!==a)tools.prepend(a);if(u&&a&&a.nextElementSibling!==u)a.after(u);
+    for(const [d,p] of [[druck,pD],[mehr,pM]]){const h=![...p.children].some(x=>!x.hidden);if(d.hidden!==h)d.hidden=h}
+    const k=$("kontoBtn"),row=document.querySelector(".hero .row"),f=$("famBtn");
+    if(k&&row&&row.lastElementChild!==k){row.appendChild(k)}
+    if(f&&$("listBtn")&&$("listBtn").nextElementSibling!==f)$("listBtn").after(f);
+  }
+  place();
+  new MutationObserver(()=>{place()}).observe(tools,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});
+  const mn=document.querySelector("main");if(mn)new MutationObserver(()=>{if(document.querySelector("main > .farbwahl"))place()}).observe(mn,{childList:true});
+  setTimeout(place,0);setTimeout(place,1500);
+  /* Menü schliesst nach einer Wahl, bei Klick daneben und mit Esc */
+  for(const d of [druck,mehr]){
+    d.addEventListener("toggle",()=>{if(d.open)for(const o of [druck,mehr])if(o!==d)o.open=false});
+    d.querySelector(".menu-p").addEventListener("click",e=>{if(e.target.closest("button")&&!e.target.closest(".farbwahl"))d.open=false});
+  }
+  document.addEventListener("click",e=>{for(const d of [druck,mehr])if(d.open&&!d.contains(e.target))d.open=false});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const d of [druck,mehr])if(d.open){d.open=false;d.querySelector("summary").focus()}});
 })();
 
 </script>
