@@ -60,25 +60,61 @@ try:
             r = pg.evaluate("()=>({fam:S.fam,open:document.getElementById('shBox').open,all:[...document.querySelectorAll('#list .p')].every(a=>{const p=plantOf(a.dataset.id);return famKey(p.fam)==='Rosaceae'}),n:document.querySelectorAll('#list .p').length})")
             if not (r["fam"] == "Rosaceae" and not r["open"] and r["all"] and r["n"] > 3): bad.append("Familie filtern: %r" % r)
             pg.evaluate("()=>{S.fam='';const s=document.getElementById('fFam');if(s)s.value='';render()}")
-            # --- Karteikarten ---
-            pg.fill("#q", "acer"); pg.wait_for_timeout(400)
-            nlist = pg.evaluate("()=>sorted().filter(p=>!p.deleted).length")
+            # --- Karteikarten: Auswahl, Fotos mit KI-Wahl, Druck als PDF ---
+            def waehl(r):
+                calls.append({"waehlen": json.loads(r.request.post_data or "{}")})
+                n = len(json.loads(r.request.post_data or "{}").get("items", []))
+                r.fulfill(status=200, content_type="application/json", body=json.dumps({"b": [2] * n}))
+            ctx.route("**/api/fotos-waehlen", waehl)
+            ids = pg.evaluate("""()=>{const L=ALL.filter(p=>!p.deleted&&/^Acer /.test(p.la)).slice(0,3);
+              const mk=(k,n)=>[1,2,3].map(i=>({u:'https://upload.wikimedia.org/'+n+'-'+k+i+'.jpg',b:'https://upload.wikimedia.org/'+n+'-'+k+i+'.jpg',a:'F'+i,l:'CC BY',d:'',s:'Wikimedia Commons'}));
+              L.forEach((p,n)=>{WK[p.id+'|'+p.la]={w:'',t:Date.now(),v:1,pflanze:mk('p',n),blatt:mk('l',n),bluete:mk('f',n)}});
+              localStorage.removeItem('pkc:kkpick');if(!pg_claude_sample_set()){};return L.map(p=>p.id)}""".replace("if(!pg_claude_sample_set()){};", "" if pub else "SAMPLE={limits:async()=>({images:true}),json:async(q,o)=>{window.__kkq=(window.__kkq||0)+1;return {best:3}}};"))
             pg.click("#kkBtn"); pg.wait_for_timeout(150); axe(pg, "Karteikarten-Fenster", bad)
+            pg.click(".kkpick summary"); pg.click("#kkNone")
+            for x in ids: pg.check('#kkL input[value="%s"]' % x)
+            if pg.inner_text("#kkN") != str(len(ids)): bad.append("Auswahl zählt falsch: %s" % pg.inner_text("#kkN"))
+            pg.click("#kkPrep"); pg.wait_for_function("()=>!document.getElementById('kkGo').hidden", timeout=8000)
+            axe(pg, "Karteikarten bereit", bad)
             with ctx.expect_page() as pi:
                 pg.click("#kkGo")
-            pop = pi.value; pop.wait_for_load_state(); pop.wait_for_timeout(700)
-            r = pop.evaluate("()=>({f:document.querySelectorAll('.c.f').length,b:document.querySelectorAll('.c.b').length,pages:document.querySelectorAll('.pg').length,printed:window.__printed||0,txt:document.querySelector('.c.f').textContent})")
-            if not (r["f"] == nlist and r["b"] == nlist and r["printed"] >= 1): bad.append("Karteikarten falten: %r (Liste %d)" % (r, nlist))
+            pop = pi.value; pop.wait_for_load_state(); pop.wait_for_timeout(900)
+            r = pop.evaluate("()=>({rows:document.querySelectorAll('.falt .r').length,imgs:[...document.querySelectorAll('.ph img')].map(i=>i.getAttribute('src').split('/').pop()),ok:[...document.querySelectorAll('.ph img')].every(i=>i.complete&&i.naturalWidth>0),printed:window.__printed||0,h:Math.round(document.querySelector('.falt .r').getBoundingClientRect().height)})")
+            exp = [("%d-%s3.jpg" % (n, k)) for n in range(len(ids)) for k in "plf"]
+            if not (r["rows"] == len(ids) and sorted(r["imgs"]) == sorted(exp) and r["ok"] and r["printed"] >= 1 and 185 <= r["h"] <= 192): bad.append("Karteikarten mit Fotos: %r erwartet %r" % (r, exp))
+            if pub and not any("waehlen" in c for c in calls): bad.append("KI-Fotowahl nicht gefragt")
+            if not pub and not pg.evaluate("()=>window.__kkq||0"): bad.append("Claude-Fotowahl nicht gefragt")
+            if W == 1100:
+                pop.pdf(path="/home/claude/work/test/%s_karten.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close()
-            pg.check('input[name="kkMode"][value="dup"]'); pg.check('input[name="kkFront"][value="de"]')
+            # beidseitig, 9 Pflanzen ohne Fotos -> 2 Bogen = 4 Seiten
+            pg.click("#kkAll"); pg.uncheck("#kkFoto"); pg.check('input[name="kkMode"][value="dup"]')
+            nine = pg.evaluate("()=>[...document.querySelectorAll('#kkL input')].slice(0,9).map(x=>x.value)")
+            pg.click("#kkNone")
+            for x in nine: pg.check('#kkL input[value="%s"]' % x)
+            pg.click("#kkPrep"); pg.wait_for_function("()=>!document.getElementById('kkGo').hidden", timeout=5000)
             with ctx.expect_page() as pi:
                 pg.click("#kkGo")
             pop = pi.value; pop.wait_for_load_state(); pop.wait_for_timeout(500)
-            r = pop.evaluate("()=>({pages:document.querySelectorAll('.pg').length,f:document.querySelectorAll('.c.f').length})")
-            import math
-            if r["pages"] != 2 * math.ceil(nlist / 8): bad.append("Karteikarten beidseitig: %r (Liste %d)" % (r, nlist))
+            r = pop.evaluate("()=>({secs:document.querySelectorAll('.dup').length,f:document.querySelectorAll('.c.f').length,b:document.querySelectorAll('.c.b:not(.leer)').length})")
+            if r != {"secs": 4, "f": 9, "b": 9}: bad.append("Karteikarten beidseitig: %r" % r)
+            if W == 1100:
+                pop.pdf(path="/home/claude/work/test/%s_dup.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close(); pg.click("#kkClose")
-            pg.fill("#q", ""); pg.wait_for_timeout(300)
+            # --- Rückgängig bei Internet-Fotos ---
+            if pub and pg.evaluate("()=>S.edit"):
+                pg.evaluate("id=>{openForm(id)}", ids[0]); pg.wait_for_timeout(300)
+                before = pg.evaluate("id=>JSON.stringify(WKO[id]||null)", ids[0])
+                sel = pg.query_selector("#f_wk [data-wkmv]")
+                if not sel: bad.append("Formular: keine Foto-Verschieben-Auswahl")
+                else:
+                    pg.select_option("#f_wk [data-wkmv] >> nth=0", "bluete"); pg.wait_for_timeout(200)
+                    moved = pg.evaluate("id=>JSON.stringify(WKO[id]||null)", ids[0])
+                    vis = pg.evaluate("()=>!document.getElementById('undoBtn').hidden")
+                    pg.click("#toast .tbtn", timeout=3000); pg.wait_for_timeout(300)
+                    after = pg.evaluate("id=>JSON.stringify(WKO[id]||null)", ids[0])
+                    if not (moved != before and vis and after == before): bad.append("Foto-Rückgängig: vorher %s, verschoben %s, Knopf %s, nachher %s" % (before, moved, vis, after))
+                pg.evaluate("()=>closeForm()")
             # --- Fotos für unterwegs (nur öffentliche Seiten) ---
             has_off = pg.evaluate("()=>!!document.getElementById('offBtn')")
             if has_off != pub: bad.append("Knopf Fotos für unterwegs: %r" % has_off)
