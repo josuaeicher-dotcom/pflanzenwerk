@@ -20,9 +20,10 @@ try:
           const mk=k=>[1,2,3,4,5].map(i=>({u:'https://upload.wikimedia.org/x-'+k+i+'.jpg',a:'Fotograf '+i,l:'CC BY',d:'',s:'Wikimedia Commons'}));
           WK[p.id+'|'+p.la]={w:'',t:Date.now(),v:1,pflanze:mk('p'),blatt:mk('l'),bluete:mk('f')};
           pdtRender();await new Promise(r=>setTimeout(r,600));
-          const el=document.getElementById('pdt'),kids=[...el.children].map(x=>x.className||x.tagName);
-          const gi=kids.findIndex(c=>String(c).includes('gals')),si=kids.findIndex(c=>String(c).includes('mini'));
-          return {la:p.la,rows:el.querySelectorAll('.wkrow').length,imgs:el.querySelectorAll('.wkimg img').length,gi,si,kids}}""")
+          const el=document.getElementById('pdt'),d=el.querySelector('details.mini');
+          const vis0=[...el.querySelectorAll('img')].filter(i=>i.checkVisibility()).length,inD=!!d.querySelector('.pdt-gals');
+          d.open=true;await new Promise(r=>setTimeout(r,600));
+          return {la:p.la,vis0,inD,rows:el.querySelectorAll('.wkrow').length,imgs:[...el.querySelectorAll('.wkimg img')].filter(i=>i.checkVisibility()).length}}""")
         pg.add_script_tag(content=AXE)
         v = pg.evaluate("async()=>{const r=await axe.run('#pdt',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(x=>x.id)}")
         pg.click("#pdt .wkimg"); pg.wait_for_timeout(200)
@@ -30,7 +31,7 @@ try:
         pg.keyboard.press("Escape")
         pg.evaluate("()=>document.getElementById('pdt').scrollIntoView()")
         pg.screenshot(path=f"/home/claude/work/test/pdtg_{name}.png", full_page=False)
-        good = r.get("rows") == 3 and r.get("imgs", 0) >= 9 and r["gi"] > r["si"] and lb and not v and not errs
+        good = r.get("rows") == 3 and r.get("imgs", 0) >= 9 and r["vis0"] == 0 and r["inD"] and lb and not v and not errs
         ok &= good
         print(name, "OK" if good else "FEHLER", r, v, lb, errs)
     b.close()

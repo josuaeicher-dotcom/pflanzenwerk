@@ -3548,6 +3548,12 @@ function pdtPhotos(p){
   if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
   return h?`<div class="gals pdt-gals">${h}</div>`:"";
 }
+/* Steckbrief bei «Pflanze des Tages»: Angaben und darunter die Fotos, erst sichtbar wenn man ihn öffnet */
+function pdtSteck(p,facts){
+  const ph=S.show.has("fotos")?pdtPhotos(p):"";
+  if(!facts.length&&!ph)return "";
+  return `<details class="mini"><summary>Steckbrief</summary>${facts.length?`<dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>`:""}${ph}</details>`;
+}
 function pdtRender(focus){
   const el=$("pdt");if(!el)return;
   const o=pdtToday(),p=o&&plantOf(o.id);
@@ -3564,13 +3570,13 @@ function pdtRender(focus){
     const r=o.res;
     body=`<p class="pdt-r ${r.ok?"ok":"bad"}"><span class="mk ${r.ok?"ok":"bad"}" aria-hidden="true">${r.ok?"✓":"✗"}</span><b>${r.ok?"Gewusst!":r.typed?"Noch nicht ganz":"Noch nicht gewusst"}</b></p>
 <p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p>
-${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${merkBox(p)}${S.show.has("fotos")?pdtPhotos(p):""}
+${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${merkBox(p)}${pdtSteck(p,rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn"))}
 <p class="qhint">Morgen kommt eine neue Pflanze.</p>`;
   }else{
     const t=new Date(pdtUnlock(o)),facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn");
     const th=thumbOf(p);
     body=`<div class="pdt-n"><div><p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p></div></div>
-${merkBox(p)}${facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:""}${S.show.has("fotos")?pdtPhotos(p):""}
+${merkBox(p)}${pdtSteck(p,facts)}
 <p class="qhint">${ph==="late"?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Präg sie dir ein. Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite nach dem lateinischen Namen."}</p>`;
   }
   el.hidden=false;el.innerHTML=head+body;
