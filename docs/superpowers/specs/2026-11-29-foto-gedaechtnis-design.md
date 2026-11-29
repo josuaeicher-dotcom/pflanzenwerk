@@ -74,3 +74,6 @@ damit das Tageslimit praktisch keine Rolle mehr spielt.
 - **Claude-Seiten schreiben nichts ins Gedächtnis.** Die Jury ist an 54 Handfotos gemessen (51–52 richtig), Claude nicht.
   Claude-Seiten lesen zuerst aus dem Gedächtnis und fragen Claude nur bei Fotos, die noch niemand geprüft hat.
 - Josua hat auf den Claude-Seiten Fehler bemerkt (noch unklar welche) → nach dem Bau im Browser anschauen.
+- **Korrektur (19:05):** Claude-Seiten dürfen keine fremden Hosts abfragen und keine fremden Bilder laden (Artifact-Regeln).
+  Darum: kein Lesen aus dem Gedächtnis auf Claude-Seiten; dort statt «Fotos aus dem Internet» ein Hinweis mit Link zur öffentlichen Seite;
+  Karteikarten auf Claude-Seiten nur mit eigenen Fotos. `/api/fotos-gemerkt` entfällt.

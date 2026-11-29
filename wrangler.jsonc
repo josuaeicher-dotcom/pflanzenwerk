@@ -11,5 +11,27 @@
   },
   "ai": {
     "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "FOTOS",
+        "class_name": "FotoGedaechtnis"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "FotoGedaechtnis"
+      ]
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* 20-23 * * *",
+      "*/15 5-19 * * *"
+    ]
   }
 }

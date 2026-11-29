@@ -1,0 +1,40 @@
+// Test: Foto-Endpunkte des Workers gehen ans Foto-Gedächtnis (Durable Object). Aufruf im Josua-Repo nach dem Bauen.
+import { ladeWorker } from './lade_worker.mjs';
+import { neuesCtx } from './do_shim.mjs';
+const W = await ladeWorker();
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
+delete globalThis.caches; // der alte Cache-Speicher darf nicht mehr gebraucht werden
+globalThis.fetch = async u => { u = String(u.url || u); if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } }); throw new Error('unerwartet ' + u); };
+let clefFehler = null;
+const AI = { run: async (m, inp) => { if (clefFehler) throw clefFehler; return inp.questions && inp.questions.fit ? { answers: { fit: { score: 2 } } } : { answers: { organ: { choice: 'blatt', confidence: 0.9 }, quality: { score: 3 } } }; } };
+const d = new W.FotoGedaechtnis(neuesCtx(), { AI });
+const env = { AI, ASSETS: { fetch: async () => new Response('asset') }, FOTOS: { idFromName: n => n, get: () => d } };
+const O = 'https://nuria-willi.pflanzenwerk.workers.dev';
+const req = (p, b, h = {}, m = 'POST') => new Request(O + p, m === 'GET' ? { headers: h } : { method: m, headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) });
+const call = (r, e = env) => W.default.fetch(r, e, { waitUntil() {} });
+
+let r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', typ: 'Baum', u: ['https://thumb.wikimedia.org/a.jpg'] }, { origin: O }));
+let j = await r.json();
+ok(r.status === 200 && j.k[0] === 'blatt' && j.offen === 0, 'fotos-pruefen geht ans Gedächtnis');
+ok(r.headers.get('cache-control') === 'no-store', 'keine Zwischenspeicherung der Antwort');
+r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/a.jpg'] }, { origin: 'https://evil.example' }));
+ok(r.status === 403, 'fremde Herkunft 403');
+r = await call(req('/api/fotos-waehlen', { la: 'Acer campestre', items: [{ k: 'blatt', u: ['https://thumb.wikimedia.org/w1.jpg', 'https://thumb.wikimedia.org/w2.jpg'] }] }));
+j = await r.json(); ok(r.status === 200 && Array.isArray(j.b) && j.b.length === 1, 'fotos-waehlen geht ans Gedächtnis');
+clefFehler = new Error('4006 daily neurons');
+r = await call(req('/api/fotos-waehlen', { la: 'Acer campestre', items: [{ k: 'bluete', u: ['https://thumb.wikimedia.org/w8.jpg', 'https://thumb.wikimedia.org/w9.jpg'] }] }));
+ok(r.status === 429, 'Karteikarten ohne Kontingent: 429 Tageslimit');
+r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/neu.jpg'] }));
+j = await r.json(); ok(r.status === 200 && j.offen === 1 && j.k[0] === null, 'Tageslimit: 200 mit offen statt 429');
+clefFehler = null;
+r = await call(req('/api/fotos-stand', null, {}, 'GET'));
+j = await r.json(); ok(r.status === 200 && j.fotos >= 1 && j.offen === 1 && typeof j.pflanzen.total === 'number', 'fotos-stand liefert Zahlen');
+r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/b.jpg'] }), { ...env, FOTOS: undefined });
+ok(r.status === 502, 'ohne Gedächtnis-Bindung 502');
+r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/b.jpg'] }), { ...env, FOTOS: { idFromName: n => n, get: () => ({ pruefen: async () => { throw new Error('weg'); } }) } });
+ok(r.status === 502, 'Gedächtnis-Fehler 502');
+r = await call(new Request(O + '/index.html'));
+ok((await r.text()) === 'asset', 'Seiten-Dateien weiter über ASSETS');
+ok(typeof W.default.scheduled === 'function', 'Cron-Handler vorhanden');
+console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
+process.exit(fails ? 1 : 0);

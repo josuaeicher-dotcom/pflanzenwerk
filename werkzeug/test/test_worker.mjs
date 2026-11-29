@@ -1,4 +1,5 @@
-import W from './w.mjs';
+import { ladeWorker } from './lade_worker.mjs';
+const W = (await ladeWorker()).default;
 const log=[];let gbif={};let calls=[];
 globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
 globalThis.fetch=async(u,o)=>{u=String(u.url||u);

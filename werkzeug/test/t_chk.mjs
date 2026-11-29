@@ -1,4 +1,5 @@
-import W from './w.mjs';
+import { ladeWorker } from './lade_worker.mjs';
+const W = (await ladeWorker()).default;
 globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
 let gbif={'Taxus baccata':{matchType:'EXACT',kingdom:'Plantae',family:'Taxaceae',status:'ACCEPTED',rank:'SPECIES',species:'Taxus baccata'}};
 globalThis.fetch=async(u)=>{u=String(u.url||u);if(u.startsWith('https://api.gbif.org/v1/species/match')){const n=decodeURIComponent(u.split('name=')[1]);return Response.json(gbif[n]||{matchType:'NONE'})}throw new Error('unexpected '+u)};

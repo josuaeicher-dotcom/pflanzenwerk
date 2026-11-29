@@ -137,10 +137,6 @@ async function qwen(env, q, img) {
   return wkWord(textOf(r));
 }
 const isLimit = e => /limit|quota|429|neuron|capacity/i.test(String(e && e.message || e));
-/* Ergebnis pro Foto 60 Tage im Cloudflare-Cache merken (Art|Note): Handy und Laptop müssen nicht beide neu prüfen */
-const CKEY = u => new Request("https://pk-fotocheck.cache/v5/" + encodeURIComponent(u));
-async function cget(u) { try { const r = await caches.default.match(CKEY(u)); return r ? await r.text() : null; } catch (e) { return null; } }
-async function cput(u, v) { try { await caches.default.put(CKEY(u), new Response(v, { headers: { "cache-control": "public, max-age=5184000" } })); } catch (e) {} }
 async function judge(env, la, typ, img) {
   const C = await clefAsk(env, la, typ, img);
   let res = C.k, n = 1;
@@ -153,32 +149,6 @@ async function judge(env, la, typ, img) {
     }
   }
   return { k: res, q: C.q, n };
-}
-async function fotosPruefen(req, env, ctx) {
-  let body = {};
-  try { body = await req.json(); } catch (e) {}
-  const la = String(body.la || "").trim().slice(0, 80), typ = String(body.typ || "");
-  const list = Array.isArray(body.u) ? body.u.slice(0, 12).map(String) : [];
-  if (la.length < 3 || !list.length) return Response.json({ k: [] }, { status: 400 });
-  const out = new Array(list.length).fill(null), qs = new Array(list.length).fill(null);
-  let limit = false, n2 = 0, hit = 0;
-  for (let i = 0; i < list.length; i += 5) {
-    await Promise.all(list.slice(i, i + 5).map(async (u, j) => {
-      const idx = i + j;
-      if (!IMG_HOSTS.test(u)) return;
-      const c = await cget(u);
-      if (c) { const [k, q] = c.split("|"); out[idx] = k || null; qs[idx] = q === undefined || q === "" ? null : +q; hit++; return; }
-      let img = null; try { img = await getImg(u); } catch (e) {}
-      if (!img) return;
-      try {
-        const r = await judge(env, la, typ, img); n2 += r.n - 1;
-        if (r.k) { out[idx] = r.k; qs[idx] = r.q; const v = r.k + "|" + (r.q == null ? "" : r.q); ctx && ctx.waitUntil ? ctx.waitUntil(cput(u, v)) : await cput(u, v); }
-      } catch (e) { if (isLimit(e)) limit = true; }
-    }));
-    if (limit && out.every(x => x === null)) break;
-  }
-  if (limit && out.every(x => x === null)) return new Response("Tageslimit", { status: 429 });
-  return Response.json({ k: out, q: qs, n2, hit }, { headers: { "cache-control": "no-store" } });
 }
 /* ---- «Stimmt etwas nicht?»: eine Angabe prüfen. Mit Claude-Schlüssel Claude, sonst das stärkste Gratis-Modell mit gründlichem Nachdenken ---- */
 function pickObj(t) {
@@ -220,39 +190,12 @@ async function pruefen(req, env) {
   }
 }
 /* ---- Karteikarten: unter 2–3 geprüften Fotos das beste für eine gedruckte Lernkarte wählen.
-   Jedes Foto bekommt vom Bildmodell eine Note 1–9; das Ergebnis wird 60 Tage gemerkt (für alle Geräte). ---- */
+   Jedes Foto bekommt von Clef eine Note; das Foto-Gedächtnis merkt sie für alle Seiten und Geräte. ---- */
 const KK_ORG = { pflanze: "the whole plant (habit)", blatt: "the leaves", bluete: "the flowers" };
-const PKEY = (k, u) => new Request("https://pk-fotowahl.cache/v2/" + k + "/" + encodeURIComponent(u));
-async function pget(k, u) { try { const r = await caches.default.match(PKEY(k, u)); if (!r) return null; const t = await r.text(), n = +t; return t !== "" && n >= 0 && n <= 4 ? n : null; } catch (e) { return null; } }
-async function pput(k, u, v) { try { await caches.default.put(PKEY(k, u), new Response(String(v), { headers: { "cache-control": "public, max-age=5184000" } })); } catch (e) {} }
 async function rate(env, la, k, img) {
   const r = await env.AI.run(CLEF, { model: "clef", images: [img], state: "Photo for a printed learning flashcard. It should show " + KK_ORG[k] + " of the plant " + la + ".",
     questions: { fit: { type: "score", instructions: "How well does this photo serve on a printed learning flashcard to show " + KK_ORG[k] + " of " + la + ": it really shows this plant part clearly and typically, sharp, well lit, the subject fills the picture, little clutter, no text, no people?", criteria: ["unusable", "poor", "fair", "good", "excellent"] } } });
   const f = r && r.answers && r.answers.fit; return f && typeof f.score === "number" ? Math.round(f.score * 100) / 100 : null;
-}
-async function fotosWaehlen(req, env, ctx) {
-  let body = {}; try { body = await req.json(); } catch (e) {}
-  const la = String(body.la || "").trim().slice(0, 80);
-  const items = Array.isArray(body.items) ? body.items.slice(0, 3) : [];
-  if (la.length < 3 || !items.length) return Response.json({ b: [] }, { status: 400 });
-  let limit = false, rated = 0; const S = [], diag = { noimg: 0, nonum: 0, err: "" };
-  const b = await Promise.all(items.map(async (it, ii) => {
-    const k = it && Object.prototype.hasOwnProperty.call(KK_ORG, it.k) ? it.k : null;
-    const us = Array.isArray(it && it.u) ? it.u.slice(0, 3).map(String) : [];
-    if (!k || us.length < 2) return 0;
-    const sc = await Promise.all(us.map(async u => {
-      if (!IMG_HOSTS.test(u)) return 0;
-      const c = await pget(k, u); if (c != null) { rated++; return c; }
-      let img = null; try { img = await getImg(u); } catch (e) {}
-      if (!img) { diag.noimg++; return 0; }
-      try { const v = await rate(env, la, k, img); if (v == null) diag.nonum++; if (v != null) { rated++; ctx && ctx.waitUntil ? ctx.waitUntil(pput(k, u, v)) : await pput(k, u, v); return v; } }
-      catch (e) { if (isLimit(e)) limit = true; diag.err = diag.err || String(e && e.message || e).slice(0, 120); }
-      return 0;
-    }));
-    S[ii] = sc; let best = 0; sc.forEach((v, i) => { if (v > sc[best]) best = i; }); return best;
-  }));
-  if (limit && !rated) return new Response("Tageslimit", { status: 429 });
-  return Response.json({ b, s: S, d: diag }, { headers: { "cache-control": "no-store" } });
 }
 /* ---- Foto-Gedächtnis (Durable Object mit SQLite): jedes Foto nur einmal prüfen – für alle Seiten, Geräte und Leute.
    Neue Fotos prüft die Cloudflare-Jury; ist deren Tageskontingent leer, Groq (gleiches Qwen-Modell wie in der Jury);
@@ -458,6 +401,17 @@ export class FotoGedaechtnis extends DurableObject {
       heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY };
   }
 }
+/* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
+async function fotosApi(env, was, req) {
+  if (!env.FOTOS) return new Response("Foto-Gedächtnis fehlt", { status: 502 });
+  let body = {}; if (req) { try { body = await req.json(); } catch (e) {} }
+  try {
+    const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
+    const r = was === "pruefen" ? await st.pruefen(body) : was === "waehlen" ? await st.waehlen(body) : await st.stand();
+    if (r && r.limit) return new Response("Tageslimit", { status: 429 });
+    return Response.json(r, { headers: { "cache-control": "no-store" } });
+  } catch (e) { return new Response("Foto-Gedächtnis: " + String(e && e.message || e).slice(0, 120), { status: 502 }); }
+}
 export default {
   /* Cron: tagsüber nur nachschlagen (kostet keine KI), nachts (20–24 Uhr UTC) Restkontingent für die Warteschlange */
   async scheduled(controller, env, ctx) {
@@ -475,9 +429,10 @@ export default {
       const o = req.headers.get("origin");
       if ((o && o !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
     }
-    if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env, ctx);
+    if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
+    if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null);
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env);
-    if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosWaehlen(req, env, ctx);
+    if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
@@ -500,11 +455,18 @@ export default {
 };
 '''
 open("worker.js", "w", encoding="utf-8").write(worker)
-open("wrangler.jsonc", "w", encoding="utf-8").write(json.dumps({
-    "name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
-    "assets": {"directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"]},
-    "ai": {"binding": "AI"}}, indent=2) + "\n")
-open(".assetsignore", "w").write("werkzeug\nworker.js\nwrangler.jsonc\n.git\n.gitignore\nLIESMICH.txt\n.assetsignore\n")
+HUB = "josua-eicher"  # dieser Worker hält das Foto-Gedächtnis und macht die Nachtschicht
+cfg = {"name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
+       "assets": {"directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"]},
+       "ai": {"binding": "AI"}}
+if name == HUB:
+    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}]}
+    cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}]
+    cfg["triggers"] = {"crons": ["* 20-23 * * *", "*/15 5-19 * * *"]}
+else:
+    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": HUB}]}
+open("wrangler.jsonc", "w", encoding="utf-8").write(json.dumps(cfg, indent=2) + "\n")
+open(".assetsignore", "w").write("werkzeug\nworker.js\nwrangler.jsonc\n.git\n.gitignore\nLIESMICH.txt\n.assetsignore\ndocs\n.superpowers\n")
 # öffentliche Seite: Endpunkt bekannt machen
 s2 = s if 'window.PK_API="/api/angaben"' in s else s.replace("<script>", '<script>window.PK_API="/api/angaben";</script><script>', 1)
 open("index.html", "w", encoding="utf-8").write(s2)
