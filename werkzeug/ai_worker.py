@@ -253,14 +253,16 @@ export class FotoGedaechtnis extends DurableObject {
   merke(u, r) {
     this.sql.exec("INSERT INTO foto(u, k, q, von, v, t) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(u) DO UPDATE SET k=excluded.k, q=excluded.q, von=excluded.von, v=excluded.v, t=excluded.t",
       u, r.k || null, r.q == null ? null : r.q, r.von, URTEIL_V, this.jetzt());
-    this.sql.exec("DELETE FROM offen WHERE u=?", u);
+    const weg = this.sql.exec("DELETE FROM offen WHERE u=? RETURNING u", u).toArray().length;
+    if (weg && this.nOffen != null) this.nOffen -= weg;
   }
   vormerken(u, la, typ, prio) {
     const da = this.sql.exec("SELECT prio FROM offen WHERE u=?", u).toArray();
     if (da.length) { if (prio < da[0].prio) this.sql.exec("UPDATE offen SET prio=?, la=?, typ=? WHERE u=?", prio, la, typ, u); return true; }
-    if (this.sql.exec("SELECT COUNT(*) AS n FROM offen").one().n >= this.MAX_OFFEN) return false;
+    if (this.anzahlOffen() >= this.MAX_OFFEN) return false;
     if (prio === 0) { if (this.zaehler().neuOffen >= this.MAX_NEU_TAG) return false; this.zaehle("neuOffen"); }
     this.sql.exec("INSERT INTO offen(u, la, typ, prio, n, t) VALUES(?, ?, ?, ?, 0, ?)", u, la, typ, prio, this.jetzt());
+    this.nOffen++;
     return true;
   }
   /* Ein Foto beurteilen: Cloudflare-Jury, sonst Groq; null = kein Kontingent frei */
@@ -340,7 +342,8 @@ export class FotoGedaechtnis extends DurableObject {
     if (limit && !rated) return { limit: true };
     return { b: best, s: S };
   }
-  anzahlOffen() { return this.sql.exec("SELECT COUNT(*) AS n FROM offen").one().n; }
+  /* Gratis-Grenze: 5 Mio. gelesene Zeilen pro Tag, und COUNT(*) liest jede Zeile. Darum nur einmal zählen und dann mitführen. */
+  anzahlOffen() { if (this.nOffen == null) this.nOffen = this.sql.exec("SELECT COUNT(*) AS n FROM offen").one().n; return this.nOffen; }
   /* Versuch zählen (nach 3 Fehlversuchen 7 Tage Pause) */
   versuch(la) {
     const now = this.jetzt();
