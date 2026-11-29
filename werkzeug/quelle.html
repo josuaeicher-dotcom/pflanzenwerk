@@ -1497,7 +1497,7 @@ syncAi();
    Genauigkeit zuerst: Pl@ntNet-Fotos (über GBIF) haben das Organ vom Fotografen markiert (leaf/flower/habit),
    Wikimedia-Commons-Ordner sind von Menschen sortiert («… – leaves»). Andere Quellen nur, wenn der Bildtitel das Organ nennt.
    Alles mit Fotograf und Lizenz. Eigene Korrekturen (verschieben/entfernen) in pk:wkov, wird mit dem Konto gespeichert. */
-const WK_KEY="pkc:wiki7",WK_DAYS=60,WK_N=3,WK_POOL=18,WK_CHECK=7;
+const WK_KEY="pkc:wiki8",WK_DAYS=60,WK_N=3,WK_POOL=18,WK_CHECK=7;
 const WK_KINDS=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"]];
 let WK={};try{WK=JSON.parse(localStorage.getItem(WK_KEY)||"{}")||{}}catch(e){WK={}}
 function wkSave(){try{localStorage.setItem(WK_KEY,JSON.stringify(WK))}catch(e){try{WK={};localStorage.removeItem(WK_KEY)}catch(_){}}}
@@ -1619,9 +1619,11 @@ async function wkLookup(la,typ){
   const clean=({t,z,k,...x})=>x;
   cand.forEach((x,i)=>{const v=ver&&ver[i];
     if(v==="x")return;
-    if(v&&out[v]){out[v].push(clean(x));return}
+    if(v&&out[v]){const c=clean(x);if(ver.q&&ver.q[i]!=null)c.q=ver.q[i];out[v].push(c);return}
     if(!ver||x.z)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve nur aus sicheren Quellen (Pl@ntNet-Organ, Commons-Ordner, iNaturalist «blüht») */
+  /* geprüfte Fotos nach Qualitätsnote der KI (beste zuerst) */
+  for(const [k] of WK_KINDS){const L=out[k].map((x,i)=>[x,i]);L.sort((a,b)=>((b[0].q??-1)-(a[0].q??-1))||a[1]-b[1]);out[k]=L.map(a=>a[0])}
   for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
   return out;
 }
@@ -1646,7 +1648,7 @@ async function wkVerify(la,cand,typ){
     if(r.status===429)WK_VLIM=Date.now()+36e5;
     if(!r.ok)return null;
     const j=await r.json();if(!Array.isArray(j.k)||j.k.length!==cand.length)return null;
-    return j.k.map(x=>x==="pflanze"||x==="blatt"||x==="bluete"||x==="x"?x:null);
+    const ks=j.k.map(x=>x==="pflanze"||x==="blatt"||x==="bluete"||x==="x"?x:null);ks.q=Array.isArray(j.q)?j.q.map(x=>typeof x==="number"&&x>=0&&x<=4?x:null):[];return ks;
   }
   if(SAMPLE){
     let lim=null;try{lim=await SAMPLE.limits()}catch(e){}
@@ -3597,9 +3599,10 @@ async function kkPhotos(list,job,step){
       if(!o&&neu<60&&navigator.onLine!==false){neu++;try{o=await wkGet(p)}catch(e){o=null}}
       if(o){
         const ask=[];
-        for(const k of need){const u=wkList(p,o,k).slice(0,3).map(x=>x.u).filter(x=>/^https:\/\//.test(x||""));if(!u.length)continue;
+        for(const k of need){const L3=wkList(p,o,k).slice(0,3).filter(x=>/^https:\/\//.test(x.u||"")),u=L3.map(x=>x.u);if(!u.length)continue;
           const pk=p.la+"|"+k+"|"+u.join(" ");
-          if(u.length===1)r[k]=u[0];else if(Number.isInteger(picks[pk])&&u[picks[pk]])r[k]=u[picks[pk]];else ask.push({k,u,pk})}
+          if(u.length===1)r[k]=u[0];
+          else if(L3.some(x=>typeof x.q==="number")){let b=0;L3.forEach((x,i)=>{if((x.q??-1)>(L3[b].q??-1))b=i});r[k]=u[b]}else if(Number.isInteger(picks[pk])&&u[picks[pk]])r[k]=u[picks[pk]];else ask.push({k,u,pk})}
         if(ask.length){const b=await kkAsk(p,ask);if(b)ki+=ask.length;
           ask.forEach((it,i)=>{const n=b&&Number.isInteger(b[i])&&it.u[b[i]]?b[i]:0;r[it.k]=it.u[n];if(b)picks[it.pk]=n})}
       }

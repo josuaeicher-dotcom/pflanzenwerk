@@ -37,19 +37,5 @@ r=await post('/api/angaben',{la:'<script>'});ok(r.status===400,'bad input 400');
 r=await post('/api/angaben',{la:'Abies alba'},{origin:'https://evil.example'});ok(r.status===403,'fremde origin 403');
 // 7) photo vote
 const img=i=>'https://upload.wikimedia.org/a'+i+'.jpg';
-const ans={};modelOut={'@cf/meta/llama-4-scout-17b-16e-instruct':inp=>{const u=JSON.stringify(inp).length;return {response:ans.S.shift()}},'@cf/meta/llama-3.2-11b-vision-instruct':inp=>({response:ans.F.shift()})};
-// photo0 sure blatt: fast says LEAF -> blatt w/o strong
-// photo1 sure bluete: strong says OTHER, fast says FLOWER -> bluete
-// photo2 not sure pflanze: strong says LEAF, fast says PLANT -> pflanze (0.5+1 > 1.2)
-// photo3 sure pflanze: strong says "Not PLANT, it is LEAF" -> earliest word: PLANT? 
-ans.F=['LEAF','FLOWER','PLANT'];ans.S=['OTHER','LEAF','LEAF, not a plant'];
-// order of calls with Promise.all of 5 can interleave; use single photos sequentially instead
-async function one(u,k,z){const r=await post('/api/fotos-pruefen',{la:'Abies alba',typ:'Nadelgehölz',u:[u],k:[k],z:[z]});return (await r.json()).k[0]}
-ans.F=['LEAF'];ans.S=[];ok(await one(img(0),'blatt',1)==='blatt','sicher Blatt + schnelles Modell');
-ans.F=['FLOWER'];ans.S=['OTHER'];ok(await one(img(1),'bluete',1)==='bluete','Mehrheit Quelle+schnell');
-ans.F=['PLANT'];ans.S=['LEAF'];ok(await one(img(2),'pflanze',0)==='pflanze','unsicher Quelle 0.5 + schnell');
-ans.F=['OTHER'];ans.S=['LEAF'];ok(await one(img(3),'pflanze',1)==='blatt','drei verschieden -> starkes Modell');
-ans.F=[];ans.S=['LEAF, not PLANT'];ok(await one(img(4),'blatt',0)==='blatt','erstes Wort zählt');
-ans.F=['LEAF'];ans.S=['FLOWER'];ok(await one(img(5),'blatt',1)==='blatt','sicher Blatt: schnelles Modell stimmt zu -> blatt');
-ans.F=['FLOWER'];ans.S=['FLOWER'];ok(await one(img(6),'blatt',1)==='bluete','beide KI einig gegen Quelle');
+// Foto-Prüfung: siehe t_jury.mjs
 console.log(fails?'FAILS '+fails:'ALL OK');
