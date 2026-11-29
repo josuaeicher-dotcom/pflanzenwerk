@@ -7,7 +7,7 @@ def grab(pat):
     m = re.search(pat, s, re.S); assert m, pat; return m.group(0)
 consts = "\n".join([grab(r"const TYPEN=\[[^\]]*\];"), grab(r"const FLOR_T=\[[^\]]*\];"), grab(r"const VERW=\[[^\]]*\];"),
                     grab(r"const COL=\{.*?\};")])
-prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};")
+prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};") + "\n" + grab(r"/\*CHK-SHARED\*/.*?/\*/CHK-SHARED\*/")
 worker = consts + "\n" + prompt + r'''
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
 const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
@@ -147,6 +147,45 @@ async function fotosPruefen(req, env, ctx) {
   if (limit && out.every(x => x === null)) return new Response("Tageslimit", { status: 429 });
   return Response.json({ k: out, n2, hit }, { headers: { "cache-control": "no-store" } });
 }
+/* ---- «Stimmt etwas nicht?»: eine Angabe prüfen. Mit Claude-Schlüssel Claude, sonst das stärkste Gratis-Modell mit gründlichem Nachdenken ---- */
+function pickObj(t) {
+  if (t && typeof t === "object" && !Array.isArray(t)) return t.urteil ? t : null;
+  t = String(t || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+}
+async function pruefen(req, env) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const la = String(b.la || "").trim(), f = String(b.feld || "");
+  if (la.length < 3 || la.length > 80 || !/^[\p{L}\d .'’‘"×x()\-]+$/u.test(la) || !Object.prototype.hasOwnProperty.call(CHK_F, f)) return new Response("Ungültig", { status: 400 });
+  const st = b.steck && typeof b.steck === "object" && !Array.isArray(b.steck) ? b.steck : {}, p = { la };
+  for (const k of Object.keys(CHK_F)) {
+    if (k === "la") continue; const v = st[k];
+    if (typeof v === "string") p[k] = v.slice(0, 300);
+    else if (Array.isArray(v)) p[k] = v.slice(0, 12).map(x => typeof x === "number" ? x : String(x).slice(0, 60));
+  }
+  const hint = String(b.hinweis || "").replace(/[\u0000-\u001f]+/g, " ").slice(0, 300);
+  try {
+    const facts = await aiFacts(la).catch(() => null);
+    const prompt = CHK_PROMPT(p, f, hint, facts);
+    let o = null;
+    if (env.ANTHROPIC_API_KEY) { try { o = chkNorm(await askClaude(env, prompt), f, p, facts); } catch (e) { o = null; } }
+    let last = null;
+    if (!o) for (const m of FREE_MODELS.slice(0, 2)) {
+      try {
+        const r = m.includes("gpt-oss")
+          ? await env.AI.run(m, { input: prompt, reasoning: { effort: "high" } })
+          : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 700, temperature: 0.1 });
+        o = chkNorm(pickObj(textOf(r)), f, p, facts); if (o) break;
+      } catch (e) { last = e; }
+    }
+    if (!o && last) throw last;
+    return Response.json(o || { urteil: "unsicher", vorschlag: null, has: false, grund: "" }, { headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    const m = String(e && e.message || e);
+    return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
+  }
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -155,6 +194,7 @@ export default {
       if ((o && o !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env, ctx);
+    if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";

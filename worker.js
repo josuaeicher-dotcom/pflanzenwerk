@@ -120,6 +120,38 @@ One word only.`;
 const WK_TN={"Nadelgehölz":"Note: this is a conifer. A branch with needles is LEAF. Small pollen cones or young female cones in bloom are FLOWER. Mature woody cones are OTHER.","Baum":"Note: this is a tree. PLANT means you see most of the tree (crown and trunk). A single branch with leaves is LEAF, a branch with open flowers is FLOWER.","Strauch":"Note: this is a shrub. PLANT means you see most of the shrub. A single twig is LEAF or FLOWER.","Kletterpflanze":"Note: this is a climbing plant. PLANT means a large part of the plant on a wall, fence or support.","Gras/Farn":"Note: this is a grass or a fern. Grass flower spikes or plumes are FLOWER. A fern frond is LEAF; ferns have no flowers. A whole clump is PLANT.","Zwiebel/Knolle":"Note: this is a bulb or tuber plant. A bare bulb or tuber is OTHER.","Sukkulente":"Note: this is a succulent or cactus. A whole rosette, cactus body or plant in a pot is PLANT; a close-up of single leaves or of the surface is LEAF.","Wasserpflanze":"Note: this is an aquatic plant. Plants floating or growing in water, seen as a group, are PLANT.","Zimmerpflanze":"Note: this is a houseplant. A whole plant in a pot is PLANT.","Kübelpflanze":"Note: this is a container plant. A whole plant in a pot or tub is PLANT."};
 const wkQ=(la,typ)=>WK_VQ(la)+(WK_TN[typ]?"\n"+WK_TN[typ]:"");
 const wkWord=t=>{t=String(t||"").toUpperCase();const W=[[/\b(PLANT|PFLANZE)\b/,"pflanze"],[/\b(LEAF|LEAVES|BLATT)\b/,"blatt"],[/\b(FLOWERS?|BL(Ü|UE)TE)\b/,"bluete"],[/\b(OTHER|ANDERE?S?)\b/,"x"]];let best=null,bi=1e9;for(const [r,v] of W){const m=r.exec(t);if(m&&m.index<bi){bi=m.index;best=v}}return best};
+/*CHK-SHARED*/
+/* «Stimmt etwas nicht?»: eine KI prüft eine einzelne Angabe (gleicher Text auf der Seite und im Dienst) */
+const CHK_F={la:"Botanischer Name",de:"Deutscher Name",syn:"Weitere Namen",fam:"Familie",typ:"Pflanzenart",hoehe:"Wuchs (Höhe × Breite)",farben:"Blütenfarbe",bluete:"Blütezeit",laub:"Laub",st:"Standort",boden:"Boden",verw:"Verwendung",bes:"Besonderes (auch Giftigkeit)"};
+const CHK_FMT={la:'Text, z. B. "Abies alba" oder mit Sorte "Acer palmatum \'Bloodgood\'"',de:"Text: der in der Schweiz gebräuchliche deutsche Name",syn:'Liste von Texten, z. B. ["Edeltanne"]',fam:'Text "Lateinisch (Deutsch)", z. B. "Pinaceae (Kieferngewächse)"',typ:"genau einer von: "+TYPEN.join(", "),hoehe:'Text "Höhe × Breite", z. B. "30–50 m × 6–10 m" oder "20–40 cm × 30 cm"',farben:"Liste aus: "+Object.keys(COL).join(", "),bluete:"[von, bis] als Monatszahlen 1–12, oder null wenn die Pflanze keine Zierblüte hat",laub:"Text, beginnt mit Immergrün, Sommergrün oder Wintergrün",st:'Buchstaben aus S (Sonne), H (Halbschatten), A (Schatten), z. B. "SH"',boden:'Text, z. B. "Frisch, humos, kalkarm"',verw:'Text, z. B. "Solitär, Hecke"',bes:'Text; ist die Pflanze giftig, beginnt er mit "Giftig (" und den giftigen Teilen'};
+const chkSteck=p=>{const o={};for(const k of Object.keys(CHK_F)){const v=p[k];if(v!=null&&v!==""&&!(Array.isArray(v)&&!v.length))o[k]=v}return o};
+const CHK_PROMPT=(p,f,hint,facts)=>`Du bist erfahrene Fachperson Gärtner/in EFZ in der Schweiz und prüfst eine Angabe in einer Pflanzen-Lernkartei für die Lehrabschlussprüfung.
+Pflanze: «${p.la}»${p.de?` (${p.de})`:""}.
+${facts&&facts.fam?`Geprüft in GBIF: Familie ${facts.fam}${facts.acc?`; heute gültiger Name ${facts.acc}`:""}.
+`:""}Ganzer Steckbrief zur Einordnung: ${JSON.stringify(chkSteck(p))}
+Zu prüfen ist das Feld «${CHK_F[f]}» mit dem Wert: ${JSON.stringify(p[f]==null?null:p[f])}
+${hint?`Hinweis der lernenden Person (kann auch falsch sein): «${hint}»
+`:""}Prüfe sorgfältig nach gesichertem Fachwissen (Schweizer Mittelland, Gärtnerpraxis; bei Zimmer- und Kübelpflanzen für die Kultur bei uns). Kleine Ungenauigkeiten, die für die Prüfung keine Rolle spielen, gelten als richtig.
+Antworte NUR mit einem JSON-Objekt, ohne Text davor oder danach:
+{"urteil":"stimmt" oder "falsch" oder "unsicher","vorschlag":<nur bei "falsch" der richtige Wert im Format: ${CHK_FMT[f]}; sonst null>,"grund":"kurz in 1–2 Sätzen, eigene Worte, Schweizer Schreibweise (ss statt ß)"}
+Wenn du nicht wirklich sicher bist, antworte "unsicher". Erfinde nichts.`;
+/* Antwort der KI streng prüfen; der Vorschlag wird wie beim Ausfüllen gesäubert (erlaubte Werte, Schreibweise) */
+function chkNorm(o,f,p,facts){
+  if(!o||typeof o!=="object"||Array.isArray(o)||!CHK_F[f])return null;
+  const u=["stimmt","falsch","unsicher"].includes(o.urteil)?o.urteil:"unsicher";
+  let v=null,has=false;
+  if(u==="falsch"){
+    if(f==="la"){if(typeof o.vorschlag==="string"){v=o.vorschlag.replace(/\s+/g," ").trim().slice(0,80);has=/^[A-ZÄÖÜ×]/.test(v)&&v.length>=3;if(!has)v=null}}
+    else if(f==="bluete"&&o.vorschlag===null){has=true}
+    else if(o.vorschlag!=null){
+      let n=null;try{n=aiNorm({...chkSteck(p),[f]:o.vorschlag},p.la,facts)}catch(e){n=null}
+      if(n){v=n[f];has=f==="farben"?Array.isArray(v):f==="bluete"?Array.isArray(v):Array.isArray(v)?v.length>0:!!v}
+      if(!has)v=null}
+  }
+  const g=String(o.grund||"").replace(/ß/g,"ss").replace(/\s+/g," ").trim().slice(0,400);
+  return {urteil:u,vorschlag:v,has,grund:g};
+}
+/*/CHK-SHARED*/
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
 const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
 const filled = o => o ? Object.keys(o).filter(k => Array.isArray(o[k]) ? o[k].length : !!o[k]).length : 0;
@@ -258,6 +290,45 @@ async function fotosPruefen(req, env, ctx) {
   if (limit && out.every(x => x === null)) return new Response("Tageslimit", { status: 429 });
   return Response.json({ k: out, n2, hit }, { headers: { "cache-control": "no-store" } });
 }
+/* ---- «Stimmt etwas nicht?»: eine Angabe prüfen. Mit Claude-Schlüssel Claude, sonst das stärkste Gratis-Modell mit gründlichem Nachdenken ---- */
+function pickObj(t) {
+  if (t && typeof t === "object" && !Array.isArray(t)) return t.urteil ? t : null;
+  t = String(t || ""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; }
+}
+async function pruefen(req, env) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const la = String(b.la || "").trim(), f = String(b.feld || "");
+  if (la.length < 3 || la.length > 80 || !/^[\p{L}\d .'’‘"×x()\-]+$/u.test(la) || !Object.prototype.hasOwnProperty.call(CHK_F, f)) return new Response("Ungültig", { status: 400 });
+  const st = b.steck && typeof b.steck === "object" && !Array.isArray(b.steck) ? b.steck : {}, p = { la };
+  for (const k of Object.keys(CHK_F)) {
+    if (k === "la") continue; const v = st[k];
+    if (typeof v === "string") p[k] = v.slice(0, 300);
+    else if (Array.isArray(v)) p[k] = v.slice(0, 12).map(x => typeof x === "number" ? x : String(x).slice(0, 60));
+  }
+  const hint = String(b.hinweis || "").replace(/[\u0000-\u001f]+/g, " ").slice(0, 300);
+  try {
+    const facts = await aiFacts(la).catch(() => null);
+    const prompt = CHK_PROMPT(p, f, hint, facts);
+    let o = null;
+    if (env.ANTHROPIC_API_KEY) { try { o = chkNorm(await askClaude(env, prompt), f, p, facts); } catch (e) { o = null; } }
+    let last = null;
+    if (!o) for (const m of FREE_MODELS.slice(0, 2)) {
+      try {
+        const r = m.includes("gpt-oss")
+          ? await env.AI.run(m, { input: prompt, reasoning: { effort: "high" } })
+          : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 700, temperature: 0.1 });
+        o = chkNorm(pickObj(textOf(r)), f, p, facts); if (o) break;
+      } catch (e) { last = e; }
+    }
+    if (!o && last) throw last;
+    return Response.json(o || { urteil: "unsicher", vorschlag: null, has: false, grund: "" }, { headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    const m = String(e && e.message || e);
+    return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
+  }
+}
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -266,6 +337,7 @@ export default {
       if ((o && o !== url.origin) || req.headers.get("sec-fetch-site") === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosPruefen(req, env, ctx);
+    if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
