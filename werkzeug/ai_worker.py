@@ -194,7 +194,10 @@ async function pget(k, u) { try { const r = await caches.default.match(PKEY(k, u
 async function pput(k, u, v) { try { await caches.default.put(PKEY(k, u), new Response(String(v), { headers: { "cache-control": "public, max-age=5184000" } })); } catch (e) {} }
 async function rate(env, la, k, img) {
   const q = `This photo will be printed on a learning flashcard to show ${KK_ORG[k]} of the plant ${la}. Rate from 1 to 9 how well it serves: it really shows ${KK_ORG[k]} clearly and typically, is sharp and well lit, the subject fills the picture, little clutter, no text, no people. Answer with one digit only.`;
-  const t = textOf(await runAgree(env, VISION, { messages: [{ role: "user", content: q }], image: img, max_tokens: 4, temperature: 0 }));
+  const msg = [{ role: "user", content: [{ type: "text", text: q }, { type: "image_url", image_url: { url: img } }] }];
+  let t;
+  try { t = textOf(await runAgree(env, VISION, { messages: msg, max_tokens: 4, temperature: 0 })); }
+  catch (e) { if (isLimit(e)) throw e; t = textOf(await runAgree(env, VISION2, { messages: msg, max_tokens: 4, temperature: 0 })); }
   const m = /[1-9]/.exec(String(t)); return m ? +m[0] : null;
 }
 async function fotosWaehlen(req, env, ctx) {
