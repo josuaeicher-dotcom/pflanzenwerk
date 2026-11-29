@@ -376,10 +376,7 @@ h1{overflow-wrap:break-word;min-width:0}
 .merk b{display:block;font-size:.85rem;font-weight:600;color:var(--accent)}
 .merk p{margin:2px 0 0;overflow-wrap:anywhere}
 .merk b.nh{margin-top:8px}
-.pdt-ph{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
-.pdt-ph figure{margin:0;min-width:0}.pdt-ph a{display:block;border-radius:10px}
-.pdt-ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--off)}
-.pdt-ph figcaption{font-size:.72rem;color:var(--mute);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdt-gals{margin-top:14px}
 .pill.neo{background:var(--part-soft);color:var(--part)}
 .pill.neo.v,.pill.neo.k{background:var(--warn-soft);color:var(--warn)}
 .famlist details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;background:var(--surface)}
@@ -1750,7 +1747,7 @@ async function wkFill(sec){
   try{await wkGet(p);wkRepaint(p)}
   catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden (keine Verbindung?).</p>`}
 }
-function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
+function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done]), #pdt [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
 new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
 /* ---- Teilen und Übernehmen: Pflanzen und Listen per Code (z. B. über WhatsApp) weitergeben ----
    Der Code enthält nur Pflanzen-Angaben und Listen, keine Konto-Daten, keine eigenen Fotos. */
@@ -3295,19 +3292,15 @@ function pdtPhase(o){
 }
 let pdtLast="";
 const pdtKey=()=>{const o=pdtLoad();return o?[o.d,o.id,o.hid,!!o.res,pdtPhase(o)].join("|"):""};
-const PDT_WAIT=new Set();
+/* Fotos bei «Pflanze des Tages»: gleich wie im Steckbrief einer Karte (eigene Fotos, dann Internet-Fotos mit Reihen) */
 function pdtPhotos(p){
-  const key=p.id+"|"+p.la,o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
-  if(!o&&!wkOff(p.id)&&!PDT_WAIT.has(key)&&navigator.onLine!==false){PDT_WAIT.add(key);wkGet(p).then(()=>{const t=pdtToday();if(t&&t.id===p.id)pdtRender()}).catch(()=>{})}
-  const cells=[];
-  for(const [k,lab] of WK_KINDS){
-    const own=(p.imgs||[]).find(i=>i.k===k);
-    if(own){cells.push(`<figure><img src="/_blob/${own.id}" alt="${esc(lab)} von ${esc(p.la)}" loading="lazy"><figcaption>${esc(lab)} · eigenes Foto</figcaption></figure>`);continue}
-    const x=o&&!wkOff(p.id)?wkList(p,o,k)[0]:null;
-    if(x&&/^https:\/\//.test(x.u||""))cells.push(`<figure><a href="${esc(/^https:\/\//.test(x.d||"")?x.d:x.u)}" target="_blank" rel="noopener"><img src="${esc(x.u)}" alt="${esc(lab)} von ${esc(p.la)}" loading="lazy"></a><figcaption>${esc(lab)} · Foto: ${esc(x.a)} · ${esc(x.l)}</figcaption></figure>`);
+  let h="";
+  for(const [k,lab] of KINDS){
+    const list=(p.imgs||[]).filter(i=>i.k===k);if(!list.length)continue;
+    h+=`<section class="gk" data-kind="${k}"><h3>${lab} <span class="n">${list.length}</span></h3><div class="gal">${list.map(im=>`<figure><img src="/_blob/${im.id}" alt="Foto von ${esc(p.la)}: ${esc(KIND_L[im.k])}" loading="lazy"></figure>`).join("")}</div></section>`;
   }
-  if(!cells.length)return o||wkOff(p.id)?"":`<p class="qhint pdt-phw">Fotos werden gesucht …</p>`;
-  return `<div class="pdt-ph">${cells.join("")}</div>`;
+  if(!p.deleted)h+=`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`;
+  return h?`<div class="gals pdt-gals">${h}</div>`:"";
 }
 function pdtRender(focus){
   const el=$("pdt");if(!el)return;
@@ -3325,13 +3318,13 @@ function pdtRender(focus){
     const r=o.res;
     body=`<p class="pdt-r ${r.ok?"ok":"bad"}"><span class="mk ${r.ok?"ok":"bad"}" aria-hidden="true">${r.ok?"✓":"✗"}</span><b>${r.ok?"Gewusst!":r.typed?"Noch nicht ganz":"Noch nicht gewusst"}</b></p>
 <p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p>
-${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${S.show.has("fotos")?pdtPhotos(p):""}${merkBox(p)}
+${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${merkBox(p)}${S.show.has("fotos")?pdtPhotos(p):""}
 <p class="qhint">Morgen kommt eine neue Pflanze.</p>`;
   }else{
     const t=new Date(pdtUnlock(o)),facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn");
     const th=thumbOf(p);
     body=`<div class="pdt-n"><div><p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p></div></div>
-${S.show.has("fotos")?pdtPhotos(p):""}${merkBox(p)}${facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:""}
+${merkBox(p)}${facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:""}${S.show.has("fotos")?pdtPhotos(p):""}
 <p class="qhint">${ph==="late"?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Präg sie dir ein. Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite nach dem lateinischen Namen."}</p>`;
   }
   el.hidden=false;el.innerHTML=head+body;
