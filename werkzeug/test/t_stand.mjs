@@ -6,7 +6,7 @@ import { neuesCtx } from './do_shim.mjs';
 const W = await ladeWorker();
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 const mitLog = () => { const ctx = neuesCtx(), sql = ctx.storage.sql, ex = sql.exec.bind(sql), log = []; sql.exec = (q, ...p) => { log.push(q); return ex(q, ...p); }; return { ctx, log }; };
-const zaehltOffen = log => log.filter(q => /count\(\*\)/i.test(q) && /from offen/i.test(q)).length;
+const zaehltOffen = log => log.filter(q => /count\(\*\)\s+as\s+\w+\s+from\s+offen\b/i.test(q)).length;
 const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wikimedia.org/wikipedia/commons/a/ab/F${i}.jpg` }));
 
 /* A: Warteschlange einmal zählen, dann mitführen */
@@ -30,6 +30,23 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   d2.MAX_OFFEN = 31;
   await d2.vormerkenPflanze('Acer pseudoplatanus', 'Baum', urls(40).slice(35), false);
   ok(d2.anzahlOffen() === 31, 'Obergrenze gilt weiter (31)');
+}
+
+/* B: Stand-Zahlen: wartende Pflanzen, Fotos in einem Durchgang, Warteschlange aus dem Zähler */
+{
+  const { ctx, log } = mitLog();
+  const d = new W.FotoGedaechtnis(ctx, {});
+  const A = urls(3), B = urls(5).slice(3);
+  await d.vormerkenPflanze('Acer campestre', 'Baum', A, false);
+  await d.vormerkenPflanze('Betula pendula', 'Baum', B, false);
+  d.merke(B[0].u, { k: 'blatt', q: 3, von: 'cf' }); d.merke(B[1].u, { k: null, q: null, von: 'unklar' });
+  d.vormerken('https://upload.wikimedia.org/wikipedia/commons/r/rr/Rosa.jpg', 'Rosa canina', 'Strauch', 0);
+  log.length = 0;
+  const s = await d.stand();
+  ok(s.fotos === 1 && s.unklar === 1 && s.offen === 4, 'Fotos 1, aussortiert 1, Warteschlange 4');
+  ok(s.pflanzen.fertig === 2 && s.pflanzen.wartend === 1, 'zwei Pflanzen nachgeschlagen, bei einer warten noch Fotos');
+  ok(zaehltOffen(log) === 0, 'Stand zählt die Warteschlange nicht neu');
+  ok(log.filter(q => /from foto\b/i.test(q)).length === 1, 'Fotos in einer einzigen Abfrage gezählt');
 }
 
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');

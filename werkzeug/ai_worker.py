@@ -399,9 +399,10 @@ export class FotoGedaechtnis extends DurableObject {
     return { geprueft, offen: this.anzahlOffen() };
   }
   async stand() {
-    const c = q => this.sql.exec(q).one().n;
-    return { fotos: c("SELECT COUNT(*) AS n FROM foto WHERE k IS NOT NULL"), unklar: c("SELECT COUNT(*) AS n FROM foto WHERE k IS NULL"), offen: c("SELECT COUNT(*) AS n FROM offen"),
-      pflanzen: { fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"), total: typeof LISTE === "undefined" ? 0 : LISTE.length },
+    const c = q => this.sql.exec(q).one().n, f = this.sql.exec("SELECT COUNT(k) AS a, COUNT(*) AS b FROM foto").one();
+    /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
+    return { fotos: f.a, unklar: f.b - f.a, offen: this.anzahlOffen(),
+      pflanzen: { fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"), wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)"), total: typeof LISTE === "undefined" ? 0 : LISTE.length },
       heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY };
   }
 }
