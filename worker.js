@@ -268,7 +268,7 @@ async function fotosPruefen(req, env, ctx) {
   let body = {};
   try { body = await req.json(); } catch (e) {}
   const la = String(body.la || "").trim().slice(0, 80), typ = String(body.typ || "");
-  const list = Array.isArray(body.u) ? body.u.slice(0, 25).map(String) : [];
+  const list = Array.isArray(body.u) ? body.u.slice(0, 12).map(String) : [];
   if (la.length < 3 || !list.length) return Response.json({ k: [] }, { status: 400 });
   const out = new Array(list.length).fill(null), qs = new Array(list.length).fill(null);
   let limit = false, n2 = 0, hit = 0;
