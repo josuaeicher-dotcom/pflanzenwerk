@@ -40,7 +40,7 @@ const wkStrip=h=>String(h||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").re
 async function wkJson(u){__calls.push(u);return __fix(u)}
 async function wkVerify(la,cand,typ){return __ver(la,cand,typ)}
 `;
-const tail = src => src.slice(src.indexOf('async function wkLookup('), src.indexOf('/* Prüfen, was ein Foto zeigt.'));
+const tail = src => src.slice(src.indexOf('async function wkLookup('), src.indexOf('/* Prüfen, was ein Foto zeigt'));
 function load(src, isNew) {
   let code;
   if (isNew) {
@@ -48,7 +48,7 @@ function load(src, isNew) {
     if (a < 0 || b < 0) throw new Error('Block /*WK-LOOKUP*/ fehlt');
     code = src.slice(a, b + 14) + '\n' + tail(src);
   } else {
-    code = src.slice(src.indexOf('const wkWho='), src.indexOf('/* Prüfen, was ein Foto zeigt.')).replace(/async function wkJson\(u\)\{[^\n]*\n/, '');
+    code = src.slice(src.indexOf('const wkWho='), src.indexOf('/* Prüfen, was ein Foto zeigt')).replace(/async function wkJson\(u\)\{[^\n]*\n/, '');
   }
   return new Function('__calls', '__fix', '__ver', PRELUDE + code + '\nreturn {wkCands:typeof wkCands==="function"?wkCands:null,wkLookup};');
 }

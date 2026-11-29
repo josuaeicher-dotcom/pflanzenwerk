@@ -1682,7 +1682,7 @@ async function wkLookup(la,typ){
   if(!ver)for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
   return out;
 }
-/* Prüfen, was ein Foto zeigt. Öffentliche Seite: eigener Cloudflare-Dienst (/api/fotos-pruefen). Claude-Seite: Claude schaut die Fotos an. */
+/* Prüfen, was ein Foto zeigt: über das Foto-Gedächtnis der öffentlichen Seite (/api/fotos-pruefen). Claude-Seiten zeigen keine Internet-Fotos. */
 const WK_VQ=la=>`Look at this photo. It should show the plant "${la}". Decide what the photo MAINLY shows: the main subject that is in focus and fills most of the picture. Reply with exactly one word:
 PLANT = the whole plant or most of it, seen from some distance: a whole tree with crown and trunk, a whole shrub, a whole clump or rosette, a plant in a bed, a pot or in nature. A close-up of a single branch or twig is NOT PLANT.
 LEAF = close-up of leaves, needles or fronds, or a leafy twig or branch, where open flowers are not the main subject. Young shoots and autumn leaves count as LEAF.
@@ -1711,20 +1711,6 @@ async function wkVerify(la,cand,typ){
     const ks=[],qs=[];res.forEach((j,pi)=>parts[pi].forEach((_,i)=>{const k=j&&j.k[i],q=j&&Array.isArray(j.q)?j.q[i]:null;ks.push(k==="pflanze"||k==="blatt"||k==="bluete"||k==="x"?k:null);qs.push(typeof q==="number"&&q>=0&&q<=4?q:null)}));
     if(ks.every(k=>k===null))return null;
     ks.q=qs;ks.offen=offen;return ks;
-  }
-  if(SAMPLE){
-    let lim=null;try{lim=await SAMPLE.limits()}catch(e){}
-    if(!lim||!lim.images)return null;
-    const blobs=await Promise.all(cand.map(x=>fetch(x.u).then(r=>r.ok?r.blob():null).catch(()=>null)));
-    const idx=[],imgs=[];blobs.forEach((b,i)=>{if(b&&/^image\//.test(b.type)&&b.size<4e6){idx.push(i);imgs.push(b)}});
-    if(!imgs.length)return null;
-    const out=new Array(cand.length).fill(null);
-    for(let s0=0;s0<imgs.length;s0+=8){
-      const part=imgs.slice(s0,s0+8),pi=idx.slice(s0,s0+8);
-      const a=await SAMPLE.json(`${wkQ(la,typ)}\n\nYou get ${part.length} photos. Answer ONLY with a JSON array of ${part.length} words (PLANT, LEAF, FLOWER or OTHER), one per photo, in the same order.`,{images:part,modelTier:"default"});
-      const arr=Array.isArray(a)?a:[];pi.forEach((ci,j)=>{out[ci]=wkWord(arr[j])});
-    }
-    return out;
   }
   return null;
 }
@@ -3866,7 +3852,6 @@ function famOpen(){
    Welche Fotos: eigene Fotos zuerst; sonst wählt eine KI unter den geprüften Internet-Fotos das beste für eine Lernkarte. ---- */
 const KK_PICK="pkc:kkpick";
 const KK_ORG={pflanze:"the whole plant (habit)",blatt:"the leaves",bluete:"the flowers"};
-const kkQ=(la,k,n)=>`These ${n} photos show ${KK_ORG[k]} of the plant ${la}. Choose the ONE photo that is best for a printed learning flashcard for gardener apprentices: it must really show ${KK_ORG[k]} of ${la} clearly and typically, sharp, well lit, the subject large in the picture, little clutter, no text, no people. Answer ONLY with JSON like {"best":2} (photo number 1 to ${n}).`;
 const kkOwn=im=>{const u=`${blobSrc(im.id)}`;return u.startsWith("/")?new URL(u,location.href).href:u};
 async function kkAsk(p,ask){
   if(window.PK_API){
@@ -3874,16 +3859,6 @@ async function kkAsk(p,ask){
     let r=null;try{r=await fetch("/api/fotos-waehlen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,typ:p.typ||"",items:ask.map(it=>({k:it.k,u:it.u}))})})}catch(e){return null}
     if(r.status===429){WK_VLIM=Date.now()+36e5;return null}if(!r.ok)return null;
     const j=await r.json().catch(()=>null);return j&&Array.isArray(j.b)&&j.b.length===ask.length?j.b:null}
-  if(SAMPLE){
-    let lim=null;try{lim=await SAMPLE.limits()}catch(e){}if(!lim||!lim.images)return null;
-    const res=[];
-    for(const it of ask){
-      const blobs=await Promise.all(it.u.map(u=>fetch(u).then(r=>r.ok?r.blob():null).catch(()=>null)));
-      const idx=[],imgs=[];blobs.forEach((b,i)=>{if(b&&/^image\//.test(b.type)&&b.size<4e6){idx.push(i);imgs.push(b)}});
-      if(imgs.length<2){res.push(idx.length?idx[0]:0);continue}
-      let a=null;try{a=await SAMPLE.json(kkQ(p.la,it.k,imgs.length),{images:imgs,modelTier:"default"})}catch(e){a=null}
-      const n=a&&Number.isInteger(+a.best)?+a.best-1:-1;res.push(n>=0&&n<idx.length?idx[n]:idx[0])}
-    return res}
   return null}
 async function kkPhotos(list,job,step){
   let picks={};try{picks=JSON.parse(localStorage.getItem(KK_PICK)||"{}")||{}}catch(e){picks={}}

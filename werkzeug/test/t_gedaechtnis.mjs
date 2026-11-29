@@ -98,5 +98,18 @@ d = neu(); d.MAX_OFFEN = 2; A = { clef: new Error('4006 daily neurons') };
 await d.pruefen(P([img(), img(), img()])); st = await d.stand();
 ok(st.offen === 2, 'Warteschlange höchstens MAX_OFFEN');
 
+// 11) Groq-Modell weg (404) → 6 Stunden Pause statt bei jedem Foto neu
+d = neu({ GROQ_API_KEY: 'gsk_test' }); A = { clef: new Error('4006 daily neurons') };
+groqAntwort = () => new Response('{"error":{"message":"The model qwen/qwen3.8-27b does not exist"}}', { status: 404 });
+j = await d.pruefen(P([img()])); st = await d.stand();
+ok(j.offen === 1 && st.groqPause >= T + 6 * 36e5 - 1, 'Groq 404: 6 Stunden Pause, Foto wartet');
+
+// 12) Fehler mit «limit» im Text, der kein Kontingent ist → keine Pause, Foto nicht vorgemerkt, nächstes Foto normal
+d = neu(); A = { clef: new Error('Input size limit exceeded for image') }; calls = [];
+j = await d.pruefen(P([img()])); st = await d.stand();
+ok(st.cfLeer === false && st.cfPause <= T && j.offen === 0 && j.k[0] === null, 'anderer Fehler: keine Pause, nicht vorgemerkt');
+A = { clef: clef('blatt', 0.9) }; calls = []; j = await d.pruefen(P([img()]));
+ok(calls.length === 1 && j.k[0] === 'blatt', 'danach wird normal weiter geprüft');
+
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);

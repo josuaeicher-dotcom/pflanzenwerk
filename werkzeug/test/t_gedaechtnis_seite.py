@@ -63,6 +63,8 @@ try:
             ok(r["href"] == PUB[name] and r["target"] == "_blank", name + ": Link zur richtigen öffentlichen Seite %r" % r["href"])
             ok(r["pdt"] and not r["pdtWiki"], name + ": Pflanze des Tages: Hinweis im Steckbrief")
             ok(not r["leer"], name + ": nirgends «Kein passendes freies Foto»")
+            tot = pg.evaluate("()=>wkVerify.toString().includes('SAMPLE')||kkAsk.toString().includes('SAMPLE')")
+            ok(not tot, name + ": keine tote Claude-Fotoprüfung mehr im Code")
             pg.wait_for_timeout(500)
             ok(not fremd, name + ": keine Anfragen an fremde Seiten %r" % fremd[:3])
         ok(not errs, name + ": keine JS-Fehler %r" % errs)

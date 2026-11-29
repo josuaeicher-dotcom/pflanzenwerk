@@ -432,7 +432,7 @@ async function rate(env, la, k, img) {
    sonst kommen sie in die Warteschlange für die Nachtschicht. ---- */
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions", GROQ_MODEL = "qwen/qwen3.8-27b", URTEIL_V = 5;
 const istTagesLimit = e => /4006|daily|neuron/i.test(String(e && e.message || e));
-const istKurzLimit = e => /limit|quota|429|capacity|3040/i.test(String(e && e.message || e));
+const istKurzLimit = e => /\b429\b|capacity|3040|rate.?limit|too many requests/i.test(String(e && e.message || e));
 async function groqJudge(env, la, typ, img) {
   const body = { model: GROQ_MODEL, messages: [{ role: "user", content: [{ type: "text", text: qText(la, typ) }, { type: "image_url", image_url: { url: img } }] }], temperature: 0, max_completion_tokens: 20, reasoning_effort: "none", reasoning_format: "hidden" };
   const send = b => fetch(GROQ_URL, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.GROQ_API_KEY }, body: JSON.stringify(b) });
@@ -448,6 +448,7 @@ async function groqJudge(env, la, typ, img) {
     throw Object.assign(new Error("Groq 429"), { pauseMs: Math.min(ms, 216e5) });
   }
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error("Groq " + r.status), { pauseMs: 36e5 });
+  if (r.status === 404 || r.status === 410) throw Object.assign(new Error("Groq " + r.status), { pauseMs: 216e5 }); // Modell weg: 6 Std.
   if (!r.ok) throw new Error("Groq " + r.status);
   const j = await r.json(), c = j && j.choices && j.choices[0] && j.choices[0].message;
   return wkWord(String(c && c.content || "").replace(/<think>[\s\S]*?<\/think>/gi, " "));
