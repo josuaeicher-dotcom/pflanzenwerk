@@ -29,6 +29,10 @@ j = await r.json(); ok(r.status === 200 && j.offen === 1 && j.k[0] === null, 'Ta
 clefFehler = null;
 r = await call(req('/api/fotos-stand', null, {}, 'GET'));
 j = await r.json(); ok(r.status === 200 && j.fotos >= 1 && j.offen === 1 && typeof j.pflanzen.total === 'number', 'fotos-stand liefert Zahlen');
+r = await call(req('/api/fotos-stand', null, { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }, 'GET'));
+ok(r.status === 200, 'Stand-Seite auch über einen Link aus dem Chat (cross-site) erreichbar');
+r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/a.jpg'] }, { 'sec-fetch-site': 'cross-site' }));
+ok(r.status === 403, 'Prüfen von fremder Seite weiter 403');
 r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/b.jpg'] }), { ...env, FOTOS: undefined });
 ok(r.status === 502, 'ohne Gedächtnis-Bindung 502');
 r = await call(req('/api/fotos-pruefen', { la: 'Acer campestre', u: ['https://thumb.wikimedia.org/b.jpg'] }), { ...env, FOTOS: { idFromName: n => n, get: () => ({ pruefen: async () => { throw new Error('weg'); } }) } });
