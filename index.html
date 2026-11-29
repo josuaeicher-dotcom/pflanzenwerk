@@ -1545,8 +1545,9 @@ function wkoSave(){store.set("pk:wkov",JSON.stringify(WKO))}
 function wkoUndo(id,before,label){const p=plantOf(id);UNDO.push({id,k:"wk",w:before,l:(p?p.la:"Pflanze")+": "+label,t:Date.now()});if(UNDO.length>30)UNDO=UNDO.slice(-30);undoSave();syncUndo()}
 function wkoChange(id,label,fn){const before=WKO[id]?JSON.parse(JSON.stringify(WKO[id])):null;fn();wkoSave();wkoUndo(id,before,label)}
 const wkStrip=h=>{const d=document.createElement("div");d.innerHTML=String(h||"");return (d.textContent||"").replace(/\s+/g," ").trim().slice(0,80)};
-const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
 async function wkJson(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+/*WK-LOOKUP*/
+const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
 const wkOkLic=l=>!!l&&!/fair use|non-free|all rights/i.test(l);
 const WK_BAD=/herbar|drawing|illustration|zeichnung|köhler|koehler|\bplates?\b|\btafel\b|\btab\.|journal|manuscript|\bletters?\b|\bpages?\b|\bseite\b|\bmaps?\b|\bkarte\b|\bstamps?\b|briefmarke|diagram|\bicons?\b|\blogo\b|\.svg|\.tif|\.gif|\bscan(ned)?\b|\bbooks?\b|\bbuch\b|bulletin|catalog|\btext\b|\bseeds?\b|\bseedlings?\b|\bsamen\b|\bfruits?\b|\bfruiting\b|\bfrucht\b|früchte|\bberr(y|ies)\b|\bbeeren?\b|\bbark\b|\brinde\b|\btrunk\b|\bstamm\b|pollen|microscop|mikroskop|disease|krankheit|\bpests?\b|\binsects?\b|insekt|\blarvae?\b|raupe|\bbees?\b|\bbienen?\b|butterfl|schmetterling|\bgalls?\b|\bgalle\b|\broots?\b|\bwurzeln?\b|\bbuds?\b|\bknospen?\b|\bbulbs?\b|\bzwiebeln?\b|\bwood\b|\bholz\b|\bstumps?\b|\bmature cones?\b|\bseed cones?\b|\bzapfen\b|\bfungus\b|\bfungi\b|\bpilz|\bspores?\b|\bsori\b|\bmarket\b|\bmarkt\b|\bfood\b|\bdish\b|\bdried\b|\bgetrocknet/i;
 /* Stichwörter je Organ – für Bildtitel und Ordnernamen */
@@ -1628,7 +1629,8 @@ async function wkCommons(la,k){
   const j=await wkJson(CM+"&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch="+encodeURIComponent(`"${la}" (${w}) filetype:bitmap`));
   return cmItems(j,la.split(" ")[0]).filter(x=>wkKindOf(x.t.replace(/^File:/,""))===k);
 }
-async function wkLookup(la,typ){
+/* Kandidaten je Reihe sammeln (ohne KI) – auch der Worker braucht das für die Nachtschicht */
+async function wkCands(la){
   const E={blatt:[],bluete:[],pflanze:[]};
   const wd=await wkData(la).catch(()=>({}));
   const cat=wd.cat||la;
@@ -1650,6 +1652,11 @@ async function wkLookup(la,typ){
   const seen=new Set(),cand=[];
   for(const [k] of WK_KINDS)pool[k]=pool[k].filter(x=>x&&x.u&&!seen.has(x.u)&&seen.add(x.u)).map(x=>({...x,k}));
   for(const [k] of WK_KINDS)cand.push(...pool[k].slice(0,WK_CHECK));
+  return {wd,pool,cand};
+}
+/*/WK-LOOKUP*/
+async function wkLookup(la,typ){
+  const {wd,pool,cand}=await wkCands(la);
   /* KI schaut jedes Foto an: Ganze Pflanze / Blatt / Blüte / anderes */
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
   /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */

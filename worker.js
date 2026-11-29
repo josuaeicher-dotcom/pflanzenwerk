@@ -153,6 +153,125 @@ function chkNorm(o,f,p,facts){
   return {urteil:u,vorschlag:v,has,grund:g};
 }
 /*/CHK-SHARED*/
+const fold=s=>String(s||"").toLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[̀-ͯ]/g,"");
+const WK_KEY="pkc:wiki9",WK_DAYS=60,WK_N=3,WK_POOL=18,WK_CHECK=10;
+const WK_KINDS=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"]];
+
+/* Nachschlagen auf dem Server (Nachtschicht): gleicher Code wie auf der Seite, nur Anfragen mit User-Agent und Text ohne DOM */
+const UA = "Pflanzenkenntnisse-Lernseite/1.0 (https://josua-eicher.pflanzenwerk.workers.dev)";
+async function wkJson(u) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (!r.ok) throw new Error(r.status); return r.json(); }
+const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
+/*WK-LOOKUP*/
+const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
+const wkOkLic=l=>!!l&&!/fair use|non-free|all rights/i.test(l);
+const WK_BAD=/herbar|drawing|illustration|zeichnung|köhler|koehler|\bplates?\b|\btafel\b|\btab\.|journal|manuscript|\bletters?\b|\bpages?\b|\bseite\b|\bmaps?\b|\bkarte\b|\bstamps?\b|briefmarke|diagram|\bicons?\b|\blogo\b|\.svg|\.tif|\.gif|\bscan(ned)?\b|\bbooks?\b|\bbuch\b|bulletin|catalog|\btext\b|\bseeds?\b|\bseedlings?\b|\bsamen\b|\bfruits?\b|\bfruiting\b|\bfrucht\b|früchte|\bberr(y|ies)\b|\bbeeren?\b|\bbark\b|\brinde\b|\btrunk\b|\bstamm\b|pollen|microscop|mikroskop|disease|krankheit|\bpests?\b|\binsects?\b|insekt|\blarvae?\b|raupe|\bbees?\b|\bbienen?\b|butterfl|schmetterling|\bgalls?\b|\bgalle\b|\broots?\b|\bwurzeln?\b|\bbuds?\b|\bknospen?\b|\bbulbs?\b|\bzwiebeln?\b|\bwood\b|\bholz\b|\bstumps?\b|\bmature cones?\b|\bseed cones?\b|\bzapfen\b|\bfungus\b|\bfungi\b|\bpilz|\bspores?\b|\bsori\b|\bmarket\b|\bmarkt\b|\bfood\b|\bdish\b|\bdried\b|\bgetrocknet/i;
+/* Stichwörter je Organ – für Bildtitel und Ordnernamen */
+const WK_KW={blatt:/\b(leaf|leaves|foliage|blatt|blätter|laub|needles?|nadeln?|fronds?|wedel|twigs?|zweige?|shoots?|austrieb|autumn colou?rs?|herbstfärbung)\b/i,
+  bluete:/\b(flowers?|flowering|blossoms?|bloom|in bloom|inflorescences?|blüten?|blütenstand|blühend|catkins?|kätzchen|panicles?|rispen?|umbels?|dolden?|male cones?|pollen cones?|strobili)\b/i,
+  pflanze:/\b(habit|habitus|whole plant|in situ|in garden|in cultivation|cultivated|specimen|tree|trees|shrub|shrubs|bush|plants?|strauch|baum|gesamtansicht|wuchs|hedge|hecke|solitär)\b/i};
+const wkKindOf=t=>{const h=Object.keys(WK_KW).filter(k=>WK_KW[k].test(t));return h.length===1?h[0]:""};
+const CM="https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480";
+const cmBig=u=>u.replace(/\/480px-/,"/1280px-");
+function cmItems(j,need){
+  const out=[];const pages=Object.values((j.query&&j.query.pages)||{}).sort((x,y)=>(x.index||0)-(y.index||0));
+  for(const f of pages){const ii=f.imageinfo&&f.imageinfo[0];if(!ii||!ii.thumburl)continue;
+    if(need&&!fold(f.title).includes(fold(need)))continue;
+    if(!/\.(jpe?g|png|webp)$/i.test(f.title)||WK_BAD.test(f.title))continue;
+    const m=ii.extmetadata||{},l=wkStrip(m.LicenseShortName&&m.LicenseShortName.value);if(!wkOkLic(l))continue;
+    out.push({u:ii.thumburl,b:cmBig(ii.thumburl),a:wkWho(m.Artist&&m.Artist.value),l,d:ii.descriptionurl||"",s:"Wikimedia Commons",t:f.title})}
+  return out;
+}
+/* 1) Wikidata: genaue Art über den botanischen Namen (P225) → Commons-Ordner (P373) und Hauptbild (P18) */
+async function wkData(la){
+  const j=await wkJson(`https://www.wikidata.org/w/api.php?action=query&format=json&origin=*&list=search&srlimit=1&srsearch=${encodeURIComponent('haswbstatement:"P225='+la+'"')}`);
+  const q=((j.query&&j.query.search)||[])[0];if(!q)return {};
+  const e=await wkJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims|sitelinks&ids=${q.title}`);
+  const c=(e.entities&&e.entities[q.title])||{},cl=c.claims||{};
+  const v=p=>{const x=(cl[p]||[])[0];return x&&x.mainsnak&&x.mainsnak.datavalue&&x.mainsnak.datavalue.value};
+  const sl=c.sitelinks||{},wiki=sl.dewiki?`https://de.wikipedia.org/wiki/${encodeURIComponent(sl.dewiki.title)}`:sl.enwiki?`https://en.wikipedia.org/wiki/${encodeURIComponent(sl.enwiki.title)}`:"";
+  return {cat:v("P373")||"",img:v("P18")||"",wiki};
+}
+/* 2) Commons-Ordner der Art und seine Unterordner «… leaves / flowers / habitus» */
+async function wkCats(cat){
+  const out={blatt:[],bluete:[],pflanze:[]};if(!cat)return out;
+  const j=await wkJson(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&list=categorymembers&cmtype=subcat&cmlimit=200&cmtitle=${encodeURIComponent("Category:"+cat)}`);
+  const subs=((j.query&&j.query.categorymembers)||[]).map(c=>c.title).filter(t=>!WK_BAD.test(t));
+  const jobs=[];
+  for(const t of subs){const k=wkKindOf(t.replace(/^Category:/,"").replace(cat,""));if(!k)continue;
+    jobs.push(wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit=20&gcmtitle="+encodeURIComponent(t)).then(r=>{out[k].push(...cmItems(r).map(x=>({...x,z:1})))}).catch(()=>{}))}
+  await Promise.all(jobs);return out;
+}
+/* 3) Pl@ntNet-Beobachtungen über GBIF: jedes Foto hat das Organ (leaf/flower/habit) vom Fotografen markiert */
+const PN_DS="7a3679ef-5582-4aaa-81f0-8c2545cafc81";
+const PN_ORG={leaf:"blatt",flower:"bluete",habit:"pflanze"};
+async function wkPlantnet(la){
+  const out={blatt:[],bluete:[],pflanze:[]};
+  const j=await wkJson(`https://api.gbif.org/v1/occurrence/search?datasetKey=${PN_DS}&scientificName=${encodeURIComponent(la)}&mediaType=StillImage&limit=150`);
+  for(const o of (j.results||[])){
+    const ex=((o.extensions||{})["http://rs.tdwg.org/ac/terms/Multimedia"])||[];
+    for(const m of ex){
+      const k=PN_ORG[String(m["http://rs.tdwg.org/ac/terms/subjectPart"]||"").toLowerCase()];if(!k)continue;
+      const src=String(m["http://rs.tdwg.org/ac/terms/accessURI"]||"");if(!/^https:\/\/bs\.plantnet\.org\/image\/o\//.test(src))continue;
+      const lic=String(m["http://ns.adobe.com/xap/1.0/rights/UsageTerms"]||"");if(!/^cc/i.test(lic))continue;
+      out[k].push({u:src.replace("/image/o/","/image/m/"),b:src,a:wkWho(m["http://purl.org/dc/terms/creator"]||m["http://ns.adobe.com/xap/1.0/rights/Owner"]),l:lic.toUpperCase().replace(/^CC-/,"CC "),d:String(m["http://purl.org/dc/terms/source"]||`https://www.gbif.org/occurrence/${o.key}`),s:"Pl@ntNet",z:1});
+    }
+  }
+  return out;
+}
+/* 4) iNaturalist: nur Beobachtungen, bei denen jemand «blüht» markiert hat → Blüte */
+const INAT="https://api.inaturalist.org/v1";
+const INAT_LIC="cc0,cc-by,cc-by-sa,cc-by-nc,cc-by-nc-sa,cc-by-nd,cc-by-nc-nd";
+function inPhoto(ph,obs){if(!ph||!ph.url||!ph.license_code)return null;
+  const base=ph.url.replace(/\/(square|thumb|small|medium|large|original)\.([a-z]+)(\?.*)?$/i,"/");
+  const ext=(/\.([a-z]+)(\?.*)?$/i.exec(ph.url)||[])[1]||"jpg";
+  return {u:base+"medium."+ext,b:base+"large."+ext,a:wkWho(ph.attribution),l:ph.license_code.toUpperCase().replace(/^CC-/,"CC "),d:obs?`https://www.inaturalist.org/observations/${obs}`:`https://www.inaturalist.org/photos/${ph.id}`,s:"iNaturalist"}}
+async function wkInatFlower(la){
+  const t=await wkJson(`${INAT}/taxa?q=${encodeURIComponent(la)}&is_active=true&per_page=5`);
+  const tx=(t.results||[]).find(x=>fold(x.name)===fold(la));if(!tx)return [];
+  const r=await wkJson(`${INAT}/observations?taxon_id=${tx.id}&photos=true&quality_grade=research&photo_license=${INAT_LIC}&per_page=20&order_by=votes&term_id=12&term_value_id=13`);
+  return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean).map(x=>({...x,z:1}));
+}
+/* 5) Openverse (u. a. Flickr): nur wenn der Bildtitel Art UND Organ nennt */
+async function wkOpenverse(la,k){
+  const w={blatt:"leaf",bluete:"flower",pflanze:"plant"}[k];
+  const j=await wkJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent('"'+la+'" '+w)}&license_type=all-cc&page_size=20&mature=false`);
+  return (j.results||[]).filter(x=>x.source!=="wikimedia"&&x.thumbnail&&fold(x.title).includes(fold(la.split(" ")[0]))&&wkKindOf(x.title||"")===k&&!WK_BAD.test(x.title||""))
+    .map(x=>({u:x.thumbnail,b:x.url||x.thumbnail,a:wkWho(x.creator),l:("CC "+String(x.license||"").toUpperCase()+" "+(x.license_version||"")).replace("CC CC0","CC0").trim(),d:x.foreign_landing_url||"",s:"Openverse / "+(x.source||"")}));
+}
+/* 6) Commons-Volltextsuche: nur Treffer, deren Dateiname Art UND genau ein Organ nennt */
+async function wkCommons(la,k){
+  const w={blatt:"leaf OR leaves OR Blatt OR Blätter OR foliage",bluete:"flower OR flowers OR Blüte OR Blüten OR inflorescence",pflanze:"habitus OR habit OR shrub OR tree OR Strauch OR Baum"}[k];
+  const j=await wkJson(CM+"&generator=search&gsrnamespace=6&gsrlimit=25&gsrsearch="+encodeURIComponent(`"${la}" (${w}) filetype:bitmap`));
+  return cmItems(j,la.split(" ")[0]).filter(x=>wkKindOf(x.t.replace(/^File:/,""))===k);
+}
+/* Kandidaten je Reihe sammeln (ohne KI) – auch der Worker braucht das für die Nachtschicht */
+async function wkCands(la){
+  const E={blatt:[],bluete:[],pflanze:[]};
+  const wd=await wkData(la).catch(()=>({}));
+  const cat=wd.cat||la;
+  const [cats,pn,fl,lead]=await Promise.all([
+    wkCats(cat).catch(()=>E),
+    wkPlantnet(la).catch(()=>E),
+    wkInatFlower(la).catch(()=>[]),
+    wd.img?wkJson(CM+"&titles="+encodeURIComponent("File:"+wd.img)).then(r=>cmItems(r)).catch(()=>[]):Promise.resolve([])]);
+  const pool={pflanze:cats.pflanze.concat(pn.pflanze),blatt:cats.blatt.concat(pn.blatt),bluete:cats.bluete.concat(pn.bluete,fl)};
+  /* Hauptbild von Wikidata: Ordnung nach Dateiname, sonst «Ganze Pflanze» – die Prüfung unten entscheidet */
+  for(const x of lead){const k=wkKindOf(x.t||"")||"pflanze";pool[k].unshift({...x,s:"Wikipedia"})}
+  /* zu wenig? dann vorsichtige Zusatzquellen */
+  await Promise.all(Object.keys(pool).map(async k=>{
+    if(pool[k].length>=WK_N*2)return;
+    const [ov,cs]=await Promise.all([wkOpenverse(la,k).catch(()=>[]),wkCommons(la,k).catch(()=>[])]);
+    pool[k]=pool[k].concat(cs,ov);
+  }));
+  /* Kandidaten je Reihe, ohne doppelte */
+  const seen=new Set(),cand=[];
+  for(const [k] of WK_KINDS)pool[k]=pool[k].filter(x=>x&&x.u&&!seen.has(x.u)&&seen.add(x.u)).map(x=>({...x,k}));
+  for(const [k] of WK_KINDS)cand.push(...pool[k].slice(0,WK_CHECK));
+  return {wd,pool,cand};
+}
+/*/WK-LOOKUP*/
+const LISTE = [{"la": "Abies alba", "typ": "Nadelgehölz"}, {"la": "Ageratum houstonianum", "typ": "Beet-/Balkonpflanze"}, {"la": "Allium schoenoprasum", "typ": "Kraut/Gemüse"}, {"la": "Alternanthera ficoidea", "typ": "Beet-/Balkonpflanze"}, {"la": "Antirrhinum majus", "typ": "Beet-/Balkonpflanze"}, {"la": "Argyranthemum frutescens", "typ": "Kübelpflanze"}, {"la": "Begonia Semperflorens-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Betula pendula", "typ": "Baum"}, {"la": "Bidens ferulifolia", "typ": "Beet-/Balkonpflanze"}, {"la": "Calendula officinalis", "typ": "Beet-/Balkonpflanze"}, {"la": "Calluna vulgaris", "typ": "Strauch"}, {"la": "Corylus avellana", "typ": "Strauch"}, {"la": "Dahlia Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Erica gracilis", "typ": "Kübelpflanze"}, {"la": "Euphorbia hypericifolia", "typ": "Beet-/Balkonpflanze"}, {"la": "Fagus sylvatica", "typ": "Baum"}, {"la": "Fuchsia fulgens", "typ": "Kübelpflanze"}, {"la": "Gazania Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Helianthus annuus", "typ": "Beet-/Balkonpflanze"}, {"la": "Helichrysum petiolare", "typ": "Beet-/Balkonpflanze"}, {"la": "Impatiens Neuguinea-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Lantana camara", "typ": "Kübelpflanze"}, {"la": "Larix decidua", "typ": "Nadelgehölz"}, {"la": "Levisticum officinale", "typ": "Kraut/Gemüse"}, {"la": "Ocimum basilicum", "typ": "Kraut/Gemüse"}, {"la": "Origanum vulgare", "typ": "Kraut/Gemüse"}, {"la": "Pelargonium Peltatum-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Pelargonium Zonale-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Petroselinum crispum", "typ": "Kraut/Gemüse"}, {"la": "Picea abies", "typ": "Nadelgehölz"}, {"la": "Pilea microphylla", "typ": "Zimmerpflanze"}, {"la": "Plectranthus forsteri", "typ": "Kübelpflanze"}, {"la": "Quercus robur", "typ": "Baum"}, {"la": "Rosmarinus officinalis", "typ": "Kraut/Gemüse"}, {"la": "Rudbeckia fulgida", "typ": "Staude"}, {"la": "Salvia farinacea", "typ": "Beet-/Balkonpflanze"}, {"la": "Salvia officinalis", "typ": "Kraut/Gemüse"}, {"la": "Sedum sieboldii", "typ": "Staude"}, {"la": "Skimmia japonica", "typ": "Strauch"}, {"la": "Sorbus aucuparia", "typ": "Baum"}, {"la": "Thymus vulgaris", "typ": "Kraut/Gemüse"}, {"la": "Ceropegia linearis", "typ": "Zimmerpflanze"}, {"la": "Kalanchoe blossfeldiana", "typ": "Zimmerpflanze"}, {"la": "Euphorbia pulcherrima", "typ": "Zimmerpflanze"}, {"la": "Cyclamen persicum", "typ": "Zimmerpflanze"}, {"la": "Viola cornuta", "typ": "Staude"}, {"la": "Tagetes patula", "typ": "Beet-/Balkonpflanze"}, {"la": "Acer palmatum", "typ": "Strauch"}, {"la": "Ilex aquifolium", "typ": "Strauch"}, {"la": "Lavandula angustifolia", "typ": "Strauch"}, {"la": "Rosa canina", "typ": "Strauch"}, {"la": "Sambucus nigra", "typ": "Strauch"}, {"la": "Alchemilla mollis", "typ": "Staude"}, {"la": "Echinacea purpurea", "typ": "Staude"}, {"la": "Monstera deliciosa", "typ": "Zimmerpflanze"}, {"la": "Ficus elastica", "typ": "Zimmerpflanze"}, {"la": "Hedera helix", "typ": "Kletterpflanze"}, {"la": "Imperata cylindrica", "typ": "Gras/Farn"}, {"la": "Miscanthus sinensis", "typ": "Gras/Farn"}, {"la": "Festuca glauca", "typ": "Gras/Farn"}, {"la": "Nephrolepis exaltata", "typ": "Zimmerpflanze"}, {"la": "Amaranthus caudatus", "typ": "Beet-/Balkonpflanze"}, {"la": "Callistephus chinensis", "typ": "Beet-/Balkonpflanze"}, {"la": "Citrus limon", "typ": "Kübelpflanze"}, {"la": "Olea europaea", "typ": "Kübelpflanze"}, {"la": "Pulsatilla vulgaris", "typ": "Staude"}, {"la": "Ficus benjamina", "typ": "Zimmerpflanze"}, {"la": "Abies nordmanniana", "typ": "Nadelgehölz"}, {"la": "Thuja occidentalis", "typ": "Nadelgehölz"}, {"la": "Ficus pumila", "typ": "Kletterpflanze"}, {"la": "Achillea millefolium", "typ": "Staude"}, {"la": "Aconitum napellus", "typ": "Staude"}, {"la": "Hyacinthus orientalis", "typ": "Zwiebel/Knolle"}, {"la": "Muscari armeniacum", "typ": "Zwiebel/Knolle"}, {"la": "Ligustrum vulgare", "typ": "Strauch"}, {"la": "Cornus mas", "typ": "Strauch"}, {"la": "Spiraea japonica", "typ": "Strauch"}, {"la": "Tilia cordata", "typ": "Baum"}, {"la": "Saintpaulia ionantha", "typ": "Zimmerpflanze"}, {"la": "Gaultheria procumbens", "typ": "Strauch"}, {"la": "Dieffenbachia seguine", "typ": "Zimmerpflanze"}, {"la": "Rhododendron simsii", "typ": "Zimmerpflanze"}, {"la": "Oxalis tetraphylla", "typ": "Zwiebel/Knolle"}, {"la": "Epipremnum aureum", "typ": "Zimmerpflanze"}, {"la": "Kalanchoe beharensis", "typ": "Sukkulente"}, {"la": "Vinca minor", "typ": "Staude"}, {"la": "Ficus carica", "typ": "Kübelpflanze"}, {"la": "Crassula ovata", "typ": "Sukkulente"}, {"la": "Aloe vera", "typ": "Sukkulente"}, {"la": "Beaucarnea recurvata", "typ": "Sukkulente"}, {"la": "Dracaena reflexa", "typ": "Zimmerpflanze"}, {"la": "Asparagus densiflorus", "typ": "Zimmerpflanze"}, {"la": "Lobularia maritima", "typ": "Beet-/Balkonpflanze"}, {"la": "Ipomoea batatas", "typ": "Kraut/Gemüse"}, {"la": "Verbena Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Nemesia strumosa", "typ": "Beet-/Balkonpflanze"}, {"la": "Brachyscome multifida", "typ": "Beet-/Balkonpflanze"}, {"la": "Santolina chamaecyparissus", "typ": "Strauch"}, {"la": "Thunbergia alata", "typ": "Kletterpflanze"}, {"la": "Cleome houtteana", "typ": "Beet-/Balkonpflanze"}, {"la": "Dianthus barbatus", "typ": "Staude"}, {"la": "Portulaca grandiflora", "typ": "Beet-/Balkonpflanze"}, {"la": "Glechoma hederacea", "typ": "Wildpflanze"}, {"la": "Heliotropium arborescens", "typ": "Kübelpflanze"}, {"la": "Echeveria elegans", "typ": "Sukkulente"}, {"la": "Bougainvillea glabra", "typ": "Kübelpflanze"}, {"la": "Ginkgo biloba", "typ": "Baum"}, {"la": "Hydrangea macrophylla", "typ": "Strauch"}, {"la": "Erigeron annuus", "typ": "Wildpflanze"}, {"la": "Agave americana", "typ": "Sukkulente"}, {"la": "Eriocapitella japonica", "typ": "Staude"}, {"la": "Brugmansia suaveolens", "typ": "Kübelpflanze"}, {"la": "Hylotelephium", "typ": "Staude"}, {"la": "Callistemon rugulosus", "typ": "Kübelpflanze"}, {"la": "Schlumbergera × buckleyi", "typ": "Zimmerpflanze"}, {"la": "Citrus sinensis", "typ": "Kübelpflanze"}, {"la": "Viola × wittrockiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Laurus nobilis", "typ": "Kübelpflanze"}, {"la": "Acer rubrum", "typ": "Baum"}, {"la": "Lycianthes rantonnetii", "typ": "Kübelpflanze"}, {"la": "Prunus spinosa", "typ": "Strauch"}, {"la": "Nerium oleander", "typ": "Kübelpflanze"}, {"la": "Pteridium aquilinum", "typ": "Gras/Farn"}, {"la": "Solanum jasminoides", "typ": "Kletterpflanze"}, {"la": "Polypodium vulgare", "typ": "Gras/Farn"}, {"la": "Trachycarpus fortunei", "typ": "Kübelpflanze"}, {"la": "Lilium Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Achillea filipendulina", "typ": "Staude"}, {"la": "Musa basjoo", "typ": "Kübelpflanze"}, {"la": "Anemone x hybrida", "typ": "Staude"}, {"la": "Sedum album", "typ": "Staude"}, {"la": "Aster Dumosus-Gruppe", "typ": "Staude"}, {"la": "Geranium himalayense", "typ": "Staude"}, {"la": "Aubrieta Cultivars", "typ": "Staude"}, {"la": "Salvia nemorosa", "typ": "Staude"}, {"la": "Aurinia saxatilis", "typ": "Staude"}, {"la": "Trollius europaeus", "typ": "Staude"}, {"la": "Brunnera macrophylla", "typ": "Staude"}, {"la": "Heuchera americana", "typ": "Staude"}, {"la": "Campanula persicifolia", "typ": "Staude"}, {"la": "Aster amellus", "typ": "Staude"}, {"la": "Ceratostigma plumbaginoides", "typ": "Staude"}, {"la": "Helichrysum italicum", "typ": "Strauch"}, {"la": "Convallaria majalis", "typ": "Staude"}, {"la": "Rumex acetosa", "typ": "Kraut/Gemüse"}, {"la": "Crocus vernus", "typ": "Zwiebel/Knolle"}, {"la": "Tulipa Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Delphinium Pacific-Giant-Gruppe", "typ": "Staude"}, {"la": "Narcissus Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Dicentra spectabilis", "typ": "Staude"}, {"la": "Crocus Hybriden", "typ": "Zwiebel/Knolle"}, {"la": "Galanthus nivalis", "typ": "Zwiebel/Knolle"}, {"la": "Prunus serrulata", "typ": "Baum"}, {"la": "Geranium sanguineum", "typ": "Staude"}, {"la": "Spiraea × vanhouttei", "typ": "Strauch"}, {"la": "Iberis sempervirens", "typ": "Staude"}, {"la": "Berberis aquifolium", "typ": "Strauch"}, {"la": "Liatris spicata", "typ": "Staude"}, {"la": "Forsythia × intermedia", "typ": "Strauch"}, {"la": "Melissa officinalis", "typ": "Staude"}, {"la": "Hamamelis mollis", "typ": "Strauch"}, {"la": "Mentha x piperita", "typ": "Staude"}, {"la": "Weigela Cultivars", "typ": "Strauch"}, {"la": "Narcissus Gruppen", "typ": "Zwiebel/Knolle"}, {"la": "Malus Cultivars", "typ": "Baum"}, {"la": "Paeonia Lactiflora-Gruppe", "typ": "Staude"}, {"la": "Lythrum salicaria", "typ": "Staude"}, {"la": "Phlox Paniculata-Gruppe", "typ": "Staude"}, {"la": "Scindapsus pictus", "typ": "Zimmerpflanze"}, {"la": "Phlox Subulata-Gruppe", "typ": "Staude"}, {"la": "Heptapleurum arboricola", "typ": "Zimmerpflanze"}, {"la": "Sedum", "typ": "Staude"}, {"la": "Fittonia verschaffeltii", "typ": "Zimmerpflanze"}, {"la": "Sedum floriferum", "typ": "Staude"}, {"la": "Iris sibirica", "typ": "Staude"}, {"la": "Tulipa Gruppen", "typ": "Zwiebel/Knolle"}, {"la": "Betonica officinalis", "typ": "Staude"}, {"la": "Anthurium andraeanum", "typ": "Zimmerpflanze"}, {"la": "Carduus defloratus", "typ": "Wildpflanze"}, {"la": "Begonia Rex-Gruppe", "typ": "Zimmerpflanze"}, {"la": "Carlina acaulis", "typ": "Staude"}, {"la": "Chlorophytum comosum", "typ": "Zimmerpflanze"}, {"la": "Ballota nigra", "typ": "Wildpflanze"}, {"la": "Chrysanthemum x grandiflorum", "typ": "Staude"}, {"la": "Fragaria vesca", "typ": "Staude"}, {"la": "Dracaena fragrans", "typ": "Zimmerpflanze"}, {"la": "Colchicum autumnale", "typ": "Zwiebel/Knolle"}, {"la": "Gerbera jamesonii", "typ": "Zimmerpflanze"}, {"la": "Crocus sativus", "typ": "Zwiebel/Knolle"}, {"la": "Phalaenopsis Cultivars", "typ": "Zimmerpflanze"}, {"la": "Heuchera villosa", "typ": "Staude"}, {"la": "Primula Cultivars", "typ": "Staude"}, {"la": "Rumex sanguineus", "typ": "Kraut/Gemüse"}, {"la": "Schefflera arboricola", "typ": "Zimmerpflanze"}, {"la": "Rhododendron impeditum", "typ": "Strauch"}, {"la": "Spathiphyllum wallisii", "typ": "Zimmerpflanze"}, {"la": "Ajuga reptans", "typ": "Staude"}, {"la": "Yucca elephantipes", "typ": "Zimmerpflanze"}, {"la": "Viola palustris", "typ": "Staude"}, {"la": "Bellis perennis", "typ": "Staude"}, {"la": "Trapa natans", "typ": "Wasserpflanze"}, {"la": "Canna indica", "typ": "Zwiebel/Knolle"}, {"la": "Rosa palustris", "typ": "Strauch"}, {"la": "Erysimum x allionii", "typ": "Beet-/Balkonpflanze"}, {"la": "Lemna minor", "typ": "Wasserpflanze"}, {"la": "Iresine diffusa", "typ": "Beet-/Balkonpflanze"}, {"la": "Phlox subulata", "typ": "Staude"}, {"la": "Fuchsia Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Sauromatum venosum", "typ": "Zwiebel/Knolle"}, {"la": "Impatiens walleriana", "typ": "Beet-/Balkonpflanze"}, {"la": "Amorphophallus konjac", "typ": "Zwiebel/Knolle"}, {"la": "Lobelia erinus", "typ": "Beet-/Balkonpflanze"}, {"la": "Dracunculus vulgaris", "typ": "Zwiebel/Knolle"}, {"la": "Myosotis sylvatica", "typ": "Beet-/Balkonpflanze"}, {"la": "Alocasia platinum", "typ": "Zimmerpflanze"}, {"la": "Nicotiana x sanderae", "typ": "Beet-/Balkonpflanze"}, {"la": "Alocasia micholitziana", "typ": "Zimmerpflanze"}, {"la": "Petunia x atkinsiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Alocasia macrorrhizos", "typ": "Zimmerpflanze"}, {"la": "Rudbeckia hirta", "typ": "Beet-/Balkonpflanze"}, {"la": "Philodendron gloriosum", "typ": "Zimmerpflanze"}, {"la": "Salvia splendens", "typ": "Beet-/Balkonpflanze"}, {"la": "Hoya australis", "typ": "Zimmerpflanze"}, {"la": "Sanvitalia procumbens", "typ": "Beet-/Balkonpflanze"}, {"la": "Monstera dubia", "typ": "Zimmerpflanze"}, {"la": "Senecio cineraria", "typ": "Beet-/Balkonpflanze"}, {"la": "Monstera adansonii", "typ": "Zimmerpflanze"}, {"la": "Viola x wittrockiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Monstera esqueleto", "typ": "Zimmerpflanze"}, {"la": "Zinnia elegans", "typ": "Beet-/Balkonpflanze"}, {"la": "Calathea lancifolia", "typ": "Zimmerpflanze"}, {"la": "Acer campestre", "typ": "Baum"}, {"la": "Monstera minima", "typ": "Zimmerpflanze"}, {"la": "Amelanchier lamarckii", "typ": "Strauch"}, {"la": "Sansevieria cylindrica", "typ": "Sukkulente"}, {"la": "Buxus sempervirens", "typ": "Strauch"}, {"la": "Jasminum officinale", "typ": "Kletterpflanze"}, {"la": "Carpinus betulus", "typ": "Baum"}, {"la": "Silybum marianum", "typ": "Kraut/Gemüse"}, {"la": "Caryopteris x clandonensis", "typ": "Strauch"}, {"la": "Zaluzianskya ovata", "typ": "Beet-/Balkonpflanze"}, {"la": "Chamaecyparis obtusa", "typ": "Nadelgehölz"}, {"la": "Stevia rebaudiana", "typ": "Kraut/Gemüse"}, {"la": "Clematis montana", "typ": "Kletterpflanze"}, {"la": "Humulus lupulus", "typ": "Kletterpflanze"}, {"la": "Crataegus laevigata", "typ": "Strauch"}, {"la": "Curcuma longa", "typ": "Kraut/Gemüse"}, {"la": "Cytisus x praecox", "typ": "Strauch"}, {"la": "Zingiber officinale", "typ": "Kraut/Gemüse"}, {"la": "Erica carnea", "typ": "Strauch"}, {"la": "Rheum rhabarbarum", "typ": "Kraut/Gemüse"}, {"la": "Forsythia x intermedia", "typ": "Strauch"}, {"la": "Coleus scutellarioides", "typ": "Beet-/Balkonpflanze"}, {"la": "Hamamelis x intermedia", "typ": "Strauch"}, {"la": "Scabiosa atropurpurea", "typ": "Beet-/Balkonpflanze"}, {"la": "Hibiscus syriacus", "typ": "Strauch"}, {"la": "Aquilegia vulgaris", "typ": "Staude"}, {"la": "Jasminum nudiflorum", "typ": "Strauch"}, {"la": "Lewisia cotyledon", "typ": "Staude"}, {"la": "Magnolia stellata", "typ": "Strauch"}, {"la": "Petunia × atkinsiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Parthenocissus tricuspidata", "typ": "Kletterpflanze"}, {"la": "Jacobaea maritima", "typ": "Beet-/Balkonpflanze"}, {"la": "Phyllostachys aurea", "typ": "Gras/Farn"}, {"la": "Kalanchoe ceratophylla", "typ": "Sukkulente"}, {"la": "Pinus mugo", "typ": "Nadelgehölz"}, {"la": "Euphorbia peplus", "typ": "Wildpflanze"}, {"la": "Potentilla fruticosa", "typ": "Strauch"}, {"la": "Salvia microphylla", "typ": "Strauch"}, {"la": "Rhododendron Catawbiense-Gruppe", "typ": "Strauch"}, {"la": "Aristaloe aristata", "typ": "Sukkulente"}, {"la": "Rosa Gruppen", "typ": "Strauch"}, {"la": "Fuchsia magellanica", "typ": "Strauch"}, {"la": "Syringa vulgaris", "typ": "Strauch"}, {"la": "Pelargonium × hortorum", "typ": "Beet-/Balkonpflanze"}, {"la": "Taxus baccata", "typ": "Nadelgehölz"}, {"la": "Mesembryanthemum cordifolium", "typ": "Sukkulente"}, {"la": "Viburnum lantana", "typ": "Strauch"}, {"la": "Ensete ventricosum", "typ": "Kübelpflanze"}, {"la": "Weigela", "typ": "Strauch"}, {"la": "Aloe arborescens", "typ": "Sukkulente"}, {"la": "Wisteria sinensis", "typ": "Kletterpflanze"}, {"la": "Aeonium arboreum", "typ": "Sukkulente"}, {"la": "Asplenium scolopendrium", "typ": "Gras/Farn"}, {"la": "Sempervivum tectorum", "typ": "Staude"}, {"la": "Aster novae-angliae", "typ": "Staude"}, {"la": "Chaenomeles speciosa", "typ": "Strauch"}, {"la": "Aster novi-belgii", "typ": "Staude"}, {"la": "Ipomoea indica", "typ": "Kletterpflanze"}, {"la": "Astilbe Arendsii-Gruppe", "typ": "Staude"}, {"la": "Athyrium filix-femina", "typ": "Gras/Farn"}, {"la": "Bergenia", "typ": "Staude"}, {"la": "Carex morrowii", "typ": "Gras/Farn"}, {"la": "Cortaderia selloana", "typ": "Gras/Farn"}, {"la": "Digitalis purpurea", "typ": "Staude"}, {"la": "Doronicum orientale", "typ": "Staude"}, {"la": "Dryopteris filix-mas", "typ": "Gras/Farn"}, {"la": "Fritillaria imperialis", "typ": "Zwiebel/Knolle"}, {"la": "Oenothera lindheimeri", "typ": "Staude"}, {"la": "Gentiana acaulis", "typ": "Staude"}, {"la": "Gypsophila paniculata", "typ": "Staude"}, {"la": "Helenium x cultorum", "typ": "Staude"}, {"la": "Helleborus niger", "typ": "Staude"}, {"la": "Hemerocallis Cultivars", "typ": "Staude"}, {"la": "Heuchera x brizoides", "typ": "Staude"}, {"la": "Hosta sieboldiana", "typ": "Staude"}, {"la": "Hypericum calycinum", "typ": "Strauch"}, {"la": "Iris Germanica-Gruppe", "typ": "Staude"}, {"la": "Lamiastrum galeobdolon", "typ": "Staude"}, {"la": "Leontopodium alpinum", "typ": "Staude"}, {"la": "Leucanthemum Superbum-Gruppe", "typ": "Staude"}, {"la": "Leucojum vernum", "typ": "Zwiebel/Knolle"}, {"la": "Lilium Gruppen", "typ": "Zwiebel/Knolle"}, {"la": "Lysimachia punctata", "typ": "Staude"}, {"la": "Nymphaea lotus", "typ": "Wasserpflanze"}, {"la": "Papaver orientale", "typ": "Staude"}, {"la": "Pennisetum alopecuroides", "typ": "Gras/Farn"}, {"la": "Physalis alkekengi", "typ": "Staude"}, {"la": "Scilla siberica", "typ": "Zwiebel/Knolle"}, {"la": "Acer platanoides", "typ": "Baum"}, {"la": "Acer pseudoplatanus", "typ": "Baum"}, {"la": "Aesculus hippocastanum", "typ": "Baum"}, {"la": "Callicarpa bodinieri", "typ": "Strauch"}, {"la": "Clematis Cultivars", "typ": "Kletterpflanze"}, {"la": "Cotinus coggygria", "typ": "Strauch"}, {"la": "Euonymus europaeus", "typ": "Strauch"}, {"la": "Fraxinus excelsior", "typ": "Baum"}, {"la": "Ilex verticillata", "typ": "Strauch"}, {"la": "Juniperus communis", "typ": "Nadelgehölz"}, {"la": "Juniperus procumbens", "typ": "Nadelgehölz"}, {"la": "Kolkwitzia amabilis", "typ": "Strauch"}, {"la": "Laburnum x watereri", "typ": "Baum"}, {"la": "Mahonia aquifolium", "typ": "Strauch"}, {"la": "Malus domestica", "typ": "Baum"}, {"la": "Perovskia atriplicifolia", "typ": "Strauch"}, {"la": "Picea pungens", "typ": "Nadelgehölz"}, {"la": "Pinus nigra", "typ": "Nadelgehölz"}, {"la": "Pinus sylvestris", "typ": "Nadelgehölz"}, {"la": "Platanus x hispanica", "typ": "Baum"}, {"la": "Prunus cerasifera", "typ": "Baum"}, {"la": "Ribes sanguineum", "typ": "Strauch"}, {"la": "Rubus idaeus", "typ": "Strauch"}, {"la": "Salix caprea", "typ": "Strauch"}, {"la": "Spiraea x vanhouttei", "typ": "Strauch"}, {"la": "Vaccinium myrtillus", "typ": "Strauch"}, {"la": "Viburnum opulus", "typ": "Strauch"}, {"la": "Viburnum x bodnantense", "typ": "Strauch"}, {"la": "Adiantum raddianum", "typ": "Gras/Farn"}, {"la": "Aechmea fasciata", "typ": "Zimmerpflanze"}, {"la": "Aeschynanthus radicans", "typ": "Zimmerpflanze"}, {"la": "Aglaonema commutatum", "typ": "Zimmerpflanze"}, {"la": "Alocasia sanderiana", "typ": "Zimmerpflanze"}, {"la": "Alstroemeria Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Ananas comosus", "typ": "Zimmerpflanze"}, {"la": "Anemone coronaria", "typ": "Zwiebel/Knolle"}, {"la": "Araucaria heterophylla", "typ": "Nadelgehölz"}, {"la": "Aspidistra elatior", "typ": "Zimmerpflanze"}, {"la": "Asplenium nidus", "typ": "Gras/Farn"}, {"la": "Begonia Elatior-Gruppe", "typ": "Zimmerpflanze"}, {"la": "Calathea crocata", "typ": "Zimmerpflanze"}, {"la": "Calathea makoyana", "typ": "Zimmerpflanze"}, {"la": "Campanula portenschlagiana", "typ": "Staude"}, {"la": "Capsicum annuum", "typ": "Kraut/Gemüse"}, {"la": "Carex brunnea", "typ": "Gras/Farn"}, {"la": "Chamaedorea elegans", "typ": "Zimmerpflanze"}, {"la": "Cissus alata", "typ": "Kletterpflanze"}, {"la": "Clivia miniata", "typ": "Zimmerpflanze"}, {"la": "Codiaeum variegatum", "typ": "Zimmerpflanze"}, {"la": "Coffea arabica", "typ": "Zimmerpflanze"}, {"la": "Cordyline fruticosa", "typ": "Zimmerpflanze"}, {"la": "Cryptanthus bivittatus", "typ": "Zimmerpflanze"}, {"la": "Cymbidium Cultivars", "typ": "Zimmerpflanze"}, {"la": "Cyperus alternifolius", "typ": "Gras/Farn"}, {"la": "Dianthus caryophyllus", "typ": "Staude"}, {"la": "Dracaena braunii", "typ": "Zimmerpflanze"}, {"la": "Echinocactus grusonii", "typ": "Sukkulente"}, {"la": "Euonymus japonicus", "typ": "Strauch"}, {"la": "Euphorbia milii", "typ": "Sukkulente"}, {"la": "Euphorbia trigona", "typ": "Sukkulente"}, {"la": "Eustoma grandiflorum", "typ": "Beet-/Balkonpflanze"}, {"la": "Exacum affine", "typ": "Zimmerpflanze"}, {"la": "Fatsia japonica", "typ": "Strauch"}, {"la": "Ficus binnendijkii", "typ": "Zimmerpflanze"}, {"la": "Freesia Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Gladiolus Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Guzmania lingulata", "typ": "Zimmerpflanze"}, {"la": "Haworthia attenuata", "typ": "Sukkulente"}, {"la": "Hippeastrum Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Howea forsteriana", "typ": "Zimmerpflanze"}, {"la": "Hoya carnosa", "typ": "Kletterpflanze"}, {"la": "Hoya linearis", "typ": "Zimmerpflanze"}, {"la": "Hypoestes phyllostachya", "typ": "Zimmerpflanze"}, {"la": "Iris x hollandica", "typ": "Zwiebel/Knolle"}, {"la": "Jasminum polyanthum", "typ": "Kletterpflanze"}, {"la": "Matthiola incana", "typ": "Beet-/Balkonpflanze"}, {"la": "Muehlenbeckia complexa", "typ": "Kletterpflanze"}, {"la": "Musa acuminata", "typ": "Zimmerpflanze"}, {"la": "Paphiopedilum Cultivars", "typ": "Zimmerpflanze"}, {"la": "Passiflora caerulea", "typ": "Kletterpflanze"}, {"la": "Peperomia caperata", "typ": "Zimmerpflanze"}, {"la": "Peperomia obtusifolia", "typ": "Zimmerpflanze"}, {"la": "Philodendron erubescens", "typ": "Kletterpflanze"}, {"la": "Philodendron hederaceum", "typ": "Kletterpflanze"}, {"la": "Platycerium bifurcatum", "typ": "Gras/Farn"}, {"la": "Plectranthus scutellarioides", "typ": "Zimmerpflanze"}, {"la": "Primula obconica", "typ": "Zimmerpflanze"}, {"la": "Pteris cretica", "typ": "Gras/Farn"}, {"la": "Ranunculus asiaticus", "typ": "Zwiebel/Knolle"}, {"la": "Rhapis excelsa", "typ": "Zimmerpflanze"}, {"la": "Rhipsalis baccifera", "typ": "Sukkulente"}, {"la": "Sansevieria trifasciata", "typ": "Sukkulente"}, {"la": "Schefflera actinophylla", "typ": "Zimmerpflanze"}, {"la": "Schefflera elegantissima", "typ": "Zimmerpflanze"}, {"la": "Schlumbergera x buckleyi", "typ": "Sukkulente"}, {"la": "Selaginella apoda", "typ": "Gras/Farn"}, {"la": "Sinningia Cultivars", "typ": "Zimmerpflanze"}, {"la": "Solanum pseudocapsicum", "typ": "Zimmerpflanze"}, {"la": "Stephanotis floribunda", "typ": "Kletterpflanze"}, {"la": "Streptocarpus Cultivars", "typ": "Zimmerpflanze"}, {"la": "Syngonium podophyllum", "typ": "Kletterpflanze"}, {"la": "Tillandsia cyanea", "typ": "Zimmerpflanze"}, {"la": "Trachelium caeruleum", "typ": "Beet-/Balkonpflanze"}, {"la": "Tradescantia fluminensis", "typ": "Zimmerpflanze"}, {"la": "Vriesea splendens", "typ": "Zimmerpflanze"}, {"la": "Zamioculcas zamiifolia", "typ": "Sukkulente"}, {"la": "Zantedeschia elliottiana", "typ": "Zwiebel/Knolle"}, {"la": "Agapanthus praecox", "typ": "Staude"}, {"la": "Camellia japonica", "typ": "Strauch"}, {"la": "Cestrum elegans", "typ": "Kübelpflanze"}, {"la": "Chamaerops humilis", "typ": "Kübelpflanze"}, {"la": "Cupressus macrocarpa", "typ": "Nadelgehölz"}, {"la": "Cycas revoluta", "typ": "Kübelpflanze"}, {"la": "Hibiscus rosa-sinensis", "typ": "Kübelpflanze"}, {"la": "Lagerstroemia indica", "typ": "Kübelpflanze"}, {"la": "Phoenix canariensis", "typ": "Kübelpflanze"}, {"la": "Phormium tenax", "typ": "Staude"}, {"la": "Pittosporum tobira", "typ": "Kübelpflanze"}, {"la": "Plumbago auriculata", "typ": "Kübelpflanze"}, {"la": "Punica granatum", "typ": "Kübelpflanze"}, {"la": "Senna corymbosa", "typ": "Kübelpflanze"}, {"la": "Strelitzia reginae", "typ": "Kübelpflanze"}, {"la": "Viburnum tinus", "typ": "Strauch"}, {"la": "Washingtonia filifera", "typ": "Kübelpflanze"}, {"la": "Abutilon x hybridum", "typ": "Kübelpflanze"}, {"la": "Acorus gramineus", "typ": "Gras/Farn"}, {"la": "Asteriscus maritimus", "typ": "Beet-/Balkonpflanze"}, {"la": "Begonia Tuberhybrida-Gruppe", "typ": "Zwiebel/Knolle"}, {"la": "Calibrachoa Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Carex hachijoensis", "typ": "Gras/Farn"}, {"la": "Cobaea scandens", "typ": "Kletterpflanze"}, {"la": "Convolvulus sabatius", "typ": "Beet-/Balkonpflanze"}, {"la": "Cosmos bipinnatus", "typ": "Beet-/Balkonpflanze"}, {"la": "Cuphea ignea", "typ": "Beet-/Balkonpflanze"}, {"la": "Diascia Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Fragaria x ananassa", "typ": "Kraut/Gemüse"}, {"la": "Gentiana scabra", "typ": "Staude"}, {"la": "Hebe x andersonii", "typ": "Strauch"}, {"la": "Ipomoea tricolor", "typ": "Kletterpflanze"}, {"la": "Iresine herbstii", "typ": "Beet-/Balkonpflanze"}, {"la": "Lathyrus odoratus", "typ": "Kletterpflanze"}, {"la": "Leucophyta brownii", "typ": "Beet-/Balkonpflanze"}, {"la": "Limonium sinuatum", "typ": "Beet-/Balkonpflanze"}, {"la": "Lysimachia nummularia", "typ": "Staude"}, {"la": "Mandevilla sanderi", "typ": "Kletterpflanze"}, {"la": "Osteospermum ecklonis", "typ": "Beet-/Balkonpflanze"}, {"la": "Ricinus communis", "typ": "Beet-/Balkonpflanze"}, {"la": "Scaevola saligna", "typ": "Beet-/Balkonpflanze"}, {"la": "Sutera cordata", "typ": "Beet-/Balkonpflanze"}, {"la": "Tagetes erecta", "typ": "Beet-/Balkonpflanze"}, {"la": "Tropaeolum majus", "typ": "Beet-/Balkonpflanze"}, {"la": "Xerochrysum bracteatum", "typ": "Beet-/Balkonpflanze"}, {"la": "Allium porrum", "typ": "Kraut/Gemüse"}, {"la": "Apium graveolens", "typ": "Kraut/Gemüse"}, {"la": "Beta vulgaris", "typ": "Kraut/Gemüse"}, {"la": "Brassica oleracea", "typ": "Kraut/Gemüse"}, {"la": "Capsicum Grossum-Gruppe", "typ": "Kraut/Gemüse"}, {"la": "Cichorium endivia", "typ": "Kraut/Gemüse"}, {"la": "Cichorium intybus", "typ": "Kraut/Gemüse"}, {"la": "Cucumis sativus", "typ": "Kraut/Gemüse"}, {"la": "Cucurbita pepo", "typ": "Kraut/Gemüse"}, {"la": "Foeniculum vulgare", "typ": "Kraut/Gemüse"}, {"la": "Lactuca sativa", "typ": "Kraut/Gemüse"}, {"la": "Lycopersicon esculentum", "typ": "Kraut/Gemüse"}, {"la": "Solanum melongena", "typ": "Kraut/Gemüse"}, {"la": "Valerianella locusta", "typ": "Kraut/Gemüse"}];
+
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
 const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
 const filled = o => o ? Object.keys(o).filter(k => Array.isArray(o[k]) ? o[k].length : !!o[k]).length : 0;
@@ -397,7 +516,7 @@ export class FotoGedaechtnis extends DurableObject {
     for (const q of ["CREATE TABLE IF NOT EXISTS foto(u TEXT PRIMARY KEY, k TEXT, q REAL, von TEXT, v INTEGER, t INTEGER)",
       "CREATE TABLE IF NOT EXISTS offen(u TEXT PRIMARY KEY, la TEXT, typ TEXT, prio INTEGER, n INTEGER DEFAULT 0, t INTEGER)",
       "CREATE INDEX IF NOT EXISTS offen_prio ON offen(prio, t)",
-      "CREATE TABLE IF NOT EXISTS pflanze(la TEXT PRIMARY KEY, n INTEGER DEFAULT 0, fertig INTEGER DEFAULT 0, t INTEGER)",
+      "CREATE TABLE IF NOT EXISTS pflanze(la TEXT PRIMARY KEY, n INTEGER DEFAULT 0, fertig INTEGER DEFAULT 0, t INTEGER, vt INTEGER)",
       "CREATE TABLE IF NOT EXISTS wahl(k TEXT, u TEXT, s REAL, t INTEGER, PRIMARY KEY(k, u))",
       "CREATE TABLE IF NOT EXISTS stand(name TEXT PRIMARY KEY, wert TEXT)"]) this.sql.exec(q);
   }
@@ -507,6 +626,61 @@ export class FotoGedaechtnis extends DurableObject {
     if (limit && !rated) return { limit: true };
     return { b: best, s: S };
   }
+  anzahlOffen() { return this.sql.exec("SELECT COUNT(*) AS n FROM offen").one().n; }
+  /* Versuch zählen (nach 3 Fehlversuchen 7 Tage Pause) */
+  versuch(la) {
+    const now = this.jetzt();
+    this.sql.exec("INSERT INTO pflanze(la, n, fertig, t, vt) VALUES(?, 1, 0, 0, ?) ON CONFLICT(la) DO UPDATE SET n=CASE WHEN vt < ? THEN 1 ELSE n+1 END, vt=excluded.vt", la, now, now - 7 * 864e5);
+  }
+  /* Was soll der Cron jetzt tun? Vorrang: prüfen (wenn genug offen) > neue Pflanze suchen > Rest prüfen > alte Pflanze wieder prüfen (nach 30 Tagen) */
+  async arbeit(nacht) {
+    const now = this.jetzt(), frei = !this.cfZu() || !this.groqZu(), offen = this.anzahlOffen();
+    if (nacht && frei && offen >= 8) return { art: "pruefen" };
+    const P = new Map(this.sql.exec("SELECT la, n, fertig, t, vt FROM pflanze").toArray().map(r => [r.la, r]));
+    const geht = r => r.n < 3 || r.vt < now - 7 * 864e5;
+    if (offen < this.MAX_OFFEN) {
+      const neu = LISTE.find(p => { const r = P.get(p.la); return !r || (!r.fertig && geht(r)); });
+      if (neu) { this.versuch(neu.la); return { art: "suchen", la: neu.la, typ: neu.typ, wieder: false }; }
+    }
+    if (!nacht || !frei) return { art: "ruhe" };
+    if (offen > 0) return { art: "pruefen" };
+    const alt = this.sql.exec("SELECT la, n, vt FROM pflanze WHERE fertig=1 AND t < ? ORDER BY t", now - 30 * 864e5).toArray().find(geht);
+    if (!alt) return { art: "ruhe" };
+    const p = LISTE.find(x => x.la === alt.la) || { la: alt.la, typ: "" };
+    this.versuch(p.la);
+    return { art: "suchen", la: p.la, typ: p.typ, wieder: true };
+  }
+  /* Kandidaten einer nachgeschlagenen Pflanze vormerken (neu: nur unbekannte, Vorrang 1; wieder: alle, Vorrang 2) */
+  async vormerkenPflanze(la, typ, cand, wieder) {
+    la = String(la || "").slice(0, 80); typ = String(typ || "").slice(0, 40);
+    const us = [...new Set((Array.isArray(cand) ? cand : []).map(x => String(x && x.u || "")).filter(u => IMG_HOSTS.test(u)))];
+    const mem = wieder ? new Map() : this.lies(us);
+    let neu = 0;
+    for (const u of us) if (!mem.has(u) && this.vormerken(u, la, typ, wieder ? 2 : 1)) neu++;
+    const now = this.jetzt();
+    this.sql.exec("INSERT INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?) ON CONFLICT(la) DO UPDATE SET n=0, fertig=1, t=excluded.t, vt=excluded.vt", la, now, now);
+    return { neu };
+  }
+  /* Nacht: bis 4 Fotos aus der Warteschlange prüfen; Bild 3-mal nicht ladbar oder Fehler → «unklar» */
+  async schicht() {
+    if (this.cfZu() && this.groqZu()) return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true };
+    const rows = this.sql.exec("SELECT u, la, typ, n FROM offen ORDER BY prio, t LIMIT 4").toArray();
+    let geprueft = 0;
+    await Promise.all(rows.map(async r => {
+      if (this.laufend.has(r.u)) return;
+      const p = (async () => {
+        const fehl = () => { if (r.n + 1 >= 3) this.merke(r.u, { k: null, q: null, von: "unklar" }); else this.sql.exec("UPDATE offen SET n=n+1 WHERE u=?", r.u); };
+        let img = null; try { img = await getImg(r.u); } catch (e) {}
+        if (!img) { fehl(); return null; }
+        let x = null; try { x = await this.urteil(r.la, r.typ, img); } catch (e) { fehl(); return null; }
+        if (x) { this.merke(r.u, x); geprueft++; this.zaehle("nacht"); }
+        return x;
+      })();
+      this.laufend.set(r.u, p);
+      try { await p; } finally { this.laufend.delete(r.u); }
+    }));
+    return { geprueft, offen: this.anzahlOffen() };
+  }
   async stand() {
     const c = q => this.sql.exec(q).one().n;
     return { fotos: c("SELECT COUNT(*) AS n FROM foto WHERE k IS NOT NULL"), unklar: c("SELECT COUNT(*) AS n FROM foto WHERE k IS NULL"), offen: c("SELECT COUNT(*) AS n FROM offen"),
@@ -515,6 +689,16 @@ export class FotoGedaechtnis extends DurableObject {
   }
 }
 export default {
+  /* Cron: tagsüber nur nachschlagen (kostet keine KI), nachts (20–24 Uhr UTC) Restkontingent für die Warteschlange */
+  async scheduled(controller, env, ctx) {
+    if (!env.FOTOS || !LISTE.length) return;
+    const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
+    const a = await st.arbeit(controller.cron === "* 20-23 * * *");
+    if (a.art === "suchen") {
+      let c = null; try { c = await wkCands(a.la); } catch (e) {}
+      if (c && c.cand.length) await st.vormerkenPflanze(a.la, a.typ, c.cand.map(x => ({ u: x.u })), a.wieder);
+    } else if (a.art === "pruefen") await st.schicht();
+  },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/")) {
