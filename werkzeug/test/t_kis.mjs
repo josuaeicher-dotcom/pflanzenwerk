@@ -37,11 +37,11 @@ ok(j.k[0] === 'bluete' && req.map(r => r.id).join() === 'groq,mistral,zai', 'Gro
 const m0 = req[1];
 ok(m0.b.model === 'mistral-small-latest' && m0.h.authorization === 'Bearer m' && typeof m0.b.messages[0].content[1].image_url === 'string' && m0.b.messages[0].content[1].image_url.startsWith('data:image/jpeg;base64,'), 'Mistral: Modell, Schlüssel, Bild als data-URL');
 let s = await d.stand();
-const kg = s.kis.find(k => k.id === 'groq'), km = s.kis.find(k => k.id === 'mistral'), kh = s.kis.find(k => k.id === 'github');
+const kg = s.kis.find(k => k.id === 'groq'), km = s.kis.find(k => k.id === 'mistral');
 ok(kg.pause >= T + 36e5 && /Tageslimit/.test(kg.grund), 'Groq: eigene Pause mind. 1 Std., Grund Tageslimit');
 ok(kg.hdr['x-ratelimit-remaining-requests'] === '997' && kg.heute === 1 && kg.tokHeute === 2100, 'Groq: Header gespeichert, 1 Foto, 2100 Tokens heute');
 ok(km.heute === 2 && km.pause === 0, 'Mistral: 2 Fotos, keine Pause');
-ok(kh.eingestellt && kh.heute === 0, 'GitHub Models: eingestellt, nie gefragt');
+ok(!s.kis.some(k => k.id === 'github'), 'GitHub Models nicht mehr in der Liste');
 
 // 2) Fehlender Schlüssel → übersprungen; OVH braucht keinen Schlüssel, Z.ai Bild roh in base64, ohne Nachdenken
 d = neu({}); antw = { ovh: oai('<think>hmm</think>PLANT') }; req = [];

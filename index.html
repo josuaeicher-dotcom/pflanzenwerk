@@ -1757,10 +1757,17 @@ function wkPaint(sec,p,o){
     const L=wkList(p,o,k),pages=Math.max(1,Math.ceil(L.length/WK_N)),pg=(sec._pg[k]||0)%pages,S=L.slice(pg*WK_N,pg*WK_N+WK_N);
     const cells=S.map(x=>{all.push({...x,k,cap:p.la+" – "+lab,alt:lab+" von "+p.la});return `<figure><button type="button" class="wkimg" data-wbi="${all.length-1}" title="Foto: ${esc(x.a)} · ${esc(x.l)} · ${esc(x.s)}" aria-label="${esc(lab)} von ${esc(p.la)} gross anzeigen"><img src="${safe(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button></figure>`}).join("");
     return `<div class="wkrow"><div class="wkhead"><b>${lab}</b>${L.length>WK_N?`<button type="button" class="linkbtn" data-wkmore="${k}">Andere Fotos (${pg+1}/${pages})</button>`:""}</div>${S.length?`<div class="wkg">${cells}</div>`:`<p class="gnone">Kein passendes freies Foto gefunden.</p>`}</div>`}).join("");
-  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz. Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
+  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}${wkNet()&&o?'<p class="wkneu"><button type="button" class="linkbtn" data-wkneu>Fotos neu prüfen lassen</button> <small>(wenn viele falsch einsortiert sind)</small></p>':""}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz. Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
   sec.querySelectorAll("[data-wbi]").forEach(b=>b.onclick=()=>wkShow(all,+b.dataset.wbi,p));
   sec.querySelectorAll("[data-wkmore]").forEach(b=>b.onclick=()=>{sec._pg[b.dataset.wkmore]=(sec._pg[b.dataset.wkmore]||0)+1;wkPaint(sec,p,o)});
   const back=sec.querySelector("[data-wkback]");if(back)back.onclick=()=>{if(WKO[p.id])wkoChange(p.id,"entfernte Fotos zurückgeholt",()=>{WKO[p.id].h=[]});toast("Entfernte Fotos sind wieder da",1);wkRepaint(p)};
+  /* Fotos neu prüfen: gemerkte Urteile vergessen, dann prüfen die KIs (zwei müssen einig sein) diese Fotos neu */
+  const nb=sec.querySelector("[data-wkneu]");if(nb)nb.onclick=async()=>{nb.disabled=true;nb.textContent="Wird neu geprüft …";
+    const us=[];for(const [kk] of WK_KINDS)for(const x of ((o&&o[kk])||[]))us.push(x.u);
+    const r=await fetch("/api/fotos-neu",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,u:us.slice(0,60)})}).catch(()=>null);
+    if(!r||!r.ok){toast(r&&r.status===429?"Heute schon 10 Mal neu geprüft – morgen wieder":"Neu prüfen ging nicht (keine Verbindung?)");nb.disabled=false;nb.textContent="Fotos neu prüfen lassen";return}
+    delete WK[p.id+"|"+p.la];wkSave();toast("Die KIs prüfen die Fotos neu",1);
+    try{await wkGet(p)}catch(e){}wkRepaint(p)};
   sec.querySelectorAll(".wkimg img").forEach(im=>im.onerror=()=>{const f=im.closest("figure");if(f)f.style.display="none"});
 }
 const WK_BUSY=new Set(),WK_PROM=new Map();

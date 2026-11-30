@@ -452,7 +452,6 @@ const KI_LISTE = [
     tag: { anfragen: 1000, tokens: 200000 }, tokFoto: 2300, reset: "utc", link: "https://console.groq.com/keys", limits: "1000 Anfragen und 200'000 Tokens pro Tag, 8000 Tokens pro Minute" },
   { id: "mistral", name: "Mistral", secret: "MISTRAL_API_KEY", url: "https://api.mistral.ai/v1/chat/completions", bild: "mistral-small-latest", text: "mistral-small-latest",
     bildStr: true, gleich: 1, tokFoto: 1800, monat: { tokens: 1e9 }, link: "https://console.mistral.ai/api-keys", limits: "Gratis-Plan «Experiment»: 1 Anfrage pro Sekunde, 500'000 Tokens pro Minute, ca. 1 Mia. Tokens pro Monat pro Modell (genaue Zahl: admin.mistral.ai → Limits)" },
-  { id: "github", name: "GitHub Models", secret: "GITHUB_MODELS_TOKEN", eingestellt: "30.07.2026", link: "https://github.blog/changelog/2026-07-30-github-models-is-now-retired/", limits: "seit 30. Juli 2026 eingestellt" },
   { id: "zai", name: "Z.ai (GLM)", secret: "ZAI_API_KEY", url: "https://api.z.ai/api/paas/v4/chat/completions", bild: "glm-4.6v-flash", text: "glm-4.7-flash",
     bildRoh: true, extra: { thinking: { type: "disabled" } }, maxBild: 60, gleich: 1, tag: { anfragen: 1000, geschaetzt: true }, tokFoto: 1600, link: "https://z.ai/manage-apikey/apikey-list", limits: "Flash-Modelle gratis; Grenzen nicht veröffentlicht (ca. 1 Anfrage gleichzeitig, ca. 1000 pro Tag)" },
   { id: "ovh", name: "OVHcloud", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", bild: "Qwen3.8-27B", text: "Qwen3.8-27B",
@@ -484,7 +483,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
     r = await send(body);
     if (r.status === 400 && Object.keys(extra).length) {
       const t = await r.text();
-      if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 0, "Fehler 400 (Anfrage abgelehnt)");
+      if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 60e3, "Fehler 400 (Foto abgelehnt)");
       const b2 = { ...body }; for (const k of Object.keys(extra)) delete b2[k]; r = await send(b2);
     }
   } catch (e) { if (e && e.pauseMs != null) throw e; throw kiFehler(ki.name + " nicht erreichbar", 5 * 60e3, "nicht erreichbar"); }
@@ -500,7 +499,8 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
   if (r.status === 401 || r.status === 403) throw kiFehler(ki.name + " " + r.status, 36e5, ki.secret ? "Schlüssel ungültig" : "gesperrt");
   if (r.status === 404 || r.status === 410) throw kiFehler(ki.name + " " + r.status, 216e5, "Modell nicht gefunden");
   if (r.status >= 500) throw kiFehler(ki.name + " " + r.status, 5 * 60e3, "Störung beim Anbieter");
-  if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 100); } catch (e) {} throw kiFehler(ki.name + " " + r.status + " " + t, 0, "Fehler " + r.status); }
+  if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 100); } catch (e) {} /* 413/415/422: dieses eine Foto passt der KI nicht → nur 1 Minute Pause, nicht 10 */
+    throw kiFehler(ki.name + " " + r.status + " " + t, [413, 415, 422].includes(r.status) ? 60e3 : 0, "Fehler " + r.status); }
   const j = await r.json().catch(() => null);
   let text = "", tok = 0;
   if (ki.art === "cohere") {
@@ -658,6 +658,14 @@ export class FotoGedaechtnis extends DurableObject {
       this.fehler("KI", ki.name + ": " + (e && e.grund || String(e && e.message || e)));
       return null;
     } finally { this.busy[ki.id]--; }
+  }
+  /* «Fotos neu prüfen» (Knopf auf der Lernseite): gemerkte Urteile dieser Fotos vergessen, höchstens 10 Mal pro Tag */
+  async neuPruefen(b) {
+    if ((this.zaehler().neu || 0) >= 10) return { limit: true };
+    const us = [...new Set((Array.isArray(b && b.u) ? b.u : []).slice(0, 60).map(String).filter(u => IMG_HOSTS.test(u)))];
+    this.zaehle("neu");
+    let n = 0; for (const u of us) n += this.sql.exec("DELETE FROM foto WHERE u=? RETURNING u", u).toArray().length;
+    return { geloescht: n };
   }
   proben() { return this.json("proben", []); }
   /* Testfotos für «Selber testen»: Fotos, die die Jury sicher beurteilt hat (höchstens 8, selten neu geschrieben) */
@@ -1141,7 +1149,7 @@ ${held}${streifen}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
 <h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}
-<h2>So richtest du die Schlüssel ein</h2><p class="h2-unter">Fehlt ein Schlüssel, wird die KI übersprungen. Schlüssel nie in einen Chat oder in GitHub schreiben.</p>${schl}<ul class="klein">${ohne}</ul>
+
 <h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main></body></html>`;
@@ -1155,7 +1163,7 @@ async function fotosApi(env, was, req, seite) {
   try {
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
     const test = was === "test" ? await st.test(body) : null;
-    const r = was === "pruefen" ? await st.pruefen(body) : was === "waehlen" ? await st.waehlen(body) : await st.stand();
+    const r = was === "pruefen" ? await st.pruefen(body) : was === "waehlen" ? await st.waehlen(body) : was === "neu" ? await st.neuPruefen(body) : await st.stand();
     if (r && r.limit) return new Response("Tageslimit", { status: 429 });
     if (seite) return new Response(standSeite(r, Date.now(), test), { headers: STAND_KOPF });
     return Response.json(r, { headers: { "cache-control": "no-store" } });
@@ -1190,6 +1198,7 @@ export default {
     /* KI-Übersicht: «Selber testen» (Formular, gleiche Herkunft, im Gedächtnis gedrosselt) */
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
+    if (url.pathname === "/api/fotos-neu" && req.method === "POST") return fotosApi(env, "neu", req);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
