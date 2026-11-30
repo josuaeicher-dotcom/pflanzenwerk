@@ -256,7 +256,12 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
       if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 60e3, "Fehler 400 (Foto abgelehnt)");
       const b2 = { ...body }; for (const k of Object.keys(extra)) delete b2[k]; r = await send(b2);
     }
-  } catch (e) { if (e && e.pauseMs != null) throw e; throw kiFehler(ki.name + " nicht erreichbar", 5 * 60e3, "nicht erreichbar"); }
+  } catch (e) {
+    if (e && e.pauseMs != null) throw e;
+    /* den echten Grund mitschreiben (z. B. «Too many subrequests» oder Zeitüberschreitung), sonst weiss niemand, was los ist */
+    const m = String(e && e.message || e).replace(/\s+/g, " ").slice(0, 80);
+    throw kiFehler(ki.name + " nicht erreichbar: " + m, /subrequest/i.test(m) ? 1 : 5 * 60e3, "nicht erreichbar (" + m + ")");
+  }
   const hdr = kiHeader(r.headers);
   if (r.status === 429) {
     const t = await r.text().catch(() => "");
