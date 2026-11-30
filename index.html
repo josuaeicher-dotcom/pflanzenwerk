@@ -389,11 +389,17 @@ h1{overflow-wrap:break-word;min-width:0}
 .pill.neo{background:var(--part-soft);color:var(--part)}
 .pill.neo.v,.pill.neo.k{background:var(--warn-soft);color:var(--warn)}
 .famlist details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;background:var(--surface)}
-.famlist summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
-.famlist .fl{font:italic 500 1.05rem var(--display)}
-.famlist .fn{color:var(--mute);font-size:.9rem}
-.famlist .fx{margin:8px 0 4px}
-.famlist .fp{font-size:.9rem;margin:4px 0 8px;color:var(--mute)}
+.famlist details[open]{border-color:var(--accent)}
+.famlist summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;list-style:none}
+.famlist summary::-webkit-details-marker{display:none}
+.famlist .fl{font:italic 500 1.08rem var(--display)}
+.famlist .fn{grid-column:1;color:var(--mute);font-size:.9rem}
+.famlist .fz{grid-row:1/3;grid-column:2;min-width:2.2rem;padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--bg);font-weight:600;font-size:.9rem;text-align:center;font-variant-numeric:tabular-nums}
+.famlist .fx{margin:10px 0 6px}
+.famlist .fp{list-style:none;margin:6px 0 10px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 16px;font-size:.92rem}
+.famlist .fp li{padding:4px 0;border-bottom:1px dashed var(--line)}.famlist .fp li span{display:block;color:var(--mute);font-size:.85rem}
+.famlist .fbuch{font:500 1.15rem var(--display);color:var(--accent);margin:14px 0 2px;padding-left:2px}
+.fsort{display:flex;gap:8px;margin:8px 0 4px}
 .kkpick{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:8px 12px;background:var(--surface)}
 .kkpick summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .kkrow{display:flex;gap:8px;align-items:center;margin:6px 0}.kkrow .search{flex:1;margin:0}
@@ -2050,7 +2056,7 @@ function kontoInfo(msg){
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
   if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
-const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung."};
+const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung.","auth/configuration-not-found":"Die Anmeldung ist in Firebase noch nicht eingeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/operation-not-allowed":"Anmelden mit E-Mail ist in Firebase ausgeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/unauthorized-domain":"Diese Seite ist in Firebase nicht erlaubt: In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains diese Adresse hinzufügen."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
 /* Konto wechseln: zuletzt benutzte E-Mails merken (nur auf diesem Gerät, ohne Passwort) */
 const KMAILS="pkk:mails";
@@ -3859,18 +3865,29 @@ function famOpen(){
   const d=shBox(),M=new Map();
   for(const p of ALL){if(p.deleted||!p.fam)continue;const k=famKey(p.fam);if(!k)continue;if(!M.has(k))M.set(k,{k,de:famDe(p.fam),ps:[]});const o=M.get(k);if(!o.de)o.de=famDe(p.fam);o.ps.push(p)}
   const L=[...M.values()].sort((a,b)=>a.k.localeCompare(b.k));
-  const item=o=>`<details data-f="${esc(o.k)}"><summary><span class="fl">${esc(o.k)}</span><span class="fn">${esc(o.de)}${o.de?" · ":""}${o.ps.length} ${o.ps.length===1?"Pflanze":"Pflanzen"}</span></summary>
+  /* übersichtlich: Kopf mit lateinischem und deutschem Namen und der Anzahl als Zahl; offen die Merkmale und die Pflanzen als Liste */
+  const item=o=>`<details data-f="${esc(o.k)}"><summary><span class="fl">${esc(o.k)}</span><span class="fz" aria-label="${o.ps.length} ${o.ps.length===1?"Pflanze":"Pflanzen"}">${o.ps.length}</span><span class="fn">${esc(o.de||"–")}</span></summary>
 <p class="fx">${esc(FAMI[o.k]||"Für diese Familie gibt es noch keine Beschreibung.")}</p>
-<p class="fp">${o.ps.sort((a,b)=>a.la.localeCompare(b.la)).map(p=>`<i>${esc(p.la)}</i>${p.de?` (${esc(p.de)})`:""}`).join(", ")}</p>
+<ul class="fp">${o.ps.sort((a,b)=>a.la.localeCompare(b.la)).map(p=>`<li><i>${esc(p.la)}</i>${p.de?`<span>${esc(p.de)}</span>`:""}</li>`).join("")}</ul>
 <button type="button" class="btn small" data-fam="${esc(o.k)}">Diese Familie in der Liste zeigen</button></details>`;
+  /* A–Z mit Buchstaben als Zwischentitel, oder nach Anzahl Pflanzen */
+  const liste=s=>{if(s==="n")return `<section class="fgr">${[...L].sort((a,b)=>b.ps.length-a.ps.length||a.k.localeCompare(b.k)).map(item).join("")}</section>`;
+    const G=new Map();for(const o of L){const c=o.k[0].toUpperCase();if(!G.has(c))G.set(c,[]);G.get(c).push(o)}
+    return [...G].map(([c,os])=>`<section class="fgr" aria-label="${c}"><h3 class="fbuch">${c}</h3>${os.map(item).join("")}</section>`).join("")};
   d.innerHTML=`<h2 id="shTitle">Familien</h2>
 <p class="qhint">${L.length} Familien in deiner Liste. Tippe auf eine Familie für ihre typischen Merkmale.</p>
 <input class="search" type="search" id="famQ" placeholder="Familie suchen, z. B. Rosaceae oder Rosen…" aria-label="Familie suchen" autocomplete="off">
-<div class="famlist" id="famL">${L.map(item).join("")}</div>
+<div class="fsort" role="group" aria-label="Sortieren"><button type="button" class="chip" data-fsort="az" aria-pressed="true">A–Z</button><button type="button" class="chip" data-fsort="n" aria-pressed="false">Meiste Pflanzen</button></div>
+<div class="famlist" id="famL">${liste("az")}</div>
 <p class="qmsg" role="status" id="famMsg"></p>
 <div class="qrow"><button type="button" class="btn" id="famClose">Schliessen</button></div>`;
   $("famClose").onclick=()=>d.close();
-  $("famQ").oninput=e=>{const q=fold(e.target.value).trim();let n=0;d.querySelectorAll("#famL details").forEach(x=>{const o=M.get(x.dataset.f),hit=!q||fold(o.k+" "+o.de+" "+o.ps.map(p=>p.la+" "+p.de).join(" ")).includes(q);x.hidden=!hit;if(hit)n++});$("famMsg").textContent=q?n+" gefunden":""};
+  const filt=()=>{const q=fold($("famQ").value).trim();let n=0;d.querySelectorAll("#famL details").forEach(x=>{const o=M.get(x.dataset.f),hit=!q||fold(o.k+" "+o.de+" "+o.ps.map(p=>p.la+" "+p.de).join(" ")).includes(q);x.hidden=!hit;if(hit)n++});
+    d.querySelectorAll("#famL .fgr").forEach(g=>{g.hidden=!g.querySelector("details:not([hidden])")});$("famMsg").textContent=q?n+" gefunden":""};
+  $("famQ").oninput=filt;
+  d.querySelectorAll("[data-fsort]").forEach(b=>b.onclick=()=>{d.querySelectorAll("[data-fsort]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));$("famL").innerHTML=liste(b.dataset.fsort);filt()});
+  /* nur eine Familie offen: so bleibt die Liste übersichtlich */
+  $("famL").addEventListener("toggle",e=>{const t=e.target;if(t.tagName==="DETAILS"&&t.open)d.querySelectorAll("#famL details[open]").forEach(x=>{if(x!==t)x.open=false})},true);
   $("famL").onclick=e=>{const b=e.target.closest("button[data-fam]");if(!b)return;S.fam=b.dataset.fam;const s=$("fFam");if(s)s.value=S.fam;d.close();render();
     const t=$("list");if(t)t.scrollIntoView({behavior:"smooth",block:"start"});toast("Gefiltert: "+b.dataset.fam)};
   if(!d.open)d.showModal();

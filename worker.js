@@ -482,7 +482,7 @@ const istKurzLimit = e => /\b429\b|capacity|3040|rate.?limit|too many requests/i
    Fehlt ein Schlüssel, wird die KI übersprungen. Jede hat ihre eigene Pause und höchstens «gleich» Anfragen auf einmal.
    tag/monat = bekannte Gratis-Grenzen (für die Übersicht), tokFoto = Schätzung Tokens pro Foto, bis gemessen. ---- */
 const KI_LISTE = [
-  { id: "groq", name: "Groq", secret: "GROQ_API_KEY", url: "https://api.groq.com/openai/v1/chat/completions", bild: "qwen/qwen3.8-27b", text: "openai/gpt-oss-120b",
+  { id: "groq", name: "Groq", secret: "GROQ_API_KEY", schl: /gsk_[A-Za-z0-9]{20,}/, url: "https://api.groq.com/openai/v1/chat/completions", bild: "qwen/qwen3.8-27b", text: "openai/gpt-oss-120b",
     maxTok: "max_completion_tokens", extraBild: { reasoning_effort: "none", reasoning_format: "hidden" }, extraText: { reasoning_effort: "medium" }, gleich: 3,
     tag: { anfragen: 1000, tokens: 200000 }, tokFoto: 2300, reset: "utc", link: "https://console.groq.com/keys", limits: "1000 Anfragen und 200'000 Tokens pro Tag, 8000 Tokens pro Minute" },
   { id: "mistral", name: "Mistral", secret: "MISTRAL_API_KEY", url: "https://api.mistral.ai/v1/chat/completions", bild: "mistral-small-latest", text: "mistral-small-latest",
@@ -505,15 +505,21 @@ function dauerMs(v) {
   while ((m = re.exec(v))) { ok = true; ms += +m[1] * { ms: 1, s: 1e3, m: 6e4, h: 36e5 }[m[2]]; }
   return ok ? ms : 0;
 }
+/* Schlüssel bereinigen: beim Einfügen rutschen oft Leerzeichen, Zeilenumbrüche, Anführungszeichen oder Text mit.
+   Kennt die KI die Form ihres Schlüssels (z. B. gsk_… bei Groq), wird genau dieser Teil genommen. */
+function schluessel(v, form) {
+  const t = String(v || "").replace(/[\u200b-\u200d\ufeff]/g, ""), m = form && t.match(form);
+  if (m) return m[0];
+  return t.replace(/\s+/g, "").replace(/^["']+|["']+$/g, "").replace(/^Bearer/i, "").replace(/^[A-Z_]+=/, "");
+}
 const kiFehler = (m, pauseMs, grund) => Object.assign(new Error(m), { pauseMs, grund });
 /* Eine Reserve-KI fragen. bild = data-URL oder null (nur Text). Gibt { text, tok, hdr } zurück, wirft bei Fehler (mit pauseMs). */
 async function kiFrage(env, ki, frage, bild, maxTok) {
   const content = bild ? [{ type: "text", text: frage }, { type: "image_url", image_url: ki.bildStr ? bild : { url: ki.bildRoh ? bild.slice(bild.indexOf(",") + 1) : bild } }] : frage;
   const extra = { ...(ki.extra || {}), ...((bild ? ki.extraBild : ki.extraText) || {}) };
   const body = { model: bild ? ki.bild : ki.text, messages: [{ role: "user", content }], temperature: 0, [ki.maxTok || "max_tokens"]: maxTok, ...extra };
-  const headers = { "content-type": "application/json" };
-  /* beim Einfügen rutschen oft Leerzeichen, Zeilenumbrüche oder Anführungszeichen mit → «Invalid header value» */
-  if (ki.secret) headers.authorization = "Bearer " + String(env[ki.secret] || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "").replace(/^Bearer/i, "");
+  const headers = { "content-type": "application/json", "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" };
+  if (ki.secret) headers.authorization = "Bearer " + schluessel(env[ki.secret], ki.schl);
   const send = b => fetch(ki.url, { method: "POST", headers, body: JSON.stringify(b) });
   let r;
   try {
