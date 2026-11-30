@@ -78,7 +78,7 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok((total + mulden('') + mulden('m')) % 24 === 0 && (total + mulden('') + mulden('d')) % 36 === 0, 'leere Mulden füllen die letzte Reihe (Handy 24, PC 36)');
   ok(/>1 brauchbar</.test(t) && /1 aussortiert</.test(t) && /Warteschlange[\s\S]{0,120}>3 Fotos</.test(t), 'Fotos: brauchbar 1, aussortiert 1, warten 3');
   ok(t.includes('Stand: Sonntag, 29. November, 20:03\u00a0Uhr'), 'Stand in Schweizer Zeit');
-  ok(t.includes('06:00–20:45') && t.includes('21:00–01:00'), 'Zeitplan Winterzeit: 06:00–20:45 und 21:00–01:00');
+  ok(t.includes('06:00–20:45') && t.includes('22:00–01:00'), 'Zeitplan Winterzeit: 06:00–20:45 und Nachtschicht ab 22:00');
   ok((t.match(/läuft gerade/g) || []).length === 1 && /20:45<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'tagsüber: Tagschicht läuft gerade');
   ok(t.includes('Cloudflare') && /bereit/.test(t) && t.includes('kein Schlüssel eingetragen'), 'KI: Cloudflare bereit, Groq ohne Schlüssel');
   ok(!/<script/i.test(t) && !/NaN|undefined/.test(t), 'kein Skript, keine kaputten Zahlen');
@@ -98,9 +98,9 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   t = await (await hol()).text();
   ok(t.includes('Tageslimit erreicht bis morgen 01:00\u00a0Uhr') && t.includes('Pause bis 20:33\u00a0Uhr'), 'Tageslimit und Groq-Pause mit Uhrzeit');
 
-  jetzt = Date.parse('2026-07-01T20:30:00Z');
+  jetzt = Date.parse('2026-07-01T21:30:00Z');
   t = await (await hol()).text();
-  ok(t.includes('07:00–21:45') && t.includes('22:00–02:00') && /02:00<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'Sommerzeit: 07:00–21:45, Nachtschicht 22:00–02:00 läuft gerade');
+  ok(t.includes('07:00–21:45') && t.includes('23:00–02:00') && /02:00<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'Sommerzeit: 07:00–21:45, Nachtschicht 23:00–02:00 läuft gerade');
 
   t = await (await hol('/api/fotos-stand', { accept: HTML }, { ...env, FOTOS: { idFromName: n => n, get: () => ({ stand: async () => ({ fotos: 'x', pflanzen: { fertig: -3, total: 'y' }, heute: {} }) }) } })).text();
   ok(!/NaN|undefined|Infinity/.test(t) && t.includes('<h1>KI-Übersicht</h1>'), 'seltsame Zahlen: Seite bleibt heil');

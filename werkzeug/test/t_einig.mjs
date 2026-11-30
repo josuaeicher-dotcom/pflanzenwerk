@@ -1,0 +1,37 @@
+// Test: Reserve-KIs arbeiten zusammen. Ein Foto gilt erst, wenn zwei KIs dasselbe sagen.
+// Aufruf im Josua-Repo nach dem Bauen: node werkzeug/test/t_einig.mjs
+import { ladeWorker } from './lade_worker.mjs';
+import { neuesCtx } from './do_shim.mjs';
+const W = await ladeWorker();
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
+const mit = antworten => {
+  const d = new W.FotoGedaechtnis(neuesCtx(), {});
+  d.setze('cf_leer', d.heute());
+  const gefragt = [];
+  d.kiZu = ki => !(ki.id in antworten);
+  d.kiRuf = async ki => { gefragt.push(ki.id); return { text: antworten[ki.id] }; };
+  return { d, gefragt };
+};
+const ids = (await (async () => { const { d } = mit({}); return []; })(), ['groq', 'mistral', 'zai', 'ovh', 'cohere']);
+const [a, b, c] = ids;
+let t = mit({ [a]: 'LEAF', [b]: 'LEAF', [c]: 'FLOWER' });
+let r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
+ok(r && r.k === 'blatt' && t.gefragt.length === 2, 'zwei einig: Blatt, die dritte wird gar nicht gefragt');
+ok(r && /groq/.test(r.von) && /mistral/.test(r.von), 'beide KIs als Urheber gemerkt');
+t = mit({ [a]: 'LEAF', [b]: 'FLOWER', [c]: 'FLOWER' });
+r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
+ok(r && r.k === 'bluete' && t.gefragt.length === 3, 'uneinig: die dritte entscheidet (Mehrheit Blüte)');
+t = mit({ [a]: 'LEAF' });
+r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
+ok(r === null, 'nur eine KI frei: nicht allein entscheiden, Foto wartet');
+t = mit({ [a]: 'LEAF', [b]: 'FLOWER' });
+r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
+ok(r === null, 'zwei uneinig, keine dritte frei: Foto wartet');
+t = mit({ [a]: 'LEAF', [b]: 'FLOWER', [c]: 'PLANT' });
+r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
+ok(r && r.k === null && r.von === 'uneinig', 'drei verschiedene Antworten: Foto aussortiert (zu unklar)');
+t = mit({ [a]: 'hmm', [b]: 'LEAF', [c]: 'LEAF' });
+r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
+ok(r && r.k === 'blatt', 'unbrauchbare Antwort zählt nicht, die nächsten zwei sind einig');
+console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
+process.exit(fails ? 1 : 0);

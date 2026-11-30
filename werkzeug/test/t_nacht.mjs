@@ -33,7 +33,7 @@ const AI = { run: async (mo) => { aiCalls++; return { answers: { organ: { choice
 let T = Date.UTC(2026, 10, 29, 21, 0, 0);
 function neu(env = {}) { const d = new W.FotoGedaechtnis(neuesCtx(), { AI, ...env }); d.jetzt = () => T; return d; }
 const envOf = d => ({ AI, FOTOS: { idFromName: n => n, get: () => d } });
-const TAG = { cron: '*/15 5-19 * * *' }, NACHT = { cron: '* 20-23 * * *' };
+const TAG = { cron: '*/15 5-19 * * *' }, NACHT = { cron: '* 21-23 * * *' };
 const offen = d => d.sql.exec('SELECT COUNT(*) AS n FROM offen').one().n;
 const alleFertig = (d, t, ausser = []) => { for (const p of LISTE) if (!ausser.includes(p.la)) d.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', p.la, t, t); };
 

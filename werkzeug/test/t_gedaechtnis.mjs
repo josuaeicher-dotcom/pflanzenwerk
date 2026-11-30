@@ -8,6 +8,8 @@ let A = {}, calls = [], groqReq = [], groqAntwort = null;
 globalThis.fetch = async (u, o) => {
   u = String(u.url || u);
   if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
+  /* zweite KI (OVH, ohne Schlüssel) antwortet wie Groq: Reserve-Urteile brauchen zwei einige KIs */
+  if (/ovh\.net/.test(u)) return groqAntwort(JSON.parse(o.body));
   if (u === 'https://api.groq.com/openai/v1/chat/completions') { const b = JSON.parse(o.body); groqReq.push({ b, h: o.headers }); return groqAntwort(b); }
   throw new Error('unerwartet ' + u);
 };

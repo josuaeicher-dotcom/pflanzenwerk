@@ -462,12 +462,19 @@ export class FotoGedaechtnis extends DurableObject {
         return { k: r.k || null, q: r.q, von: "cf", n: r.n };
       } catch (e) { if (!this.cfFehler(e)) throw e; }
     }
+    /* Reserve-KIs arbeiten zusammen: ein Foto gilt erst, wenn zwei dasselbe sagen. Sind sich die ersten zwei uneinig,
+       entscheidet eine dritte (Mehrheit); sagen drei etwas anderes, ist das Foto zu unklar und wird aussortiert.
+       Ist nur eine KI frei, entscheidet sie nicht allein: das Foto wartet. */
+    const stimmen = [];
     for (const ki of KI_LISTE) {
       if (this.kiZu(ki)) continue;
       const a = await this.kiRuf(ki, qText(la, typ), img, ki.maxBild || 20);
       const k = a && wkWord(a.text);
-      if (k) return { k, q: null, von: ki.id, n: 1 };
-      if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); }
+      if (!k) { if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); } continue; }
+      stimmen.push({ k, id: ki.id });
+      const gleich = stimmen.filter(x => x.k === k);
+      if (gleich.length >= 2) return { k: k === "x" ? null : k, q: null, von: gleich.map(x => x.id).join("+"), n: stimmen.length };
+      if (stimmen.length >= 3) return { k: null, q: null, von: "uneinig", n: stimmen.length };
     }
     return null;
   }
@@ -896,7 +903,7 @@ ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
 <h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}
 <h2>So richtest du die Schlüssel ein</h2><p class="h2-unter">Fehlt ein Schlüssel, wird die KI übersprungen. Schlüssel nie in einen Chat oder in GitHub schreiben.</p>${schl}<ul class="klein">${ohne}</ul>
-<h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 20 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 20)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
+<h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main></body></html>`;
 }
@@ -916,11 +923,11 @@ async function fotosApi(env, was, req, seite) {
   } catch (e) { return new Response("Foto-Gedächtnis: " + String(e && e.message || e).slice(0, 120), { status: 502 }); }
 }
 export default {
-  /* Cron: tagsüber nur nachschlagen (kostet keine KI), nachts (20–24 Uhr UTC) Restkontingent für die Warteschlange */
+  /* Cron: tagsüber nur nachschlagen (kostet keine KI), nachts (21–24 Uhr UTC = ab 22 Uhr Schweizer Winterzeit, damit tagsüber und abends beim Lernen das Kontingent bleibt) Restkontingent für die Warteschlange */
   async scheduled(controller, env, ctx) {
     if (!env.FOTOS || !LISTE.length) return;
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
-    const nacht = controller.cron === "* 20-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
+    const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
       let c = null; try { c = await wkCands(a.la); } catch (e) {}
       info.la = a.la; info.wieder = !!a.wieder; info.fotos = c && c.cand ? c.cand.length : 0;
@@ -976,7 +983,7 @@ cfg = {"name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
 if name == HUB:
     cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}]}
     cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}]
-    cfg["triggers"] = {"crons": ["* 20-23 * * *", "*/15 5-19 * * *"]}
+    cfg["triggers"] = {"crons": ["* 21-23 * * *", "*/15 5-19 * * *"]}
 else:
     cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": HUB}]}
 open("wrangler.jsonc", "w", encoding="utf-8").write(json.dumps(cfg, indent=2) + "\n")

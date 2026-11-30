@@ -28,25 +28,25 @@ const P = u => ({ la: 'Acer campestre', typ: 'Baum', u: [u] });
 const ALLE = { GROQ_API_KEY: 'g', MISTRAL_API_KEY: 'm', GITHUB_MODELS_TOKEN: 'gh', ZAI_API_KEY: 'z', COHERE_API_KEY: 'c' };
 
 // 1) Reihenfolge: Groq zuerst, Mistral bei Groq-Pause, GitHub nie (eingestellt)
-let d = neu(ALLE); antw = { groq: oai('LEAF', { 'x-ratelimit-remaining-requests': '997', 'x-ratelimit-limit-requests': '1000', 'x-ratelimit-reset-requests': '2m30s' }), mistral: oai('FLOWER') }; req = [];
+let d = neu(ALLE); antw = { groq: oai('LEAF', { 'x-ratelimit-remaining-requests': '997', 'x-ratelimit-limit-requests': '1000', 'x-ratelimit-reset-requests': '2m30s' }), mistral: oai('LEAF') }; req = [];
 let j = await d.pruefen(P(img()));
-ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'groq', 'Cloudflare leer → Groq');
-antw.groq = () => new Response('{"error":{"message":"Rate limit reached ... tokens per day (TPD)"}}', { status: 429, headers: { 'retry-after': '60' } }); req = [];
+ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'groq,mistral', 'Cloudflare leer → Groq und Mistral einig (Blatt)');
+antw.groq = () => new Response('{"error":{"message":"Rate limit reached ... tokens per day (TPD)"}}', { status: 429, headers: { 'retry-after': '60' } }); antw.mistral = oai('FLOWER'); antw.zai = oai('FLOWER'); req = [];
 j = await d.pruefen(P(img()));
-ok(j.k[0] === 'bluete' && req.map(r => r.id).join() === 'groq,mistral', 'Groq Tageslimit → Mistral');
+ok(j.k[0] === 'bluete' && req.map(r => r.id).join() === 'groq,mistral,zai', 'Groq Tageslimit → Mistral und Z.ai einig (Blüte)');
 const m0 = req[1];
 ok(m0.b.model === 'mistral-small-latest' && m0.h.authorization === 'Bearer m' && typeof m0.b.messages[0].content[1].image_url === 'string' && m0.b.messages[0].content[1].image_url.startsWith('data:image/jpeg;base64,'), 'Mistral: Modell, Schlüssel, Bild als data-URL');
 let s = await d.stand();
 const kg = s.kis.find(k => k.id === 'groq'), km = s.kis.find(k => k.id === 'mistral'), kh = s.kis.find(k => k.id === 'github');
 ok(kg.pause >= T + 36e5 && /Tageslimit/.test(kg.grund), 'Groq: eigene Pause mind. 1 Std., Grund Tageslimit');
 ok(kg.hdr['x-ratelimit-remaining-requests'] === '997' && kg.heute === 1 && kg.tokHeute === 2100, 'Groq: Header gespeichert, 1 Foto, 2100 Tokens heute');
-ok(km.heute === 1 && km.pause === 0, 'Mistral: 1 Foto, keine Pause');
+ok(km.heute === 2 && km.pause === 0, 'Mistral: 2 Fotos, keine Pause');
 ok(kh.eingestellt && kh.heute === 0, 'GitHub Models: eingestellt, nie gefragt');
 
 // 2) Fehlender Schlüssel → übersprungen; OVH braucht keinen Schlüssel, Z.ai Bild roh in base64, ohne Nachdenken
 d = neu({}); antw = { ovh: oai('<think>hmm</think>PLANT') }; req = [];
 j = await d.pruefen(P(img()));
-ok(j.k[0] === 'pflanze' && req.map(r => r.id).join() === 'ovh', 'ohne Schlüssel: nur OVH (anonym) gefragt');
+ok(j.k[0] === null && req.map(r => r.id).join() === 'ovh', 'ohne Schlüssel: nur OVH (anonym) gefragt, allein entscheidet sie nicht');
 ok(!req[0].h.authorization && req[0].b.model === 'Qwen3.8-27B', 'OVH ohne Schlüssel, Modell Qwen3.8-27B');
 s = await d.stand();
 ok(s.kis.find(k => k.id === 'zai').schluessel === false && s.kis.find(k => k.id === 'ovh').schluessel === null, 'Übersicht: Z.ai kein Schlüssel, OVH braucht keinen');
@@ -58,7 +58,7 @@ ok(z0.id === 'zai' && z0.b.model === 'glm-4.6v-flash' && z0.b.thinking && z0.b.t
 // 3) Unbrauchbare Antwort → nächste KI, Foto nicht als «unklar» gemerkt
 d = neu({ ZAI_API_KEY: 'z', COHERE_API_KEY: 'c' }); antw = { zai: oai('Ich weiss es nicht'), ovh: () => new Response('busy', { status: 429 }), cohere: () => Response.json({ message: { content: [{ type: 'text', text: 'FLOWER' }] }, usage: { tokens: { input_tokens: 1500, output_tokens: 2 } } }) }; req = [];
 const u3 = img(); j = await d.pruefen(P(u3));
-ok(j.k[0] === 'bluete' && req.map(r => r.id).join() === 'zai,ovh,cohere', 'unklare Antwort und 429 → weiter bis Cohere');
+ok(j.k[0] === null && req.map(r => r.id).join() === 'zai,ovh,cohere', 'unklare Antwort und 429 → weiter bis Cohere, die allein nicht entscheidet');
 ok(req[2].b.model === 'command-a-vision-07-2025' && req[2].h.authorization === 'Bearer c', 'Cohere: Modell und Schlüssel');
 s = await d.stand();
 const kc = s.kis.find(k => k.id === 'cohere');
@@ -180,7 +180,7 @@ ok(s.rechnung.find(k => k.id === 'cohere').status === 'kein Schlüssel eingetrag
   d = neu({ GROQ_API_KEY: 'g' }); antw = { groq: b => b.model === 'openai/gpt-oss-120b' ? new Response('{"error":{"message":"tokens per day (TPD)"}}', { status: 429 }) : oai('LEAF')() };
   await d.text({ prompt: 'x', art: 'angaben', cfFehler: '4006 daily neurons' }); req = [];
   const j = await d.pruefen(P(img()));
-  ok(j.k[0] === 'blatt' && req.some(q => q.id === 'groq'), 'Groq-Text am Limit: Fotos gehen weiter über Groq');
+  ok(req.some(q => q.id === 'groq'), 'Groq-Text am Limit: Fotos gehen weiter über Groq');
   d = neu({ GROQ_API_KEY: 'g' }); antw = { groq: oai('{"a":1}', {}, 5000) };
   await d.text({ prompt: 'x', art: 'angaben', cfFehler: '4006 daily neurons' });
   ok((await d.stand()).kis.find(x => x.id === 'groq').tokHeute === 0, 'Text-Tokens nicht im Foto-Budget');
