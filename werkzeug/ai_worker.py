@@ -234,7 +234,8 @@ function kiHeader(h) { const o = {}; if (h && h.forEach) h.forEach((v, k) => { i
 /* Dauer aus «2m59.56s», «1h2m», «30s», «120ms» oder Sekunden → Millisekunden */
 function dauerMs(v) {
   v = String(v == null ? "" : v).trim(); if (!v) return 0;
-  if (/^\d+(\.\d+)?$/.test(v)) return +v * 1000;
+  /* Zahl = Sekunden; sehr grosse Zahl = Zeitpunkt (Unix-Sekunden oder -Millisekunden), dann die Zeit bis dahin */
+  if (/^\d+(\.\d+)?$/.test(v)) { const n = +v; if (n > 1e12) return Math.max(0, n - Date.now()); if (n > 1e9) return Math.max(0, n * 1000 - Date.now()); return n * 1000; }
   let ms = 0, ok = false; const re = /(\d+(?:\.\d+)?)(ms|h|m|s)/g; let m;
   while ((m = re.exec(v))) { ok = true; ms += +m[1] * { ms: 1, s: 1e3, m: 6e4, h: 36e5 }[m[2]]; }
   return ok ? ms : 0;
@@ -246,7 +247,8 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
   const extra = { ...(ki.extra || {}), ...((bild ? ki.extraBild : ki.extraText) || {}) };
   const body = { model: bild ? ki.bild : ki.text, messages: [{ role: "user", content }], temperature: 0, [ki.maxTok || "max_tokens"]: maxTok, ...extra };
   const headers = { "content-type": "application/json" };
-  if (ki.secret) headers.authorization = "Bearer " + env[ki.secret];
+  /* beim Einfügen rutschen oft Leerzeichen, Zeilenumbrüche oder Anführungszeichen mit → «Invalid header value» */
+  if (ki.secret) headers.authorization = "Bearer " + String(env[ki.secret] || "").replace(/\s+/g, "").replace(/^["']+|["']+$/g, "").replace(/^Bearer/i, "");
   const send = b => fetch(ki.url, { method: "POST", headers, body: JSON.stringify(b) });
   let r;
   try {
@@ -266,11 +268,13 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
   if (r.status === 429) {
     const t = await r.text().catch(() => "");
     let ms = Math.max(60e3, dauerMs(r.headers.get("retry-after")), dauerMs(r.headers.get("x-ratelimit-reset-requests")) && r.headers.get("x-ratelimit-remaining-requests") === "0" ? dauerMs(r.headers.get("x-ratelimit-reset-requests")) : 0);
-    let grund = "Limit pro Minute";
+    let grund = "Limit pro Minute"; ms = Math.min(ms, 10 * 60e3);
     if (/per day|daily|\bTPD\b|\bRPD\b|quota|insufficient|balance|1113/i.test(t)) { ms = Math.max(ms, 36e5); grund = "Tageslimit"; }
     if (/\/ ?month|per month|monthly/i.test(t)) { const d = new Date(Date.now()); ms = Math.max(ms, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - Date.now()); grund = "Monatslimit"; }
     throw Object.assign(kiFehler(ki.name + " 429", Math.min(ms, 31 * 864e5), grund), { hdr });
   }
+  if (r.status === 402) throw kiFehler(ki.name + " 402", 6 * 36e5, "Gratis-Plan nicht aktiv (402)");
+  if (r.status === 405) { let t = ""; try { t = (await r.text()).slice(0, 80); } catch (e) {} throw kiFehler(ki.name + " 405 " + t, 36e5, "Fehler 405 (Anbieter lehnt die Anfrage ab)"); }
   if (r.status === 401 || r.status === 403) throw kiFehler(ki.name + " " + r.status, 36e5, ki.secret ? "Schlüssel ungültig" : "gesperrt");
   if (r.status === 404 || r.status === 410) throw kiFehler(ki.name + " " + r.status, 216e5, "Modell nicht gefunden");
   if (r.status >= 500) throw kiFehler(ki.name + " " + r.status, 5 * 60e3, "Störung beim Anbieter");
@@ -366,6 +370,8 @@ export class FotoGedaechtnis extends DurableObject {
       "CREATE TABLE IF NOT EXISTS pflanze(la TEXT PRIMARY KEY, n INTEGER DEFAULT 0, fertig INTEGER DEFAULT 0, t INTEGER, vt INTEGER)",
       "CREATE TABLE IF NOT EXISTS wahl(k TEXT, u TEXT, s REAL, t INTEGER, PRIMARY KEY(k, u))",
       "CREATE TABLE IF NOT EXISTS stand(name TEXT PRIMARY KEY, wert TEXT)"]) this.sql.exec(q);
+    /* einmalig: falsche Pausen von früher löschen (z. B. OVH bis Ende Dezember wegen Zeitpunkt im Header) */
+    if (this.wert("pausen_v2") !== "1") { for (const k of KI_LISTE) { this.setze(k.id + "_pause", "0"); this.setze(k.id + "_t_pause", "0"); } this.setze("pausen_v2", "1"); }
   }
   jetzt() { return Date.now(); }
   heute() { return new Date(this.jetzt()).toISOString().slice(0, 10); }

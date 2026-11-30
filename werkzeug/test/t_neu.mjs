@@ -40,4 +40,22 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   ok(/Too many subrequests/.test(g.kiStand('groq').grund), 'Grund nennt die echte Ursache');
   ok(g.kiPause('groq') - T2 < 1000, 'Teilanfragen-Limit: Groq wird nicht pausiert');
 }
+{ /* echte Fehler von heute Morgen */
+  const f2 = globalThis.fetch, mk = (id, sec, env) => ({ d: new W.FotoGedaechtnis(neuesCtx(), env), ki: { id, name: id, url: 'https://x.example/v1', secret: sec, bild: 'b', text: 't' } });
+  let seen = null; globalThis.fetch = async (u, o) => { seen = o.headers.authorization; return Response.json({ choices: [{ message: { content: 'LEAF' } }] }); };
+  let t = mk('groq', 'GROQ_API_KEY', { GROQ_API_KEY: '  "gsk_abc"\n' }); const a = await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
+  ok(a && seen === 'Bearer gsk_abc', 'Schlüssel mit Leerzeichen/Zeilenumbruch/Anführungszeichen wird bereinigt (Groq «Invalid header value»)');
+  const now = Date.now();
+  globalThis.fetch = async () => new Response('{"message":"payment required"}', { status: 402 });
+  t = mk('mistral', 'MISTRAL_API_KEY', { MISTRAL_API_KEY: 'm' }); await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
+  ok(/Gratis-Plan/.test(t.d.kiStand('mistral').grund) && t.d.kiPause('mistral') - now >= 3 * 36e5, 'Mistral 402: «Gratis-Plan nicht aktiv», lange Pause');
+  globalThis.fetch = async () => new Response('busy', { status: 429, headers: { 'retry-after': String(Math.floor(now / 1000) + 30) } });
+  t = mk('ovh', null, {}); t.ki.secret = undefined; await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
+  const po = t.d.kiPause('ovh') - now;
+  ok(po >= 30e3 && po <= 10 * 60e3, 'OVH: Zeitpunkt statt Dauer im Header → kurze Pause, nicht bis Ende Dezember (' + Math.round(po / 1e3) + ' s)');
+  globalThis.fetch = async () => new Response('Method Not Allowed', { status: 405 });
+  t = mk('zai', 'ZAI_API_KEY', { ZAI_API_KEY: 'z' }); await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
+  ok(/405/.test(t.d.kiStand('zai').grund) && t.d.kiPause('zai') - now >= 50 * 60e3, 'Z.ai 405: 1 Stunde Pause statt jede Minute neu');
+  globalThis.fetch = f2;
+}
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);
