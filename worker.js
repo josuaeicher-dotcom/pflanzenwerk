@@ -303,6 +303,34 @@ async function askClaude(env, prompt) {
 }
 /* Antwort jedes Modells sofort streng prüfen (aiNorm). Sagt das Modell «unbekannt», wird nicht beim nächsten Modell geraten.
    Ist die Antwort leer oder unbrauchbar, kommt das nächste Modell; die vollständigste Antwort gewinnt. */
+/* Zweitmeinung (Texte): eine andere KI beantwortet dieselbe Frage. Zuerst ein anderes Cloudflare-Modell, sonst eine Reserve-KI (nicht dieselbe). */
+async function zweiteAntwort(env, prompt, ohneM, ohneKi, art) {
+  for (const m of FREE_MODELS) {
+    if (m === ohneM) continue;
+    try {
+      const r = m.includes("gpt-oss") ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } }) : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 900, temperature: 0.1 });
+      const t = textOf(r);
+      if (t) { const st = gedaechtnis(env); if (st) try { await st.text({ art, cfOk: true }); } catch (e) {} return t; }
+    } catch (e) { if (isLimit(e)) break; }
+  }
+  const st = gedaechtnis(env); if (!st) return null;
+  try { const t = await st.text({ art, prompt, ohne: ohneKi || "" }); return t && t.text || null; } catch (e) { return null; }
+}
+/* Zwei Antworten vergleichen: was die zwei KIs verschieden sagen, bleibt leer (lieber leer als falsch) und wird genannt */
+function vergleichAngaben(a, b) {
+  const out = { ...a }, unsicher = [], f = x => aiFold(String(x || "")), schnitt = (x, y) => (x || []).filter(v => (y || []).includes(v));
+  if (a.typ && b.typ && a.typ !== b.typ) { out.typ = ""; unsicher.push("Pflanzenart"); }
+  if (a.laub && b.laub && f(a.laub) !== f(b.laub)) { out.laub = ""; unsicher.push("Laub"); }
+  if ((a.farben || []).length && (b.farben || []).length) { out.farben = schnitt(a.farben, b.farben); if (!out.farben.length) unsicher.push("Blütenfarbe"); }
+  if ((a.tags || []).length && (b.tags || []).length) out.tags = schnitt(a.tags, b.tags);
+  if (a.st && b.st) { out.st = [...a.st].filter(c => b.st.includes(c)).join(""); if (!out.st) unsicher.push("Standort"); }
+  const mon = (x, y) => Math.min(Math.abs(x - y), 12 - Math.abs(x - y));
+  if (a.bluete && b.bluete && (mon(a.bluete[0], b.bluete[0]) > 1 || mon(a.bluete[1], b.bluete[1]) > 1)) { out.bluete = null; unsicher.push("Blütezeit"); }
+  const hm = h => { const t = String(h || "").split("×")[0], u = (t.match(/(cm|m)\b/g) || []).pop(), n = (t.match(/\d+(?:,\d+)?/g) || []).map(x => +x.replace(",", ".")); return u && n.length ? Math.max(...n) * (u === "cm" ? .01 : 1) : 0; };
+  const x = hm(a.hoehe), y = hm(b.hoehe); if (x && y && Math.max(x, y) / Math.min(x, y) > 2) { out.hoehe = ""; unsicher.push("Wuchs"); }
+  if (a.de && b.de && f(a.de) !== f(b.de) && !(out.syn || []).some(v => f(v) === f(b.de)) && (out.syn || []).length < 3) out.syn = [...(out.syn || []), b.de];
+  return { ...out, unsicher, zwei: true };
+}
 async function askFree(env, prompt, la, facts) {
   let last = null, best = null;
   for (const m of FREE_MODELS) {
@@ -313,7 +341,7 @@ async function askFree(env, prompt, la, facts) {
       const raw = pickJson(textOf(r));
       if (raw && raw.unbekannt) return best || { unbekannt: true };
       const o = aiNorm(raw, la, facts);
-      if (o && filled(o) > filled(best)) best = o;
+      if (o && filled(o) > filled(best)) { best = o; best._m = m; }
       if (best && filled(best) >= 11) return best;
     } catch (e) { last = e; }
   }
@@ -410,7 +438,7 @@ async function pruefen(req, env, ctx) {
   try {
     const facts = await aiFacts(la).catch(() => null);
     const prompt = CHK_PROMPT(p, f, hint, facts);
-    let o = null, vonCf = false;
+    let o = null, vonCf = false, oM = null, oKi = null;
     if (env.ANTHROPIC_API_KEY) { try { o = chkNorm(await askClaude(env, prompt), f, p, facts); } catch (e) { o = null; } }
     let last = null;
     if (!o) for (const m of FREE_MODELS.slice(0, 2)) {
@@ -418,11 +446,18 @@ async function pruefen(req, env, ctx) {
         const r = m.includes("gpt-oss")
           ? await env.AI.run(m, { input: prompt, reasoning: { effort: "high" } })
           : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 700, temperature: 0.1 });
-        o = chkNorm(pickObj(textOf(r)), f, p, facts); if (o) { last = null; vonCf = true; break; }
+        o = chkNorm(pickObj(textOf(r)), f, p, facts); if (o) { last = null; vonCf = true; oM = m; break; }
       } catch (e) { last = e; }
     }
     if (o && vonCf) await textReserve(env, ctx, "pruefen", null, null);
-    if (!o && last) { const t = await textReserve(env, ctx, "pruefen", prompt, last); if (t && t.text) o = chkNorm(pickObj(t.text), f, p, facts); if (!o) throw last; }
+    if (!o && last) { const t = await textReserve(env, ctx, "pruefen", prompt, last); if (t && t.text) { o = chkNorm(pickObj(t.text), f, p, facts); oKi = t.von; } if (!o) throw last; }
+    /* Zweitmeinung: nur wenn zwei KIs dasselbe sagen, gilt das Urteil; sonst «unsicher» mit beiden Gründen */
+    if (o) {
+      const t2 = await zweiteAntwort(env, prompt, oM, oKi, "pruefen"), o2 = t2 ? chkNorm(pickObj(t2), f, p, facts) : null;
+      if (!o2) o = { ...o, allein: true };
+      else if (o.urteil === o2.urteil && JSON.stringify(o.vorschlag) === JSON.stringify(o2.vorschlag)) o = { ...o, zwei: true };
+      else o = { urteil: "unsicher", vorschlag: null, has: false, zwei: true, grund: `Die zwei KIs sind sich nicht einig. Erste KI: ${o.urteil}${o.grund ? " – " + o.grund : ""}. Zweite KI: ${o2.urteil}${o2.grund ? " – " + o2.grund : ""}.`.slice(0, 700) };
+    }
     return Response.json(o || { urteil: "unsicher", vorschlag: null, has: false, grund: "" }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const m = String(e && e.message || e);
@@ -872,7 +907,7 @@ export class FotoGedaechtnis extends DurableObject {
     if (p && (+this.zaehler().reserveText || 0) >= RESERVE_TEXT_MAX) { this.zaehle(art + "Leer"); return null; }
     this.sub = null;
     if (p) for (const ki of KI_LISTE) {
-      if (this.kiZu(ki, true)) continue;
+      if (this.kiZu(ki, true) || (b && b.ohne === ki.id)) continue;
       const a = await this.kiRuf(ki, p, null, 1500);
       if (a && a.text) { this.zaehleViele({ [art]: 1, reserveText: 1 }); return { text: a.text, von: ki.id }; }
     }
@@ -1293,7 +1328,13 @@ export default {
       if (env.ANTHROPIC_API_KEY) { try { o = aiNorm(await askClaude(env, prompt), la, facts); } catch (e) { o = null; } }
       if (!o) {
         try { o = await askFree(env, prompt, la, facts); await textReserve(env, ctx, "angaben", null, null); }
-        catch (e) { const t = await textReserve(env, ctx, "angaben", prompt, e); if (t && t.text) o = aiNorm(pickJson(t.text), la, facts); if (!o) throw e; }
+        catch (e) { const t = await textReserve(env, ctx, "angaben", prompt, e); if (t && t.text) { o = aiNorm(pickJson(t.text), la, facts); if (o) o._ki = t.von; } if (!o) throw e; }
+      }
+      /* keine KI entscheidet allein: eine zweite füllt mit aus, uneinige Felder bleiben leer */
+      if (o && !o.unbekannt) {
+        const t2 = await zweiteAntwort(env, prompt, o._m, o._ki, "angaben"), b2 = t2 ? aiNorm(pickJson(t2), la, facts) : null;
+        o = b2 ? vergleichAngaben(o, b2) : { ...o, allein: true };
+        delete o._m; delete o._ki;
       }
       return Response.json(o || { unbekannt: true }, { headers: { "cache-control": "no-store" } });
     } catch (e) {

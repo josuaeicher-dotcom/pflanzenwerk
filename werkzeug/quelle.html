@@ -1493,7 +1493,7 @@ async function aiFill(){
   if(la.length<3){msg.className="fhint";msg.textContent="Zuerst den lateinischen Namen eingeben.";$("f_la").focus();return}
   btn.disabled=true;msg.className="fhint";msg.textContent="Suche Angaben zu "+la+" …";
   try{
-    const a=aiNorm(await aiFetch(la),la,null);
+    const raw=await aiFetch(la),a=aiNorm(raw,la,null);
     if(!a){msg.textContent="Diese Pflanze kenne ich nicht sicher. Bitte Namen prüfen oder von Hand ausfüllen.";return}
     const isNew=!cur,filled=[];
     const txt=(id,v,lab)=>{const el=$(id);if(v&&!el.value.trim()){el.value=v;filled.push(lab)}};
@@ -1506,7 +1506,8 @@ async function aiFill(){
     if(!$("f_von").value&&a.bluete){$("f_von").value=a.bluete[0];$("f_bis").value=a.bluete[1];filled.push("Blütezeit")}
     if(isNew&&a.st){FS.clear();[...a.st].forEach(c=>FS.add(c));syncChips($("f_st"),FS);filled.push("Standort")}
     msg.className="fhint ok";
-    msg.textContent=filled.length?"Ausgefüllt: "+filled.join(", ")+". Bitte kurz prüfen, dann speichern.":"Alle Felder waren schon ausgefüllt.";
+    const zw=raw&&Array.isArray(raw.unsicher)&&raw.unsicher.length?" Zwei KIs waren sich nicht einig bei: "+raw.unsicher.join(", ")+" – diese Felder bitte selbst ausfüllen.":raw&&raw.allein?" Nur eine KI war frei – bitte besonders genau prüfen.":raw&&raw.zwei?" Von zwei KIs geprüft.":"";
+    msg.textContent=(filled.length?"Ausgefüllt: "+filled.join(", ")+". Bitte kurz prüfen, dann speichern.":"Alle Felder waren schon ausgefüllt.")+zw;
   }catch(err){msg.className="fhint";msg.textContent=(err&&err.code==="not_granted")?"Automatisch ausfüllen ist hier nicht erlaubt.":"Das hat nicht geklappt. "+(err&&err.message?err.message:"")}
   finally{btn.disabled=false}
 }
