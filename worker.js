@@ -484,7 +484,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
     r = await send(body);
     if (r.status === 400 && Object.keys(extra).length) {
       const t = await r.text();
-      if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 0, "");
+      if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 0, "Fehler 400 (Anfrage abgelehnt)");
       const b2 = { ...body }; for (const k of Object.keys(extra)) delete b2[k]; r = await send(b2);
     }
   } catch (e) { if (e && e.pauseMs != null) throw e; throw kiFehler(ki.name + " nicht erreichbar", 5 * 60e3, "nicht erreichbar"); }
@@ -500,7 +500,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
   if (r.status === 401 || r.status === 403) throw kiFehler(ki.name + " " + r.status, 36e5, ki.secret ? "Schlüssel ungültig" : "gesperrt");
   if (r.status === 404 || r.status === 410) throw kiFehler(ki.name + " " + r.status, 216e5, "Modell nicht gefunden");
   if (r.status >= 500) throw kiFehler(ki.name + " " + r.status, 5 * 60e3, "Störung beim Anbieter");
-  if (!r.ok) throw kiFehler(ki.name + " " + r.status, 0, "");
+  if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 100); } catch (e) {} throw kiFehler(ki.name + " " + r.status + " " + t, 0, "Fehler " + r.status); }
   const j = await r.json().catch(() => null);
   let text = "", tok = 0;
   if (ki.art === "cohere") {
@@ -515,6 +515,8 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
 /* Cloudflare-Neuronen: Workers AI meldet sie nicht. Darum zählt jeder Aufruf «Einheiten» (Clef/Scout 1, Qwen 1,5, Angaben 6, Prüfen 8),
    Neuronen = Einheiten × Faktor. Faktor zuerst geschätzt (35), gemessen sobald das Tageslimit erreicht wird (10'000 / Einheiten des Tages). */
 const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FOTOS_PRO_PFLANZE = 12, ANGABEN_E = 6;
+/* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
+const FOTOS_TAG_MAX = 1000;
 const TEST_MAX = 20, TEST_ABSTAND = 15e3, RESERVE_TEXT_MAX = 100;
 const TEST_TEXT = "Wie heisst die Pflanze «Acer campestre» auf Deutsch? Antworte nur mit dem deutschen Namen.";
 /* Zahlen der KI-Übersicht: für jede KI Status, heute genutzt, übrig und «reicht noch für ca. X Fotos».
@@ -548,9 +550,9 @@ function kiRechnung(s, jetzt) {
         /* Mistral: Rest aus dem Header, sonst Monatsgrenze minus (Anfragen diesen Monat × Tokens pro Foto) */
         const hm = frisch ? rest(/month|monat/) : null, m = hm != null ? hm : Math.max(0, ki.monat.tokens - z(k.monat) * avg);
         /* «heute» = Monatsrest gleichmässig auf die restlichen Tage verteilt, damit die Gesamtzahl nicht explodiert */
-        const tageRest = Math.max(1, Math.ceil((monatEnde - jetzt) / 864e5));
-        Object.assign(r, { fotos: Math.floor(m / avg / tageRest), uebrig: m, limit: ki.monat.tokens, einheit: "Tokens diesen Monat", reset: monatEnde, geschaetzt: hm == null || r.geschaetzt,
-          basis: (hm != null ? "aus den Antwort-Headern (Monat)" : "Gratis-Plan: ca. 1 Mia. Tokens pro Monat, 1 Anfrage pro Sekunde") + (tageRest > 1 ? `, auf ${tageRest} Tage verteilt` : "") });
+        const tageRest = Math.max(1, Math.ceil((monatEnde - jetzt) / 864e5)), viel = Math.floor(m / avg / tageRest) > FOTOS_TAG_MAX;
+        Object.assign(r, { fotos: Math.min(FOTOS_TAG_MAX, Math.floor(m / avg / tageRest)), mehr: viel, uebrig: m, limit: ki.monat.tokens, einheit: "Tokens diesen Monat", reset: monatEnde, geschaetzt: hm == null || r.geschaetzt,
+          basis: (hm != null ? "aus den Antwort-Headern (Monat)" : "Gratis-Plan: ca. 1 Mia. Tokens pro Monat, 1 Anfrage pro Sekunde") + (viel ? `; mehr als ${FOTOS_TAG_MAX.toLocaleString("de-CH")} Fotos schafft die Seite pro Tag sowieso nicht` : "") });
       } else if (ki.monat) {
         const u = Math.max(0, ki.monat.anfragen - z(k.monat));
         Object.assign(r, { fotos: u, uebrig: u, limit: ki.monat.anfragen, einheit: "Anfragen diesen Monat", reset: monatEnde, basis: "1 Anfrage = 1 Foto, Monatsgrenze" });
@@ -1050,7 +1052,7 @@ function standSeite(s, jetzt, test) {
     const st = esc(r.status) + (r.pause && r.stufe !== "an" ? ` bis ${wann(r.pause)}` : ""), cls = { an: "s-an", pause: "s-pause", aus: "s-aus", leer: "s-leer", weg: "s-weg" }[r.stufe] || "s-leer";
     const ca = r.geschaetzt ? "ca. " : "";
     const reicht = r.stufe === "weg" || r.stufe === "leer" ? "" : r.fotos == null ? `<div class="reicht"><b>?</b><small>Grenze unbekannt</small></div>`
-      : `<div class="reicht"><b>${ca}${nf(r.fotos)}</b><small>${ein(r.fotos, "Foto", "Fotos")} ${r.id === "cohere" ? "diesen Monat" : "heute noch"}</small></div>`;
+      : `<div class="reicht"><b>${r.mehr ? "über " : ca}${nf(r.fotos)}</b><small>${ein(r.fotos, "Foto", "Fotos")} ${r.id === "cohere" ? "diesen Monat" : "heute noch"}</small></div>`;
     let bar = "", zahlen = [];
     const genutzt = `heute ${nf(r.heute)} ${ein(r.heute, "Foto", "Fotos")}` + (z(r.texte) ? `, ${nf(r.texte)} ${ein(r.texte, "Text", "Texte")}` : "") + (z(r.wahl) ? `, ${nf(r.wahl)} Karteikarten-Noten` : "");
     if (r.id === "cf") {
