@@ -70,5 +70,6 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   const h = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env2, { waitUntil() {} })).text();
   ok(/Systemübersicht/.test(h) && /Wikimedia Commons/.test(h) && /Pl@ntNet/.test(h), 'Übersicht zeigt Foto-Quellen');
   ok(/GBIF/.test(h) && /gpt-oss-120b/.test(h) && /mistral-small-latest/.test(h) && /llama-4-scout/i.test(h), 'Übersicht zeigt Steckbrief-Quellen und welches Modell was macht');
+  ok(/class="fluss"/.test(h) && /50\s?%/.test(h) && /Llama 4 Scout/.test(h) && /Mistral Small/.test(h) && /title="mistral-small-latest"/.test(h), 'besser: Datenfluss, Anteil brauchbar in %, lesbare Modellnamen (genaue Kennung im Tooltip)');
 }
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);

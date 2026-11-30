@@ -950,22 +950,38 @@ export class FotoGedaechtnis extends DurableObject {
 /* Systemübersicht: woher Fotos und Steckbrief-Angaben kommen und welches KI-Modell was macht */
 const Q_NAME = h => /wikimedia/.test(h) ? "Wikimedia Commons" : /plantnet/.test(h) ? "Pl@ntNet" : /inaturalist/.test(h) ? "iNaturalist" : /openverse/.test(h) ? "Openverse" : /staticflickr/.test(h) ? "Flickr (über Openverse)" : /gbif/.test(h) ? "GBIF" : h;
 const kurzModell = m => String(m || "–").replace(/^@cf\/[^/]+\//, "");
+const MODELL_NAME = [[/gpt-oss-120b/i, "GPT-OSS 120B"], [/llama-3\.3-70b/i, "Llama 3.3 70B"], [/llama-4-scout/i, "Llama 4 Scout"], [/llama-3\.2-11b-vision/i, "Llama 3.2 Vision"],
+  [/qwen3\.8-27b/i, "Qwen 3.8 27B"], [/clef/i, "Clef"], [/mistral-small/i, "Mistral Small"], [/glm-4\.6v-flash/i, "GLM-4.6V Flash"], [/glm-4\.7-flash/i, "GLM-4.7 Flash"], [/command-a-vision/i, "Command A Vision"]];
 function systemSeite(s, nf) {
   const e = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const mod = m => { const id = kurzModell(m), t = (MODELL_NAME.find(([r]) => r.test(id)) || [0, id])[1]; return `<span class="mod" title="${e(id)}">${e(t)}</span>`; };
   const g = new Map(); for (const q of (s && s.quellen) || []) { const n = Q_NAME(q.h), a = g.get(n) || { n: 0, b: 0 }; a.n += +q.n || 0; a.b += +q.b || 0; g.set(n, a); }
-  const qz = [...g].sort((a, b) => b[1].n - a[1].n).map(([n, a]) => `<tr><th scope="row">${e(n)}</th><td>${nf(a.n)}</td><td>${nf(a.b)}</td></tr>`).join("") || `<tr><td colspan="3">Noch keine Fotos geprüft.</td></tr>`;
-  const mz = [`<tr><th scope="row">Cloudflare Workers AI</th><td>Jury: clef, llama-4-scout, qwen3.8-27b</td><td>${FREE_MODELS.map(kurzModell).map(e).join(", ")}</td></tr>`]
-    .concat(KI_LISTE.map(k => `<tr><th scope="row">${e(k.name)}</th><td>${e(kurzModell(k.bild))}</td><td>${e(kurzModell(k.text))}</td></tr>`)).join("");
-  return `<h2>Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht.</p>
-<h3 class="sys-h">Woher die Fotos kommen</h3><p class="klein">Dein Browser sucht freie Fotos (mit Lizenz) bei Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse. Die KIs sortieren sie. Eigene Fotos bleiben nur auf deinem Gerät.</p>
-<div class="sys-tab"><table class="sys"><thead><tr><th scope="col">Quelle</th><th scope="col">geprüft</th><th scope="col">brauchbar</th></tr></thead><tbody>${qz}</tbody></table></div>
-<h3 class="sys-h">Woher die Steckbrief-Angaben kommen</h3><ul class="sys-l">
-<li><b>Grunddaten</b> (Name, deutscher Name, Familie, Blütezeit …): deine eigene Pflanzenliste.</li>
-<li><b>Name prüfen</b>: GBIF, die weltweite Pflanzen-Datenbank. Gibt es den Namen nicht, erfindet die KI nichts. GBIF liefert auch die Familie und den heute gültigen Namen.</li>
-<li><b>Fehlende Angaben ausfüllen</b> und <b>«Stimmt etwas nicht?»</b>: zuerst Cloudflare (${FREE_MODELS.map(kurzModell).map(e).join(", dann ")}), sonst die erste freie Reserve-KI.</li>
-<li><b>Pflanze des Tages und Karteikarten</b>: Foto-Wahl durch die Cloudflare-Jury.</li></ul>
+  const alle = [...g.values()].reduce((x, a) => x + a.n, 0), gut = [...g.values()].reduce((x, a) => x + a.b, 0), pz = (b, n) => n ? Math.round(b / n * 100) : 0;
+  const qz = [...g].sort((a, b) => b[1].n - a[1].n).map(([n, a]) => `<li><div class="q-kopf"><b>${e(n)}</b><span>${nf(a.b)} von ${nf(a.n)} brauchbar · <strong>${pz(a.b, a.n)} %</strong></span></div><div class="q-balken" role="img" aria-label="${pz(a.b, a.n)} Prozent brauchbar"><i style="width:${pz(a.b, a.n)}%"></i></div></li>`).join("")
+    || `<li class="klein">Noch keine Fotos geprüft.</li>`;
+  const ki = (name, rolle, bild, text) => `<li><div class="m-kopf"><b>${e(name)}</b><small>${rolle}</small></div><dl><div><dt>Fotos</dt><dd>${bild}</dd></div><div><dt>Texte</dt><dd>${text}</dd></div></dl></li>`;
+  const mz = [ki("Cloudflare Workers AI", "zuerst", `Jury aus ${["@cf/cloudflare/clef", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/qwen/qwen3.8-27b"].map(mod).join(", ")}`, FREE_MODELS.map(mod).join(" → "))]
+    .concat(KI_LISTE.map(k => ki(k.name, "Reserve", mod(k.bild), mod(k.text)))).join("");
+  return `<h2>Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht, und wer es prüft.</p>
+<ol class="fluss" aria-label="Weg eines Fotos">
+<li><b>1 Suchen</b><span>Dein Browser holt freie Fotos mit Lizenz: Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist, Openverse.</span></li>
+<li><b>2 Prüfen</b><span>Die KIs schauen jedes Foto an: ganze Pflanze, Blatt, Blüte – oder raus. Keine entscheidet allein.</span></li>
+<li><b>3 Merken</b><span>Das Urteil wird gespeichert und gilt für Josuas und Nurias Seite. Nach 30 Tagen wird neu geprüft.</span></li>
+<li><b>4 Lernen</b><span>Nur brauchbare Fotos erscheinen im Steckbrief. Fehlt eines, kannst du ein eigenes hinzufügen.</span></li>
+</ol>
+<h3 class="sys-h">Woher die Fotos kommen</h3>
+<p class="klein">${nf(alle)} Fotos geprüft, ${nf(gut)} davon brauchbar (${pz(gut, alle)} %). Aussortiert werden Fotos, die nicht klar eine ganze Pflanze, ein Blatt oder eine Blüte zeigen – zum Beispiel Herbarbögen, Zeichnungen oder unscharfe Bilder.</p>
+<ul class="quellen">${qz}</ul>
+<h3 class="sys-h">Woher die Steckbrief-Angaben kommen</h3>
+<dl class="herkunft">
+<div><dt>Grunddaten</dt><dd><span class="tag">deine Pflanzenliste</span>Name, deutscher Name, Familie, Blütezeit und alles, was du selbst eingetragen hast.</dd></div>
+<div><dt>Name und Familie</dt><dd><span class="tag">GBIF</span>Die weltweite Pflanzen-Datenbank prüft, ob es den Namen gibt, und liefert Familie und heute gültigen Namen. Unbekannter Name: Die KI erfindet nichts.</dd></div>
+<div><dt>Fehlende Angaben</dt><dd><span class="tag">KI</span>«Angaben ergänzen» und «Stimmt etwas nicht?»: zuerst Cloudflare, sonst die erste freie Reserve-KI.</dd></div>
+<div><dt>Fotos</dt><dd><span class="tag">Internet + KI</span>wie oben; eigene Fotos bleiben nur auf deinem Gerät.</dd></div>
+</dl>
 <h3 class="sys-h">Welches KI-Modell macht was</h3>
-<div class="sys-tab"><table class="sys"><thead><tr><th scope="col">KI</th><th scope="col">Fotos prüfen</th><th scope="col">Texte (Angaben)</th></tr></thead><tbody>${mz}</tbody></table></div>`;
+<ul class="modelle">${mz}</ul>
+<p class="klein">Fahre mit der Maus über einen Modellnamen, um die genaue Kennung zu sehen.</p>`;
 }
 /* KI-Übersicht für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
    Oben die eine grosse Zahl (wie viele Fotos heute noch gehen), darunter ein Streifen mit dem Anteil jeder KI,
@@ -994,7 +1010,18 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-mistral{background:var(--k-mistral)}.k-zai{background:var(--k-zai)}.k-ovh{background:var(--k-ovh)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
 h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
 .h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
-.sys-h{font:600 1rem/1.3 var(--body);margin:22px 0 6px}.sys-tab{overflow-x:auto}.sys{width:100%;border-collapse:collapse;font-size:.92rem}
+.sys-h{font:600 1rem/1.3 var(--body);margin:22px 0 6px}
+.fluss{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:10px;grid-template-columns:1fr}.fluss li{position:relative;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper,transparent)}
+.fluss b{display:block;font-family:var(--display);font-weight:500;font-size:1.1rem}.fluss span{color:var(--mute);font-size:.92rem}
+@media (min-width:700px){.fluss{grid-template-columns:repeat(4,1fr)}.fluss li:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:8px;border-top:2px solid var(--accent);border-right:2px solid var(--accent);transform:translateY(-50%) rotate(45deg)}}
+.quellen{list-style:none;margin:8px 0 0;padding:0}.quellen li{padding:8px 0}.q-kopf{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:.95rem}.q-kopf span{color:var(--mute)}.q-kopf strong{color:var(--ink)}
+.q-balken{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}.q-balken i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.herkunft{margin:0}.herkunft div{display:grid;grid-template-columns:1fr;gap:2px;padding:10px 0;border-bottom:1px solid var(--line)}.herkunft dt{font-weight:600}.herkunft dd{margin:0;color:var(--mute);font-size:.93rem}
+@media (min-width:560px){.herkunft div{grid-template-columns:11rem 1fr;gap:14px}}
+.tag{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--bg);font-size:.78rem;font-weight:600;vertical-align:1px}
+.modelle{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px;grid-template-columns:1fr}@media (min-width:560px){.modelle{grid-template-columns:1fr 1fr}}
+.modelle li{border:1px solid var(--line);border-radius:12px;padding:12px 14px}.m-kopf{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.m-kopf small{color:var(--mute)}
+.modelle dl{margin:0}.modelle dl div{display:grid;grid-template-columns:3.6rem 1fr;gap:8px;padding:2px 0}.modelle dt{color:var(--mute);font-size:.88rem}.modelle dd{margin:0;font-size:.93rem}.mod{border-bottom:1px dotted var(--mute);cursor:help}.sys-tab{overflow-x:auto}.sys{width:100%;border-collapse:collapse;font-size:.92rem}
 .sys th,.sys td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.sys thead th{color:var(--mute);font-weight:600}
 .sys td:not(:first-child){font-variant-numeric:tabular-nums}.sys-l{margin:0;padding-left:1.1rem}.sys-l li{margin:6px 0}
 .zus{list-style:none;margin:0;padding:0;counter-reset:z}.zus li{counter-increment:z;display:grid;grid-template-columns:2.2rem 1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
