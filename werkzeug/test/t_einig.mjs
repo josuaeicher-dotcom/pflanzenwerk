@@ -33,5 +33,14 @@ ok(r && r.k === null && r.von === 'uneinig', 'drei verschiedene Antworten: Foto 
 t = mit({ [a]: 'hmm', [b]: 'LEAF', [c]: 'LEAF' });
 r = await t.d.urteil('Acer campestre', 'Baum', 'IMG');
 ok(r && r.k === 'blatt', 'unbrauchbare Antwort zählt nicht, die nächsten zwei sind einig');
+{ /* Zähler für die KI-Übersicht: wie oft einig, dritte nötig, aussortiert, gewartet */
+  let t2 = mit({ groq: 'LEAF', mistral: 'LEAF' }); await t2.d.urteil('A', 'Baum', 'IMG');
+  t2.d.kiZu = ki => !(['groq', 'mistral', 'zai'].includes(ki.id)); const ant = { groq: 'LEAF', mistral: 'FLOWER', zai: 'FLOWER' };
+  t2.d.kiRuf = async ki => ({ text: ant[ki.id] }); await t2.d.urteil('A', 'Baum', 'IMG');
+  ant.zai = 'PLANT'; await t2.d.urteil('A', 'Baum', 'IMG');
+  t2.d.kiZu = ki => ki.id !== 'groq'; await t2.d.urteil('A', 'Baum', 'IMG');
+  const z = t2.d.zaehler();
+  ok(z.rEinig === 1 && z.rDritte === 1 && z.rUneinig === 1 && z.rWartet === 1, 'Zähler: 1 einig, 1 dritte entschied, 1 aussortiert, 1 gewartet');
+}
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);

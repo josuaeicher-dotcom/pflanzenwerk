@@ -107,7 +107,7 @@ for (let i = 0; i < 3; i++) await d.pruefen(P(img()));
 s = await d.stand(); r = s.rechnung.find(k => k.id === 'groq');
 ok(r.fotos === Math.min(900, Math.floor((200000 - 6000) / 2000)) && r.fotos === 97, 'Groq: min(900 Anfragen, 194000/2000 Tokens) = 97 Fotos');
 const g = s.rechnung.find(k => k.id === 'gesamt');
-ok(g.fotos === s.rechnung.filter(k => k.id !== 'gesamt' && k.fotos > 0).reduce((a, k) => a + k.fotos, 0), 'Gesamt = Summe');
+ok(g.fotos === Math.max(0, s.rechnung[0].fotos) + Math.floor(s.rechnung.filter(k => k.id !== 'gesamt' && k.id !== 'cf' && k.fotos > 0).reduce((a, k) => a + k.fotos, 0) / 2), 'Gesamt = Cloudflare + Reserve halb (immer zwei KIs pro Foto)');
 ok(s.rechnung.find(k => k.id === 'cohere').status === 'kein Schlüssel eingetragen', 'Cohere ohne Schlüssel');
 
 

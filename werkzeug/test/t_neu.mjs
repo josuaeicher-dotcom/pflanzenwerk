@@ -32,7 +32,7 @@ globalThis.fetch = f0;
 const p = e.kiPause('mistral') - T;
 ok(p > 0 && p <= 2 * 60e3, 'abgelehntes Foto: Mistral nur ca. 1 Minute Pause (' + Math.round(p / 1e3) + ' s)');
 ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
-{ const html = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(); ok(!/So richtest du die Schlüssel ein/.test(html), 'Schlüssel-Anleitung von der Übersicht entfernt'); }
+{ const html = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(); ok(!/So richtest du die Schlüssel ein/.test(html), 'Schlüssel-Anleitung von der Übersicht entfernt'); ok(/So arbeiten die KIs zusammen/.test(html) && /zwei dasselbe sagen/.test(html) && /Groq → Mistral/.test(html), 'Übersicht erklärt die Zusammenarbeit und die Reihenfolge'); }
 { /* nicht erreichbar: echter Grund steht da; eigenes Teilanfragen-Limit pausiert die KI nicht */
   const g = new W.FotoGedaechtnis(neuesCtx(), { GROQ_API_KEY: 'g' }), f1 = globalThis.fetch, gq = { id: 'groq', name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', secret: 'GROQ_API_KEY', bild: 'b', text: 't' };
   globalThis.fetch = async () => { throw new Error('Too many subrequests.'); };

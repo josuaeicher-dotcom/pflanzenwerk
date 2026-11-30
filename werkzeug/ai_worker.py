@@ -290,6 +290,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
 /* Cloudflare-Neuronen: Workers AI meldet sie nicht. Darum zählt jeder Aufruf «Einheiten» (Clef/Scout 1, Qwen 1,5, Angaben 6, Prüfen 8),
    Neuronen = Einheiten × Faktor. Faktor zuerst geschätzt (35), gemessen sobald das Tageslimit erreicht wird (10'000 / Einheiten des Tages). */
 const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FOTOS_PRO_PFLANZE = 12, ANGABEN_E = 6;
+const RESERVE_NAMEN = KI_LISTE.map(k => k.name.replace(/ \(.*\)/, "")).join(" → ");
 /* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
 const FOTOS_TAG_MAX = 1000;
 const TEST_MAX = 20, TEST_ABSTAND = 15e3, RESERVE_TEXT_MAX = 100;
@@ -349,7 +350,8 @@ function kiRechnung(s, jetzt) {
     out.push(r);
   }
   const fertig = z(s.pflanzen && s.pflanzen.fertig), alle = z(s.fotos) + z(s.unklar), proPflanze = fertig >= 5 && alle >= fertig ? alle / fertig : FOTOS_PRO_PFLANZE;
-  const fotos = out.reduce((a, r) => a + (r.fotos > 0 ? r.fotos : 0), 0);
+  /* Reserve zählt halb: dort müssen immer zwei KIs dasselbe sagen, ein Foto braucht also zwei Anfragen */
+  const fotos = Math.max(0, out[0].fotos || 0) + Math.floor(out.slice(1).reduce((a, r) => a + (r.fotos > 0 ? r.fotos : 0), 0) / 2);
   out.push({ id: "gesamt", fotos, pflanzen: Math.floor(fotos / proPflanze), proPflanze: Math.round(proPflanze * 10) / 10, angaben: out.reduce((a, r) => a + (r.angaben > 0 ? r.angaben : 0), 0), angabenCf: out[0].angaben,
     unbekannt: out.filter(r => r.fotos == null).map(r => r.name), geschaetzt: true });
   return out;
@@ -495,9 +497,10 @@ export class FotoGedaechtnis extends DurableObject {
       if (!k) { if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); } continue; }
       stimmen.push({ k, id: ki.id });
       const gleich = stimmen.filter(x => x.k === k);
-      if (gleich.length >= 2) return { k: k === "x" ? null : k, q: null, von: gleich.map(x => x.id).join("+"), n: stimmen.length };
-      if (stimmen.length >= 3) return { k: null, q: null, von: "uneinig", n: stimmen.length };
+      if (gleich.length >= 2) { this.zaehle(stimmen.length === 2 ? "rEinig" : "rDritte"); return { k: k === "x" ? null : k, q: null, von: gleich.map(x => x.id).join("+"), n: stimmen.length }; }
+      if (stimmen.length >= 3) { this.zaehle("rUneinig"); return { k: null, q: null, von: "uneinig", n: stimmen.length }; }
     }
+    if (stimmen.length) this.zaehle("rWartet");
     return null;
   }
   /* gleiche URL gleichzeitig nur einmal prüfen */
@@ -732,6 +735,9 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-mistral{background:var(--k-mistral)}.k-zai{background:var(--k-zai)}.k-ovh{background:var(--k-ovh)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
 h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
 .h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
+.zus{list-style:none;margin:0;padding:0;counter-reset:z}.zus li{counter-increment:z;display:grid;grid-template-columns:2.2rem 1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.zus li::before{content:counter(z);grid-row:1/3;width:1.8rem;height:1.8rem;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--bg);font-weight:600;font-size:.9rem}
+.zus b{grid-column:2}.zus span{grid-column:2;color:var(--mute);font-size:.93rem}.zus em{grid-column:3;grid-row:1/3;align-self:center;font:500 1.6rem/1 var(--display);font-style:normal;font-variant-numeric:tabular-nums}
 .kis{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .ki{padding:16px 0 18px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:baseline}
 .ki h3{margin:0;font:600 1.08rem/1.3 var(--body);display:flex;align-items:center;gap:9px}
@@ -826,7 +832,7 @@ function standSeite(s, jetzt, test) {
   const total = z(P.total), nach = Math.min(z(P.fertig), total), wartend = Math.min(z(P.wartend), nach), fertig = nach - wartend, rest = total - nach;
   /* --- oben: die eine Zahl --- */
   const held = `<p class="held">Heute reicht es noch für <strong>ca. ${nf(G.fotos)} ${ein(G.fotos, "Foto", "Fotos")}</strong>.</p>
-<p class="held-unter">Das sind etwa <b>${nf(G.pflanzen)}</b> ${ein(G.pflanzen, "Pflanze", "Pflanzen")} (ca. ${String(G.proPflanze || FOTOS_PRO_PFLANZE).replace(".", ",")} Fotos pro Pflanze) oder ca. <b>${nf(G.angaben)}</b> Mal Angaben ausfüllen.${G.unbekannt && G.unbekannt.length ? ` Ohne ${esc(G.unbekannt.join(" und "))}: dort ist die Grenze nur im eigenen Konto sichtbar.` : ""}</p>`;
+<p class="held-unter">Das sind etwa <b>${nf(G.pflanzen)}</b> ${ein(G.pflanzen, "Pflanze", "Pflanzen")} (ca. ${String(G.proPflanze || FOTOS_PRO_PFLANZE).replace(".", ",")} Fotos pro Pflanze) oder ca. <b>${nf(G.angaben)}</b> Mal Angaben ausfüllen. Bei den Reserve-KIs braucht jedes Foto zwei Anfragen, weil immer zwei KIs einig sein müssen.${G.unbekannt && G.unbekannt.length ? ` Ohne ${esc(G.unbekannt.join(" und "))}: dort ist die Grenze nur im eigenen Konto sichtbar.` : ""}</p>`;
   const teile = KIS.filter(r => z(r.fotos) > 0);
   const streifen = G.fotos > 0 ? `<div class="streifen" aria-hidden="true">${teile.map(r => `<span class="${KI_FARBE(r.id)}" style="flex:${z(r.fotos)}"></span>`).join("")}</div>
 <ul class="anteile">${teile.map(r => `<li><i class="${KI_FARBE(r.id)}"></i>${esc(r.name)} <b>${nf(r.fotos)}</b></li>`).join("")}</ul>` : `<div class="streifen" aria-hidden="true"></div><p class="klein">Alle KIs sind für heute am Limit oder ohne Schlüssel. Fotos warten in der Warteschlange.</p>`;
@@ -916,6 +922,15 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
 <p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Alles ist gratis.</p>
 ${held}${streifen}
+<h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Keine KI entscheidet allein. Zahlen von heute.</p>
+<ol class="zus">
+<li><b>Cloudflare-Jury</b><span>Drei KIs von Cloudflare schauen jedes Foto an und entscheiden gemeinsam (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen als dritte Stimme).</span><em>${nf(z(H.cf))}</em></li>
+<li><b>Reserve, wenn Cloudflare am Limit ist</b><span>Die anderen KIs werden der Reihe nach gefragt: ${RESERVE_NAMEN}. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
+<li><b>Uneinig: eine dritte KI entscheidet</b><span>Sagen die ersten zwei etwas anderes, zählt die Mehrheit.</span><em>${nf(z(H.rDritte))}</em></li>
+<li><b>Zu unklar: aussortiert</b><span>Sagen drei KIs drei verschiedene Dinge, kommt das Foto nicht auf die Lernseite.</span><em>${nf(z(H.rUneinig))}</em></li>
+<li><b>Nur eine KI frei: Foto wartet</b><span>Dann entscheidet niemand allein, das Foto kommt später nochmals dran.</span><em>${nf(z(H.rWartet))}</em></li>
+</ol>
+<p class="klein">Angaben ausfüllen: Cloudflare, sonst die erste freie Reserve-KI (Texte lassen sich nicht so einfach vergleichen wie Fotos). Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p>
 <h2>Die KIs</h2><p class="h2-unter">Cloudflare prüft zuerst. Ist es am Limit, springen die anderen der Reihe nach ein.</p><ol class="kis">${KIS.map(kiZeile).join("")}</ol>
 <h2>Was im Hintergrund läuft</h2>${lauft}
 <h2>Fehler der letzten 24 Stunden</h2>${fehler}
