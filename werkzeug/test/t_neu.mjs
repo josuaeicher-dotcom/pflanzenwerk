@@ -48,7 +48,7 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   const now = Date.now();
   globalThis.fetch = async () => new Response('{"message":"payment required"}', { status: 402 });
   t = mk('mistral', 'MISTRAL_API_KEY', { MISTRAL_API_KEY: 'm' }); await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
-  ok(/Gratis-Plan/.test(t.d.kiStand('mistral').grund) && t.d.kiPause('mistral') - now >= 3 * 36e5, 'Mistral 402: «Gratis-Plan nicht aktiv», lange Pause');
+  ok(/Gratis-Plan/.test(t.d.kiStand('mistral').grund) && t.d.kiPause('mistral') - now >= 30 * 60e3 && t.d.kiPause('mistral') - now <= 36e5 + 5e3, 'Mistral 402: «Gratis-Plan nicht aktiv», 1 Stunde Pause');
   globalThis.fetch = async () => new Response('busy', { status: 429, headers: { 'retry-after': String(Math.floor(now / 1000) + 30) } });
   t = mk('ovh', null, {}); t.ki.secret = undefined; await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
   const po = t.d.kiPause('ovh') - now;

@@ -314,7 +314,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
     if (/\/ ?month|per month|monthly/i.test(t)) { const d = new Date(Date.now()); ms = Math.max(ms, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - Date.now()); grund = "Monatslimit"; }
     throw Object.assign(kiFehler(ki.name + " 429", Math.min(ms, 31 * 864e5), grund), { hdr });
   }
-  if (r.status === 402) throw kiFehler(ki.name + " 402", 6 * 36e5, "Gratis-Plan nicht aktiv (402)");
+  if (r.status === 402) { let t = ""; try { t = (await r.text()).replace(/\s+/g, " ").slice(0, 70); } catch (e) {} throw kiFehler(ki.name + " 402 " + t, 36e5, "Gratis-Plan nicht aktiv (402)"); }
   if (r.status === 405) { let t = ""; try { t = (await r.text()).slice(0, 80); } catch (e) {} throw kiFehler(ki.name + " 405 " + t, 36e5, "Fehler 405 (Anbieter lehnt die Anfrage ab)"); }
   if (r.status === 401 || r.status === 403) throw kiFehler(ki.name + " " + r.status, 36e5, ki.secret ? "Schlüssel ungültig" : "gesperrt");
   if (r.status === 404 || r.status === 410) throw kiFehler(ki.name + " " + r.status, 216e5, "Modell nicht gefunden");
@@ -467,6 +467,7 @@ export class FotoGedaechtnis extends DurableObject {
       const a = await kiFrage(this.env, ki, frage, img, maxTok), s = this.kiStand(ki.id);
       if (s.m !== mo) { s.m = mo; s.mn = 0; }
       s.mn = (s.mn || 0) + 1; s.grund = ""; s.t = now;
+      if (this.kiPause(ki.id) > now) this.setze(ki.id + "_pause", 0); /* klappt wieder (z. B. Gratis-Plan eingeschaltet): Pause sofort aufheben */
       if (Object.keys(a.hdr).length) { s.hdr = a.hdr; s.ht = now; }
       if (img) { s.n = (s.n || 0) + 1; s.tok = (s.tok || 0) + a.tok; }
       this.setze("ki_" + ki.id, JSON.stringify(s));
@@ -479,7 +480,7 @@ export class FotoGedaechtnis extends DurableObject {
       /* Text-Fehler mit Grenze pausieren nur die Texte; Schlüssel- und Netzfehler gelten für beides */
       const nurText = !img && /Tages|Monats|Minute/.test(e && e.grund || "");
       this.setze(ki.id + (nurText ? "_t_pause" : "_pause"), now + (e && e.pauseMs || 10 * 60e3));
-      this.fehler("KI", ki.name + ": " + (e && e.grund || String(e && e.message || e)));
+      this.fehler("KI", ki.name + ": " + (e && e.grund || String(e && e.message || e)) + (/ 402 ./.test(e && e.message || "") ? " – " + e.message.slice(e.message.indexOf("402") + 4) : ""));
       return null;
     } finally { this.busy[ki.id]--; }
   }
@@ -700,7 +701,8 @@ export class FotoGedaechtnis extends DurableObject {
     if ((z.tests || 0) >= TEST_MAX) return { fehler: `Heute wurden schon ${TEST_MAX} Tests gemacht. Morgen geht es wieder.` };
     if (ki && ki.eingestellt) return { fehler: `${name} ist seit ${ki.eingestellt} eingestellt.` };
     if (ki && ki.secret && !this.env[ki.secret]) return { fehler: `Für ${name} ist noch kein Schlüssel eingetragen.` };
-    if (ki && this.kiPause(id) > now) return { fehler: `${name} macht gerade Pause.` };
+    /* Pause wegen Gratis-Plan oder Schlüssel: Test trotzdem erlauben, damit man nach dem Einschalten sofort sieht, ob es geht */
+    if (ki && this.kiPause(id) > now && !/402|Schlüssel/.test(this.kiStand(id).grund || "")) return { fehler: `${name} macht gerade Pause.` };
     if (!ki && this.cfZu()) return { fehler: "Cloudflare ist für heute am Limit." };
     if (now - (+this.wert("test_t") || 0) < TEST_ABSTAND) return { fehler: "Bitte 15 Sekunden warten bis zum nächsten Test." };
     const P = this.proben(), probe = P.length ? P[(z.tests || 0) % P.length] : null;
@@ -937,7 +939,7 @@ function standSeite(s, jetzt, test) {
   /* «Das musst du tun»: nur Probleme, die Josua selbst lösen kann (Plan einschalten, neuen Schlüssel) */
   const todo = KIS.filter(r => r.id !== "cf" && r.pause && /402|Schlüssel ungültig/.test(r.grund || "")).map(r => {
     const k = KI_LISTE.find(x => x.id === r.id) || {};
-    if (/402/.test(r.grund)) return `<li><b>${esc(r.name)}</b>: Der Gratis-Plan ist noch nicht eingeschaltet. ${r.id === "mistral" ? `Auf <a href="https://admin.mistral.ai">admin.mistral.ai</a> den Gratis-Plan aktivieren (Datennutzung zustimmen, Handynummer bestätigen).` : `Im Konto den Gratis-Plan prüfen${k.link ? ` (<a href="${esc(k.link)}">Konto öffnen</a>)` : ""}.`}</li>`;
+    if (/402/.test(r.grund)) return `<li><b>${esc(r.name)}</b>: Der Gratis-Plan ist noch nicht eingeschaltet. ${r.id === "mistral" ? `Auf <a href="https://admin.mistral.ai">admin.mistral.ai</a> den Gratis-Plan aktivieren (Datennutzung zustimmen, Handynummer bestätigen).` : `Im Konto den Gratis-Plan prüfen${k.link ? ` (<a href="${esc(k.link)}">Konto öffnen</a>)` : ""}.`} Danach unten bei «Selber testen» ${esc(r.name)} und «Testpflanze» wählen: Klappt es, ist ${esc(r.name)} sofort wieder bereit.</li>`;
     return `<li><b>${esc(r.name)}</b>: Der Schlüssel wird abgelehnt. Einen neuen Schlüssel erstellen${k.link ? ` (<a href="${esc(k.link)}">hier</a>)` : ""} und in Cloudflare bei josua-eicher als Secret «${esc(k.secret || "")}» neu eintragen.</li>`;
   });
   const zutun = todo.length ? `<section class="zutun" aria-labelledby="zutun-h"><h2 id="zutun-h">Das musst du tun</h2><ul>${todo.join("")}</ul></section>` : "";
