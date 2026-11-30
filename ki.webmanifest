@@ -1,0 +1,29 @@
+{
+  "id": "/api/fotos-stand",
+  "name": "KI-Übersicht",
+  "short_name": "KI-Übersicht",
+  "lang": "de-CH",
+  "start_url": "/api/fotos-stand",
+  "scope": "/api/fotos-stand",
+  "display": "standalone",
+  "background_color": "#edf2ee",
+  "theme_color": "#edf2ee",
+  "icons": [
+    {
+      "src": "/ki-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/ki-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/ki-icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
