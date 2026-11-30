@@ -691,12 +691,15 @@ export class FotoGedaechtnis extends DurableObject {
     let t = this.standZuletzt;
     if (!t || (now - t.zeit >= 60e3 && !(this.zaehler().stand >= 50))) {
       this.zaehle("stand");
-      const c = q => this.sql.exec(q).one().n, f = this.sql.exec("SELECT COUNT(k) AS a, COUNT(*) AS b FROM foto").one();
+      const c = q => this.sql.exec(q).one().n;
+      /* ein Durchgang: Fotos je Quelle (Rechnername der Adresse), daraus auch die Summen */
+      const quellen = this.sql.exec("SELECT substr(u, 9, instr(substr(u, 9), '/') - 1) AS h, COUNT(*) AS n, COUNT(k) AS b FROM foto GROUP BY h").toArray().map(x => ({ h: x.h, n: x.n, b: x.b }));
+      const f = { a: quellen.reduce((x, q) => x + q.b, 0), b: quellen.reduce((x, q) => x + q.n, 0) };
       /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
-      t = this.standZuletzt = { zeit: now, fotos: f.a, unklar: f.b - f.a, fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"),
+      t = this.standZuletzt = { zeit: now, quellen, fotos: f.a, unklar: f.b - f.a, fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"),
         wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)") };
     }
-    const s = { zeit: t.zeit, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
+    const s = { zeit: t.zeit, quellen: t.quellen, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
       pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length },
       heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY };
     /* Zahlen für die KI-Übersicht: jede KI, Cloudflare-Messung, Verlauf, Fehler, letzte Läufe */
@@ -713,6 +716,26 @@ export class FotoGedaechtnis extends DurableObject {
     s.rechnung = kiRechnung(s, now);
     return s;
   }
+}
+/* Systemübersicht: woher Fotos und Steckbrief-Angaben kommen und welches KI-Modell was macht */
+const Q_NAME = h => /wikimedia/.test(h) ? "Wikimedia Commons" : /plantnet/.test(h) ? "Pl@ntNet" : /inaturalist/.test(h) ? "iNaturalist" : /openverse/.test(h) ? "Openverse" : /staticflickr/.test(h) ? "Flickr (über Openverse)" : /gbif/.test(h) ? "GBIF" : h;
+const kurzModell = m => String(m || "–").replace(/^@cf\/[^/]+\//, "");
+function systemSeite(s, nf) {
+  const e = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const g = new Map(); for (const q of (s && s.quellen) || []) { const n = Q_NAME(q.h), a = g.get(n) || { n: 0, b: 0 }; a.n += +q.n || 0; a.b += +q.b || 0; g.set(n, a); }
+  const qz = [...g].sort((a, b) => b[1].n - a[1].n).map(([n, a]) => `<tr><th scope="row">${e(n)}</th><td>${nf(a.n)}</td><td>${nf(a.b)}</td></tr>`).join("") || `<tr><td colspan="3">Noch keine Fotos geprüft.</td></tr>`;
+  const mz = [`<tr><th scope="row">Cloudflare Workers AI</th><td>Jury: clef, llama-4-scout, qwen3.8-27b</td><td>${FREE_MODELS.map(kurzModell).map(e).join(", ")}</td></tr>`]
+    .concat(KI_LISTE.map(k => `<tr><th scope="row">${e(k.name)}</th><td>${e(kurzModell(k.bild))}</td><td>${e(kurzModell(k.text))}</td></tr>`)).join("");
+  return `<h2>Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht.</p>
+<h3 class="sys-h">Woher die Fotos kommen</h3><p class="klein">Dein Browser sucht freie Fotos (mit Lizenz) bei Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse. Die KIs sortieren sie. Eigene Fotos bleiben nur auf deinem Gerät.</p>
+<div class="sys-tab"><table class="sys"><thead><tr><th scope="col">Quelle</th><th scope="col">geprüft</th><th scope="col">brauchbar</th></tr></thead><tbody>${qz}</tbody></table></div>
+<h3 class="sys-h">Woher die Steckbrief-Angaben kommen</h3><ul class="sys-l">
+<li><b>Grunddaten</b> (Name, deutscher Name, Familie, Blütezeit …): deine eigene Pflanzenliste.</li>
+<li><b>Name prüfen</b>: GBIF, die weltweite Pflanzen-Datenbank. Gibt es den Namen nicht, erfindet die KI nichts. GBIF liefert auch die Familie und den heute gültigen Namen.</li>
+<li><b>Fehlende Angaben ausfüllen</b> und <b>«Stimmt etwas nicht?»</b>: zuerst Cloudflare (${FREE_MODELS.map(kurzModell).map(e).join(", dann ")}), sonst die erste freie Reserve-KI.</li>
+<li><b>Pflanze des Tages und Karteikarten</b>: Foto-Wahl durch die Cloudflare-Jury.</li></ul>
+<h3 class="sys-h">Welches KI-Modell macht was</h3>
+<div class="sys-tab"><table class="sys"><thead><tr><th scope="col">KI</th><th scope="col">Fotos prüfen</th><th scope="col">Texte (Angaben)</th></tr></thead><tbody>${mz}</tbody></table></div>`;
 }
 /* KI-Übersicht für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
    Oben die eine grosse Zahl (wie viele Fotos heute noch gehen), darunter ein Streifen mit dem Anteil jeder KI,
@@ -741,6 +764,9 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-mistral{background:var(--k-mistral)}.k-zai{background:var(--k-zai)}.k-ovh{background:var(--k-ovh)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
 h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
 .h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
+.sys-h{font:600 1rem/1.3 var(--body);margin:22px 0 6px}.sys-tab{overflow-x:auto}.sys{width:100%;border-collapse:collapse;font-size:.92rem}
+.sys th,.sys td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.sys thead th{color:var(--mute);font-weight:600}
+.sys td:not(:first-child){font-variant-numeric:tabular-nums}.sys-l{margin:0;padding-left:1.1rem}.sys-l li{margin:6px 0}
 .zus{list-style:none;margin:0;padding:0;counter-reset:z}.zus li{counter-increment:z;display:grid;grid-template-columns:2.2rem 1fr auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
 .zus li::before{content:counter(z);grid-row:1/3;width:1.8rem;height:1.8rem;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--bg);font-weight:600;font-size:.9rem}
 .zus b{grid-column:2}.zus span{grid-column:2;color:var(--mute);font-size:.93rem}.zus em{grid-column:3;grid-row:1/3;align-self:center;font:500 1.6rem/1 var(--display);font-style:normal;font-variant-numeric:tabular-nums}
@@ -946,6 +972,7 @@ ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
 <h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}
 
+${systemSeite(s, nf)}
 <h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main></body></html>`;

@@ -58,4 +58,17 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   ok(/405/.test(t.d.kiStand('zai').grund) && t.d.kiPause('zai') - now >= 50 * 60e3, 'Z.ai 405: 1 Stunde Pause statt jede Minute neu');
   globalThis.fetch = f2;
 }
+{ /* Systemübersicht: Foto-Quellen mit Zahlen, Steckbrief-Quellen, welches Modell was macht */
+  const g = new W.FotoGedaechtnis(neuesCtx(), {});
+  g.merke('https://upload.wikimedia.org/wikipedia/commons/a/aa/X1.jpg', { k: 'blatt', q: 3, von: 'cf' });
+  g.merke('https://upload.wikimedia.org/wikipedia/commons/a/aa/X2.jpg', { k: null, q: null, von: 'uneinig' });
+  g.merke('https://bs.plantnet.org/image/o/abc', { k: 'bluete', q: 3, von: 'cf' });
+  const st = await g.stand();
+  const wm = (st.quellen || []).find(q => q.h === 'upload.wikimedia.org'), pn = (st.quellen || []).find(q => q.h === 'bs.plantnet.org');
+  ok(wm && wm.n === 2 && wm.b === 1 && pn && pn.n === 1 && st.fotos === 2 && st.unklar === 1, 'Fotos nach Quelle gezählt (Wikimedia 2, davon 1 brauchbar; Pl@ntNet 1)');
+  const env2 = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => g } };
+  const h = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env2, { waitUntil() {} })).text();
+  ok(/Systemübersicht/.test(h) && /Wikimedia Commons/.test(h) && /Pl@ntNet/.test(h), 'Übersicht zeigt Foto-Quellen');
+  ok(/GBIF/.test(h) && /gpt-oss-120b/.test(h) && /mistral-small-latest/.test(h) && /llama-4-scout/i.test(h), 'Übersicht zeigt Steckbrief-Quellen und welches Modell was macht');
+}
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);
