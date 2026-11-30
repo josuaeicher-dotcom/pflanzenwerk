@@ -815,6 +815,7 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-mistral{background:var(--k-mistral)}.k-zai{background:var(--k-zai)}.k-ovh{background:var(--k-ovh)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
 h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
 .h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
+.zutun{border:2px solid var(--warn);border-radius:12px;padding:4px 16px 8px;margin:18px 0 26px}.zutun h2{margin:12px 0 4px}.zutun ul{margin:0;padding-left:1.1rem}.zutun li{margin:6px 0}
 .sys-h{font:600 1rem/1.3 var(--body);margin:22px 0 6px}
 .fluss{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:10px;grid-template-columns:1fr}.fluss li{position:relative;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper,transparent)}
 .fluss b{display:block;font-family:var(--display);font-weight:500;font-size:1.1rem}.fluss span{color:var(--mute);font-size:.92rem}
@@ -927,6 +928,13 @@ function standSeite(s, jetzt, test) {
   /* --- oben: die eine Zahl --- */
   const held = `<p class="held">Heute reicht es noch für <strong>ca. ${nf(G.fotos)} ${ein(G.fotos, "Foto", "Fotos")}</strong>.</p>
 <p class="held-unter">Das sind etwa <b>${nf(G.pflanzen)}</b> ${ein(G.pflanzen, "Pflanze", "Pflanzen")} (ca. ${String(G.proPflanze || FOTOS_PRO_PFLANZE).replace(".", ",")} Fotos pro Pflanze) oder ca. <b>${nf(G.angaben)}</b> Mal Angaben ausfüllen. Bei den Reserve-KIs braucht jedes Foto zwei Anfragen, weil immer zwei KIs einig sein müssen.${G.unbekannt && G.unbekannt.length ? ` Ohne ${esc(G.unbekannt.join(" und "))}: dort ist die Grenze nur im eigenen Konto sichtbar.` : ""}</p>`;
+  /* «Das musst du tun»: nur Probleme, die Josua selbst lösen kann (Plan einschalten, neuen Schlüssel) */
+  const todo = KIS.filter(r => r.id !== "cf" && r.pause && /402|Schlüssel ungültig/.test(r.grund || "")).map(r => {
+    const k = KI_LISTE.find(x => x.id === r.id) || {};
+    if (/402/.test(r.grund)) return `<li><b>${esc(r.name)}</b>: Der Gratis-Plan ist noch nicht eingeschaltet. ${r.id === "mistral" ? `Auf <a href="https://admin.mistral.ai">admin.mistral.ai</a> den Gratis-Plan aktivieren (Datennutzung zustimmen, Handynummer bestätigen).` : `Im Konto den Gratis-Plan prüfen${k.link ? ` (<a href="${esc(k.link)}">Konto öffnen</a>)` : ""}.`}</li>`;
+    return `<li><b>${esc(r.name)}</b>: Der Schlüssel wird abgelehnt. Einen neuen Schlüssel erstellen${k.link ? ` (<a href="${esc(k.link)}">hier</a>)` : ""} und in Cloudflare bei josua-eicher als Secret «${esc(k.secret || "")}» neu eintragen.</li>`;
+  });
+  const zutun = todo.length ? `<section class="zutun" aria-labelledby="zutun-h"><h2 id="zutun-h">Das musst du tun</h2><ul>${todo.join("")}</ul></section>` : "";
   const teile = KIS.filter(r => z(r.fotos) > 0);
   const streifen = G.fotos > 0 ? `<div class="streifen" aria-hidden="true">${teile.map(r => `<span class="${KI_FARBE(r.id)}" style="flex:${z(r.fotos)}"></span>`).join("")}</div>
 <ul class="anteile">${teile.map(r => `<li><i class="${KI_FARBE(r.id)}"></i>${esc(r.name)} <b>${nf(r.fotos)}</b></li>`).join("")}</ul>` : `<div class="streifen" aria-hidden="true"></div><p class="klein">Alle KIs sind für heute am Limit oder ohne Schlüssel. Fotos warten in der Warteschlange.</p>`;
@@ -1015,7 +1023,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
 <p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Alles ist gratis.</p>
-${held}${streifen}
+${zutun}${held}${streifen}
 <h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Keine KI entscheidet allein. Zahlen von heute.</p>
 <ol class="zus">
 <li><b>Cloudflare-Jury</b><span>Drei KIs von Cloudflare schauen jedes Foto an und entscheiden gemeinsam (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen als dritte Stimme).</span><em>${nf(z(H.cf))}</em></li>

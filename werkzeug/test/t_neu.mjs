@@ -72,4 +72,15 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   ok(/GBIF/.test(h) && /gpt-oss-120b/.test(h) && /mistral-small-latest/.test(h) && /llama-4-scout/i.test(h), 'Übersicht zeigt Steckbrief-Quellen und welches Modell was macht');
   ok(/class="fluss"/.test(h) && /50\s?%/.test(h) && /Llama 4 Scout/.test(h) && /Mistral Small/.test(h) && /title="mistral-small-latest"/.test(h), 'besser: Datenfluss, Anteil brauchbar in %, lesbare Modellnamen (genaue Kennung im Tooltip)');
 }
+{ /* «Das musst du tun»: Probleme, die nur Josua lösen kann */
+  const g = new W.FotoGedaechtnis(neuesCtx(), { MISTRAL_API_KEY: 'm', GROQ_API_KEY: 'g' });
+  g.setze('ki_mistral', JSON.stringify({ grund: 'Gratis-Plan nicht aktiv (402)' })); g.setze('mistral_pause', Date.now() + 36e5);
+  g.setze('ki_groq', JSON.stringify({ grund: 'Schlüssel ungültig' })); g.setze('groq_pause', Date.now() + 36e5);
+  const env3 = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => g }, GROQ_API_KEY: 'g' };
+  const h = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env3, { waitUntil() {} })).text();
+  ok(/Das musst du tun/.test(h) && /Mistral[\s\S]{0,200}Gratis-Plan/.test(h) && /Groq[\s\S]{0,200}neuen Schlüssel/.test(h), 'Kasten «Das musst du tun» mit Mistral-Plan und neuem Groq-Schlüssel');
+  const g2 = new W.FotoGedaechtnis(neuesCtx(), {});
+  const h2 = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), { ...env3, FOTOS: { idFromName: n => n, get: () => g2 } }, { waitUntil() {} })).text();
+  ok(!/Das musst du tun/.test(h2), 'ohne Probleme kein Kasten');
+}
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);
