@@ -870,7 +870,8 @@ function gallery(p){
   for(const [k,lab] of KINDS){
     const list=p.imgs.filter(i=>i.k===k);
     const add=S.edit&&assets&&!p.deleted;
-    if(!list.length&&!add)continue;
+    /* öffentliche Seite: keine leeren Reihen «Noch kein Foto» – eigene Fotos kommen dort über «+ Eigenes Foto» bei den Internet-Fotos */
+    if(!list.length&&(!add||wkNet()))continue;
     h+=`<section class="gk" data-kind="${k}"><h3>${lab}${list.length?` <span class="n">${list.length}</span>`:""}</h3>${list.length?`<div class="gal">${list.map(im=>fig(im,p)).join("")}</div>`:`<p class="gnone">Noch kein Foto</p>`}${add?`<button class="btn small" data-act="photo" data-k="${k}">Foto hinzufügen: ${lab}</button>`:""}</section>`;
   }
   if(!p.deleted)h+=wkNet()?`<section class="gk wk" data-wiki="${esc(p.id)}"><h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p></section>`:wkClaude();

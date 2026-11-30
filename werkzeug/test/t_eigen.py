@@ -46,6 +46,8 @@ try:
         pg.wait_for_timeout(500)
         pg.locator("#testsec [data-efdel]").first.click(); pg.wait_for_timeout(500)
         ok(pg.evaluate("async(pid)=>(await efAlle(pid)).length", pid) == 0 and pg.locator("#testsec figure.eigen").count() == 0, f"{name}: eigenes Foto löschen")
+        g = pg.evaluate("(pid)=>{S.edit=true;assets=assets||{};const p={...plantOf(pid),imgs:[]};return gallery(p)}", pid)
+        ok("Foto hinzufügen:" not in g and "Noch kein Foto" not in g, f"{name}: öffentliche Seite zeigt keine leeren Foto-Reihen «Noch kein Foto»")
         ok(not errs, f"{name}: keine JS-Fehler {errs[:2]}")
         ctx.close()
     b.close()
