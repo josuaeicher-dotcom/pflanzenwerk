@@ -221,7 +221,7 @@ const KI_LISTE = [
     maxTok: "max_completion_tokens", extraBild: { reasoning_effort: "none", reasoning_format: "hidden" }, extraText: { reasoning_effort: "medium" }, gleich: 3,
     tag: { anfragen: 1000, tokens: 200000 }, tokFoto: 2300, reset: "utc", link: "https://console.groq.com/keys", limits: "1000 Anfragen und 200'000 Tokens pro Tag, 8000 Tokens pro Minute" },
   { id: "mistral", name: "Mistral", secret: "MISTRAL_API_KEY", url: "https://api.mistral.ai/v1/chat/completions", bild: "mistral-small-latest", text: "mistral-small-latest",
-    bildStr: true, gleich: 1, tokFoto: 1800, link: "https://console.mistral.ai/api-keys", limits: "Gratis-Plan «Experiment»: ca. 1 Anfrage pro Sekunde, Tokens pro Monat begrenzt (genaue Zahl im Mistral-Konto)" },
+    bildStr: true, gleich: 1, tokFoto: 1800, monat: { tokens: 1e9 }, link: "https://console.mistral.ai/api-keys", limits: "Gratis-Plan «Experiment»: 1 Anfrage pro Sekunde, 500'000 Tokens pro Minute, ca. 1 Mia. Tokens pro Monat pro Modell (genaue Zahl: admin.mistral.ai → Limits)" },
   { id: "github", name: "GitHub Models", secret: "GITHUB_MODELS_TOKEN", eingestellt: "30.07.2026", link: "https://github.blog/changelog/2026-07-30-github-models-is-now-retired/", limits: "seit 30. Juli 2026 eingestellt" },
   { id: "zai", name: "Z.ai (GLM)", secret: "ZAI_API_KEY", url: "https://api.z.ai/api/paas/v4/chat/completions", bild: "glm-4.6v-flash", text: "glm-4.7-flash",
     bildRoh: true, extra: { thinking: { type: "disabled" } }, maxBild: 60, gleich: 1, tag: { anfragen: 1000, geschaetzt: true }, tokFoto: 1600, link: "https://z.ai/manage-apikey/apikey-list", limits: "Flash-Modelle gratis; Grenzen nicht veröffentlicht (ca. 1 Anfrage gleichzeitig, ca. 1000 pro Tag)" },
@@ -314,6 +314,13 @@ function kiRechnung(s, jetzt) {
         let req = frisch ? rest(/request/) : null; if (req == null) req = ki.tag.anfragen - genutzt;
         const tok = ki.tag.tokens - z(k.tokHeute);
         Object.assign(r, { fotos: Math.max(0, Math.min(req, Math.floor(tok / avg))), uebrig: Math.max(0, tok), limit: ki.tag.tokens, reset: frisch && h["x-ratelimit-reset-requests"] ? z(k.ht) + dauerMs(h["x-ratelimit-reset-requests"]) : tagEnde, basis: "aus Anfragen und Tokens pro Tag" });
+      } else if (ki.monat && ki.monat.tokens) {
+        /* Mistral: Rest aus dem Header, sonst Monatsgrenze minus (Anfragen diesen Monat × Tokens pro Foto) */
+        const hm = frisch ? rest(/month|monat/) : null, m = hm != null ? hm : Math.max(0, ki.monat.tokens - z(k.monat) * avg);
+        /* «heute» = Monatsrest gleichmässig auf die restlichen Tage verteilt, damit die Gesamtzahl nicht explodiert */
+        const tageRest = Math.max(1, Math.ceil((monatEnde - jetzt) / 864e5));
+        Object.assign(r, { fotos: Math.floor(m / avg / tageRest), uebrig: m, limit: ki.monat.tokens, einheit: "Tokens diesen Monat", reset: monatEnde, geschaetzt: hm == null || r.geschaetzt,
+          basis: (hm != null ? "aus den Antwort-Headern (Monat)" : "Gratis-Plan: ca. 1 Mia. Tokens pro Monat, 1 Anfrage pro Sekunde") + (tageRest > 1 ? `, auf ${tageRest} Tage verteilt` : "") });
       } else if (ki.monat) {
         const u = Math.max(0, ki.monat.anfragen - z(k.monat));
         Object.assign(r, { fotos: u, uebrig: u, limit: ki.monat.anfragen, einheit: "Anfragen diesen Monat", reset: monatEnde, basis: "1 Anfrage = 1 Foto, Monatsgrenze" });
