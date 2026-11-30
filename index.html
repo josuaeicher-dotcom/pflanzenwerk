@@ -2057,7 +2057,7 @@ function kontoInfo(msg){
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
   if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
-const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/network-request-failed":"Keine Internetverbindung.","auth/configuration-not-found":"Die Anmeldung ist in Firebase noch nicht eingeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/operation-not-allowed":"Anmelden mit E-Mail ist in Firebase ausgeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/unauthorized-domain":"Diese Seite ist in Firebase nicht erlaubt: In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains diese Adresse hinzufügen."};
+const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/requires-recent-login":"Bitte melde dich kurz ab und wieder an, dann nochmals löschen.","auth/network-request-failed":"Keine Internetverbindung.","auth/configuration-not-found":"Die Anmeldung ist in Firebase noch nicht eingeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/operation-not-allowed":"Anmelden mit E-Mail ist in Firebase ausgeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/unauthorized-domain":"Diese Seite ist in Firebase nicht erlaubt: In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains diese Adresse hinzufügen."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
 /* Konto wechseln: zuletzt benutzte E-Mails merken (nur auf diesem Gerät, ohne Passwort) */
 const KMAILS="pkk:mails";
@@ -2074,7 +2074,12 @@ function kontoOpen(){
 <p class="qmsg" id="kMsg" role="alert"></p>
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
-<p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>`
+<p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>
+<p class="qhint"><button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
+<div id="kDel" hidden><h3>Konto endgültig löschen</h3>
+<p class="qhint">Das löscht dein Konto mit allem darin: Lernstand, Listen, Änderungen und deine Fotos. Auch dieses Gerät wird geleert. Das lässt sich nicht rückgängig machen.</p>
+<div class="fld"><label for="kDelPw">Zur Sicherheit: dein Passwort</label><input type="password" id="kDelPw" autocomplete="current-password"></div>
+<div class="qrow"><button type="button" class="btn danger" data-k="delgo">Endgültig löschen</button><button type="button" class="btn" data-k="delno">Abbrechen</button></div></div>`
   :`<h2 id="kontoTitle">Konto und Daten</h2>
 <p class="qhint">Mit einem Konto ist alles auf Handy und Laptop gleich und geht nicht verloren, auch wenn du Browserdaten löschst.</p>
 ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button type="button" class="linkbtn" data-k="pick" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
@@ -2094,6 +2099,8 @@ async function kontoClick(e){
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
+  if(a==="del"){const k=$("kDel");if(k){k.hidden=false;$("kDelPw").focus()}return}
+  if(a==="delno"){const k=$("kDel");if(k)k.hidden=true;return}
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
@@ -2107,6 +2114,21 @@ async function kontoClick(e){
       await FB.signOut(FB.auth);
       syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:undo");
       try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
+      location.reload();
+    }
+    else if(a==="delgo"){
+      const dpw=($("kDelPw")||{}).value||"";if(!dpw){say("Bitte zuerst dein Passwort eingeben.");return}
+      const u=FB.auth.currentUser||fbUser,em=String(u.email||"");
+      say("Wird geprüft …");
+      await FB.reauthenticateWithCredential(u,FB.EmailAuthProvider.credential(em,dpw));
+      say("Konto wird gelöscht …");clearTimeout(syncTimer);syncDirty=false;
+      const uid=u.uid,fs=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"fotos"));
+      for(const d of fs.docs)await FB.deleteDoc(d.ref);
+      await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten","josua"));
+      await FB.deleteUser(u);
+      kForget(em.toLowerCase());
+      syncKeys().forEach(k=>localStorage.removeItem(k));["pk:uid","pk:syncT","pk:undo"].forEach(k=>localStorage.removeItem(k));
+      try{sessionStorage.setItem("pkk:gone","1")}catch(e){}
       location.reload();
     }
     else if(a==="reset"){if(!mail.trim()){say("Gib oben deine E-Mail ein, dann tipp nochmals auf «Passwort vergessen?».");return}await FB.sendPasswordResetEmail(FB.auth,mail.trim());say("E-Mail zum Zurücksetzen ist unterwegs. Schau auch im Spam-Ordner nach.")}
@@ -2125,7 +2147,8 @@ async function kontoStart(){
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
     const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
     const app=A.initializeApp(FB_CONFIG);
-    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,
+    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,collection:S.collection,getDocs:S.getDocs,
+      reauthenticateWithCredential:U.reauthenticateWithCredential,EmailAuthProvider:U.EmailAuthProvider,deleteUser:U.deleteUser,
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
     fbReady=true;
     let first=true;
@@ -2137,6 +2160,7 @@ $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
 kontoInfo();kontoStart();
+try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
 try{if(sessionStorage.getItem("pkk:open")){sessionStorage.removeItem("pkk:open");setTimeout(kontoOpen,300)}}catch(e){}
 
 /* ---- Fotos im Konto: Firebase-Speicher (Storage) kostet etwas, darum liegen die Fotos stark verkleinert direkt in der Datenbank

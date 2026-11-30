@@ -6,13 +6,16 @@ const URL = process.argv[2] || "http://127.0.0.1:8841/index.html";
 const MOCK = {
   "firebase-app.js": "export function initializeApp(c){return {c}}",
   "firebase-auth.js": `const S=sessionStorage,acc=()=>JSON.parse(S.getItem("__acc")||"{}");let cb=null;const cur=()=>JSON.parse(S.getItem("__u")||"null");
-export function getAuth(){return {}};export function onAuthStateChanged(a,f){cb=f;setTimeout(()=>f(cur()),0)}
+export function getAuth(){return {get currentUser(){return cur()}}};export function onAuthStateChanged(a,f){cb=f;setTimeout(()=>f(cur()),0)}
 const setU=u=>{S.setItem("__u",JSON.stringify(u));cb&&cb(u)};
 export async function createUserWithEmailAndPassword(a,m,p){const A=acc();if(A[m])throw {code:"auth/email-already-in-use"};A[m]=p;S.setItem("__acc",JSON.stringify(A));const u={uid:"uid_"+m,email:m};setU(u);return {user:u}}
 export async function signInWithEmailAndPassword(a,m,p){if(acc()[m]!==p)throw {code:"auth/invalid-credential"};const u={uid:"uid_"+m,email:m};setU(u);return {user:u}}
+export const EmailAuthProvider={credential:(m,p)=>({m,p})};
+export async function reauthenticateWithCredential(u,c){if(!u||u.email!==c.m||acc()[c.m]!==c.p)throw {code:"auth/wrong-password"}}
+export async function deleteUser(u){const A=acc();delete A[u.email];S.setItem("__acc",JSON.stringify(A));setU(null)}
 export async function sendPasswordResetEmail(){}export async function signOut(){setU(null)}`,
   "firebase-firestore.js": `const S=sessionStorage,D=()=>JSON.parse(S.getItem("__db")||"{}");export function getFirestore(){return {}}export function doc(db,...p){return p.join("/")}
-export async function getDoc(k){const d=D();return {exists:()=>k in d,data:()=>d[k]}}export async function setDoc(k,v){const d=D();d[k]=JSON.parse(JSON.stringify(v));S.setItem("__db",JSON.stringify(d))}export async function deleteDoc(k){const d=D();delete d[k];S.setItem("__db",JSON.stringify(d))}`
+export async function getDoc(k){const d=D();return {exists:()=>k in d,data:()=>d[k]}}export async function setDoc(k,v){const d=D();d[k]=JSON.parse(JSON.stringify(v));S.setItem("__db",JSON.stringify(d))}export function collection(db,...p){return p.join("/")}export async function getDocs(c){return {docs:Object.keys(D()).filter(k=>k.startsWith(c+"/")).map(k=>({ref:k}))}}export async function deleteDoc(k){const d=D();delete d[k];S.setItem("__db",JSON.stringify(d))}`
 };
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if (!c) fails++; };
 (async () => {
@@ -49,6 +52,23 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if
   await pg.waitForTimeout(1200);
   ok(/von A/.test(await pg.evaluate(k => localStorage.getItem(k) || "", K)), "zurück zu A: A's Daten sind wieder da");
   await an("a@test.ch", "falsch99").catch(() => {});
+  /* Konto löschen: A hat Daten und ein Foto im Konto */
+  await pg.evaluate(async () => { await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "fotos", "f1"), { d: "x", t: 1 }); });
+  await konto();
+  await pg.click('#kontoDyn [data-k="del"]');
+  ok(await pg.isVisible("#kDelPw"), "«Konto löschen» fragt nach dem Passwort");
+  await pg.fill("#kDelPw", "falsch99"); await pg.click('[data-k="delgo"]'); await pg.waitForTimeout(500);
+  ok(/stimmt nicht/.test(await pg.textContent("#kMsg")), "falsches Passwort: Konto bleibt, Meldung erscheint");
+  ok(/uid_a@test\.ch/.test(await pg.evaluate(() => sessionStorage.getItem("__db"))), "nach falschem Passwort sind A's Daten noch da");
+  await pg.fill("#kDelPw", "geheimA1");
+  await Promise.all([pg.waitForNavigation(), pg.click('[data-k="delgo"]')]); await pg.waitForTimeout(1200);
+  const db3 = await pg.evaluate(() => sessionStorage.getItem("__db") || "{}");
+  ok(!/uid_a@test\.ch/.test(db3), "nach dem Löschen: keine Daten und keine Fotos von A mehr im Konto");
+  ok(/uid_b@test\.ch/.test(db3), "Konto B bleibt unberührt");
+  ok(!/a@test\.ch/.test(await pg.evaluate(() => sessionStorage.getItem("__acc") || "")), "Konto A gibt es nicht mehr");
+  ok(!/von A/.test(await pg.evaluate(k => localStorage.getItem(k) || "", K)), "Gerät ist geleert");
+  ok(!/a@test\.ch/.test(await pg.evaluate(() => localStorage.getItem("pkk:mails") || "")), "a@test.ch steht nicht mehr bei «Zuletzt hier benutzt»");
+  ok(!/✓/.test(await pg.textContent("#kontoBtn")), "abgemeldet nach dem Löschen");
   ok(!errs.length, "keine JS-Fehler " + errs.slice(0, 2).join(" | "));
   await b.close();
   console.log(fails ? "FEHLER " + fails : "ALLE OK"); process.exit(fails ? 1 : 0);
