@@ -41,7 +41,7 @@ async function wkJson(u) { const r = await fetch(u, { headers: { "user-agent": U
 const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
 ''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n"
 prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};") + "\n" + grab(r"/\*CHK-SHARED\*/.*?/\*/CHK-SHARED\*/")
-worker = 'import { DurableObject } from "cloudflare:workers";\n' + consts + "\n" + prompt + "\n" + lookup + r'''
+worker = 'import { DurableObject } from "cloudflare:workers";\n' + "const SEITE = " + json.dumps({"josua-eicher": "josua", "nuria-willi": "nuria"}.get(name, name)) + ";\n" + consts + "\n" + prompt + "\n" + lookup + r'''
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
 const FREE_MODELS = ["@cf/openai/gpt-oss-120b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
 const filled = o => o ? Object.keys(o).filter(k => Array.isArray(o[k]) ? o[k].length : !!o[k]).length : 0;
@@ -233,6 +233,20 @@ async function pruefen(req, env, ctx) {
     const m = String(e && e.message || e);
     return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
   }
+}
+/* ---- Seitenaufrufe: nur die Seite selber (kein Bild, kein Skript), keine Bots. Besucher pro Tag über ein Cookie, das nur das Datum enthält. ---- */
+const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|lighthouse/i;
+async function seitenAufruf(req, env, ctx) {
+  const r = await env.ASSETS.fetch(req), dest = req.headers.get("sec-fetch-dest") || "";
+  const istSeite = r.status === 200 && (dest === "document" || (!dest && /text\/html/i.test(req.headers.get("accept") || ""))) && !BOT.test(req.headers.get("user-agent") || "");
+  if (!istSeite) return r;
+  const tag = new Date().toISOString().slice(0, 10), neu = !(req.headers.get("cookie") || "").split(/;\s*/).includes("pkb=" + tag);
+  const st = gedaechtnis(env);
+  if (st) ctx.waitUntil(Promise.resolve().then(() => st.aufruf(SEITE, neu)).catch(() => {}));
+  if (!neu) return r;
+  const a = new Response(r.body, r);
+  a.headers.append("set-cookie", `pkb=${tag}; Max-Age=172800; Path=/; SameSite=Lax; Secure`);
+  return a;
 }
 /* ---- Pflanzenwerk: Welche Pflanzen aus der eigenen Liste kommen in einer Lerndoku vor? Nur Pflanzen, die zwei KIs nennen, werden vorgeschlagen.
    Der Mensch entscheidet: die Seite zeigt den Vorschlag nur an, nichts wird von selbst hinzugefügt. ---- */
@@ -481,6 +495,19 @@ export class FotoGedaechtnis extends DurableObject {
     return neu;
   }
   zaehle(k, n = 1) { this.zaehleViele({ [k]: n }); }
+  /* Seitenaufrufe von Josuas und Nurias Seite: heute, die letzten 30 Tage, gesamt. Nur Zahlen, keine Daten über Personen. */
+  aufrufeLesen() {
+    const d = this.heute(), a = this.json("aufrufe", null) || { seit: d, total: {}, heute: { d }, tage: [] };
+    if (!a.heute || a.heute.d !== d) { if (a.heute && a.heute.d) a.tage = [...(a.tage || []).filter(x => x.d !== a.heute.d), a.heute].slice(-30); a.heute = { d }; }
+    return a;
+  }
+  aufruf(seite, neu) {
+    if (seite !== "josua" && seite !== "nuria") return false;
+    const a = this.aufrufeLesen(), plus = (o, k) => { o[k] = (+o[k] || 0) + 1; };
+    plus(a.heute, seite); plus(a.total, seite);
+    if (neu) { plus(a.heute, seite + "_b"); plus(a.total, seite + "_b"); }
+    this.setze("aufrufe", JSON.stringify(a)); return true;
+  }
   zaehleViele(o) { const z = this.zaehler(); for (const k of Object.keys(o)) if (o[k]) z[k] = Math.round(((z[k] || 0) + o[k]) * 100) / 100; this.setze("heute", JSON.stringify(z)); }
   /* Faktor Neuronen pro Einheit: geschätzt, bis das Tageslimit einmal erreicht wurde, dann gemessen (gleitender Mittelwert über bis 5 Tage) */
   cfKal() { const k = this.json("cf_kal", null); return k && k.k > 0 ? k : { k: CF_FAKTOR, n: 0 }; }
@@ -793,7 +820,7 @@ export class FotoGedaechtnis extends DurableObject {
     }
     const s = { zeit: t.zeit, quellen: t.quellen, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
       pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length },
-      heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY };
+      heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY, aufrufe: this.aufrufeLesen() };
     /* Zahlen für die KI-Übersicht: jede KI, Cloudflare-Messung, Verlauf, Fehler, letzte Läufe */
     const z = s.heute, mo = this.heute().slice(0, 7), verlauf = this.json("verlauf", []), kal = this.cfKal();
     s.kis = KI_LISTE.map(ki => {
@@ -848,7 +875,8 @@ function systemSeite(s, nf) {
 /* KI-Übersicht für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
    Oben die eine grosse Zahl (wie viele Fotos heute noch gehen), darunter ein Streifen mit dem Anteil jeder KI,
    dann jede KI als Zeile, was im Hintergrund läuft, Verlauf, die Anzuchtplatte (ein Topf pro Pflanze), Selber testen, Schlüssel-Anleitung. */
-const STAND_CSS = `:root{--bg:#edf2ee;--paper:#f7faf7;--ink:#15271e;--mute:#4f5f57;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;
+const STAND_CSS = `.aufr-w{overflow-x:auto}.aufr{border-collapse:collapse;width:100%;margin:6px 0 18px;font-variant-numeric:tabular-nums}.aufr th,.aufr td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.aufr th:first-child{text-align:left}.aufr thead th{font-weight:600;color:var(--mute);font-size:.88rem;white-space:nowrap}.aufr tbody th{font-weight:600}.aufr td{font-size:1.15rem}.aufr small{display:block;font-size:.78rem;color:var(--mute)}
+:root{--bg:#edf2ee;--paper:#f7faf7;--ink:#15271e;--mute:#4f5f57;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;
 --k-cf:#2a6849;--k-groq:#5d9b74;--k-mistral:#b57a12;--k-zai:#5a6fa6;--k-ovh:#3f8c93;--k-cohere:#a5566c;--leer:#dfe7e1;
 --display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#111b15;--paper:#16231b;--ink:#e5eee7;--mute:#9db0a4;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f;
@@ -972,6 +1000,16 @@ function zeitFormate() {
   return ZF = { uhr: f({ hour: "2-digit", minute: "2-digit" }), tag: f({ weekday: "long", day: "numeric", month: "long" }), datum: f({ day: "numeric", month: "numeric" }), datumT: f({ day: "numeric", month: "numeric", year: "numeric" }) };
 }
 function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+/* Seitenaufrufe: Josua und Nuria nebeneinander */
+function aufrufeHtml(a, nf, datumT) {
+  if (!a || !a.heute) return "";
+  const tage = [...(a.tage || []), a.heute], summe = (k, n) => tage.slice(-n).reduce((x, t) => x + (+t[k] || 0), 0);
+  const zeile = (name, k) => `<tr><th scope="row">${name}</th><td>${nf(a.heute[k])}<small>${nf(a.heute[k + "_b"])} Besucher</small></td><td>${nf(summe(k, 7))}<small>${nf(summe(k + "_b", 7))} Besucher</small></td><td>${nf(summe(k, 30))}</td><td>${nf((a.total || {})[k])}</td></tr>`;
+  let seit = ""; try { seit = datumT(Date.parse(a.seit + "T12:00:00Z")); } catch (e) {}
+  return `<h2>Seitenaufrufe</h2><p class="h2-unter">Wie oft die Lernseiten geöffnet wurden${seit ? ` (gezählt seit ${seit})` : ""}. Besucher: jedes Gerät einmal pro Tag. Suchmaschinen zählen nicht.</p>
+<div class="aufr-w"><table class="aufr"><thead><tr><th></th><th scope="col">Heute</th><th scope="col">7 Tage</th><th scope="col">30 Tage</th><th scope="col">Gesamt</th></tr></thead>
+<tbody>${zeile("Josua", "josua")}${zeile("Nuria", "nuria")}</tbody></table></div>`;
+}
 function standSeite(s, jetzt, test) {
   s = s || {};
   const z = x => Number.isFinite(+x) ? Math.max(0, Math.floor(+x)) : 0, nf = n => z(n).toLocaleString("de-CH"), ein = (n, a, b) => z(n) === 1 ? a : b;
@@ -1094,6 +1132,7 @@ ${zutun}${held}${streifen}
 <h2>Was im Hintergrund läuft</h2>${lauft}
 <h2>Fehler der letzten 24 Stunden</h2>${fehler}
 <h2>Verlauf</h2><p class="h2-unter">Geprüfte Fotos pro Tag, die letzten 14 Tage.</p>${verlauf}
+${aufrufeHtml(s.aufrufe, nf, datumT)}
 <h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
@@ -1134,6 +1173,7 @@ export default {
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return seitenAufruf(req, env, ctx);
     /* Herkunft prüfen: andere Webseiten dürfen die KI nicht brauchen. Ausnahme: die Stand-Seite (nur Zahlen, auch per Link aus dem Chat) */
     if (url.pathname.startsWith("/api/") && !(req.method === "GET" && url.pathname === "/api/fotos-stand")) {
       const o = req.headers.get("origin");
@@ -1183,7 +1223,7 @@ export default {
 open("worker.js", "w", encoding="utf-8").write(worker)
 HUB = "josua-eicher"  # dieser Worker hält das Foto-Gedächtnis und macht die Nachtschicht
 cfg = {"name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
-       "assets": {"directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"]},
+       "assets": {"directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*", "/", "/index.html"]},
        "ai": {"binding": "AI"}}
 if name == HUB:
     cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}]}
