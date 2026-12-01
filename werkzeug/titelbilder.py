@@ -192,6 +192,103 @@ def eigene():
         m += f'<line x1="215" y1="{y}" x2="370" y2="{y-6}" stroke="{INK}" stroke-width="3" opacity=".5"/>'
     return m + stiel("M500,330 L500,230") + blatt(500, 290, 60, 20, -35) + blatt(500, 290, 60, 20, -145) + blatt(500, 235, 40, 13, -80, HELL)
 
+def hecke():
+    m = f'<rect x="150" y="250" width="420" height="142" rx="60" fill="{MOOS}" {S}/>'
+    import random; random.seed(7)
+    for _ in range(26):
+        x, y = random.uniform(175, 545), random.uniform(268, 372)
+        m += blatt(x, y, 30, 10, random.uniform(-180, 0), BLATT, False)
+    m += f'<line x1="150" y1="250" x2="570" y2="250" stroke="{INK}" stroke-width="3" stroke-dasharray="10 10"/>'
+    # Heckenschere
+    m += f'<g transform="rotate(-24 640 230)"><path d="M600,226 L720,214 L722,222 L602,240 Z" fill="#c9d1d4" {S}/><path d="M600,240 L720,250 L718,258 L598,250 Z" fill="#c9d1d4" {S}/><rect x="540" y="222" width="64" height="20" rx="9" fill="#d84a3a" {S}/><rect x="540" y="242" width="64" height="20" rx="9" fill="#d84a3a" {S}/></g>'
+    return m
+
+def baum():
+    m = f'<path d="M300,392 C330,370 470,370 500,392 Z" fill="{ERDE}" {S}/>'
+    m += f'<path d="M392,392 L392,250 M392,300 L350,260 M392,280 L440,240" {S} stroke="{ERDE2}" stroke-width="14" fill="none"/><path d="M392,392 L392,250" {S} fill="none"/>'
+    m += f'<circle cx="392" cy="180" r="95" fill="{BLATT}" {S}/><circle cx="330" cy="215" r="55" fill="{BLATT}" {S}/><circle cx="455" cy="210" r="58" fill="{BLATT}" {S}/>'
+    m += f'<circle cx="372" cy="150" r="24" fill="{HELL}" opacity=".8"/><circle cx="430" cy="190" r="16" fill="{HELL}" opacity=".8"/>'
+    m += f'<g transform="rotate(14 590 300)"><rect x="582" y="190" width="14" height="150" rx="6" fill="#b98b55" {S}/><path d="M565,335 L613,335 L606,392 Q589,404 572,392 Z" fill="#c9d1d4" {S}/><rect x="566" y="180" width="46" height="16" rx="8" fill="#b98b55" {S}/></g>'
+    return m
+
+def gemuese():
+    m = f'<path d="M220,300 L580,300 L560,392 L240,392 Z" fill="#c98f55" {S}/><line x1="232" y1="335" x2="568" y2="335" {S} stroke-width="4"/><line x1="238" y1="365" x2="562" y2="365" {S} stroke-width="4"/>'
+    m += f'<circle cx="300" cy="280" r="40" fill="#d63c2f" {S}/><path d="M290,242 l10,8 l10,-8" {S} stroke="{MOOS}" fill="none"/>'
+    m += f'<path d="M360,300 L420,170 L440,178 L395,305 Z" fill="#e8892b" {S}/>' + blatt(430, 172, 40, 12, -100, BLATT, False) + blatt(430, 172, 40, 12, -60, BLATT, False)
+    m += f'<ellipse cx="500" cy="270" rx="62" ry="48" fill="{HELL}" {S}/><path d="M470,250 q30,20 60,0 M465,280 q35,20 70,0" stroke="{MOOS}" stroke-width="4" fill="none"/>'
+    return m
+
+def kraeuter():
+    m = ""
+    for x, k in ((230, 0), (400, 1), (570, 2)):
+        m += topf(x, 392, 110, 90)
+        if k == 0:
+            for a in (-60, -90, -120, -75, -105):
+                m += stiel(f"M{x},305 L{x + 70 * __import__('math').cos(__import__('math').radians(a))},{305 + 70 * __import__('math').sin(__import__('math').radians(a))}")
+            m += "".join(blatt(x, 300, 34, 9, a, HELL, False) for a in (-70, -110, -90))
+        elif k == 1:
+            m += stiel(f"M{x},305 L{x},215") + "".join(blatt(x, y, 44, 22, w, BLATT) for y in (280, 250, 222) for w in (-30, -150))
+        else:
+            for dx in (-30, 0, 30):
+                m += f'<path d="M{x + dx},305 L{x + dx * 1.4},190" stroke="{MOOS}" stroke-width="6" fill="none" stroke-linecap="round"/>'
+    return m
+
+def kakteen():
+    m = topf(300, 392, 120, 80) + f'<rect x="262" y="210" width="76" height="110" rx="38" fill="{BLATT}" {S}/><path d="M262,260 q-40,0 -40,-40 l0,-20" {S} stroke="{BLATT}" stroke-width="22" fill="none"/><path d="M262,260 q-40,0 -40,-40 l0,-20" {S} stroke-width="3" fill="none"/>'
+    m += f'<circle cx="300" cy="205" r="13" fill="#e2768a" {S} stroke-width="4"/>'
+    m += topf(520, 392, 140, 80) + f'<circle cx="520" cy="292" r="52" fill="#9cc98e" {S}/>' + "".join(f'<line x1="{520 + 52 * c}" y1="{292 + 52 * s}" x2="{520 + 66 * c}" y2="{292 + 66 * s}" stroke="{INK}" stroke-width="3"/>' for c, s in [(1, 0), (-1, 0), (0, -1), (.7, -.7), (-.7, -.7)])
+    return m
+
+def schubkarre():
+    m = f'<path d="M200,250 L520,250 L480,340 L250,340 Z" fill="#4f7a91" {S}/><path d="M215,250 C260,200 470,200 510,250 Z" fill="{ERDE}" {S}/>'
+    m += f'<path d="M480,330 L620,250 M250,340 L230,392 M440,340 L460,392" {S} fill="none" stroke-width="8"/><circle cx="600" cy="360" r="30" fill="{INK}"/><circle cx="600" cy="360" r="12" fill="#c9d1d4"/><path d="M520,300 L590,350" {S} stroke-width="8"/>'
+    return m
+
+def rasen():
+    m = f'<rect x="80" y="352" width="640" height="40" fill="{BLATT}"/>'
+    import random; random.seed(2)
+    for x in range(86, 716, 14):
+        h = random.uniform(18, 46)
+        m += f'<path d="M{x},392 l{random.uniform(-6,6):.0f},{-h:.0f}" stroke="{MOOS}" stroke-width="5" stroke-linecap="round"/>'
+    m += f'<g transform="rotate(-28 470 230)"><rect x="462" y="90" width="14" height="230" rx="6" fill="#b98b55" {S}/><rect x="400" y="310" width="140" height="18" rx="5" fill="#c9d1d4" {S}/>' + "".join(f'<line x1="{x}" y1="328" x2="{x}" y2="352" {S} stroke-width="5"/>' for x in range(410, 540, 20)) + "</g>"
+    return m
+
+def strauss():
+    m = f'<path d="M370,392 L340,280 L460,280 L430,392 Z" fill="#cfe3f0" {S} fill-opacity=".9"/>'
+    for d in ("M400,290 L330,170", "M400,290 L400,140", "M400,290 L470,165", "M400,290 L360,150", "M400,290 L440,150"):
+        m += stiel(d)
+    for x, y, f in ((330, 170, "#e2768a"), (400, 140, "#f3c74a"), (470, 165, "#8e6cc7"), (360, 150, "#ffffff"), (440, 150, "#d8344a")):
+        m += blume(x, y, 30, f)
+    m += blatt(372, 230, 46, 14, -150) + blatt(428, 230, 46, 14, -30) + f'<path d="M352,300 q48,25 96,0" stroke="#d8344a" stroke-width="8" fill="none"/>'
+    return m
+
+# alle Motive, aus denen man ein Titelbild wählen kann (Name und Stichworte helfen der KI)
+SZENEN = {
+    "saeen": (saeen, "Aussaat", "säen Saat Samen Keimling Aussaatschale Pikieren Anzucht"),
+    "vegetativ": (vegetativ, "Steckling mit Wurzeln", "Steckling Vermehrung Kopfsteckling Triebsteckling Bewurzelung Messer"),
+    "blattsteck": (blattsteck, "Blattstecklinge", "Blattsteckling Blattteilsteckling Begonie Saintpaulia Vermehrung"),
+    "topfen": (topfen, "Umtopfen", "topfen umtopfen Topf Wurzelballen Substrat grösserer Topf"),
+    "rabatten": (rabatten, "Beet bepflanzen", "Rabatte Beet bepflanzen Sommerflor Wechselflor Pflanzplan Etikett"),
+    "gefaesse": (gefaesse, "Gefäss bepflanzen", "Gefäss Kübel Schale Balkonkasten bepflanzen Gräser Hängepflanzen"),
+    "nuetzlinge": (nuetzlinge, "Nützlinge", "Nützling Marienkäfer Blattlaus Schädling biologisch Pflanzenschutz"),
+    "spritzen": (spritzen, "Spritzen", "Pflanzenschutzmittel spritzen Rückenspritze Spritzbrühe Fungizid Insektizid PSA"),
+    "giessen": (giessen, "Giessen und Düngen", "giessen Wasser Giesskanne düngen Dünger Nährstoffe Bewässerung"),
+    "pinzieren": (pinzieren, "Pinzieren", "pinzieren entspitzen Triebspitze ausbrechen verzweigen buschig"),
+    "ruecken": (ruecken, "Rücken", "rücken Abstand Töpfe auseinanderstellen Platz Stellfläche"),
+    "ueberwintern": (ueberwintern, "Überwintern", "überwintern Winter Frost Vlies Kalthaus Kübelpflanzen Schnee"),
+    "pelargonien": (pelargonien, "Pelargonie", "Pelargonie Geranie Blüte Kultur Topfpflanze"),
+    "hecke": (hecke, "Hecke schneiden", "Hecke schneiden Schnitt Heckenschere Formschnitt Gehölz"),
+    "baum": (baum, "Baum pflanzen", "Baum pflanzen Gehölz Spaten Pflanzung Baumschule Obstbaum"),
+    "gemuese": (gemuese, "Gemüse", "Gemüse Ernte Tomate Rüebli Salat Kiste Gemüsebau"),
+    "kraeuter": (kraeuter, "Kräuter", "Kräuter Schnittlauch Basilikum Rosmarin Kräutertöpfe"),
+    "kakteen": (kakteen, "Kakteen und Sukkulenten", "Kaktus Kakteen Sukkulenten Zimmerpflanzen trocken"),
+    "schubkarre": (schubkarre, "Erde und Substrat", "Erde Substrat Kompost Schubkarre Boden Mischung Garten"),
+    "rasen": (rasen, "Rasen", "Rasen Gras rechen Laub Pflege mähen säen"),
+    "strauss": (strauss, "Blumenstrauss", "Blumen Strauss Floristik binden Schnittblumen Vase Verkauf"),
+    "eigene": (eigene, "Heft mit Pflanze", "Lerndoku Heft allgemein Notizen"),
+}
+GRUENDE = list(GRUND)
+
 BILDER = [("saeen-und-keimarten", "minze", saeen, "Saatschale mit Keimlingen"),
           ("vegetative-vermehrung", "stroh", vegetativ, "Steckling mit Wurzeln im Topf"),
           ("blatt-und-blattteilstecklinge", "flieder", blattsteck, "Blattstecklinge in Erde"),
@@ -211,6 +308,10 @@ if __name__ == "__main__":
     for z in ziele:
         os.makedirs(os.path.join(z, "pflanzenwerk"), exist_ok=True)
         open(os.path.join(z, "pflanzenwerk", "eigene.svg"), "w").write(rahmen("stroh", eigene(), "Eigene Lerndoku"))
+        # Motive für die Seite (Titelbild wählen): gleiche Zeichnung, die Seite setzt nur den Rahmen darum
+        import json
+        sz = {k: {"name": n, "worte": w, "motiv": sauber(f())} for k, (f, n, w) in SZENEN.items()}
+        json.dump({"gruende": {k: v for k, v in GRUND.items()}, "szenen": sz}, open(os.path.join(z, "pflanzenwerk", "titel_szenen.json"), "w", encoding="utf-8"), ensure_ascii=False)
         if os.path.isfile(os.path.join(z, "pflanzenwerk", "liste.json")) or z == ziele[0]:
             for slug, g, f, t in BILDER:
                 d = os.path.join(z, "pflanzenwerk", slug)

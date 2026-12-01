@@ -33,8 +33,11 @@ BIG = os.path.join(tmp, "gross.docx"); open(BIG, "wb").write(b"0" * (21 * 1024 *
 
 def api(route):
     body = json.loads(route.request.post_data or "{}")
-    ids = [k["id"] for k in body.get("kand", [])][:2]
-    route.fulfill(status=200, content_type="application/json", body=json.dumps({"ids": ids, "zwei": True}))
+    ids = [k["id"] for k in body.get("kand", [])][:3]
+    route.fulfill(status=200, content_type="application/json", body=json.dumps({"ids": ids[:2], "vielleicht": ids[2:], "gruende": {ids[0]: "Kübelpflanze, nicht winterhart"}, "zwei": True}))
+
+def api_titel(route):
+    route.fulfill(status=200, content_type="application/json", body=json.dumps({"szenen": ["hecke", "baum"]}))
 
 def neue_seite(ctx, url, vorher=None):
     pg = ctx.new_page(); errs = []
@@ -42,6 +45,7 @@ def neue_seite(ctx, url, vorher=None):
     pg.on("console", lambda m: errs.append("console: " + m.text[:200]) if m.type == "error" and "404" not in m.text and "Failed to load resource" not in m.text else None)
     pg.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.fulfill(status=404, body=""))
     pg.route("**/api/pw-vorschlag", api)  # zuletzt angemeldet = zuerst geprüft
+    pg.route("**/api/pw-titel", api_titel)
     if vorher:
         pg.add_init_script(vorher)
     pg.goto(url); pg.wait_for_timeout(900)
@@ -54,7 +58,7 @@ try:
         josua = name == "Josua"
         ctx = b.new_context(viewport={"width": 390, "height": 860})
         # gelöschte Pflanze im Werk soll nicht stören
-        pg, errs = neue_seite(ctx, url, "localStorage.setItem('pk:pw', JSON.stringify({p:{topfen:['gibtsnicht']},d:{ruecken:{od:'javascript:window.HACK=9'},'../x':{own:1,name:'Kaputt'}}}))" if josua else None)
+        pg, errs = neue_seite(ctx, url, "if(!localStorage.getItem('pk:pw'))localStorage.setItem('pk:pw', JSON.stringify({p:{topfen:['gibtsnicht']},d:{ruecken:{od:'javascript:window.HACK=9'},'../x':{own:1,name:'Kaputt'}}}))" if josua else None)
         ok(pg.locator("#pwBtn").count() == 1, f"{name}: Knopf «Pflanzenwerk» da")
         pg.click("#pwBtn"); pg.wait_for_timeout(800)
         n = pg.locator("#pwBox .pw-k").count()
@@ -75,6 +79,19 @@ try:
             hmax = pg.evaluate("Math.max(...[...document.querySelectorAll('#pwInhalt img')].map(i=>i.getBoundingClientRect().height))")
             ok(hmax <= 460, f"Josua: kein Bild höher als 460 px ({hmax:.0f})")
             ok(pg.locator("#pwWord").count() == 1 and pg.locator("#pwBox a[href$='topfen.pdf']").count() == 1, "Josua: Word und PDF zum Herunterladen")
+            # Titel und Titelbild ändern
+            pg.click("#pwKopfBearb"); pg.wait_for_timeout(600)
+            ok(pg.locator("#pwBildwahl .pw-bk").count() >= 3, "Josua: Titelbilder zur Auswahl")
+            pg.click("#pwTitelKi"); pg.wait_for_timeout(500)
+            ok(pg.locator("#pwBildwahl .pw-bk").first.get_attribute("data-pw-titel") == "hecke", "Josua: KI-Vorschlag steht vorne")
+            pg.click("[data-pw-titel='baum']"); pg.click("[data-pw-grund='flieder']"); pg.fill("#pwNameNeu", "Topfen und Umtopfen")
+            pg.click("#pwKopfOk"); pg.wait_for_timeout(700)
+            dd = json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["d"]["topfen"]
+            ok(pg.locator("#pwTitel").inner_text() == "Topfen und Umtopfen" and dd["bild"] == {"s": "baum", "g": "flieder"}, "Josua: Titel und Titelbild gespeichert")
+            ok((pg.locator(".pw-kb").get_attribute("src") or "").startswith("data:image/svg+xml"), "Josua: neues Titelbild oben in der Lerndoku")
+            pg.click("#pwZurueck"); pg.wait_for_timeout(500)
+            ok("Topfen und Umtopfen" in pg.locator(".pw-k[data-pw='topfen']").inner_text() and pg.locator(".pw-k[data-pw='topfen'] img").get_attribute("src").startswith("data:image/svg"), "Josua: Übersicht zeigt neuen Titel und Bild")
+            pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
             la = pg.evaluate("ALL.find(x=>!x.deleted).la"); pid = pg.evaluate("ALL.find(x=>!x.deleted).id")
             pg.fill("#pwSuch", la); pg.wait_for_timeout(200)
             pg.locator(f"#pwTreffer [data-pw-add='{pid}']").click(); pg.wait_for_timeout(200)
@@ -87,13 +104,13 @@ try:
             vorher = len(json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["p"]["topfen"])
             pg.click("#pwKi"); pg.wait_for_timeout(800)
             boxen = pg.locator("#pwVor input[type=checkbox]").count()
-            ok(boxen >= 1, f"Josua: KI-Vorschlag mit {boxen} Häkchen")
+            ok(boxen == 3 and pg.locator("#pwVor input:checked").count() == 2 and "Vielleicht" in pg.locator("#pwVor").inner_text() and "Kübelpflanze" in pg.locator("#pwVor .pw-gr").first.inner_text(), f"Josua: KI-Vorschlag: 2 angehakt, 1 Vielleicht, mit Grund ({boxen})")
             ok(len(json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["p"]["topfen"]) == vorher, "Josua: KI fügt nichts von selbst hinzu")
             pg.click("#pwVorOk"); pg.wait_for_timeout(200)
             ok(len(json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["p"]["topfen"]) > vorher, "Josua: erst nach «Übernehmen» hinzugefügt")
             # Lernen
             pg.click("#pwLernen"); pg.wait_for_timeout(300)
-            ok(pg.evaluate("LISTS.some(l=>l.name==='Pflanzenwerk: Topfen')"), "Josua: Liste «Pflanzenwerk: Topfen» angelegt")
+            ok(pg.evaluate("LISTS.some(l=>l.name==='Pflanzenwerk: Topfen und Umtopfen')"), "Josua: Liste «Pflanzenwerk: Topfen» angelegt")
             # Drucken
             pg.evaluate("window.print=()=>{window.GEDRUCKT=1}")
             pg.click("#pwDruck"); pg.wait_for_timeout(300)
@@ -128,7 +145,7 @@ try:
             ref = pg.locator(f"#list .p[data-id='{pid}'] .pw-ref")
             ok(ref.count() == 1 and "Topfen" in ref.inner_text(), "Josua: Steckbrief zeigt «Im Pflanzenwerk: Topfen»")
             ref.locator("button").first.click(); pg.wait_for_timeout(600)
-            ok(pg.locator("#pwBox[open] #pwTitel").inner_text() == "Topfen", "Josua: Verweis öffnet die Lerndoku")
+            ok(pg.locator("#pwBox[open] #pwTitel").inner_text() == "Topfen und Umtopfen", "Josua: Verweis öffnet die Lerndoku")
             # entfernen
             pg.locator(f"#pwPfl [data-id='{pid}'] [data-pw-weg]").click(); pg.wait_for_timeout(200)
             ok(pid not in json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["p"]["topfen"], "Josua: Pflanze entfernt")
@@ -179,6 +196,25 @@ try:
             neu.click(); pg.click("[data-pw-bildgr='620']"); pg.wait_for_timeout(100)
             ok(int(neu.get_attribute("width")) == 400 or int(neu.get_attribute("width")) == 620, "Josua: Bildgrösse wählbar")
             ok(int(neu.get_attribute("width")) == 620, "Josua: Bild auf ganze Breite")
+            # mehr Word: Ausrichtung, Sonderzeichen, Linie, Bildunterschrift, Suchen/Ersetzen, Bild mit Strg+V, Wörter
+            p3 = pg.locator("#pwInhalt p").nth(1); p3.click(position={"x": 12, "y": 10})
+            pg.click("[data-pw-ausr='c']"); pg.wait_for_timeout(100)
+            ok("pw-a-c" in (p3.get_attribute("class") or ""), "Josua: Absatz zentriert")
+            pg.keyboard.press("End"); pg.click("#pwZeichenKnopf"); pg.click("[data-pw-zeichen='°C']"); pg.wait_for_timeout(100)
+            ok("°C" in p3.inner_text(), "Josua: Sonderzeichen °C eingefügt")
+            n_hr = pg.locator("#pwInhalt hr").count(); pg.click("#pwLinie"); pg.wait_for_timeout(100)
+            ok(pg.locator("#pwInhalt hr").count() == n_hr + 1, "Josua: Trennlinie eingefügt")
+            pg.locator("#pwInhalt img[src^='data:']").last.click(); pg.click("#pwBildText"); pg.wait_for_timeout(100); pg.keyboard.type("Mein Foto")
+            ok("Mein Foto" in pg.evaluate("[...document.querySelectorAll('#pwInhalt figcaption')].map(x=>x.textContent).join('|')"), "Josua: Bildunterschrift geschrieben")
+            pg.click("#pwSuchKnopf"); pg.fill("#pwSuchWas", "Substrat"); pg.fill("#pwSuchMit", "SUBSTRAT"); pg.click("#pwErsetzAlle"); pg.wait_for_timeout(100)
+            ok("SUBSTRAT" in pg.locator("#pwInhalt").inner_text() and "ersetzt" in pg.locator("#pwSuchInfo").inner_text(), "Josua: Suchen und Ersetzen")
+            n_img3 = pg.locator("#pwInhalt img").count()
+            pg.locator("#pwInhalt p").first.click()
+            pg.evaluate("""async()=>{const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,60,40);const b=await new Promise(r=>c.toBlob(r,'image/png'));
+              const dt=new DataTransfer();dt.items.add(new File([b],'x.png',{type:'image/png'}));document.getElementById('pwInhalt').dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))}""")
+            pg.wait_for_timeout(700)
+            ok(pg.locator("#pwInhalt img").count() == n_img3 + 1, "Josua: Bild mit Strg+V eingefügt")
+            ok("Wörter" in pg.locator("#pwStat").inner_text(), "Josua: Wörter werden gezählt")
             # Escape schliesst nicht, solange nicht gespeichert
             pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
             ok(pg.locator("#pwBox[open]").count() == 1 and pg.evaluate("document.getElementById('pwInhalt').isContentEditable"), "Josua: ungespeicherte Änderungen gehen mit Escape nicht verloren")
@@ -211,12 +247,33 @@ try:
         pg.click("#pwZurueck"); pg.wait_for_timeout(300)
         ok(pg.locator("#pwBox .pw-k").count() == (14 if josua else 1), f"{name}: eigene Lerndoku in der Übersicht")
         ok(pg.locator("#pwBox .pw-k img[src$='eigene.svg']").count() == 1, f"{name}: eigene Lerndoku hat das Bild im gleichen Stil")
+        # neue Lerndoku direkt auf der Seite schreiben
+        pg.click("#pwSchreiben"); pg.fill("#pwSchreibName", "Hecke schneiden"); pg.click("#pwSchreibOk"); pg.wait_for_timeout(1200)
+        ok(pg.locator("#pwTitel").inner_text() == "Hecke schneiden" and pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and "1. Einleitung" in pg.locator("#pwInhalt").inner_text(), f"{name}: neue Lerndoku mit Vorlage, gleich im Bearbeiten")
+        pg.locator("#pwInhalt p").first.click(); pg.keyboard.press("Control+a") if False else None
+        pg.locator("#pwInhalt p").first.click(); pg.keyboard.press("End"); pg.keyboard.type(" Wir schneiden die Buchshecke.")
+        pg.keyboard.press("Control+s"); pg.wait_for_timeout(900)
+        ok("Buchshecke" in pg.locator("#pwInhalt").inner_text() and not pg.evaluate("document.getElementById('pwInhalt').isContentEditable"), f"{name}: neue Lerndoku gespeichert")
+        pg.click("#pwZurueck"); pg.wait_for_timeout(500)
+        hk = pg.locator(".pw-k", has_text="Hecke schneiden")
+        motiv = pg.evaluate("Object.values(JSON.parse(localStorage.getItem('pk:pw')).d).find(x=>x.name==='Hecke schneiden').bild.s")
+        # Zwischenspeicher: nicht gespeicherte Änderung überlebt das Neuladen
+        hk.click(); pg.wait_for_timeout(800); pg.click("#pwBearb"); pg.wait_for_timeout(300)
+        pg.locator("#pwInhalt p").first.click(); pg.keyboard.press("End"); pg.keyboard.type(" ENTWURFTEXT"); pg.wait_for_timeout(2500)
+        pg.reload(); pg.wait_for_timeout(1200); pg.click("#pwBtn"); pg.wait_for_timeout(600)
+        pg.locator(".pw-k", has_text="Hecke schneiden").click(); pg.wait_for_timeout(800); pg.click("#pwBearb"); pg.wait_for_timeout(500)
+        ok(pg.locator("#pwEntwurfHer").is_visible(), f"{name}: nicht gespeicherter Entwurf wird angeboten")
+        pg.click("#pwEntwurfHer"); pg.wait_for_timeout(300)
+        ok("ENTWURFTEXT" in pg.locator("#pwInhalt").inner_text(), f"{name}: Entwurf wiederhergestellt")
+        pg.keyboard.press("Control+s"); pg.wait_for_timeout(900); pg.click("#pwZurueck"); pg.wait_for_timeout(400)
+        hk = pg.locator(".pw-k", has_text="Hecke schneiden")
+        ok(hk.count() == 1 and motiv == "hecke" and (hk.locator("img").get_attribute("src") or "").startswith("data:image/svg"), f"{name}: neue Lerndoku mit passendem Titelbild ({motiv})")
         pg.close()
         # nach Neuladen noch da (IndexedDB)
         pg2, errs2 = neue_seite(ctx, url)
         pg2.click("#pwBtn"); pg2.wait_for_timeout(600)
-        ok(pg2.locator("#pwBox .pw-k").count() == (14 if josua else 1), f"{name}: eigene Lerndoku nach Neuladen noch da")
-        eig = pg2.locator("#pwBox .pw-k").last; eig.click(); pg2.wait_for_timeout(800)
+        ok(pg2.locator("#pwBox .pw-k").count() == (15 if josua else 2), f"{name}: eigene Lerndokus nach Neuladen noch da")
+        eig = pg2.locator("#pwBox .pw-k", has_text="Meine Lerndoku"); eig.click(); pg2.wait_for_timeout(800)
         ok("Pelargonium" in pg2.locator("#pwInhalt").inner_text(), f"{name}: Inhalt aus dem Gerätespeicher")
         ok(not errs and not errs2, f"{name}: keine Fehler {(errs + errs2)[:3]}")
         pg2.close(); ctx.close()
