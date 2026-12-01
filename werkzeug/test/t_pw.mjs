@@ -53,4 +53,24 @@ ok(r.status === 400 && t.gefragt.length === 0, 'leere Anfrage: 400');
 t = mk({ [G]: { nr: [1, 2] }, [L]: 'weiss nicht', '@cf/meta/llama-4-scout-17b-16e-instruct': { nr: [2] } });
 j = await (await post(t.env, body)).json();
 ok(JSON.stringify(j.ids) === '["pb"]' && t.gefragt.includes('@cf/meta/llama-4-scout-17b-16e-instruct'), 'unbrauchbare zweite Antwort: dritte KI wird gefragt');
+// --- besser: Art der Pflanze im Prompt, Wikipedia-Hintergrund, Gründe, «Vielleicht» bei nur einer KI ---
+{ const wiki = []; globalThis.fetch = async u => { u = String(u.url || u); wiki.push(u);
+    if (u.includes('wikipedia.org') && u.includes('list=search')) return Response.json({ query: { search: [{ title: 'Überwinterung' }] } });
+    if (u.includes('wikipedia.org') && u.includes('extracts')) return Response.json({ query: { pages: { 1: { extract: 'Kübelpflanzen wie Oleander werden frostfrei überwintert.' } } } });
+    return new Response('nein', { status: 404 }); };
+  const kand2 = [{ id: 'ole', la: 'Nerium oleander', de: 'Oleander', typ: 'Kübelpflanze', info: 'immergrün' }, { id: 'buch', la: 'Fagus sylvatica', de: 'Buche', typ: 'Baum' }, { id: 'oli', la: 'Olea europaea', de: 'Olivenbaum', typ: 'Kübelpflanze' }];
+  t = mk({ [G]: { pflanzen: [{ nr: 1, grund: 'Kübelpflanze, nicht winterhart' }, { nr: 3, grund: 'Olive' }] }, [L]: { pflanzen: [{ nr: 1, grund: 'frostempfindlich' }] } });
+  j = await (await post(t.env, { name: 'Pflanzen überwintern', text: 'Kübelpflanzen kommen im Herbst ins Winterquartier. '.repeat(3), kand: kand2 })).json();
+  ok(JSON.stringify(j.ids) === '["ole"]' && JSON.stringify(j.vielleicht) === '["oli"]', 'beide KIs: angehakt, nur eine KI: Vielleicht');
+  ok(/Kübelpflanze/.test(j.gruende && j.gruende.ole || ''), 'Grund wird mitgegeben');
+  ok(/1\. Nerium oleander \(Oleander\) – Kübelpflanze/.test(t.prompts[0]), 'Prompt zeigt die Art der Pflanze');
+  ok(/frostfrei überwintert/.test(t.prompts[0]) && wiki.some(u => u.includes('de.wikipedia.org')), 'Hintergrund aus Wikipedia im Prompt'); }
+// --- Titelbild: KI schlägt Motive aus der Liste vor ---
+{ const sz = ['saeen', 'hecke', 'baum', 'rasen'];
+  const post2 = (env, body) => W.default.fetch(new Request(O + '/api/pw-titel', { method: 'POST', headers: { origin: O, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { waitUntil() {} });
+  t = mk({ [G]: { szenen: ['hecke', 'quatsch', 'baum'] } });
+  j = await (await post2(t.env, { name: 'Hecke schneiden', text: 'Wir schneiden die Hecke mit der Heckenschere.', szenen: sz.map(k => ({ k, name: k })) })).json();
+  ok(JSON.stringify(j.szenen) === '["hecke","baum"]', 'Titelbild-Vorschlag: nur Motive aus der Liste');
+  const r403 = await W.default.fetch(new Request(O + '/api/pw-titel', { method: 'POST', headers: { origin: 'https://evil.example' }, body: '{}' }), t.env, { waitUntil() {} });
+  ok(r403.status === 403, 'Titelbild: fremde Seite 403'); }
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);

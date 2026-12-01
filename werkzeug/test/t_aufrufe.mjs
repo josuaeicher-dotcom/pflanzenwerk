@@ -21,10 +21,13 @@ await seite('/index.html', { cookie: keks.split(';')[0] }); await fertig();
 await seite('/', { 'user-agent': 'Googlebot/2.1' }); await fertig();
 await seite('/sw.js', { 'sec-fetch-dest': 'script', accept: '*/*' }); await fertig();
 await seite('/pflanzenwerk/topfen/b1.jpg', { 'sec-fetch-dest': 'image', accept: 'image/*' }); await fertig();
+// mit Offline-Speicher (Service Worker) kommt die Seite als «empty», aber mit Accept text/html
+await seite('/', { 'sec-fetch-dest': 'empty', accept: 'text/html,application/xhtml+xml,*/*;q=0.8', cookie: keks.split(';')[0] }); await fertig();
+await seite('/', { 'sec-fetch-dest': 'empty', accept: '*/*' }); await fertig();
 let s = await d.stand();
 const a = s.aufrufe || {};
-ok(a.heute && a.heute.josua === 2 && a.heute.josua_b === 1, 'Josua heute: 2 Aufrufe, 1 Besucher (Bot, Bilder und Skripte zählen nicht)');
-ok(a.total && a.total.josua === 2 && a.seit, 'Gesamt gezählt, mit Startdatum');
+ok(a.heute && a.heute.josua === 3 && a.heute.josua_b === 1, 'Josua heute: 3 Aufrufe (auch über den Offline-Speicher), 1 Besucher (Bot, Bilder und Skripte zählen nicht)');
+ok(a.total && a.total.josua === 3 && a.seit, 'Gesamt gezählt, mit Startdatum');
 await d.aufruf('nuria', true); await d.aufruf('xyz', true);
 s = await d.stand();
 ok(s.aufrufe.heute.nuria === 1 && s.aufrufe.heute.nuria_b === 1 && !('xyz' in s.aufrufe.heute), 'Nuria eigener Zähler, unbekannte Seite ignoriert');

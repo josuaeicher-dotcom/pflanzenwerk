@@ -465,11 +465,11 @@ async function pruefen(req, env, ctx) {
     return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
   }
 }
-/* ---- Seitenaufrufe: nur die Seite selber (kein Bild, kein Skript), keine Bots. Besucher pro Tag über ein Cookie, das nur das Datum enthält. ---- */
+/* ---- Seitenaufrufe (über den Offline-Speicher der Seite kommt der Abruf als «empty», aber mit Accept text/html): nur die Seite selber (kein Bild, kein Skript), keine Bots. Besucher pro Tag über ein Cookie, das nur das Datum enthält. ---- */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|lighthouse/i;
 async function seitenAufruf(req, env, ctx) {
   const r = await env.ASSETS.fetch(req), dest = req.headers.get("sec-fetch-dest") || "";
-  const istSeite = r.status === 200 && (dest === "document" || (!dest && /text\/html/i.test(req.headers.get("accept") || ""))) && !BOT.test(req.headers.get("user-agent") || "");
+  const istSeite = r.status === 200 && (dest === "document" || ((!dest || dest === "empty") && /text\/html/i.test(req.headers.get("accept") || ""))) && !BOT.test(req.headers.get("user-agent") || "");
   if (!istSeite) return r;
   const tag = new Date().toISOString().slice(0, 10), neu = !(req.headers.get("cookie") || "").split(/;\s*/).includes("pkb=" + tag);
   const st = gedaechtnis(env);
@@ -482,51 +482,98 @@ async function seitenAufruf(req, env, ctx) {
 /* ---- Pflanzenwerk: Welche Pflanzen aus der eigenen Liste kommen in einer Lerndoku vor? Nur Pflanzen, die zwei KIs nennen, werden vorgeschlagen.
    Der Mensch entscheidet: die Seite zeigt den Vorschlag nur an, nichts wird von selbst hinzugefügt. ---- */
 const pwRein = (x, n) => String(x || "").replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
-/* Workers AI gibt JSON manchmal schon als Objekt zurück, und Nummern kommen auch als Text («3») */
-function pwNummern(t, max) {
+/* Workers AI gibt JSON manchmal schon als Objekt zurück, und Nummern kommen auch als Text («3»).
+   Antwort: {"pflanzen":[{"nr":3,"grund":"…"}]} oder älter {"nr":[…]} oder nur eine Liste. Ergebnis: {nrs:[…], gr:{nr:grund}} */
+function pwAntwort(t, max) {
   let o = t && typeof t === "object" ? t : pickJson(t);
   if (!o && typeof t === "string") { const a = t.indexOf("["), b = t.lastIndexOf("]"); if (a >= 0 && b > a) try { o = { nr: JSON.parse(t.slice(a, b + 1)) }; } catch (e) {} }
-  const a = Array.isArray(o) ? o : o && Array.isArray(o.nr) ? o.nr : null;
-  return a ? [...new Set(a.map(n => typeof n === "string" && /^\s*\d+\s*$/.test(n) ? +n : n).filter(n => Number.isInteger(n) && n >= 1 && n <= max))] : null;
+  const roh = Array.isArray(o) ? o : o && Array.isArray(o.pflanzen) ? o.pflanzen : o && Array.isArray(o.nr) ? o.nr : null;
+  if (!roh) return null;
+  const nrs = [], gr = {}, zahl = n => typeof n === "string" && /^\s*\d+\s*$/.test(n) ? +n : n;
+  for (const x of roh) {
+    const n = zahl(x && typeof x === "object" ? x.nr : x);
+    if (!Number.isInteger(n) || n < 1 || n > max || nrs.includes(n)) continue;
+    nrs.push(n); if (x && typeof x === "object" && x.grund) gr[n] = pwRein(x.grund, 90);
+  }
+  return { nrs, gr };
 }
+function pwNummern(t, max) { const a = pwAntwort(t, max); return a ? a.nrs : null; }
 async function pwFrage(env, m, prompt) {
-  const r = m.includes("gpt-oss") ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } }) : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 900, temperature: 0.1 });
+  const r = m.includes("gpt-oss") ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } }) : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 1400, temperature: 0.1 });
   return r && typeof r.response === "object" && r.response ? r.response : textOf(r);
+}
+/* Hintergrund aus Wikipedia zum Thema der Lerndoku (kurz, höchstens 4 Sekunden) */
+async function pwWiki(thema) {
+  try {
+    const zeit = new Promise(r => setTimeout(() => r(null), 4000)), q = encodeURIComponent(thema);
+    const holen = async () => {
+      const s = await wkJson(`https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=${q}&srlimit=1&format=json`);
+      const titel = s && s.query && s.query.search && s.query.search[0] && s.query.search[0].title; if (!titel) return null;
+      const e = await wkJson(`https://de.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(titel)}&format=json`);
+      const p = e && e.query && e.query.pages ? Object.values(e.query.pages)[0] : null;
+      return p && p.extract ? pwRein(p.extract, 1500) : null;
+    };
+    return await Promise.race([holen(), zeit]);
+  } catch (e) { return null; }
 }
 async function pwVorschlag(req, env, ctx) {
   let b = {}; try { b = await req.json(); } catch (e) {}
-  const name = pwRein(b.name, 120), text = pwRein(b.text, 8000);
-  const kand = (Array.isArray(b.kand) ? b.kand : []).slice(0, 800).map(k => ({ id: pwRein(k && k.id, 60), la: pwRein(k && k.la, 80), de: pwRein(k && k.de, 80) })).filter(k => k.id && (k.la || k.de));
+  const name = pwRein(b.name, 120), text = pwRein(b.text, 7000);
+  const kand = (Array.isArray(b.kand) ? b.kand : []).slice(0, 800).map(k => ({ id: pwRein(k && k.id, 60), la: pwRein(k && k.la, 80), de: pwRein(k && k.de, 80), typ: pwRein(k && k.typ, 40), info: pwRein(k && k.info, 60) })).filter(k => k.id && (k.la || k.de));
   if (text.length < 20 || !kand.length) return new Response("Ungültig", { status: 400 });
-  const prompt = `Du hilfst einem Gärtner-Lernenden (Gärtner EFZ, Schweiz). Unten ist der Text seiner Lerndokumentation «${name}» und eine nummerierte Liste von Pflanzen.
-Welche Pflanzen aus der Liste kommen in der Lerndokumentation vor oder werden bei dieser Arbeit typischerweise wirklich verwendet? Nimm nur Pflanzen, die klar passen. Lieber zu wenige als falsche.
-Antworte nur mit JSON: {"nr":[Nummern]}. Keine anderen Wörter.
-
-TEXT:
+  const wiki = await pwWiki(name.replace(/\(.*?\)/g, "").trim());
+  const prompt = `Du hilfst einem Gärtner-Lernenden (Gärtner EFZ, Schweiz). Unten ist seine Lerndokumentation «${name}» und eine nummerierte Liste seiner Pflanzen, jeweils mit der Art der Pflanze.
+Wähle die Pflanzen aus der Liste, die zu dieser Arbeit gehören:
+- Pflanzen, die im Text genannt werden (auch mit deutschem Namen oder als Gattung),
+- und Pflanzen, bei denen diese Arbeit im Gärtnerbetrieb typischerweise wirklich gemacht wird (Beispiel: bei «Überwintern» die Kübelpflanzen, die nicht winterhart sind; bei «Pinzieren» Pflanzen, die man pinziert).
+Nutze dein Fachwissen, die Art der Pflanze und den Hintergrund. Nimm nur Pflanzen, die wirklich passen, höchstens 40. Gib zu jeder Pflanze einen kurzen Grund (höchstens 8 Wörter, Deutsch).
+Antworte nur mit JSON: {"pflanzen":[{"nr":Nummer,"grund":"…"}]}. Keine anderen Wörter.
+${wiki ? `\nHINTERGRUND (Wikipedia):\n${wiki}\n` : ""}
+TEXT DER LERNDOKU:
 ${text}
 
 PFLANZEN:
-${kand.map((k, i) => `${i + 1}. ${k.la}${k.de ? " (" + k.de + ")" : ""}`).join("\n")}`;
+${kand.map((k, i) => `${i + 1}. ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.typ : ""}${k.info ? ", " + k.info : ""}`).join("\n")}`;
+  const kopf = { headers: { "cache-control": "no-store" } }, ids = l => l.map(n => kand[n - 1].id);
   try {
     let a = null, aM = null, aKi = null, last = null;
     for (const m of FREE_MODELS.slice(0, 2)) {
-      try {
-        a = pwNummern(await pwFrage(env, m, prompt), kand.length); if (a) { aM = m; last = null; break; }
-      } catch (e) { last = e; }
+      try { a = pwAntwort(await pwFrage(env, m, prompt), kand.length); if (a) { aM = m; last = null; break; } } catch (e) { last = e; }
     }
-    if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwNummern(t.text, kand.length); aKi = t.von; } if (!a) throw last; }
-    if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, { headers: { "cache-control": "no-store" } });
+    if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwAntwort(t.text, kand.length); aKi = t.von; } if (!a) throw last; }
+    if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf);
     /* zweite Meinung: jede andere Gratis-KI der Reihe nach, bis eine brauchbar antwortet; sonst eine Reserve-KI */
     let b2 = null;
-    for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pwNummern(await pwFrage(env, m, prompt), kand.length); } catch (e) {} if (b2) break; }
-    if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt, ohne: aKi || "" }); if (t && t.text) b2 = pwNummern(t.text, kand.length); } catch (e) {} }
-    if (!b2) return Response.json({ ids: [], grund: "Gerade ist keine zweite KI frei. Ohne zweite Meinung gibt es keinen Vorschlag – versuch es später nochmals." }, { headers: { "cache-control": "no-store" } });
-    const ids = a.filter(n => b2.includes(n)).map(n => kand[n - 1].id);
-    return Response.json({ ids, zwei: true }, { headers: { "cache-control": "no-store" } });
+    for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pwAntwort(await pwFrage(env, m, prompt), kand.length); } catch (e) {} if (b2) break; }
+    if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt, ohne: aKi || "" }); if (t && t.text) b2 = pwAntwort(t.text, kand.length); } catch (e) {} }
+    const gruende = {}; for (const [n, g] of [...Object.entries(b2 ? b2.gr : {}), ...Object.entries(a.gr)]) gruende[kand[n - 1].id] = g;
+    if (!b2) return Response.json({ ids: [], vielleicht: ids(a.nrs), gruende, grund: "Gerade ist keine zweite KI frei. Die Vorschläge unten sind nur von einer KI – prüf sie gut." }, kopf);
+    const beide = a.nrs.filter(n => b2.nrs.includes(n)), eine = [...a.nrs, ...b2.nrs].filter((n, i, l) => !beide.includes(n) && l.indexOf(n) === i);
+    return Response.json({ ids: ids(beide), vielleicht: ids(eine), gruende, zwei: true, wiki: !!wiki }, kopf);
   } catch (e) {
     const m = String(e && e.message || e);
     return new Response(m.slice(0, 200), { status: isLimit(e) ? 429 : 502 });
   }
+}
+/* Titelbild: eine KI wählt aus der Liste der gezeichneten Motive die passendsten (nur Namen aus der Liste gelten) */
+async function pwTitel(req, env) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const name = pwRein(b.name, 120), text = pwRein(b.text, 2500);
+  const sz = (Array.isArray(b.szenen) ? b.szenen : []).slice(0, 60).map(x => ({ k: pwRein(x && x.k, 30), name: pwRein(x && x.name, 60), worte: pwRein(x && x.worte, 160) })).filter(x => /^[a-z0-9-]+$/.test(x.k));
+  if (!name || !sz.length) return new Response("Ungültig", { status: 400 });
+  const prompt = `Für eine Lerndokumentation eines Gärtner-Lernenden mit dem Titel «${name}» soll ein Titelbild gewählt werden.
+Hier ist der Anfang des Texts: ${text || "(noch kein Text)"}
+Welche 3 dieser gezeichneten Motive passen am besten (das beste zuerst)? Antworte nur mit JSON: {"szenen":["schluessel", …]}.
+MOTIVE:
+${sz.map(x => `${x.k}: ${x.name} (${x.worte})`).join("\n")}`;
+  for (const m of FREE_MODELS) {
+    try {
+      const r = await pwFrage(env, m, prompt), o = r && typeof r === "object" ? r : pickJson(r);
+      const l = o && Array.isArray(o.szenen) ? o.szenen.map(String).filter((k, i, a) => sz.some(x => x.k === k) && a.indexOf(k) === i).slice(0, 4) : [];
+      if (l.length) return Response.json({ szenen: l }, { headers: { "cache-control": "no-store" } });
+    } catch (e) { if (isLimit(e)) break; }
+  }
+  return Response.json({ szenen: [] }, { headers: { "cache-control": "no-store" } });
 }
 /* ---- Karteikarten: unter 2–3 geprüften Fotos das beste für eine gedruckte Lernkarte wählen.
    Jedes Foto bekommt von Clef eine Note; das Foto-Gedächtnis merkt sie für alle Seiten und Geräte. ---- */
@@ -1417,6 +1464,7 @@ export default {
     if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""));
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env, ctx);
     if (url.pathname === "/api/pw-vorschlag" && req.method === "POST") return pwVorschlag(req, env, ctx);
+    if (url.pathname === "/api/pw-titel" && req.method === "POST") return pwTitel(req, env);
     /* KI-Übersicht: «Selber testen» (Formular, gleiche Herkunft, im Gedächtnis gedrosselt) */
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
