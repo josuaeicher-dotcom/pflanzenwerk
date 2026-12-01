@@ -53,7 +53,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if
   ok(/von A/.test(await pg.evaluate(k => localStorage.getItem(k) || "", K)), "zurück zu A: A's Daten sind wieder da");
   await an("a@test.ch", "falsch99").catch(() => {});
   /* Konto löschen: A hat Daten und ein Foto im Konto */
-  await pg.evaluate(async () => { await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "fotos", "f1"), { d: "x", t: 1 }); });
+  await pg.evaluate(async () => { await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "fotos", "f1"), { d: "x", t: 1 }); await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "pwdocs", "e1", "teile", "0"), { h: "<p>x</p>" }); await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "pwdocs", "e1"), { n: 1, t: 1 }); });
   await konto();
   await pg.click('#kontoDyn [data-k="del"]');
   ok(await pg.isVisible("#kDelPw"), "«Konto löschen» fragt nach dem Passwort");
@@ -63,7 +63,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if
   await pg.fill("#kDelPw", "geheimA1");
   await Promise.all([pg.waitForNavigation(), pg.click('[data-k="delgo"]')]); await pg.waitForTimeout(1200);
   const db3 = await pg.evaluate(() => sessionStorage.getItem("__db") || "{}");
-  ok(!/uid_a@test\.ch/.test(db3), "nach dem Löschen: keine Daten und keine Fotos von A mehr im Konto");
+  ok(!/uid_a@test\.ch/.test(db3), "nach dem Löschen: keine Daten, Fotos und Lerndokus von A mehr im Konto");
   ok(/uid_b@test\.ch/.test(db3), "Konto B bleibt unberührt");
   ok(!/a@test\.ch/.test(await pg.evaluate(() => sessionStorage.getItem("__acc") || "")), "Konto A gibt es nicht mehr");
   ok(!/von A/.test(await pg.evaluate(k => localStorage.getItem(k) || "", K)), "Gerät ist geleert");

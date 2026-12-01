@@ -113,6 +113,12 @@ async function kontoClick(e){
       say("Konto wird gelöscht …");clearTimeout(syncTimer);syncDirty=false;
       const uid=u.uid,fs=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"fotos"));
       for(const d of fs.docs)await FB.deleteDoc(d.ref);
+      /* hochgeladene Lerndokus (Pflanzenwerk): zuerst die Teile, dann das Dokument */
+      const pd=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"pwdocs"));
+      for(const d of pd.docs){let n=0;try{n=+((d.data&&d.data())||{}).n||0}catch(e){}const did=d.id||String(d.ref).split("/").pop();
+        for(let i=0;i<Math.min(n,40);i++)await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs",did,"teile",String(i)));
+        await FB.deleteDoc(d.ref)}
+      try{indexedDB.deleteDatabase("pw")}catch(e){}
       await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten","pflanzen"));
       await FB.deleteUser(u);
       kForget(em.toLowerCase());

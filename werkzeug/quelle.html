@@ -919,7 +919,7 @@ function card(p){
   if(S.edit&&p.deleted)acts+=`<button class="btn small" data-act="restore">Wiederherstellen</button>`;
   if(!p.deleted)acts+=`<button class="btn small" data-act="melden">Stimmt etwas nicht?</button>`;
   if(acts)acts=`<div class="acts">${acts}</div>`;
-  return acts+dlh+orig+gal};
+  return acts+dlh+(window.PW_CARD?window.PW_CARD(p):"")+orig+gal};
   const tagTxt=[vis("grp")?p.typs.join(", "):"",vis("st")?sites:""].filter(Boolean).join(" · ");
   const sum=(vis("bluete")?`<span class="mo" title="Blütezeit: ${monthText(p)}">${mo}</span><span class="cols">${dots}</span>`:"")+(tagTxt?`<span class="tag">${esc(tagTxt)}</span>`:"")+(vis("bes")&&giftig(p)?'<span class="pill">giftig</span>':"")+(vis("bes")&&neoOf(p)?`<span class="pill neo ${neoOf(p).c}" title="Neophyt">${NEO_L[neoOf(p).c][0]}</span>`:"")+(unsure(p,vis)?'<span class="pill q" title="Angabe unsicher">?</span>':"");
   return `<article class="p${open?" open":""}" data-id="${esc(p.id)}"><button class="head" aria-expanded="${open}"><span class="nm"><span class="la">${esc(p.la)}</span><span class="de">${esc(p.de)||"kein deutscher Name"}</span>
