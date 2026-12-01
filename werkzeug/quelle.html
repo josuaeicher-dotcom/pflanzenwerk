@@ -821,6 +821,7 @@ const unsure=(p,vis)=>/\?/.test([["fam",p.fam],["hoehe",p.hoehe],["laub",p.laub]
 /* Zwischen den Zeilen Pflanzenart / Wechselflor / Verwendung gilt «und», innerhalb einer Zeile «oder». skip = diese Zeile nicht prüfen (für die Zahlen an den Knöpfen). */
 function visible(p,skip){
   if(S.trash!==p.deleted)return false;
+  if(window.PW_FILTER&&!window.PW_FILTER.ids.has(p.id))return false;
   if(S.q){const t=fold(p.la+" "+p.de+" "+p.syn.join(" "));for(const w of S.q.split(/\s+/)){if(w&&!t.includes(w))return false}}
   if(skip!=="typ"&&S.typ.size&&!p.typs.some(t=>S.typ.has(t)))return false;
   if(skip!=="flor"&&S.flor.size&&!(p.flor.length&&(S.flor.has("Wechselflor")||p.flor.some(t=>S.flor.has(t)))))return false;
@@ -947,6 +948,7 @@ function activeList(){
   S.typ.forEach(v=>out.push(["typ",v,v]));S.vw.forEach(v=>out.push(["vw",v,v]));S.flor.forEach(v=>out.push(["flor",v,v]));
   S.st.forEach(v=>out.push(["st",v,ST[v]]));S.col.forEach(v=>out.push(["col",v,COL[v][1]]));
   ["mon","hoe","lau","bod","fam"].forEach(k=>{if(S[k])out.push([k,S[k],SEL_TXT[k]()])});
+  if(window.PW_FILTER)out.push(["pw","",window.PW_FILTER.name]);
   const SP={h:"schwierig für mich",g:"giftig",n:"Neophyt (invasiv)",q:"Angabe unsicher",f:"mit Foto"};S.sp.forEach(v=>out.push(["sp",v,SP[v]]));
   return out;
 }
@@ -967,7 +969,8 @@ function syncActive(n){
   $("vnote").innerHTML=off.length?`<span>Ausgeblendet: ${esc(off.join(", "))}</span><button type="button" class="linkbtn" id="vnoteBtn">Ändern</button>`:"";
 }
 function removeFilter(k,v){
-  if(k==="all"){$("reset").click();return}
+  if(k==="pw"){window.PW_FILTER=null;render();return}
+  if(k==="all"){window.PW_FILTER=null;$("reset").click();return}
   if(S[k] instanceof Set){S[k].delete(v);document.querySelectorAll("#filters .chip").forEach(c=>{if(c.dataset.v===v&&c.closest("#"+{typ:"fTyp",vw:"fVw",flor:"fFlor",st:"fSt",col:"fCol",sp:"fSp"}[k]))c.setAttribute("aria-pressed","false")})}
   else{S[k]="";$({mon:"fMon",hoe:"fHoe",lau:"fLau",bod:"fBod",fam:"fFam"}[k]).value=""}
   render();
@@ -1051,7 +1054,7 @@ function setupUI(){
     /* alte Einstellung (nur eine Liste): neue Angaben wie die Merkhilfe sind zuerst an, ausser bei «Nur Namen». Neu wird mitgespeichert, welche Angaben es gab. */
     if(Array.isArray(a)){const b=a.filter(k=>SHOW_ID.includes(k));S.show=new Set(b.length?b.concat(["merk"]):b)}
     else if(a&&Array.isArray(a.on)){const known=Array.isArray(a.all)?a.all:[];S.show=new Set(SHOW_ID.filter(k=>a.on.includes(k)||!known.includes(k)))}}catch(e){}
-  $("reset").onclick=()=>{S.typ.clear();S.flor.clear();S.vw.clear();S.st.clear();S.col.clear();S.sp.clear();S.mon=S.fam=S.hoe=S.lau=S.bod="";["fMon","fFam","fHoe","fLau","fBod"].forEach(id=>{$(id).value=""});document.querySelectorAll("#filters .chip").forEach(c=>c.setAttribute("aria-pressed","false"));render()};
+  $("reset").onclick=()=>{window.PW_FILTER=null;S.typ.clear();S.flor.clear();S.vw.clear();S.st.clear();S.col.clear();S.sp.clear();S.mon=S.fam=S.hoe=S.lau=S.bod="";["fMon","fFam","fHoe","fLau","fBod"].forEach(id=>{$(id).value=""});document.querySelectorAll("#filters .chip").forEach(c=>c.setAttribute("aria-pressed","false"));render()};
   try{const pf=JSON.parse(store.get("pk:prefs")||"{}");if(["la","de","typ"].includes(pf.sort)){S.sort=pf.sort;$("fSort").value=pf.sort}if(["de","la"].includes(pf.learn)){S.learn=pf.learn;$("fLearn").value=pf.learn;document.body.dataset.learn=pf.learn}}catch(e){}
   $("list").addEventListener("click",onList);
   $("list").addEventListener("change",onListChange);
