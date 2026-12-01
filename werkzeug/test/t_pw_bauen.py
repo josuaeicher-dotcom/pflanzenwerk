@@ -37,6 +37,25 @@ for e in liste:
         from PIL import Image
         w, h = Image.open(b).size
         pruef(h <= 1100 and w <= 1100, f"{e['slug']}: Bild zu gross {b}")
+gruppen = 0
+for e in liste:
+    h = open(os.path.join(P, e["slug"], "doku.html"), encoding="utf-8").read()
+    for t in re.findall(r'<table.*?</table>', h, re.S):
+        pruef(re.sub(r"<[^>]+>|\s", "", t) or "<img" in t, f"{e['slug']}: leere Tabelle")
+    for img in re.findall(r"<img[^>]*>", h):
+        w = re.search(r'width="(\d+)"', img)
+        pruef(w and int(w.group(1)) <= 620, f"{e['slug']}: Bild ohne Word-Grösse oder zu breit {img[:90]}")
+    gruppen += len([g for g in re.findall(r'<div class="pw-bilder">(.*?)</div>', h, re.S) if g.count("<img") >= 2])
+pruef(gruppen >= 5, f"Bilder nebeneinander gruppiert ({gruppen})")
+sys.path.insert(0, os.path.join(R, "werkzeug")); import pw_bauen
+pruef([pw_bauen.drehung_grad(x) for x in ("5400000", "5236419", "16200000", "10800000", None, "300000")] == [90, 90, 270, 180, 0, 0], "Drehung aus Word erkannt")
+blatt = open(os.path.join(P, "blatt-und-blattteilstecklinge", "doku.html"), encoding="utf-8").read()
+hoch = [int(h) > int(w) for w, h in re.findall(r'width="(\d+)" height="(\d+)"', blatt)]
+pruef(sum(hoch) >= 4, f"Blattstecklinge: gedrehte Fotos stehen aufrecht ({sum(hoch)})")
+for e in liste:
+    h = open(os.path.join(P, e["slug"], "doku.html"), encoding="utf-8").read()
+    for cap in re.findall(r"<figcaption>(.*?)</figcaption>", h, re.S):
+        pruef(len(re.sub(r"<[^>]+>", "", cap)) <= 160, f"{e['slug']}: langer Text als Bildunterschrift: {cap[:60]}")
 top = next((e for e in liste if e["name"] == "Topfen"), None)
 pruef(top and top["kapitel"][0] == "1. Einleitung", "Topfen: erstes Kapitel «1. Einleitung»")
 pruef(top and any("Materialliste" in k for k in top["kapitel"]), "Topfen: Materialliste als Kapitel")

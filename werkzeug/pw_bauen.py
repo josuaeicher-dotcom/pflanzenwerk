@@ -5,7 +5,7 @@
 import glob, html, io, json, os, re, shutil, subprocess, sys, tempfile
 import docx
 from docx.oxml.ns import qn
-from PIL import Image
+from PIL import Image, ImageOps
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QUELLE = os.path.join(R, "werkzeug", "lerndokus")
@@ -39,6 +39,14 @@ def slug_von(name):
         s = s.replace(a, b)
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s)).strip("-")
 
+def drehung_grad(rot):
+    """Word dreht Bilder mit rot (60000 = 1 Grad, im Uhrzeigersinn). Auf 90er-Schritte gerundet, wenn es fast passt."""
+    if not rot:
+        return 0
+    g = (int(rot) / 60000) % 360
+    n = round(g / 90) * 90 % 360
+    return n if abs(g - round(g / 90) * 90) <= 5 else 0
+
 def esc(t):
     return html.escape(t, quote=True)
 
@@ -59,19 +67,25 @@ class Doku:
         self.ids = set()
         self.kapitel, self.text = [], []
 
-    def bild(self, rid, alt):
-        if rid not in self.bilder:
+    def bild(self, rid, alt, emu=None, grad=0):
+        key = (rid, grad)
+        if key not in self.bilder:
             teil = self.d.part.related_parts.get(rid)
             if teil is None:
                 return ""
             im = Image.open(io.BytesIO(teil.blob))
-            im = im.convert("RGB")
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            if grad:
+                im = im.rotate(-grad, expand=True)
             im.thumbnail((1100, 1100))
             n = f"b{len(self.bilder) + 1}.jpg"
             im.save(os.path.join(self.ordner, n), "JPEG", quality=82, optimize=True, progressive=True)
-            self.bilder[rid] = (n, im.size)
-        n, (w, h) = self.bilder[rid]
-        return f'<img src="/pflanzenwerk/{self.slug}/{n}" alt="{esc(alt)}" width="{w}" height="{h}" loading="lazy">'
+            self.bilder[key] = (n, im.size)
+        n, (w, h) = self.bilder[key]
+        # angezeigt so gross wie in Word (1 Pixel = 9525 EMU), höchstens so breit wie die Textspalte
+        bw = round(emu[0] / 9525) if emu and emu[0] else w
+        bw = max(40, min(bw, 620)); bh = round(bw * h / w)
+        return f'<img src="/pflanzenwerk/{self.slug}/{n}" alt="{esc(alt)}" width="{bw}" height="{bh}" loading="lazy">'
 
     def runs_html(self, p):
         out = []
@@ -89,10 +103,16 @@ class Doku:
 
     def bilder_in(self, el, alt):
         res = []
-        for blip in el.iter(qn("a:blip")):
-            rid = blip.get(qn("r:embed"))
-            if rid:
-                b = self.bild(rid, alt)
+        for dr in el.iter(qn("w:drawing")):
+            ex = dr.find(".//" + qn("wp:extent"))
+            emu = (int(ex.get("cx") or 0), int(ex.get("cy") or 0)) if ex is not None else None
+            xf = dr.find(".//" + qn("a:xfrm"))
+            grad = drehung_grad(xf.get("rot")) if xf is not None else 0
+            if emu and grad in (90, 270):
+                emu = (emu[1], emu[0])
+            for blip in dr.iter(qn("a:blip")):
+                rid = blip.get(qn("r:embed"))
+                b = self.bild(rid, alt, emu, grad) if rid else ""
                 if b:
                     res.append(b)
         return res
@@ -153,7 +173,10 @@ class Doku:
                     teile.append("<ul>" + "".join(liste) + "</ul>")
                 tag = "th" if zi == 0 and not hat_bilder else "td"
                 zellen.append(f"<{tag}>{''.join(teile)}</{tag}>")
-            zeilen.append("<tr>" + "".join(zellen) + "</tr>")
+            if re.sub(r"<[^>]+>|\s", "", "".join(zellen)) or "<img" in "".join(zellen):
+                zeilen.append("<tr>" + "".join(zellen) + "</tr>")
+        if not zeilen:
+            return ""
         klasse = "pw-bildreihe" if hat_bilder else "pw-tabelle"
         return f'<div class="pw-tw"><table class="{klasse}">' + "".join(zeilen) + "</table></div>"
 
@@ -164,6 +187,14 @@ class Doku:
         body = self.d.element.body
         teile, liste, gestartet = [], [], False
         letzte_fig = None
+        gruppe = []
+
+        def gruppe_zu(cap=""):
+            nonlocal gruppe, letzte_fig
+            if gruppe:
+                teile.append('<figure><div class="pw-bilder">' + "".join(gruppe) + "</div>" + (f"<figcaption>{cap}</figcaption>" if cap else "") + "</figure>")
+                letzte_fig = None if cap else len(teile) - 1
+                gruppe = []
 
         def liste_zu():
             nonlocal liste
@@ -181,6 +212,15 @@ class Doku:
                     gestartet = True
                 if art == "leer":
                     continue
+                if art == "fig" and (not txt or len(txt) > 160):
+                    # Bild ohne Text, oder Bild mit langem Text im gleichen Absatz: Bild in die Gruppe, Text als normaler Absatz
+                    liste_zu(); gruppe.append(h)
+                    if not txt:
+                        continue
+                    gruppe_zu(); self.text.append(txt); teile.append(f"<p>{esc(txt)}</p>"); continue
+                if art == "cap" and gruppe:
+                    self.text.append(txt); gruppe_zu(h); continue
+                gruppe_zu()
                 self.text.append(txt)
                 if art == "li":
                     liste.append(f"<li>{h}</li>")
@@ -194,8 +234,8 @@ class Doku:
                     teile.append(f'<{tag} id="{i}">{esc(h)}</{tag}>')
                     letzte_fig = None
                 elif art == "fig":
-                    teile.append(f"<figure>{h}" + (f"<figcaption>{esc(txt)}</figcaption>" if txt else "") + "</figure>")
-                    letzte_fig = len(teile) - 1 if not txt else None
+                    teile.append(f'<figure><div class="pw-bilder">{h}</div><figcaption>{esc(txt)}</figcaption></figure>')
+                    letzte_fig = None
                 elif art == "cap":
                     if letzte_fig is not None and teile[letzte_fig].endswith("</figure>"):
                         teile[letzte_fig] = teile[letzte_fig][:-9] + f"<figcaption>{h}</figcaption></figure>"
@@ -208,10 +248,12 @@ class Doku:
                     teile.append(f"<p>{h}</p>")
                     letzte_fig = None
             elif el.tag == qn("w:tbl") and gestartet:
-                liste_zu()
-                teile.append(self.tabelle(docx.table.Table(el, self.d)))
+                liste_zu(); gruppe_zu()
+                t = self.tabelle(docx.table.Table(el, self.d))
+                if t:
+                    teile.append(t)
                 letzte_fig = None
-        liste_zu()
+        liste_zu(); gruppe_zu()
         frag = "\n".join(teile)
         open(os.path.join(self.ordner, "doku.html"), "w", encoding="utf-8").write(frag + "\n")
         return frag

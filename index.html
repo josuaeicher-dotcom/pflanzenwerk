@@ -2427,16 +2427,22 @@ function pwTextTreffer(text,schon){
 .pw-doku h2{font:500 1.4rem/1.2 var(--display);margin:28px 0 8px;scroll-margin-top:12px}
 .pw-doku h3{font:500 1.12rem/1.25 var(--display);margin:20px 0 6px}
 .pw-doku p{margin:0 0 10px}.pw-doku ul,.pw-doku ol{margin:0 0 12px;padding-left:1.3em}
-.pw-doku img{max-width:100%;max-height:440px;width:auto;height:auto;border-radius:8px;display:block}
+.pw-doku img{max-width:100%;height:auto;border-radius:8px;display:block}
+.pw-doku img:not([width]){max-height:340px;width:auto}
+.pw-bilder{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 .pw-doku figure{margin:14px 0}.pw-doku figcaption,.pw-doku .pw-cap{font-size:.9rem;color:var(--mute);margin:4px 0 12px}
 .pw-tw{overflow-x:auto;margin:12px 0}
 .pw-doku table{border-collapse:collapse;font-size:.92rem;min-width:100%}
 .pw-doku .pw-tabelle th,.pw-doku .pw-tabelle td,.pw-doku table:not([class]) td,.pw-doku table:not([class]) th{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
 .pw-doku .pw-tabelle th{background:var(--accent-soft)}
 .pw-doku .pw-bildreihe td{padding:0 6px 6px 0;vertical-align:top}
-.pw-doku .pw-bildreihe img{max-width:100%;max-height:300px}
+.pw-doku .pw-bildreihe img{max-width:100%}
 .pw-doku .pw-bildreihe .pw-cap{display:block}
 .pw-info{font-size:.88rem;color:var(--mute);margin:8px 0}
+.pw-leiste{position:sticky;top:-20px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;margin:10px 0;border-radius:12px;background:var(--surface);border:1px solid var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.pw-leiste .pw-lh{flex-basis:100%;font-size:.84rem;color:var(--mute)}.pw-leiste .pw-sp{flex:1}
+.pw-edit{outline:2px dashed var(--accent);outline-offset:8px;border-radius:4px;caret-color:var(--accent)}
+.pw-edit img{cursor:pointer}.pw-edit img.pw-sel{outline:4px solid var(--accent);outline-offset:2px}
 .pw-ansicht{display:flex;gap:6px;margin:10px 0}
 #pwLive{width:100%;height:75vh;border:1px solid var(--line);border-radius:10px;background:#fff}
 .pw-od{margin:26px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
@@ -2481,10 +2487,10 @@ async function pwDoku(id){
   if(!doc){toast("Diese Lerndoku gibt es nicht mehr.");pwOpen();return}
   clearTimeout(PWodT);
   PWC={id,doc,text:doc.text||"",ansicht:doc.od&&navigator.onLine!==false?"live":"gespeichert"};
-  const dl=doc.built?`<a class="btn small" href="${esc(doc.docx)}" download>Word herunterladen</a><a class="btn small" href="${esc(doc.pdf)}" target="_blank" rel="noopener">PDF</a>`:"";
+  const dl=`<button type="button" class="btn small" id="pwWord">Word herunterladen</button>`+(doc.built&&!doc.t?`<a class="btn small" href="${esc(doc.pdf)}" target="_blank" rel="noopener">PDF</a>`:"");
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
 <h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber hochgeladen":""}</p>
-<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button>${doc.own?`<button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button>`:""}<input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button>${doc.own?`<button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button>`:""}<input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
 <section class="pw-pfl" aria-labelledby="pwPflT"><h3 id="pwPflT">Pflanzen in dieser Lerndoku</h3>
 <div id="pwPfl"></div>
@@ -2493,6 +2499,9 @@ async function pwDoku(id){
 <div class="pw-row"><button type="button" class="btn small" id="pwText">Pflanzen im Text finden</button>${window.PK_API?`<button type="button" class="btn small" id="pwKi">KI-Vorschlag</button>`:""}<button type="button" class="btn small" id="pwLernen">Diese Pflanzen lernen</button></div>
 <div id="pwVor" role="status"></div></section>
 <div id="pwAnsicht"></div><nav class="pw-toc" id="pwToc" aria-label="Kapitel"></nav>
+<div id="pwLeiste" class="pw-leiste" role="toolbar" aria-label="Bearbeiten" hidden><span class="pw-lh">Tippe in den Text und ändere ihn. Ein Bild antippen, dann «Bild löschen».</span>
+<button type="button" class="chip" data-pw-cmd="formatBlock:h2">Titel</button><button type="button" class="chip" data-pw-cmd="formatBlock:h3">Untertitel</button><button type="button" class="chip" data-pw-cmd="formatBlock:p">Text</button><button type="button" class="chip" data-pw-cmd="bold">Fett</button><button type="button" class="chip" data-pw-cmd="insertUnorderedList">Liste</button><button type="button" class="chip" data-pw-cmd="undo">Rückgängig</button><button type="button" class="chip" id="pwBildWeg">Bild löschen</button>
+<span class="pw-sp"></span><button type="button" class="btn small primary" id="pwSpeichern">Speichern</button><button type="button" class="btn small" id="pwAbbr">Abbrechen</button></div>
 <div class="pw-doku" id="pwInhalt"><p class="pw-msg">Wird geladen …</p></div>
 <section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Immer die neuste Version aus Word (freiwillig)</h3>
 <p class="pw-msg">Liegt die Lerndoku in deinem OneDrive, siehst du hier jede Änderung aus Word sofort. Der Knopf «Einbetten» ist nicht in Word, sondern auf der OneDrive-Webseite:</p>
@@ -2527,6 +2536,7 @@ async function pwInhaltZeigen(){
   const box=$("pwInhalt"),doc=PWC&&PWC.doc;if(!box||!doc)return;
   const ans=$("pwAnsicht");clearTimeout(PWodT);
   ans.innerHTML=doc.od?`<div class="pw-ansicht" role="group" aria-label="Ansicht"><button type="button" class="chip" data-pw-ansicht="live" aria-pressed="${PWC.ansicht==="live"}">Live aus OneDrive</button><button type="button" class="chip" data-pw-ansicht="gespeichert" aria-pressed="${PWC.ansicht!=="live"}">Gespeicherte Version</button></div>`:"";
+  pwEdit(false);const be=$("pwBearb");if(be)be.hidden=!!(doc.od&&PWC.ansicht==="live");
   if(doc.od&&PWC.ansicht==="live"){
     $("pwToc").innerHTML="";
     box.innerHTML=`<iframe id="pwLive" src="${esc(doc.od)}" title="${esc(doc.name)} live aus OneDrive" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads" allow="fullscreen"></iframe><p class="pw-info">Lädt nichts? Dann tippe oben auf «Gespeicherte Version».</p>`;
@@ -2540,7 +2550,7 @@ async function pwInhaltZeigen(){
   if(r.fehlt){box.innerHTML=`<p class="pw-msg">Der Inhalt ist nur auf dem Gerät gespeichert, auf dem du die Lerndoku hochgeladen hast. Lade sie hier mit «Neue Version hochladen» nochmals hoch.</p>`;$("pwToc").innerHTML="";return}
   const body=pwRein(r.html);pwAnker(body);box.replaceChildren(...body.childNodes);
   PWC.text=box.textContent.replace(/\s+/g," ").trim();
-  if(r.eigen&&doc.built)box.insertAdjacentHTML("afterbegin",`<p class="pw-info">Du siehst deine hochgeladene Version vom ${new Date(r.t).toLocaleDateString("de-CH")}. <button type="button" class="pw-zur" id="pwOrig">Zurück zur Version der Seite</button></p>`);
+  if(r.eigen&&doc.built)box.insertAdjacentHTML("afterbegin",`<p class="pw-info">Du siehst deine geänderte Version vom ${new Date(r.t).toLocaleDateString("de-CH")}. <button type="button" class="pw-zur" id="pwOrig">Zurück zur Version der Seite</button></p>`);
   const hs=[...box.querySelectorAll("h2[id]")];
   $("pwToc").innerHTML=hs.length>2?hs.map(h=>`<a href="#${h.id}">${esc(h.textContent)}</a>`).join(""):"";
 }
@@ -2585,12 +2595,14 @@ function pwDrucken(html){
   addEventListener("afterprint",fertig);window.print();
 }
 async function pwKlick(e){
+  if(PWC&&PWC.edit&&e.target.tagName==="IMG"&&e.target.closest("#pwInhalt")){$("pwInhalt").querySelectorAll("img.pw-sel").forEach(x=>{if(x!==e.target)x.classList.remove("pw-sel")});e.target.classList.toggle("pw-sel");return}
   const b=e.target.closest("button,a[href^='#']");if(!b)return;
+  if(PWC&&PWC.edit&&b.closest("#pwInhalt"))return;
   const id=b.id,o=()=>pwLoad();
   if(b.tagName==="A"){e.preventDefault();const h=$(b.getAttribute("href").slice(1));if(h)h.scrollIntoView({behavior:"smooth",block:"start"});return}
   if(b.dataset.pw){pwDoku(b.dataset.pw);return}
   if(id==="pwZu"){$("pwBox").close();return}
-  if(id==="pwZurueck"){pwOpen();return}
+  if(id==="pwZurueck"){if(PWC&&PWC.edit&&!arm(b))return;pwOpen();return}
   if(id==="pwNeu"){const f=$("pwNeuForm");f.hidden=false;$("pwNeuName").focus();return}
   if(id==="pwNeuAb"){$("pwNeuForm").hidden=true;return}
   if(id==="pwNeuOk"){
@@ -2617,6 +2629,20 @@ async function pwKlick(e){
   if(id==="pwVorOk"){const ids=[...document.querySelectorAll("#pwVor input:checked")].map(x=>x.value);$("pwVor").innerHTML="";if(ids.length){pwSetzen(ids,true);pwMsg(pwAnz(ids.length)+" hinzugefügt.")}return}
   if(id==="pwVorAb"){$("pwVor").innerHTML="";return}
   if(id==="pwLernen"){pwLernen();return}
+  if(b.dataset.pwCmd){const [c,v]=b.dataset.pwCmd.split(":");document.execCommand(c,false,v?"<"+v+">":null);return}
+  if(id==="pwBearb"){pwEdit(true);return}
+  if(id==="pwAbbr"){pwInhaltZeigen();return}
+  if(id==="pwBildWeg"){const i=$("pwInhalt").querySelector("img.pw-sel");if(!i){pwMsg("Tippe zuerst auf ein Bild.",true);return}const f=i.closest("figure");i.remove();if(f&&!f.querySelector("img")&&!f.textContent.trim())f.remove();return}
+  if(id==="pwSpeichern"){
+    const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info").forEach(x=>x.remove());c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));
+    const body=pwRein(c.innerHTML),html=body.innerHTML,text=body.textContent.replace(/\s+/g," ").trim();
+    if(!text){pwMsg("Die Lerndoku ist leer. Mit «Abbrechen» holst du den Text zurück.",true);return}
+    b.disabled=true;
+    try{const a=await pwAblegen(PWC.id,PWC.doc.name,{html,text}),x=pwLoad();x.d[PWC.id]={...(x.d[PWC.id]||{}),t:a.t};if(PWC.doc.own)Object.assign(x.d[PWC.id],{own:1,name:PWC.doc.name,herkunft:PWC.doc.herkunft});pwSave(x);
+      const i=PWC.id;await pwDoku(i);PWC.ansicht="gespeichert";await pwInhaltZeigen();pwMsg("Änderungen gespeichert. "+a.satz)}
+    catch(err){pwMsg(err.message||"Speichern hat nicht geklappt.",true);b.disabled=false}
+    return}
+  if(id==="pwWord"){b.disabled=true;pwMsg("Word-Datei wird erstellt …");try{await pwWord(PWC.doc);pwMsg("")}catch(err){pwMsg(err.message||"Das hat nicht geklappt.",true)}b.disabled=false;return}
   if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+$("pwInhalt").innerHTML.replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
@@ -2626,6 +2652,55 @@ async function pwKlick(e){
     if(!u){pwMsg("Das ist kein OneDrive-Einbettungslink. In Word online: Datei → Freigeben → Einbetten → Code kopieren.",true,"pwOdMsg");return}
     const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;PWC.ansicht="live";pwDoku(PWC.id);return}
   if(id==="pwOdWeg"){const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].od;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwDoku(PWC.id);return}
+}
+function pwEdit(an){
+  const box=$("pwInhalt"),l=$("pwLeiste");if(!box||!PWC)return;
+  PWC.edit=!!an;box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
+  if(an){const i=box.querySelector(".pw-info");if(i)i.remove();l.scrollIntoView({block:"nearest"});box.focus()}
+  else box.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));
+}
+/* Word-Datei aus der Version, die man gerade sieht (auch nach dem Bearbeiten): mit der Bibliothek «docx» im Browser */
+function pwLib(src,name){if(window[name])return Promise.resolve(window[name]);return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=()=>window[name]?res(window[name]):rej(new Error("x"));s.onerror=()=>rej(new Error("Das Programm für Word konnte nicht geladen werden. Bist du online?"));document.head.appendChild(s)})}
+async function pwBildDaten(img){
+  const src=img.getAttribute("src")||"";
+  const i=await new Promise(res=>{const x=new Image();x.onload=()=>res(x);x.onerror=()=>res(null);x.src=src});if(!i||!i.naturalWidth)return null;
+  const c=document.createElement("canvas");c.width=i.naturalWidth;c.height=i.naturalHeight;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));if(!blob)return null;
+  let w=+img.getAttribute("width")||i.naturalWidth;w=Math.min(w,600);const h=Math.round(w*i.naturalHeight/i.naturalWidth);
+  return {type:"jpg",data:await blob.arrayBuffer(),transformation:{width:w,height:h}};
+}
+async function pwWord(doc){
+  const D=await pwLib("/pflanzenwerk/docx.iife.js","docx");
+  let body;
+  if(PWC&&PWC.doc===doc&&!$("pwInhalt").querySelector("iframe")){const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info").forEach(x=>x.remove());body=pwRein(c.innerHTML)}
+  else{const r=await pwInhalt(doc);if(r.fehlt)throw new Error("Der Inhalt ist auf diesem Gerät nicht da.");body=pwRein(r.html)}
+  const runs=async(n,f={})=>{const out=[];for(const c of n.childNodes){
+    if(c.nodeType===3){const t=c.textContent.replace(/\s+/g," ");if(t.trim()||out.length)out.push(new D.TextRun({text:t,bold:f.b,italics:f.i}));continue}
+    if(c.nodeType!==1)continue;const t=c.tagName;
+    if(t==="BR"){out.push(new D.TextRun({text:"",break:1}));continue}
+    if(t==="IMG"){const im=await pwBildDaten(c);if(im)out.push(new D.ImageRun(im),new D.TextRun(" "));continue}
+    out.push(...await runs(c,{b:f.b||t==="STRONG"||t==="B",i:f.i||t==="EM"||t==="I"}))}return out};
+  const blockArt=el=>[...el.children].some(x=>/^(P|H[1-6]|UL|OL|TABLE|FIGURE|DIV)$/.test(x.tagName));
+  const absatz=async(el,o={})=>new D.Paragraph({...o,children:await runs(el)});
+  const bloecke=async(el,out)=>{for(const c of el.childNodes){
+    if(c.nodeType===3){if(c.textContent.trim())out.push(new D.Paragraph({children:[new D.TextRun(c.textContent.trim())]}));continue}
+    if(c.nodeType!==1)continue;const t=c.tagName;
+    if(t==="H2")out.push(await absatz(c,{heading:D.HeadingLevel.HEADING_1}));
+    else if(t==="H3")out.push(await absatz(c,{heading:D.HeadingLevel.HEADING_2}));
+    else if(/^H[4-6]$/.test(t))out.push(await absatz(c,{heading:D.HeadingLevel.HEADING_3}));
+    else if(t==="UL"||t==="OL"){for(const li of c.children)out.push(await absatz(li,{bullet:{level:0}}))}
+    else if(t==="TABLE"){const rows=[];for(const tr of c.querySelectorAll("tr")){const cells=[];for(const td of tr.children){const inn=[];if(blockArt(td))await bloecke(td,inn);else inn.push(await absatz(td));if(!inn.length)inn.push(new D.Paragraph(""));cells.push(new D.TableCell({children:inn,columnSpan:+td.getAttribute("colspan")||1}))}if(cells.length)rows.push(new D.TableRow({children:cells}))}
+      if(rows.length)out.push(new D.Table({rows,width:{size:100,type:D.WidthType.PERCENTAGE}}),new D.Paragraph(""))}
+    else if(t==="FIGCAPTION"||(c.classList&&c.classList.contains("pw-cap")))out.push(await absatz(c,{style:"Caption"}));
+    else if(t==="FIGURE"||(t==="DIV"&&blockArt(c)))await bloecke(c,out);
+    else out.push(await absatz(c));
+  }};
+  const kids=[new D.Paragraph({heading:D.HeadingLevel.TITLE,children:[new D.TextRun(doc.name)]})];await bloecke(body,kids);
+  const word=new D.Document({creator:"Pflanzenwerk",title:doc.name,styles:{default:{document:{run:{font:"Calibri",size:22}},title:{run:{font:"Calibri",size:44,bold:true,color:"2E6B3F"},paragraph:{spacing:{after:240}}},heading1:{run:{font:"Calibri",size:32,bold:true,color:"2E6B3F"},paragraph:{spacing:{before:300,after:120},keepNext:true}},heading2:{run:{font:"Calibri",size:26,bold:true,color:"2E6B3F"},paragraph:{spacing:{before:220,after:100},keepNext:true}},heading3:{run:{font:"Calibri",size:24,bold:true},paragraph:{spacing:{before:200,after:80},keepNext:true}}},
+    paragraphStyles:[{id:"Caption",name:"Caption",basedOn:"Normal",run:{size:20,italics:true,color:"555555"},paragraph:{spacing:{after:160}}}]},
+    sections:[{properties:{page:{margin:{top:1134,bottom:1134,left:1134,right:1134}}},children:kids}]});
+  const blob=await D.Packer.toBlob(word),u=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=u;a.download=(doc.name.replace(/[^\p{L}\d -]+/gu,"").trim()||"Lerndoku")+".docx";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
 }
 function pwEingabe(e){if(e.target.id==="pwSuch")pwSuche()}
 async function pwWechsel(e){

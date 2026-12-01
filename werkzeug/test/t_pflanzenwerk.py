@@ -72,7 +72,7 @@ try:
             ok(pg.locator("#pwInhalt img").count() >= 3, "Josua: Bilder in der Lerndoku")
             hmax = pg.evaluate("Math.max(...[...document.querySelectorAll('#pwInhalt img')].map(i=>i.getBoundingClientRect().height))")
             ok(hmax <= 460, f"Josua: kein Bild höher als 460 px ({hmax:.0f})")
-            ok(pg.locator("#pwBox a[href$='topfen.docx']").count() == 1 and pg.locator("#pwBox a[href$='topfen.pdf']").count() == 1, "Josua: Word und PDF zum Herunterladen")
+            ok(pg.locator("#pwWord").count() == 1 and pg.locator("#pwBox a[href$='topfen.pdf']").count() == 1, "Josua: Word und PDF zum Herunterladen")
             la = pg.evaluate("ALL.find(x=>!x.deleted).la"); pid = pg.evaluate("ALL.find(x=>!x.deleted).id")
             pg.fill("#pwSuch", la); pg.wait_for_timeout(200)
             pg.locator(f"#pwTreffer [data-pw-add='{pid}']").click(); pg.wait_for_timeout(200)
@@ -118,6 +118,27 @@ try:
             # entfernen
             pg.locator(f"#pwPfl [data-id='{pid}'] [data-pw-weg]").click(); pg.wait_for_timeout(200)
             ok(pid not in json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["p"]["topfen"], "Josua: Pflanze entfernt")
+            # direkt auf der Seite bearbeiten, ohne neu hochzuladen
+            ok(not pg.locator("#pwBearb").is_visible(), "Josua: in der Live-Ansicht kein Bearbeiten")
+            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(800)
+            pg.click("#pwBearb"); pg.wait_for_timeout(300)
+            ok(pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and pg.locator("#pwLeiste").is_visible(), "Josua: Bearbeiten schaltet den Text frei")
+            pg.evaluate("""()=>{const p=document.querySelector('#pwInhalt p');p.textContent='GEÄNDERT VON JOSUA '+p.textContent;
+              const i=document.querySelector('#pwInhalt img');i.click()}""")
+            n_img = pg.locator("#pwInhalt img").count()
+            pg.click("#pwBildWeg"); pg.wait_for_timeout(100)
+            ok(pg.locator("#pwInhalt img").count() == n_img - 1, "Josua: Bild antippen und löschen")
+            pg.click("#pwSpeichern"); pg.wait_for_timeout(800)
+            ok(not pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and "GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: Änderung gespeichert")
+            with pg.expect_download() as dl:
+                pg.click("#pwWord")
+            wpfad = dl.value.path()
+            import zipfile
+            xml = zipfile.ZipFile(wpfad).read("word/document.xml").decode()
+            ok("GEÄNDERT VON JOSUA" in xml and "<w:drawing" in xml and "1. Einleitung" in xml, "Josua: Word-Datei enthält die bearbeitete Version mit Bildern")
+            pg.click("#pwZurueck"); pg.wait_for_timeout(300); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
+            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(800)
+            ok("GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: bearbeitete Version bleibt")
             pg.click("#pwZurueck"); pg.wait_for_timeout(300)
         # eigene Lerndoku hochladen (beide Seiten)
         pg.click("#pwNeu"); pg.wait_for_timeout(300)
