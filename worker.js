@@ -552,14 +552,47 @@ ${kand.map(k => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.
     }
     if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwAntwort(t.text, kand.length, kand); aKi = t.von; } if (!a) throw last; }
     if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf);
-    /* zweite Meinung: jede andere Gratis-KI der Reihe nach, bis eine brauchbar antwortet; sonst eine Reserve-KI */
+    /* Prüfen: eine andere KI geht jede vorgeschlagene Pflanze streng durch. Nur was sie bestätigt, wird angehakt. */
+    const vor = a.nrs.map(n => kand[n - 1]);
+    const pPrompt = `Du prüfst streng die Pflanzenvorschläge für die Lerndokumentation «${name}» eines Gärtner-Lernenden (Gärtner EFZ, Schweiz).
+Für jede Pflanze: Wird genau diese Arbeit im Gärtnerbetrieb bei dieser Pflanze wirklich und üblicherweise gemacht, oder wird die Pflanze im Text ausdrücklich genannt? Nur dann ok:true.
+Sei streng und denk an die Art der Pflanze. Beispiele für ok:false: einjährige Sommerflor- oder Beetpflanzen beim Überwintern; Gehölze, die nie pinziert werden; Pflanzen, die zwar zum Thema passen könnten, aber nichts mit dieser Arbeit zu tun haben.
+Antworte nur mit JSON: {"pflanzen":[{"name":"botanischer Name","ok":true oder false,"grund":"höchstens 8 Wörter"}]}.
+${wiki ? `\nHINTERGRUND (Wikipedia):\n${wiki}\n` : ""}
+TEXT (Anfang):
+${text.slice(0, 3500)}
+
+VORSCHLÄGE:
+${vor.map((k, i) => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.typ : ""}${a.gr[a.nrs[i]] ? ": " + a.gr[a.nrs[i]] : ""}`).join("\n")}`;
+    const pruef = r => {
+      let o = r && typeof r === "object" ? r : pickJson(r); if (!o && typeof r === "string") { const x = pwAntwort(r, kand.length, kand); return x ? { ja: x.nrs, gr: x.gr } : null; }
+      const roh = Array.isArray(o) ? o : o && Array.isArray(o.pflanzen) ? o.pflanzen : o && Array.isArray(o.nr) ? o.nr : null; if (!roh) return null;
+      const idx = pwNamenIndex(kand), ja = [], gr = {};
+      for (const x of roh) {
+        const nm = x && typeof x === "object" ? x.name || x.la : x, n = typeof nm === "string" && !/^\s*\d+\s*$/.test(nm) ? idx(nm) : +(x && typeof x === "object" ? x.nr : x) || 0;
+        if (!n || n > kand.length) continue;
+        if (x && typeof x === "object" && x.ok === false) continue;
+        ja.push(n); if (x && typeof x === "object" && x.grund) gr[n] = pwRein(x.grund, 90);
+      }
+      return { ja, gr };
+    };
     let b2 = null;
-    for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pwAntwort(await pwFrage(env, m, prompt), kand.length, kand); } catch (e) {} if (b2) break; }
-    if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt, ohne: aKi || "" }); if (t && t.text) b2 = pwAntwort(t.text, kand.length, kand); } catch (e) {} }
-    const gruende = {}; for (const [n, g] of [...Object.entries(b2 ? b2.gr : {}), ...Object.entries(a.gr)]) gruende[kand[n - 1].id] = g;
-    if (!b2) return Response.json({ ids: [], vielleicht: ids(a.nrs), gruende, grund: "Gerade ist keine zweite KI frei. Die Vorschläge unten sind nur von einer KI – prüf sie gut." }, kopf);
-    const beide = a.nrs.filter(n => b2.nrs.includes(n)), eine = [...a.nrs, ...b2.nrs].filter((n, i, l) => !beide.includes(n) && l.indexOf(n) === i);
-    return Response.json({ ids: ids(beide), vielleicht: ids(eine), gruende, zwei: true, wiki: !!wiki }, kopf);
+    if (vor.length) {
+      for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pruef(await pwFrage(env, m, pPrompt)); } catch (e) {} if (b2) break; }
+      if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt: pPrompt, ohne: aKi || "" }); if (t && t.text) b2 = pruef(t.text); } catch (e) {} }
+    }
+    /* im Text genannt (Name kommt im Text vor), aber nicht bestätigt: extra zeigen, nicht angehakt */
+    const T = " " + aiFold(text).replace(/[^a-z0-9]+/g, " ") + " ", w = x => aiFold(String(x || "")).replace(/[^a-z0-9]+/g, " ").trim();
+    const imText = n => { const k = kand[n - 1], la = w(k.la).split(" "), de = w(k.de); return (la.length >= 2 && T.includes(" " + la.slice(0, 2).join(" ") + " ")) || (de.length >= 5 && T.includes(" " + de)); };
+    const gruende = {};
+    if (!b2) {
+      for (const [n, g] of Object.entries(a.gr)) gruende[kand[n - 1].id] = g;
+      return Response.json({ ids: [], ungeprueft: ids(a.nrs), imText: ids(kand.map((_, i) => i + 1).filter(n => imText(n) && !a.nrs.includes(n))), gruende, grund: "Gerade ist keine zweite KI zum Prüfen frei. Die Vorschläge sind ungeprüft – hake nur an, was sicher stimmt." }, kopf);
+    }
+    const ja = a.nrs.filter(n => b2.ja.includes(n));
+    for (const n of ja) gruende[kand[n - 1].id] = b2.gr[n] || a.gr[n] || "";
+    const it = kand.map((_, i) => i + 1).filter(n => imText(n) && !ja.includes(n));
+    return Response.json({ ids: ids(ja), imText: ids(it), vielleicht: [], gruende, zwei: true, wiki: !!wiki }, kopf);
   } catch (e) {
     const m = String(e && e.message || e);
     return new Response(m.slice(0, 200), { status: isLimit(e) ? 429 : 502 });
