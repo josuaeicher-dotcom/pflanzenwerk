@@ -136,35 +136,53 @@ try:
             ok(not pg.locator("#pwBearb").is_visible(), "Josua: in der Live-Ansicht kein Bearbeiten")
             pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(800)
             pg.click("#pwBearb"); pg.wait_for_timeout(300)
-            ok(pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and pg.locator("#pwLeiste").is_visible(), "Josua: Bearbeiten schaltet den Text frei")
-            pg.evaluate("""()=>{const p=document.querySelector('#pwInhalt p');p.textContent='GEÄNDERT VON JOSUA '+p.textContent;
-              const i=document.querySelector('#pwInhalt img');i.click()}""")
+            ok(pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and pg.locator("#pwLeiste").is_visible() and pg.locator("#pwBox.pw-voll").count() == 1, "Josua: Bearbeiten öffnet das Vollbild mit Leiste")
+            ok(not pg.locator("#pwPflT").is_visible(), "Josua: im Vollbild nur Leiste und Text")
+            # echtes Tippen mit der Tastatur
+            p1 = pg.locator("#pwInhalt p").first
+            p1.click(position={"x": 3, "y": 8}); pg.keyboard.press("Home"); pg.keyboard.type("GEÄNDERT VON JOSUA ")
+            ok("GEÄNDERT VON JOSUA" in p1.inner_text(), "Josua: Tippen mit der Tastatur geht")
+            # Bild antippen: Bild-Leiste erscheint, Bild löschen
             n_img = pg.locator("#pwInhalt img").count()
+            pg.locator("#pwInhalt img").first.click(); pg.wait_for_timeout(100)
+            ok(pg.locator("#pwBildLeiste").is_visible(), "Josua: Bild antippen zeigt die Bild-Knöpfe")
             pg.click("#pwBildWeg"); pg.wait_for_timeout(100)
-            ok(pg.locator("#pwInhalt img").count() == n_img - 1, "Josua: Bild antippen und löschen")
-            # Farbe, Grösse, Markieren auf ausgewähltem Text
-            waehle = """()=>{const p=document.querySelector('#pwInhalt p');const r=document.createRange();r.selectNodeContents(p);const s=getSelection();s.removeAllRanges();s.addRange(r)}"""
-            pg.evaluate(waehle); pg.click("[data-pw-farbe='rot']"); pg.wait_for_timeout(100)
-            pg.click("[data-pw-groesse='l']"); pg.wait_for_timeout(100)   # gleiche Auswahl, ohne neu zu markieren
+            ok(pg.locator("#pwInhalt img").count() == n_img - 1 and not pg.locator("#pwBildLeiste").is_visible(), "Josua: Bild gelöscht")
+            # Wort mit der Maus markieren (Doppelklick) und dann über die Menüs formatieren, wie ein Mensch
+            p2 = pg.locator("#pwInhalt p").nth(1)
+            p2.dblclick(position={"x": 12, "y": 10}); pg.wait_for_timeout(100)
+            wort = pg.evaluate("String(getSelection()).trim()")
+            pg.click("#pwFarbeKnopf"); pg.click("[data-pw-farbe='rot']"); pg.wait_for_timeout(100)
+            pg.click("#pwGrKnopf"); pg.click("[data-pw-groesse='l']"); pg.wait_for_timeout(100)
             pg.click("#pwMark"); pg.wait_for_timeout(100)
-            ok(pg.evaluate("!getSelection().isCollapsed") and pg.locator("#pwInhalt font[color]").count() >= 1 and pg.locator("#pwInhalt font[size='5']").count() >= 1, "Josua: Farbe, dann Grösse auf die gleiche Auswahl")
-            # Tabelle einfügen und erweitern
-            pg.evaluate("""()=>{const h=document.querySelector('#pwInhalt h2');const r=document.createRange();r.setStartAfter(h);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}""")
+            pg.click("[data-pw-cmd='bold']"); pg.wait_for_timeout(100)
+            fhtml = pg.evaluate("[...document.querySelectorAll('#pwInhalt font')].map(f=>f.outerHTML).join('')")
+            ok(wort and wort in fhtml and 'color="#c62828"' in fhtml and 'size="5"' in fhtml and "background" in fhtml, f"Josua: Doppelklick-Wort ({wort}) rot, gross und markiert")
+            ok(not pg.locator("#pwFarbeMenu").is_visible() and pg.evaluate("String(getSelection()).trim()") == wort, "Josua: Menü zu, Markierung bleibt")
+            # Tabelle mit dem Raster einfügen (2 Zeilen, 3 Spalten), dann erweitern
+            pg.locator("#pwInhalt h2").first.click(); pg.keyboard.press("End")
             n_tab = pg.locator("#pwInhalt table").count()
-            pg.fill("#pwTabZ", "2"); pg.fill("#pwTabS", "3"); pg.click("#pwTabNeu"); pg.wait_for_timeout(200)
+            pg.click("#pwTabKnopf"); pg.click("[data-pw-grid='2,3']"); pg.wait_for_timeout(200)
             ok(pg.locator("#pwInhalt table").count() == n_tab + 1, "Josua: Tabelle eingefügt")
-            pg.evaluate("""()=>{const td=document.querySelector('#pwInhalt table.pw-neu td');const r=document.createRange();r.selectNodeContents(td);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}""")
+            pg.locator("#pwInhalt table.pw-neu td").first.click(); pg.wait_for_timeout(100)
+            ok(pg.locator("#pwTabLeiste").is_visible(), "Josua: in der Tabelle erscheinen die Tabellen-Knöpfe")
+            pg.keyboard.type("Pflanze")
             pg.click("[data-pw-tab='zeile']"); pg.click("[data-pw-tab='spalte']"); pg.wait_for_timeout(100)
             dims = pg.evaluate("(()=>{const t=document.querySelector('#pwInhalt table.pw-neu');return [t.rows.length,t.rows[0].cells.length]})()")
-            ok(dims == [3, 4], f"Josua: Zeile und Spalte hinzugefügt {dims}")
-            # Bild einfügen und vergrössern
+            ok(dims == [3, 4] and "Pflanze" in pg.locator("#pwInhalt table.pw-neu").inner_text(), f"Josua: Zeile und Spalte hinzugefügt {dims}")
+            # Bild einfügen und grösser machen
+            pg.locator("#pwInhalt p").nth(2).click()
             n_img2 = pg.locator("#pwInhalt img").count()
             pg.set_input_files("#pwBildDatei", BILD); pg.wait_for_timeout(800)
             ok(pg.locator("#pwInhalt img").count() == n_img2 + 1, "Josua: Bild eingefügt")
-            neu = pg.locator("#pwInhalt img").last
-            neu.click(); w0 = int(neu.get_attribute("width")); pg.click("[data-pw-bild='+']"); pg.wait_for_timeout(100)
-            ok(int(neu.get_attribute("width")) > w0, "Josua: Bild grösser gemacht")
-            pg.click("#pwSpeichern"); pg.wait_for_timeout(800)
+            neu = pg.locator("#pwInhalt img[src^='data:']").last
+            neu.click(); pg.click("[data-pw-bildgr='620']"); pg.wait_for_timeout(100)
+            ok(int(neu.get_attribute("width")) == 400 or int(neu.get_attribute("width")) == 620, "Josua: Bildgrösse wählbar")
+            ok(int(neu.get_attribute("width")) == 620, "Josua: Bild auf ganze Breite")
+            # Escape schliesst nicht, solange nicht gespeichert
+            pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+            ok(pg.locator("#pwBox[open]").count() == 1 and pg.evaluate("document.getElementById('pwInhalt').isContentEditable"), "Josua: ungespeicherte Änderungen gehen mit Escape nicht verloren")
+            pg.keyboard.press("Control+s"); pg.wait_for_timeout(900)
             ok(not pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and "GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: Änderung gespeichert")
             with pg.expect_download() as dl:
                 pg.click("#pwWord")
