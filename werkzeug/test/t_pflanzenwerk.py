@@ -100,6 +100,18 @@ try:
             # OneDrive
             pg.fill("#pwOd", "https://evil.example/embed?x=1"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
             ok(pg.locator("#pwLive").count() == 0 and "OneDrive" in pg.locator("#pwOdMsg").inner_text(), "Josua: fremder Link abgelehnt")
+            # normale Freigabe-Links werden zu Einbettungslinks
+            conv = pg.evaluate("""()=>[pwOdLink('https://1drv.ms/w/c/abc123/EXyzTOKEN?e=Qw1'),
+              pwOdLink('https://onedrive.live.com/redir?resid=ABC%21123&authkey=%21KEY&ithint=file%2cdocx'),
+              pwOdLink('https://onedrive.live.com/edit.aspx?resid=ABC%21123&authkey=%21KEY'),
+              pwOdLink('https://d.docs.live.net/abc/Dokumente/Topfen.docx'),
+              pwOdLink('https://firma-my.sharepoint.com/:w:/g/personal/x/EAbc?e=1')]""")
+            ok(conv[0].startswith("https://1drv.ms/w/c/abc123/EXyzTOKEN?") and "embed=1" in conv[0], "Josua: 1drv.ms-Freigabelink wird eingebettet")
+            ok(conv[1].startswith("https://onedrive.live.com/embed?") and "resid=ABC%21123" in conv[1] and "authkey=%21KEY" in conv[1], "Josua: alter OneDrive-Link wird zum Einbettungslink")
+            ok(conv[2].startswith("https://onedrive.live.com/embed?") and "resid=ABC%21123" in conv[2], "Josua: Bearbeiten-Link wird zum Einbettungslink")
+            ok(conv[3] == "" and conv[4].startswith("https://firma-my.sharepoint.com/") and "action=embedview" in conv[4], "Josua: Speicherort-Link abgelehnt, SharePoint eingebettet")
+            pg.fill("#pwOd", "https://d.docs.live.net/abc/Dokumente/Topfen.docx"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
+            ok("Freigabe-Link" in pg.locator("#pwOdMsg").inner_text(), "Josua: Hinweis bei Speicherort-Link")
             pg.fill("#pwOd", '<iframe src="https://onedrive.live.com/embed?resid=ABC&amp;em=2" width="476"></iframe>'); pg.click("#pwOdOk"); pg.wait_for_timeout(300)
             src = pg.locator("#pwLive").get_attribute("src") if pg.locator("#pwLive").count() else ""
             ok(src.startswith("https://onedrive.live.com/embed?resid=ABC") and pg.locator("[data-pw-ansicht]").count() == 2, "Josua: OneDrive-Einbettung angenommen, mit Umschalter")
