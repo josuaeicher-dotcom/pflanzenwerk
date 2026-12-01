@@ -20,7 +20,7 @@ function pwListe(){
 async function pwDocs(){
   /* gespeicherte Angaben nie blind übernehmen (könnten aus einer Sicherungsdatei kommen): OneDrive-Link neu prüfen, nur saubere ids */
   const L=await pwListe(),o=pwLoad(),od=d=>d&&d.od?pwOdLink(d.od):"",out=L.map(x=>({...x,...(o.d[x.id]?{t:+o.d[x.id].t||0,od:od(o.d[x.id])}:{})}));
-  for(const [id,d] of Object.entries(o.d))if(d&&d.own&&/^e[a-z0-9]{4,30}$/.test(id)&&!out.some(x=>x.id===id))out.push({id,name:String(d.name||"Lerndoku").slice(0,80),herkunft:String(d.herkunft||"Lerndoku").slice(0,40),own:true,t:+d.t||0,od:od(d),bild:""});
+  for(const [id,d] of Object.entries(o.d))if(d&&d.own&&/^e[a-z0-9]{4,30}$/.test(id)&&!out.some(x=>x.id===id))out.push({id,name:String(d.name||"Lerndoku").slice(0,80),herkunft:String(d.herkunft||"Lerndoku").slice(0,40),own:true,t:+d.t||0,od:od(d),bild:"/pflanzenwerk/eigene.svg"});
   return out;
 }
 /* ---- Speicher für hochgeladene Lerndokus: Gerät (IndexedDB) ---- */
@@ -200,19 +200,20 @@ function pwTextTreffer(text,schon){
 .pw-doku h2{font:500 1.4rem/1.2 var(--display);margin:28px 0 8px;scroll-margin-top:12px}
 .pw-doku h3{font:500 1.12rem/1.25 var(--display);margin:20px 0 6px}
 .pw-doku p{margin:0 0 10px}.pw-doku ul,.pw-doku ol{margin:0 0 12px;padding-left:1.3em}
-.pw-doku img{max-width:100%;height:auto;border-radius:8px;display:block}
-.pw-doku figure{margin:14px 0}.pw-doku figcaption,.pw-doku .pw-cap{font-size:.84rem;color:var(--mute);margin:4px 0 12px}
+.pw-doku img{max-width:100%;max-height:440px;width:auto;height:auto;border-radius:8px;display:block}
+.pw-doku figure{margin:14px 0}.pw-doku figcaption,.pw-doku .pw-cap{font-size:.9rem;color:var(--mute);margin:4px 0 12px}
 .pw-tw{overflow-x:auto;margin:12px 0}
 .pw-doku table{border-collapse:collapse;font-size:.92rem;min-width:100%}
 .pw-doku .pw-tabelle th,.pw-doku .pw-tabelle td,.pw-doku table:not([class]) td,.pw-doku table:not([class]) th{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
 .pw-doku .pw-tabelle th{background:var(--accent-soft)}
 .pw-doku .pw-bildreihe td{padding:0 6px 6px 0;vertical-align:top}
-.pw-doku .pw-bildreihe img{width:100%;max-width:340px}
+.pw-doku .pw-bildreihe img{max-width:100%;max-height:300px}
 .pw-doku .pw-bildreihe .pw-cap{display:block}
 .pw-info{font-size:.88rem;color:var(--mute);margin:8px 0}
 .pw-ansicht{display:flex;gap:6px;margin:10px 0}
 #pwLive{width:100%;height:75vh;border:1px solid var(--line);border-radius:10px;background:#fff}
 .pw-od{margin:26px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
+.pw-schritte{margin:6px 0 8px;padding-left:1.3em}.pw-schritte li{margin:2px 0}
 .pw-od h3{font:500 1.05rem/1.2 var(--display);margin:0 0 4px}
 .pw-ref{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:.88rem;color:var(--mute)}
 #pwPrint{display:none}
@@ -267,7 +268,9 @@ async function pwDoku(id){
 <div id="pwAnsicht"></div><nav class="pw-toc" id="pwToc" aria-label="Kapitel"></nav>
 <div class="pw-doku" id="pwInhalt"><p class="pw-msg">Wird geladen …</p></div>
 <section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Immer die neuste Version aus Word (freiwillig)</h3>
-<p class="pw-msg">Liegt die Lerndoku in OneDrive, kannst du sie hier live zeigen: In Word online auf <b>Datei → Freigeben → Einbetten</b> gehen, «Generieren» tippen und den Code hier einfügen. Was du in Word änderst, siehst du dann sofort hier.</p>
+<p class="pw-msg">Liegt die Lerndoku in deinem OneDrive, siehst du hier jede Änderung aus Word sofort. Der Knopf «Einbetten» ist nicht in Word, sondern auf der OneDrive-Webseite:</p>
+<ol class="pw-msg pw-schritte"><li>Am PC <b>onedrive.com</b> öffnen und anmelden.</li><li>Bei der Lerndoku das runde Kästchen anhaken (oder mit der rechten Maustaste auf die Datei klicken).</li><li>Oben auf <b>«Einbetten»</b> klicken, dann <b>«Generieren»</b>.</li><li>Den Code kopieren und hier einfügen.</li></ol>
+<p class="pw-msg">Gibt es «Einbetten» nicht (zum Beispiel bei einem Schulkonto), nimm einfach oben «Neue Version hochladen».</p>
 <div class="pw-row"><input id="pwOd" type="text" placeholder="Einbetten-Code oder Link von OneDrive" autocomplete="off" value="${esc(doc.od||"")}" aria-label="OneDrive-Einbettungslink"><button type="button" class="btn small" id="pwOdOk">Verbinden</button>${doc.od?`<button type="button" class="btn small" id="pwOdWeg">Trennen</button>`:""}</div>
 <p class="pw-msg" id="pwOdMsg" role="status"></p></section>`;
   pwPflZeigen();await pwInhaltZeigen();

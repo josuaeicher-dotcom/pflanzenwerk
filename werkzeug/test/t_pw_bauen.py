@@ -29,8 +29,14 @@ for e in liste:
     for k in ("pdf", "docx"):
         pruef(os.path.isfile(os.path.join(R, e[k].lstrip("/"))), f"{e['slug']}: {k} fehlt")
     pruef(0 < len(e["text"]) <= 8000 and e["woerter"] > 200, f"{e['slug']}: Text/Wörter")
+    pruef((e["titelbild"] or "").endswith("/titel.svg"), f"{e['slug']}: gezeichnetes Titelbild")
     if e["titelbild"]:
         pruef(os.path.isfile(os.path.join(R, e["titelbild"].lstrip("/"))), f"{e['slug']}: Titelbild fehlt")
+for e in liste:
+    for b in __import__("glob").glob(os.path.join(P, e["slug"], "b*.jpg")):
+        from PIL import Image
+        w, h = Image.open(b).size
+        pruef(h <= 1100 and w <= 1100, f"{e['slug']}: Bild zu gross {b}")
 top = next((e for e in liste if e["name"] == "Topfen"), None)
 pruef(top and top["kapitel"][0] == "1. Einleitung", "Topfen: erstes Kapitel «1. Einleitung»")
 pruef(top and any("Materialliste" in k for k in top["kapitel"]), "Topfen: Materialliste als Kapitel")

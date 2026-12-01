@@ -28,6 +28,10 @@ NAMEN = {
     "Kulturablauf_Pelargonien": ("Kulturablauf Pelargonien", "Schulauftrag"),
 }
 REIHE = list(NAMEN)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import titelbilder
+# gezeichnete Titelbilder (werkzeug/titelbilder.py), alle im gleichen Stil
+TITEL = {k: (g, f(), t) for k, (slug, g, f, t) in zip(REIHE, titelbilder.BILDER)}
 
 def slug_von(name):
     s = name.lower()
@@ -238,13 +242,14 @@ def main():
         d = Doku(dateien[key], slug, name)
         d.bauen()
         shutil.copy(dateien[key], os.path.join(d.ordner, slug + ".docx"))
+        if key in TITEL: open(os.path.join(d.ordner, "titel.svg"), "w", encoding="utf-8").write(titelbilder.rahmen(*TITEL[key]))
         pdf = os.path.join(d.ordner, slug + ".pdf")
         if not ohne_pdf or not os.path.isfile(pdf):
             pdf_machen(dateien[key], d.ordner, slug)
         voll = " ".join(t for t in d.text if t)
         liste.append({
             "slug": slug, "name": name, "herkunft": herkunft,
-            "titelbild": f"/pflanzenwerk/{slug}/b1.jpg" if d.bilder else None,
+            "titelbild": f"/pflanzenwerk/{slug}/titel.svg" if os.path.isfile(os.path.join(d.ordner, "titel.svg")) else (f"/pflanzenwerk/{slug}/b1.jpg" if d.bilder else None),
             "kapitel": d.kapitel, "text": voll[:8000], "woerter": len(voll.split()),
             "pdf": f"/pflanzenwerk/{slug}/{slug}.pdf", "docx": f"/pflanzenwerk/{slug}/{slug}.docx",
         })

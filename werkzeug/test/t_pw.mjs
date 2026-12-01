@@ -43,4 +43,14 @@ t = mk({ [G]: { nr: [1] }, [L]: { nr: [1] } });
 r = await post(t.env, { name: 'x', text: '', kand: [] });
 ok(r.status === 400 && t.gefragt.length === 0, 'leere Anfrage: 400');
 
+// Workers AI gibt JSON manchmal schon als Objekt zurück (response: {nr:[…]}) oder Nummern als Text
+{ const gefragt = [], d = new W.FotoGedaechtnis(neuesCtx(), {});
+  const env = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
+    AI: { run: async m => { gefragt.push(m); if (m === G) return { response: '{"nr":[1,2,3]}' }; if (m === L) return { response: { nr: ['2', 3] } }; throw new Error('kein Modell'); } } };
+  const j2 = await (await post(env, body)).json();
+  ok(JSON.stringify(j2.ids) === '["pb","pc"]', 'zweite KI antwortet als Objekt mit Nummern als Text: trotzdem gültig'); }
+// zweite KI antwortet Unsinn: dann die nächste KI fragen
+t = mk({ [G]: { nr: [1, 2] }, [L]: 'weiss nicht', '@cf/meta/llama-4-scout-17b-16e-instruct': { nr: [2] } });
+j = await (await post(t.env, body)).json();
+ok(JSON.stringify(j.ids) === '["pb"]' && t.gefragt.includes('@cf/meta/llama-4-scout-17b-16e-instruct'), 'unbrauchbare zweite Antwort: dritte KI wird gefragt');
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);

@@ -3,7 +3,7 @@
   "slug": "saeen-und-keimarten",
   "name": "Säen und Keimarten",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/saeen-und-keimarten/b1.jpg",
+  "titelbild": "/pflanzenwerk/saeen-und-keimarten/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Keimarten",
@@ -32,7 +32,7 @@
   "slug": "vegetative-vermehrung",
   "name": "Vegetative Vermehrung (Kopf- und Triebteilstecklinge)",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/vegetative-vermehrung/b1.jpg",
+  "titelbild": "/pflanzenwerk/vegetative-vermehrung/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Substrat",
@@ -59,7 +59,7 @@
   "slug": "blatt-und-blattteilstecklinge",
   "name": "Blatt- und Blattteilstecklinge",
   "herkunft": "Schulauftrag",
-  "titelbild": "/pflanzenwerk/blatt-und-blattteilstecklinge/b1.jpg",
+  "titelbild": "/pflanzenwerk/blatt-und-blattteilstecklinge/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Substrat",
@@ -85,7 +85,7 @@
   "slug": "topfen",
   "name": "Topfen",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/topfen/b1.jpg",
+  "titelbild": "/pflanzenwerk/topfen/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Der richtige Zeitpunkt",
@@ -109,7 +109,7 @@
   "slug": "rabatten-bepflanzen",
   "name": "Rabatten bepflanzen",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/rabatten-bepflanzen/b1.jpg",
+  "titelbild": "/pflanzenwerk/rabatten-bepflanzen/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Planung",
@@ -134,7 +134,7 @@
   "slug": "gefaesse-bepflanzen",
   "name": "Gefässe bepflanzen",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/gefaesse-bepflanzen/b1.jpg",
+  "titelbild": "/pflanzenwerk/gefaesse-bepflanzen/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Planung",
@@ -158,7 +158,7 @@
   "slug": "pflanzenschutz-mit-nuetzlingen",
   "name": "Pflanzenschutz mit Nützlingen",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/pflanzenschutz-mit-nuetzlingen/b1.jpg",
+  "titelbild": "/pflanzenwerk/pflanzenschutz-mit-nuetzlingen/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Vorteile und Nachteile von Nützlingen",
@@ -181,7 +181,7 @@
   "slug": "pflanzenschutzmittel-spritzen",
   "name": "Pflanzenschutzmittel spritzen",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/pflanzenschutzmittel-spritzen/b1.jpg",
+  "titelbild": "/pflanzenwerk/pflanzenschutzmittel-spritzen/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Wann wird gespritzt?",
@@ -205,7 +205,7 @@
   "slug": "giessen-und-duengen",
   "name": "Giessen und Düngen",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/giessen-und-duengen/b1.jpg",
+  "titelbild": "/pflanzenwerk/giessen-und-duengen/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Das Giesswasser",
@@ -229,7 +229,7 @@
   "slug": "pinzieren",
   "name": "Pinzieren",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/pinzieren/b1.jpg",
+  "titelbild": "/pflanzenwerk/pinzieren/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Warum Pinzieren funktioniert",
@@ -251,7 +251,7 @@
   "slug": "ruecken",
   "name": "Rücken",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/ruecken/b1.jpg",
+  "titelbild": "/pflanzenwerk/ruecken/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Warum wird gerückt?",
@@ -273,7 +273,7 @@
   "slug": "pflanzen-ueberwintern",
   "name": "Pflanzen überwintern",
   "herkunft": "Lerndoku",
-  "titelbild": "/pflanzenwerk/pflanzen-ueberwintern/b1.jpg",
+  "titelbild": "/pflanzenwerk/pflanzen-ueberwintern/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Was im Winter passiert",
@@ -295,7 +295,7 @@
   "slug": "kulturablauf-pelargonien",
   "name": "Kulturablauf Pelargonien",
   "herkunft": "Schulauftrag",
-  "titelbild": "/pflanzenwerk/kulturablauf-pelargonien/b1.jpg",
+  "titelbild": "/pflanzenwerk/kulturablauf-pelargonien/titel.svg",
   "kapitel": [
    "1. Einleitung",
    "2. Topfzeitpunkt",
