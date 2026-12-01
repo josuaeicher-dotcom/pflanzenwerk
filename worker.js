@@ -464,6 +464,46 @@ async function pruefen(req, env, ctx) {
     return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
   }
 }
+/* ---- Pflanzenwerk: Welche Pflanzen aus der eigenen Liste kommen in einer Lerndoku vor? Nur Pflanzen, die zwei KIs nennen, werden vorgeschlagen.
+   Der Mensch entscheidet: die Seite zeigt den Vorschlag nur an, nichts wird von selbst hinzugefügt. ---- */
+const pwRein = (x, n) => String(x || "").replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+function pwNummern(t, max) {
+  const o = pickJson(t), a = o && Array.isArray(o.nr) ? o.nr : null;
+  return a ? [...new Set(a.filter(n => Number.isInteger(n) && n >= 1 && n <= max))] : null;
+}
+async function pwVorschlag(req, env, ctx) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const name = pwRein(b.name, 120), text = pwRein(b.text, 8000);
+  const kand = (Array.isArray(b.kand) ? b.kand : []).slice(0, 800).map(k => ({ id: pwRein(k && k.id, 60), la: pwRein(k && k.la, 80), de: pwRein(k && k.de, 80) })).filter(k => k.id && (k.la || k.de));
+  if (text.length < 20 || !kand.length) return new Response("Ungültig", { status: 400 });
+  const prompt = `Du hilfst einem Gärtner-Lernenden (Gärtner EFZ, Schweiz). Unten ist der Text seiner Lerndokumentation «${name}» und eine nummerierte Liste von Pflanzen.
+Welche Pflanzen aus der Liste kommen in der Lerndokumentation vor oder werden bei dieser Arbeit typischerweise wirklich verwendet? Nimm nur Pflanzen, die klar passen. Lieber zu wenige als falsche.
+Antworte nur mit JSON: {"nr":[Nummern]}. Keine anderen Wörter.
+
+TEXT:
+${text}
+
+PFLANZEN:
+${kand.map((k, i) => `${i + 1}. ${k.la}${k.de ? " (" + k.de + ")" : ""}`).join("\n")}`;
+  try {
+    let a = null, aM = null, aKi = null, last = null;
+    for (const m of FREE_MODELS.slice(0, 2)) {
+      try {
+        const r = m.includes("gpt-oss") ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } }) : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 900, temperature: 0.1 });
+        a = pwNummern(textOf(r), kand.length); if (a) { aM = m; last = null; break; }
+      } catch (e) { last = e; }
+    }
+    if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwNummern(t.text, kand.length); aKi = t.von; } if (!a) throw last; }
+    if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, { headers: { "cache-control": "no-store" } });
+    const t2 = await zweiteAntwort(env, prompt, aM, aKi, "angaben"), b2 = t2 ? pwNummern(t2, kand.length) : null;
+    if (!b2) return Response.json({ ids: [], grund: "Gerade ist keine zweite KI frei. Ohne zweite Meinung gibt es keinen Vorschlag – versuch es später nochmals." }, { headers: { "cache-control": "no-store" } });
+    const ids = a.filter(n => b2.includes(n)).map(n => kand[n - 1].id);
+    return Response.json({ ids, zwei: true }, { headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    const m = String(e && e.message || e);
+    return new Response(m.slice(0, 200), { status: isLimit(e) ? 429 : 502 });
+  }
+}
 /* ---- Karteikarten: unter 2–3 geprüften Fotos das beste für eine gedruckte Lernkarte wählen.
    Jedes Foto bekommt von Clef eine Note; das Foto-Gedächtnis merkt sie für alle Seiten und Geräte. ---- */
 const KK_ORG = { pflanze: "the whole plant (habit)", blatt: "the leaves", bluete: "the flowers" };
@@ -1326,6 +1366,7 @@ export default {
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */
     if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""));
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env, ctx);
+    if (url.pathname === "/api/pw-vorschlag" && req.method === "POST") return pwVorschlag(req, env, ctx);
     /* KI-Übersicht: «Selber testen» (Formular, gleiche Herkunft, im Gedächtnis gedrosselt) */
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
