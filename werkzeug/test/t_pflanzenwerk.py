@@ -52,7 +52,7 @@ try:
         josua = name == "Josua"
         ctx = b.new_context(viewport={"width": 390, "height": 860})
         # gelöschte Pflanze im Werk soll nicht stören
-        pg, errs = neue_seite(ctx, url, "localStorage.setItem('pk:pw', JSON.stringify({p:{topfen:['gibtsnicht']},d:{}}))" if josua else None)
+        pg, errs = neue_seite(ctx, url, "localStorage.setItem('pk:pw', JSON.stringify({p:{topfen:['gibtsnicht']},d:{ruecken:{od:'javascript:window.HACK=9'},'../x':{own:1,name:'Kaputt'}}}))" if josua else None)
         ok(pg.locator("#pwBtn").count() == 1, f"{name}: Knopf «Pflanzenwerk» da")
         pg.click("#pwBtn"); pg.wait_for_timeout(800)
         n = pg.locator("#pwBox .pw-k").count()
@@ -61,6 +61,12 @@ try:
         if josua:
             ok("Säen und Keimarten" in pg.locator("#pwBox").inner_text(), "Josua: Namen mit Umlauten")
             ok(pg.locator(".pw-k[data-pw='topfen'] .pw-n").inner_text().startswith("0 "), "Josua: gelöschte Pflanze zählt nicht")
+            ok(pg.locator("#pwBox .pw-k").count() == 13, "Josua: kaputte eigene Lerndoku (falsche id) wird übersprungen")
+            box = pg.locator("#pwBox").bounding_box(); pg.mouse.click(box["x"] + 6, box["y"] + 6); pg.wait_for_timeout(200)
+            ok(pg.locator("#pwBox[open]").count() == 1, "Josua: Klick auf den Rand schliesst das Fenster nicht")
+            pg.click(".pw-k[data-pw='ruecken']"); pg.wait_for_timeout(800)
+            ok(pg.locator("#pwLive").count() == 0 and pg.locator("[data-pw-ansicht]").count() == 0 and pg.evaluate("!window.HACK"), "Josua: ungültiger gespeicherter OneDrive-Link wird nicht geladen")
+            pg.click("#pwZurueck"); pg.wait_for_timeout(500)
             pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
             ok("1. Einleitung" in pg.locator("#pwInhalt").inner_text(), "Josua: Topfen zeigt «1. Einleitung»")
             ok(pg.locator("#pwInhalt img").count() >= 3, "Josua: Bilder in der Lerndoku")

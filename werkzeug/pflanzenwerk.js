@@ -18,8 +18,9 @@ function pwListe(){
 }
 /* alle Lerndokus: die der Seite (mit eigenen Angaben) und die eigenen */
 async function pwDocs(){
-  const L=await pwListe(),o=pwLoad(),out=L.map(x=>({...x,...(o.d[x.id]?{t:o.d[x.id].t,od:o.d[x.id].od}:{})}));
-  for(const [id,d] of Object.entries(o.d))if(d&&d.own&&!out.some(x=>x.id===id))out.push({id,name:String(d.name||"Lerndoku"),herkunft:String(d.herkunft||"Lerndoku"),own:true,t:d.t,od:d.od,bild:""});
+  /* gespeicherte Angaben nie blind übernehmen (könnten aus einer Sicherungsdatei kommen): OneDrive-Link neu prüfen, nur saubere ids */
+  const L=await pwListe(),o=pwLoad(),od=d=>d&&d.od?pwOdLink(d.od):"",out=L.map(x=>({...x,...(o.d[x.id]?{t:+o.d[x.id].t||0,od:od(o.d[x.id])}:{})}));
+  for(const [id,d] of Object.entries(o.d))if(d&&d.own&&/^e[a-z0-9]{4,30}$/.test(id)&&!out.some(x=>x.id===id))out.push({id,name:String(d.name||"Lerndoku").slice(0,80),herkunft:String(d.herkunft||"Lerndoku").slice(0,40),own:true,t:+d.t||0,od:od(d),bild:""});
   return out;
 }
 /* ---- Speicher für hochgeladene Lerndokus: Gerät (IndexedDB) ---- */
@@ -224,7 +225,8 @@ function pwTextTreffer(text,schon){
 /* ---- Fenster ---- */
 function pwBox(){let d=$("pwBox");if(d)return d;
   d=document.createElement("dialog");d.id="pwBox";d.className="shbox";d.setAttribute("aria-labelledby","pwT");
-  d.addEventListener("click",e=>{if(e.target===d)d.close()});
+  /* nur ein Klick ausserhalb des Fensters schliesst es (nicht ein Klick auf den Rand) */
+  d.addEventListener("click",e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
   d.addEventListener("click",pwKlick);d.addEventListener("input",pwEingabe);d.addEventListener("change",pwWechsel);
   d.addEventListener("close",()=>{clearTimeout(PWodT)});
   document.body.appendChild(d);return d}

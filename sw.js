@@ -1,6 +1,6 @@
 /* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird immer zuerst die neuste Version geholt, damit Änderungen sofort ankommen. */
-const CACHE = "pflanzen-v61";
+const CACHE = "pflanzen-v62";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 
@@ -11,6 +11,8 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   /* KI-Übersicht und KI-Antworten (/api/) nie im Offline-Speicher ablegen: immer frisch vom Server */
   if (new URL(e.request.url).origin === location.origin && new URL(e.request.url).pathname.startsWith("/api/")) return;
+  /* Lerndokus als Word/PDF nicht im Offline-Speicher ablegen (gross, werden nur ab und zu heruntergeladen) */
+  if (new URL(e.request.url).origin === location.origin && /^\/pflanzenwerk\/.*\.(docx|pdf)$/.test(new URL(e.request.url).pathname)) return;
   if (new URL(e.request.url).origin !== location.origin) {
     /* Fotos von anderen Seiten: zuerst die gespeicherte Kopie (für unterwegs), sonst normal laden */
     if (e.request.destination !== "image") return;
