@@ -245,6 +245,7 @@ function pwTextTreffer(text,schon){
 .pw-toc a{display:block;color:var(--accent);padding:2px 0;break-inside:avoid}
 .pw-doku{font-size:1rem;line-height:1.62;max-width:72ch}
 .pw-doku h2{font:500 1.4rem/1.2 var(--display);margin:28px 0 8px;scroll-margin-top:12px}
+.pw-auto-l{list-style:none;padding:0;margin:0;columns:2 240px;column-gap:24px}.pw-auto-l li{break-inside:avoid;margin:0 0 4px}.pw-auto-l .pw-zg{background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.pw-auto-l .pw-zg:hover i{text-decoration:underline}
 .pw-doku h3{font:500 1.12rem/1.25 var(--display);margin:20px 0 6px}
 .pw-doku p{margin:0 0 10px}.pw-doku ul,.pw-doku ol{margin:0 0 12px;padding-left:1.3em}
 .pw-doku img{max-width:100%;height:auto;border-radius:8px;display:block}
@@ -373,14 +374,14 @@ async function pwOpen(id){
   if(id){await pwDoku(id);return}
   PWC=null;clearTimeout(PWodT);
   d.innerHTML=`<h2 id="pwT">Pflanzenwerk</h2><p class="qhint">Deine Lerndokus mit den Pflanzen, mit denen du gearbeitet hast.</p><p class="pw-msg">Wird geladen …</p>`;
-  const alle=await pwDocs(),o=pwLoad(),docs=alle.filter(x=>!x.weg),weg=alle.filter(x=>x.weg);
+  const alle=await pwDocs(),o=pwLoad(),docs=alle.filter(x=>!x.weg);
   if(docs.some(x=>x.wahl))await pwSzenen();
   const karte=x=>{const n=pwPflanzen(o,x.id).length;return `<button type="button" class="pw-k" data-pw="${esc(x.id)}">${x.bild||x.wahl?`<img src="${esc(pwBildVon(x))}" alt="" loading="lazy">`:`<span class="pw-ph" aria-hidden="true">${esc((x.name||"?")[0])}</span>`}<span class="pw-kt"><b>${esc(x.name)}</b><span class="pw-h">${esc(x.herkunft)}${x.own?" · selber hochgeladen":""}</span><span class="pw-n">${pwAnz(n)}</span></span></button>`};
   d.innerHTML=`<h2 id="pwT">Pflanzenwerk</h2>
 <p class="qhint">Deine Lerndokus mit den Pflanzen, mit denen du gearbeitet hast. Tippe auf eine Lerndoku zum Lesen und um Pflanzen hinzuzufügen.</p>
 ${docs.length?`<div class="pw-grid">${docs.map(karte).join("")}</div>`:`<p class="pw-leer">Noch keine Lerndoku. Schreib deine erste Lerndoku direkt hier oder lade eine Word-Datei hoch – danach kannst du ihr die Pflanzen zuordnen.</p>`}
 <div class="pw-row"><button type="button" class="btn primary" id="pwSchreiben">Neue Lerndoku schreiben</button><button type="button" class="btn" id="pwNeu">Word-Datei hochladen</button>${docs.length?`<button type="button" class="btn" id="pwUeber">Pflanzen-Übersicht</button><button type="button" class="btn" id="pwDruckAlle">Übersicht drucken</button>`:""}<button type="button" class="btn" id="pwZu">Schliessen</button></div>
-${weg.length?`<p class="pw-msg pw-wegz"><button type="button" class="pw-zur" id="pwWegZeigen">Ausgeblendete Lerndokus (${weg.length})</button></p><div id="pwWegListe" class="pw-ueber-docs" hidden>${weg.map(x=>`<button type="button" class="chip" data-pw-ein="${esc(x.id)}">${esc(x.name)} wieder einblenden</button>`).join("")}</div>`:""}
+
 <div id="pwSchreibForm" class="pw-form" hidden>
 <label for="pwSchreibName">Titel der neuen Lerndoku</label><input type="text" id="pwSchreibName" maxlength="80" placeholder="z. B. Hecke schneiden" autocomplete="off">
 <label for="pwSchreibHer">Art</label><select id="pwSchreibHer"><option>Lerndoku</option><option>Schulauftrag</option><option>Anderes</option></select>
@@ -404,7 +405,7 @@ async function pwDoku(id){
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
 <div class="pw-kopfz">${doc.bild||doc.wahl?`<img class="pw-kb" src="${esc(pwBildVon(doc))}" alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber erstellt":""} · <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
 <div id="pwKopf" class="pw-form" hidden></div>
-<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button>${doc.own?`<button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button>`:`<button type="button" class="btn small" id="pwAusblenden">Ausblenden</button>`}<input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
 <section class="pw-pfl" aria-labelledby="pwPflT"><h3 id="pwPflT">Pflanzen in dieser Lerndoku</h3>
 <div id="pwPfl"></div>
@@ -471,12 +472,11 @@ async function pwKopf(){
   const k=$("pwKopf");if(!k.hidden){k.hidden=true;return}
   await pwSzenen();if(!PWT){pwMsg("Die Titelbilder konnten nicht geladen werden. Bist du online?",true);return}
   const w=PWC.doc.wahl,tr=pwMotivTreffer(PWC.doc.name,PWC.text);
-  const best=tr.slice(0,3),liste=[...new Set([...(w?[w.s]:[]),...best])];if(!liste.length)liste.push("eigene");
-  PWC.kopf={s:w?w.s:liste[0],g:w?w.g:"minze",liste};
+  const s0=w?w.s:(tr[0]||"eigene"),liste=[...new Set([s0,...Object.keys(PWT.szenen)])].filter(k=>PWT.szenen[k]);
+  PWC.kopf={s:s0,g:w?w.g:"minze",liste};
   k.innerHTML=`<label for="pwNameNeu">Titel</label><input type="text" id="pwNameNeu" maxlength="80" value="${esc(PWC.doc.name)}">
 <p class="pw-lab">Titelbild</p><div class="pw-farbw" role="group" aria-label="Hintergrundfarbe">${Object.entries(PWT.gruende).map(([g,f])=>`<button type="button" class="pw-fw" data-pw-grund="${g}" style="background:${f[0]}" aria-label="Hintergrund ${g}"></button>`).join("")}</div>
-<p class="pw-msg">Passende Bilder zum Titel und Text. ${window.PK_API?"Mit «KI-Vorschlag» sucht eine KI das beste aus.":""}</p><div class="pw-bwahl" id="pwBildwahl"></div>
-<div class="pw-row">${window.PK_API?`<button type="button" class="btn small" id="pwTitelKi">KI-Vorschlag</button>`:""}<button type="button" class="pw-zur" id="pwAlleMotive">Andere Motive zeigen</button></div>
+<div class="pw-bwahl" id="pwBildwahl" role="group" aria-label="Titelbild wählen"></div>
 <p class="pw-msg" id="pwKopfMsg" role="status"></p>
 <div class="pw-row"><button type="button" class="btn primary" id="pwKopfOk">Speichern</button><button type="button" class="btn" id="pwKopfAb">Abbrechen</button></div>`;
   k.hidden=false;pwKopfBilder();$("pwNameNeu").focus();
@@ -534,9 +534,22 @@ function pwSetzen(ids,dazu){
   if(!PWC)return;const o=pwLoad(),a=new Set(Array.isArray(o.p[PWC.id])?o.p[PWC.id]:[]);
   ids.forEach(x=>dazu?a.add(x):a.delete(x));
   if(a.size)o.p[PWC.id]=[...a].slice(0,1000);else delete o.p[PWC.id];
-  pwSave(o);pwPflZeigenNurChips();
+  pwSave(o);pwPflZeigenNurChips();pwAutoKapitel();
   ids.forEach(x=>{if(S.open.has(x)&&typeof refreshCard==="function")refreshCard(x)});
   ids.forEach(x=>{const c=document.querySelector('#pwWahlListe input[data-pw-wahl="'+CSS.escape(x)+'"]');if(c){c.checked=!!dazu;c.closest(".pw-wz").classList.toggle("an",!!dazu)}});pwWahlZahl();
+}
+/* angehakte Pflanzen automatisch als letztes Kapitel (nur Anzeige, wird nicht gespeichert, aber gedruckt und nach Word exportiert) */
+function pwAutoKapitel(){
+  const box=$("pwInhalt");if(!box||!PWC||PWC.edit||box.querySelector("iframe")||!box.querySelector("h2,h3,p"))return;
+  box.querySelectorAll(".pw-auto").forEach(x=>x.remove());
+  const L=pwPflanzen(pwLoad(),PWC.id);
+  if(L.length){
+    const hs=[...box.querySelectorAll("h2")],m=hs.length&&/^\s*(\d+)\s*[.)]/.exec(hs[hs.length-1].textContent),tit=(m?(+m[1]+1)+". ":"")+"Pflanzen in dieser Lerndoku";
+    const sec=document.createElement("section");sec.className="pw-auto";
+    sec.innerHTML=`<h2 id="pw-pflanzen">${esc(tit)}</h2><ul class="pw-auto-l">${L.sort((a,b)=>a.la.localeCompare(b.la)).map(p=>`<li><button type="button" class="pw-zg" data-pw-zeig="${esc(p.id)}"><i>${esc(p.la)}</i>${p.de?" – "+esc(p.de):""}</button></li>`).join("")}</ul>`;
+    box.append(sec);
+  }
+  const toc=$("pwToc");if(toc){const hs=[...box.querySelectorAll("h2[id]")];toc.innerHTML=hs.length>2?hs.map(h=>`<a href="#${h.id}">${esc(h.textContent)}</a>`).join(""):""}
 }
 async function pwInhaltZeigen(){
   const box=$("pwInhalt"),doc=PWC&&PWC.doc;if(!box||!doc)return;
@@ -557,8 +570,7 @@ async function pwInhaltZeigen(){
   const body=pwRein(r.html);pwAnker(body);box.replaceChildren(...body.childNodes);
   PWC.text=box.textContent.replace(/\s+/g," ").trim();
   if(r.eigen&&doc.built)box.insertAdjacentHTML("afterbegin",`<p class="pw-info">Du siehst deine geänderte Version vom ${new Date(r.t).toLocaleDateString("de-CH")}. <button type="button" class="pw-zur" id="pwOrig">Zurück zur Version der Seite</button></p>`);
-  const hs=[...box.querySelectorAll("h2[id]")];
-  $("pwToc").innerHTML=hs.length>2?hs.map(h=>`<a href="#${h.id}">${esc(h.textContent)}</a>`).join(""):"";
+  pwAutoKapitel();
 }
 function pwVorschlag(L,titel,leer,vielleicht=[],gruende={},vTitel="Vielleicht – hake an, was stimmt:"){
   const el=$("pwVor");if(!el)return;
@@ -645,8 +657,6 @@ async function pwKlick(e){
     return;
   }
   if(id==="pwUeber"){pwUeber();return}
-  if(id==="pwWegZeigen"){const w=$("pwWegListe");w.hidden=!w.hidden;return}
-  if(b.dataset.pwEin){const x=o();if(x.d[b.dataset.pwEin]){delete x.d[b.dataset.pwEin].weg;if(!Object.keys(x.d[b.dataset.pwEin]).length)delete x.d[b.dataset.pwEin];pwSave(x)}pwOpen();return}
   if(b.dataset.pwFilterDoku){const x=o(),L=pwPflanzen(x,b.dataset.pwFilterDoku);if(L.length)pwListeFiltern(L.map(p=>p.id),b.dataset.pwName||"Lerndoku");return}
   if(id==="pwDruckAlle"){const docs=await pwDocs(),x=o();pwDrucken(docs.map(dc=>pwDruckHtml(dc,pwPflanzen(x,dc.id))).join(""));return}
   if(b.dataset.pwZeig){pwSteck(b.dataset.pwZeig);return}
@@ -668,14 +678,6 @@ async function pwKlick(e){
   if(id==="pwKopfAb"){$("pwKopf").hidden=true;return}
   if(b.dataset.pwTitel){PWC.kopf.s=b.dataset.pwTitel;pwKopfBilder();return}
   if(b.dataset.pwGrund){PWC.kopf.g=b.dataset.pwGrund;pwKopfBilder();return}
-  if(id==="pwAlleMotive"){PWC.kopf.liste=Object.keys(PWT.szenen);pwKopfBilder();return}
-  if(id==="pwTitelKi"){b.disabled=true;$("pwKopfMsg").textContent="Die KI sucht passende Bilder …";
-    try{const r=await fetch("/api/pw-titel",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("pwNameNeu").value||PWC.doc.name,text:(PWC.text||"").slice(0,2500),szenen:Object.entries(PWT.szenen).map(([k,z])=>({k,name:z.name,worte:z.worte}))})});
-      const j=r.ok?await r.json():{},l=Array.isArray(j.szenen)?j.szenen.filter(k=>PWT.szenen[k]):[];
-      if(l.length){PWC.kopf.liste=[...l,...PWC.kopf.liste.filter(k=>!l.includes(k))].slice(0,Math.max(4,PWC.kopf.liste.length));PWC.kopf.s=l[0];pwKopfBilder();$("pwKopfMsg").textContent="Die KI schlägt diese Bilder vor. Das erste ist ausgewählt."}
-      else $("pwKopfMsg").textContent="Die KI hat gerade nichts gefunden. Wähl selber eines."}
-    catch(err){$("pwKopfMsg").textContent="Die KI hat nicht geantwortet. Wähl selber eines."}
-    b.disabled=false;return}
   if(id==="pwKopfOk"){
     const nn=$("pwNameNeu").value.trim().slice(0,80);if(!nn){$("pwKopfMsg").textContent="Der Titel darf nicht leer sein.";return}
     const x=o(),alt=x.d[PWC.id]||{};x.d[PWC.id]={...alt,bild:{s:PWC.kopf.s,g:PWC.kopf.g}};
@@ -713,7 +715,7 @@ async function pwKlick(e){
   if(id==="pwAbbr"){if(PWC.dirty&&!arm(b))return;PWC.dirty=false;pwEntwurfWeg();pwInhaltZeigen();return}
   if(id==="pwBildWeg"){pwSnap();const i=$("pwInhalt").querySelector("img.pw-sel");if(!i){pwMsg("Tippe zuerst auf ein Bild.",true);return}const f=i.closest("figure");i.remove();if(f&&!f.querySelector("img")&&!f.textContent.trim())f.remove();pwGeaendert();pwKontext();return}
   if(id==="pwSpeichern"){
-    const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info").forEach(x=>x.remove());c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));c.querySelectorAll(".pw-neu").forEach(x=>x.classList.remove("pw-neu"));pwFontWeg(c);
+    const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info,.pw-auto").forEach(x=>x.remove());c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));c.querySelectorAll(".pw-neu").forEach(x=>x.classList.remove("pw-neu"));pwFontWeg(c);
     const body=pwRein(c.innerHTML),html=body.innerHTML,text=body.textContent.replace(/\s+/g," ").trim();
     if(!text){pwMsg("Die Lerndoku ist leer. Mit «Abbrechen» holst du den Text zurück.",true);return}
     b.disabled=true;
@@ -722,11 +724,10 @@ async function pwKlick(e){
     catch(err){pwMsg(err.message||"Speichern hat nicht geklappt.",true);b.disabled=false}
     return}
   if(id==="pwWord"){b.disabled=true;pwMsg("Word-Datei wird erstellt …");try{await pwWord(PWC.doc);pwMsg("")}catch(err){pwMsg(err.message||"Das hat nicht geklappt.",true)}b.disabled=false;return}
-  if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+$("pwInhalt").innerHTML.replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
+  if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
-  if(id==="pwAusblenden"){const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),weg:1};pwSave(x);toast("«"+PWC.doc.name+"» ist ausgeblendet. Unten in der Übersicht kannst du sie wieder einblenden.");pwOpen();return}
-  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;delete x.d[dId];delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);toast("Lerndoku gelöscht.");pwOpen();return}
+  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
     const u=pwOdLink($("pwOd").value);
     if(!u){pwMsg(/docs\.live\.net/i.test($("pwOd").value)?"Das ist der Speicherort der Datei, kein Freigabe-Link. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen und diesen Link hier einfügen.":"Das ist kein Freigabe-Link von OneDrive. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen.",true,"pwOdMsg");return}
@@ -872,7 +873,7 @@ async function pwBildEinfuegen(f){pwSnap();
 }
 function pwEdit(an){
   const box=$("pwInhalt"),l=$("pwLeiste");if(!box||!PWC)return;
-  PWC.edit=!!an;box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
+  PWC.edit=!!an;if(an)box.querySelectorAll(".pw-auto").forEach(x=>x.remove());box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
   $("pwBox").classList.toggle("pw-voll",!!an);PWC.dirty=false;PWC.undo=[];PWC.redo=[];PWC.snapT=0;const gr=$("pwGriff");if(gr)gr.hidden=true;PWC.range=null;const st=$("pwStat");if(st)st.textContent="";pwMenuZu();
   ["pwBildLeiste","pwTabLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});
   ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});
@@ -918,7 +919,7 @@ async function pwWord(doc){
     else if(t==="TABLE"){const rows=[];for(const tr of c.querySelectorAll("tr")){const cells=[];for(const td of tr.children){const inn=[];if(blockArt(td))await bloecke(td,inn);else inn.push(await absatz(td));if(!inn.length)inn.push(new D.Paragraph(""));cells.push(new D.TableCell({children:inn,columnSpan:+td.getAttribute("colspan")||1}))}if(cells.length)rows.push(new D.TableRow({children:cells}))}
       if(rows.length)out.push(new D.Table({rows,width:{size:100,type:D.WidthType.PERCENTAGE}}),new D.Paragraph(""))}
     else if(t==="FIGCAPTION"||(c.classList&&c.classList.contains("pw-cap")))out.push(await absatz(c,{style:"Caption"}));
-    else if(t==="FIGURE"||(t==="DIV"&&blockArt(c)))await bloecke(c,out);
+    else if(t==="FIGURE"||t==="SECTION"||(t==="DIV"&&blockArt(c)))await bloecke(c,out);
     else out.push(await absatz(c));
   }};
   const kids=[new D.Paragraph({heading:D.HeadingLevel.TITLE,children:[new D.TextRun(doc.name)]})];await bloecke(body,kids);
