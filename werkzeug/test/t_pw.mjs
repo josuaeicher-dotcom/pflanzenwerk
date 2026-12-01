@@ -20,7 +20,7 @@ let t = mk({ [G]: { nr: [1, 2, 3] }, [L]: 'Antwort: {"nr":[2,3,9]}' });
 let r = await post(t.env, body), j = await r.json();
 ok(r.status === 200 && JSON.stringify(j.ids) === '["pb","pc"]' && j.zwei === true, 'zwei KIs: nur die gemeinsamen Nummern 2 und 3');
 ok(t.gefragt.includes(G) && t.gefragt.includes(L), 'beide KIs gefragt');
-ok(/1\. Genusa species \(Pflanze a\)/.test(t.prompts[0]) && /Topfen/.test(t.prompts[0]), 'Prompt hat nummerierte Liste und Namen');
+ok(/- Genusa species \(Pflanze a\)/.test(t.prompts[0]) && /Topfen/.test(t.prompts[0]), 'Prompt hat nummerierte Liste und Namen');
 
 t = mk({ [G]: { nr: [1, 2] } });
 j = await (await post(t.env, body)).json();
@@ -63,8 +63,15 @@ ok(JSON.stringify(j.ids) === '["pb"]' && t.gefragt.includes('@cf/meta/llama-4-sc
   j = await (await post(t.env, { name: 'Pflanzen überwintern', text: 'Kübelpflanzen kommen im Herbst ins Winterquartier. '.repeat(3), kand: kand2 })).json();
   ok(JSON.stringify(j.ids) === '["ole"]' && JSON.stringify(j.vielleicht) === '["oli"]', 'beide KIs: angehakt, nur eine KI: Vielleicht');
   ok(/Kübelpflanze/.test(j.gruende && j.gruende.ole || ''), 'Grund wird mitgegeben');
-  ok(/1\. Nerium oleander \(Oleander\) – Kübelpflanze/.test(t.prompts[0]), 'Prompt zeigt die Art der Pflanze');
+  ok(/- Nerium oleander \(Oleander\) – Kübelpflanze/.test(t.prompts[0]), 'Prompt zeigt die Art der Pflanze');
   ok(/frostfrei überwintert/.test(t.prompts[0]) && wiki.some(u => u.includes('de.wikipedia.org')), 'Hintergrund aus Wikipedia im Prompt'); }
+// --- Namen statt Nummern (KIs verzählen sich bei langen Listen) ---
+{ globalThis.fetch = async () => new Response('nein', { status: 404 });
+  const kand3 = [{ id: 'ole', la: 'Nerium oleander', de: 'Oleander', typ: 'Kübelpflanze' }, { id: 'fuchs', la: 'Fuchsia Hybride', de: 'Fuchsie', typ: 'Kübelpflanze' }, { id: 'tul', la: 'Tulipa', de: 'Tulpe', typ: 'Zwiebel/Knolle' }];
+  t = mk({ [G]: { pflanzen: [{ name: 'Nerium oleander', grund: 'Kübelpflanze' }, { name: 'fuchsia hybride', grund: 'Fuchsie dunkel überwintern' }, { name: 'Erfunden xy', grund: 'x' }] }, [L]: { pflanzen: [{ name: 'Oleander', grund: 'frostempfindlich' }, { name: 'Fuchsia Hybride', grund: 'kühl' }] } });
+  j = await (await post(t.env, { name: 'Pflanzen überwintern', text: 'Kübelpflanzen kommen im Herbst ins Winterquartier. '.repeat(3), kand: kand3 })).json();
+  ok(JSON.stringify(j.ids) === '["ole","fuchs"]' && j.gruende.fuchs && /Fuchsie|kühl/.test(j.gruende.fuchs) && !/Erfunden/.test(JSON.stringify(j)), 'Antwort mit Namen: richtig zugeordnet, erfundene Namen ignoriert');
+  ok(!/^\d+\. Nerium/m.test(t.prompts[0]) && /- Nerium oleander \(Oleander\)/.test(t.prompts[0]), 'Prompt ohne Nummern, mit Namen'); }
 // --- Titelbild: KI schlägt Motive aus der Liste vor ---
 { const sz = ['saeen', 'hecke', 'baum', 'rasen'];
   const post2 = (env, body) => W.default.fetch(new Request(O + '/api/pw-titel', { method: 'POST', headers: { origin: O, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { waitUntil() {} });

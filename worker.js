@@ -484,14 +484,23 @@ async function seitenAufruf(req, env, ctx) {
 const pwRein = (x, n) => String(x || "").replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 /* Workers AI gibt JSON manchmal schon als Objekt zurück, und Nummern kommen auch als Text («3»).
    Antwort: {"pflanzen":[{"nr":3,"grund":"…"}]} oder älter {"nr":[…]} oder nur eine Liste. Ergebnis: {nrs:[…], gr:{nr:grund}} */
-function pwAntwort(t, max) {
+/* Name aus der Antwort einer Pflanze der Liste zuordnen (botanisch oder deutsch, Gross/klein und Akzente egal) */
+function pwNamenIndex(kand) {
+  const f = x => aiFold(String(x || "")).replace(/[^a-z0-9]+/g, " ").trim(), m = new Map();
+  kand.forEach((k, i) => { for (const n of [k.la, k.de]) { const a = f(n); if (a && !m.has(a)) m.set(a, i + 1); } });
+  return n => { const a = f(n); if (!a) return 0; if (m.has(a)) return m.get(a);
+    if (a.length >= 6) for (const [b, i] of m) if (b.length >= 6 && (b.startsWith(a + " ") || a.startsWith(b + " "))) return i;
+    return 0; };
+}
+function pwAntwort(t, max, kand) {
   let o = t && typeof t === "object" ? t : pickJson(t);
   if (!o && typeof t === "string") { const a = t.indexOf("["), b = t.lastIndexOf("]"); if (a >= 0 && b > a) try { o = { nr: JSON.parse(t.slice(a, b + 1)) }; } catch (e) {} }
   const roh = Array.isArray(o) ? o : o && Array.isArray(o.pflanzen) ? o.pflanzen : o && Array.isArray(o.nr) ? o.nr : null;
   if (!roh) return null;
-  const nrs = [], gr = {}, zahl = n => typeof n === "string" && /^\s*\d+\s*$/.test(n) ? +n : n;
+  const nrs = [], gr = {}, zahl = n => typeof n === "string" && /^\s*\d+\s*$/.test(n) ? +n : n, idx = kand ? pwNamenIndex(kand) : null;
   for (const x of roh) {
-    const n = zahl(x && typeof x === "object" ? x.nr : x);
+    const nm = x && typeof x === "object" ? x.name || x.la : typeof x === "string" && !/^\s*\d+\s*$/.test(x) ? x : null;
+    const n = nm && idx ? idx(nm) : zahl(x && typeof x === "object" ? x.nr : x);
     if (!Number.isInteger(n) || n < 1 || n > max || nrs.includes(n)) continue;
     nrs.push(n); if (x && typeof x === "object" && x.grund) gr[n] = pwRein(x.grund, 90);
   }
@@ -527,25 +536,26 @@ Wähle die Pflanzen aus der Liste, die zu dieser Arbeit gehören:
 - Pflanzen, die im Text genannt werden (auch mit deutschem Namen oder als Gattung),
 - und Pflanzen, bei denen diese Arbeit im Gärtnerbetrieb typischerweise wirklich gemacht wird (Beispiel: bei «Überwintern» die Kübelpflanzen, die nicht winterhart sind; bei «Pinzieren» Pflanzen, die man pinziert).
 Nutze dein Fachwissen, die Art der Pflanze und den Hintergrund. Nimm nur Pflanzen, die wirklich passen, höchstens 40. Gib zu jeder Pflanze einen kurzen Grund (höchstens 8 Wörter, Deutsch).
-Antworte nur mit JSON: {"pflanzen":[{"nr":Nummer,"grund":"…"}]}. Keine anderen Wörter.
+Schreib bei jeder Pflanze den botanischen Namen genau so, wie er in der Liste steht.
+Antworte nur mit JSON: {"pflanzen":[{"name":"botanischer Name aus der Liste","grund":"…"}]}. Keine anderen Wörter.
 ${wiki ? `\nHINTERGRUND (Wikipedia):\n${wiki}\n` : ""}
 TEXT DER LERNDOKU:
 ${text}
 
 PFLANZEN:
-${kand.map((k, i) => `${i + 1}. ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.typ : ""}${k.info ? ", " + k.info : ""}`).join("\n")}`;
+${kand.map(k => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.typ : ""}${k.info ? ", " + k.info : ""}`).join("\n")}`;
   const kopf = { headers: { "cache-control": "no-store" } }, ids = l => l.map(n => kand[n - 1].id);
   try {
     let a = null, aM = null, aKi = null, last = null;
     for (const m of FREE_MODELS.slice(0, 2)) {
-      try { a = pwAntwort(await pwFrage(env, m, prompt), kand.length); if (a) { aM = m; last = null; break; } } catch (e) { last = e; }
+      try { a = pwAntwort(await pwFrage(env, m, prompt), kand.length, kand); if (a) { aM = m; last = null; break; } } catch (e) { last = e; }
     }
-    if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwAntwort(t.text, kand.length); aKi = t.von; } if (!a) throw last; }
+    if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwAntwort(t.text, kand.length, kand); aKi = t.von; } if (!a) throw last; }
     if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf);
     /* zweite Meinung: jede andere Gratis-KI der Reihe nach, bis eine brauchbar antwortet; sonst eine Reserve-KI */
     let b2 = null;
-    for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pwAntwort(await pwFrage(env, m, prompt), kand.length); } catch (e) {} if (b2) break; }
-    if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt, ohne: aKi || "" }); if (t && t.text) b2 = pwAntwort(t.text, kand.length); } catch (e) {} }
+    for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pwAntwort(await pwFrage(env, m, prompt), kand.length, kand); } catch (e) {} if (b2) break; }
+    if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt, ohne: aKi || "" }); if (t && t.text) b2 = pwAntwort(t.text, kand.length, kand); } catch (e) {} }
     const gruende = {}; for (const [n, g] of [...Object.entries(b2 ? b2.gr : {}), ...Object.entries(a.gr)]) gruende[kand[n - 1].id] = g;
     if (!b2) return Response.json({ ids: [], vielleicht: ids(a.nrs), gruende, grund: "Gerade ist keine zweite KI frei. Die Vorschläge unten sind nur von einer KI – prüf sie gut." }, kopf);
     const beide = a.nrs.filter(n => b2.nrs.includes(n)), eine = [...a.nrs, ...b2.nrs].filter((n, i, l) => !beide.includes(n) && l.indexOf(n) === i);
