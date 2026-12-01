@@ -3,6 +3,8 @@
    wird im Browser umgewandelt und bereinigt, gespeichert auf dem Gerät (IndexedDB) und im Konto (Firestore nutzer/{uid}/pwdocs).
    Zuordnung im Schlüssel pk:pw = {p:{docId:[Pflanzen-id]}, d:{docId:{name,herkunft,own,t,od}}} (wird wie alles «pk:» mit dem Konto abgeglichen).
    Vorschläge (Text-Treffer oder zwei KIs) werden nur angezeigt: hinzugefügt wird erst, wenn man es bestätigt. ---- */
+const PW_FARBEN=[["std","Normal",""],["rot","Rot","#c62828"],["orange","Orange","#e06c00"],["gruen","Grün","#2e7d32"],["blau","Blau","#1565c0"],["violett","Violett","#7b3fb5"],["grau","Grau","#757575"]];
+const PW_GR={s:["2",18],l:["5",28],xl:["6",34]};
 const PW_KEY="pk:pw",PW_MAX=20*1024*1024,PW_TEIL=700000,PW_HTML_MAX=10e6;
 let PWL=null,PWLp=null,PWC=null,PWodT=0;
 function pwLoad(){try{const o=JSON.parse(store.get(PW_KEY)||"{}")||{};const ob=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};return {p:ob(o.p),d:ob(o.d)}}catch(e){return {p:{},d:{}}}}
@@ -72,7 +74,7 @@ function pwRein(html){
       else if(t==="A"&&n==="href")keep=/^https?:\/\/[^\s]+$/i.test(v);
       else if((t==="TD"||t==="TH")&&(n==="colspan"||n==="rowspan"))keep=/^\d{1,2}$/.test(v);
       else if(n==="id"&&(t==="H2"||t==="H3"))keep=/^[a-z0-9-]{1,80}$/.test(v);
-      else if(n==="class")keep=/^(pw-[a-z]+)( pw-[a-z]+)*$/.test(v);
+      else if(n==="class")keep=/^(pw-[a-z-]+)( pw-[a-z-]+)*$/.test(v);
       if(!keep)c.removeAttribute(a.name);
     }
     if(t==="IMG"){if(!c.getAttribute("src")){c.remove();continue}c.setAttribute("loading","lazy");c.setAttribute("decoding","async")}
@@ -222,6 +224,20 @@ function pwTextTreffer(text,schon){
 .pw-leiste{position:sticky;top:-20px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;margin:10px 0;border-radius:12px;background:var(--surface);border:1px solid var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .pw-leiste .pw-lh{flex-basis:100%;font-size:.84rem;color:var(--mute)}.pw-leiste .pw-sp{flex:1}
 .pw-edit{outline:2px dashed var(--accent);outline-offset:8px;border-radius:4px;caret-color:var(--accent)}
+.pw-lg{display:flex;flex-wrap:wrap;gap:5px;align-items:center;flex-basis:100%}
+.pw-ll{font-size:.8rem;color:var(--mute);min-width:52px}
+.pw-fb{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface);outline:1px solid var(--line);cursor:pointer;padding:0}
+.pw-fb:focus-visible{outline:2px solid var(--accent)}
+.pw-zahl{font-size:.8rem;color:var(--mute);display:inline-flex;gap:4px;align-items:center}.pw-zahl input{width:48px;padding:3px 5px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit}
+.pw-leiste{max-height:46vh;overflow:auto}
+.pw-edit font[size="2"]{font-size:.85em}.pw-edit font[size="5"]{font-size:1.25em}.pw-edit font[size="6"]{font-size:1.5em}
+.pw-edit span[style*="background"],.pw-edit font[style*="background"]{background:#fff59d!important;color:#1d1d1d}
+@media (max-width:600px){.pw-leiste{max-height:34vh;padding:8px;gap:4px}.pw-leiste .pw-lh{display:none}.pw-leiste .chip{padding:4px 9px;font-size:.82rem}.pw-ll{min-width:0}.pw-fb{width:24px;height:24px}}
+.pw-f-rot{color:#c62828}.pw-f-orange{color:#e06c00}.pw-f-gruen{color:#2e7d32}.pw-f-blau{color:#1565c0}.pw-f-violett{color:#7b3fb5}.pw-f-grau{color:#757575}
+@media (prefers-color-scheme:dark){.pw-f-rot{color:#ff7a7a}.pw-f-orange{color:#ffa75a}.pw-f-gruen{color:#7ad07f}.pw-f-blau{color:#7fb6ff}.pw-f-violett{color:#c59bff}.pw-f-grau{color:#b0b0b0}}
+.pw-g-s{font-size:.85em}.pw-g-l{font-size:1.25em}.pw-g-xl{font-size:1.5em}
+.pw-m{background:#fff59d;color:#1d1d1d;border-radius:2px;padding:0 2px}
+.pw-edit td,.pw-edit th{min-width:60px}
 .pw-edit img{cursor:pointer}.pw-edit img.pw-sel{outline:4px solid var(--accent);outline-offset:2px}
 .pw-ansicht{display:flex;gap:6px;margin:10px 0}
 #pwLive{width:100%;height:75vh;border:1px solid var(--line);border-radius:10px;background:#fff}
@@ -243,6 +259,7 @@ function pwBox(){let d=$("pwBox");if(d)return d;
   d.addEventListener("click",e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
   d.addEventListener("click",pwKlick);d.addEventListener("input",pwEingabe);d.addEventListener("change",pwWechsel);
   d.addEventListener("close",()=>{clearTimeout(PWodT)});
+  d.addEventListener("mousedown",e=>{if(e.target.closest(".pw-leiste button"))e.preventDefault()});
   document.body.appendChild(d);return d}
 async function pwOpen(id){
   const d=pwBox();if(!d.open)d.showModal();
@@ -279,9 +296,14 @@ async function pwDoku(id){
 <div class="pw-row"><button type="button" class="btn small" id="pwText">Pflanzen im Text finden</button>${window.PK_API?`<button type="button" class="btn small" id="pwKi">KI-Vorschlag</button>`:""}<button type="button" class="btn small" id="pwLernen">Diese Pflanzen lernen</button></div>
 <div id="pwVor" role="status"></div></section>
 <div id="pwAnsicht"></div><nav class="pw-toc" id="pwToc" aria-label="Kapitel"></nav>
-<div id="pwLeiste" class="pw-leiste" role="toolbar" aria-label="Bearbeiten" hidden><span class="pw-lh">Tippe in den Text und ändere ihn. Ein Bild antippen, dann «Bild löschen».</span>
-<button type="button" class="chip" data-pw-cmd="formatBlock:h2">Titel</button><button type="button" class="chip" data-pw-cmd="formatBlock:h3">Untertitel</button><button type="button" class="chip" data-pw-cmd="formatBlock:p">Text</button><button type="button" class="chip" data-pw-cmd="bold">Fett</button><button type="button" class="chip" data-pw-cmd="insertUnorderedList">Liste</button><button type="button" class="chip" data-pw-cmd="undo">Rückgängig</button><button type="button" class="chip" id="pwBildWeg">Bild löschen</button>
-<span class="pw-sp"></span><button type="button" class="btn small primary" id="pwSpeichern">Speichern</button><button type="button" class="btn small" id="pwAbbr">Abbrechen</button></div>
+<div id="pwLeiste" class="pw-leiste" role="toolbar" aria-label="Bearbeiten" hidden><span class="pw-lh">Tippe in den Text und ändere ihn. Für Farbe und Grösse zuerst Text markieren. Ein Bild antippen, um es grösser, kleiner oder weg zu machen.</span>
+<div class="pw-lg" role="group" aria-label="Absatz"><button type="button" class="chip" data-pw-cmd="formatBlock:h2">Titel</button><button type="button" class="chip" data-pw-cmd="formatBlock:h3">Untertitel</button><button type="button" class="chip" data-pw-cmd="formatBlock:p">Text</button><button type="button" class="chip" data-pw-cmd="insertUnorderedList">• Liste</button><button type="button" class="chip" data-pw-cmd="insertOrderedList">1. Liste</button></div>
+<div class="pw-lg" role="group" aria-label="Schrift"><button type="button" class="chip" data-pw-cmd="bold"><b>Fett</b></button><button type="button" class="chip" data-pw-cmd="italic"><i>Kursiv</i></button><button type="button" class="chip" data-pw-cmd="underline"><u>Unterstrichen</u></button><button type="button" class="chip" id="pwMark"><span class="pw-m">Markieren</span></button></div>
+<div class="pw-lg" role="group" aria-label="Schriftfarbe"><span class="pw-ll">Farbe</span>${PW_FARBEN.map(([k,n,h])=>`<button type="button" class="pw-fb" data-pw-farbe="${k}" title="${n}" aria-label="Schriftfarbe ${n}" style="background:${h||"var(--ink)"}"></button>`).join("")}</div>
+<div class="pw-lg" role="group" aria-label="Textgrösse"><span class="pw-ll">Grösse</span><button type="button" class="chip" data-pw-groesse="s">Klein</button><button type="button" class="chip" data-pw-groesse="n">Normal</button><button type="button" class="chip" data-pw-groesse="l">Gross</button><button type="button" class="chip" data-pw-groesse="xl">Sehr gross</button></div>
+<div class="pw-lg" role="group" aria-label="Bilder"><span class="pw-ll">Bild</span><button type="button" class="chip" id="pwBildNeu">Einfügen</button><input type="file" id="pwBildDatei" accept="image/*" hidden><button type="button" class="chip" data-pw-bild="-">Kleiner</button><button type="button" class="chip" data-pw-bild="+">Grösser</button><button type="button" class="chip" id="pwBildWeg">Löschen</button></div>
+<div class="pw-lg" role="group" aria-label="Tabelle"><span class="pw-ll">Tabelle</span><label class="pw-zahl">Zeilen <input type="number" id="pwTabZ" min="1" max="30" value="3"></label><label class="pw-zahl">Spalten <input type="number" id="pwTabS" min="1" max="8" value="2"></label><button type="button" class="chip" id="pwTabNeu">Einfügen</button><button type="button" class="chip" data-pw-tab="zeile">+ Zeile</button><button type="button" class="chip" data-pw-tab="spalte">+ Spalte</button><button type="button" class="chip" data-pw-tab="zeileweg">− Zeile</button><button type="button" class="chip" data-pw-tab="spalteweg">− Spalte</button><button type="button" class="chip" data-pw-tab="weg">Tabelle löschen</button></div>
+<div class="pw-lg"><button type="button" class="chip" data-pw-cmd="undo">↶ Rückgängig</button><button type="button" class="chip" data-pw-cmd="redo">↷ Wiederholen</button><span class="pw-sp"></span><button type="button" class="btn small primary" id="pwSpeichern">Speichern</button><button type="button" class="btn small" id="pwAbbr">Abbrechen</button></div></div>
 <div class="pw-doku" id="pwInhalt"><p class="pw-msg">Wird geladen …</p></div>
 <section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Immer die neuste Version aus Word (freiwillig)</h3>
 <p class="pw-msg">Liegt die Lerndoku in deinem OneDrive, siehst du hier jede Änderung aus Word sofort. So gehts:</p>
@@ -409,12 +431,21 @@ async function pwKlick(e){
   if(id==="pwVorOk"){const ids=[...document.querySelectorAll("#pwVor input:checked")].map(x=>x.value);$("pwVor").innerHTML="";if(ids.length){pwSetzen(ids,true);pwMsg(pwAnz(ids.length)+" hinzugefügt.")}return}
   if(id==="pwVorAb"){$("pwVor").innerHTML="";return}
   if(id==="pwLernen"){pwLernen();return}
-  if(b.dataset.pwCmd){const [c,v]=b.dataset.pwCmd.split(":");document.execCommand(c,false,v?"<"+v+">":null);return}
+  if(b.dataset.pwCmd){pwZurueckZurAuswahl();const [c,v]=b.dataset.pwCmd.split(":");document.execCommand(c,false,v?"<"+v+">":null);return}
+  if(b.dataset.pwFarbe){pwFormat("farbe",b.dataset.pwFarbe);return}
+  if(b.dataset.pwGroesse){pwFormat("groesse",b.dataset.pwGroesse);return}
+  if(id==="pwMark"){pwFormat("mark");return}
+  if(id==="pwBildNeu"){$("pwBildDatei").click();return}
+  if(b.dataset.pwBild){const i=$("pwInhalt").querySelector("img.pw-sel");if(!i){pwMsg("Tippe zuerst auf ein Bild.",true);return}
+    const w0=+i.getAttribute("width")||i.naturalWidth||300,h0=+i.getAttribute("height")||Math.round(w0*(i.naturalHeight||3)/(i.naturalWidth||4));
+    const w=Math.max(60,Math.min(620,Math.round(w0*(b.dataset.pwBild==="+"?1.25:.8))));i.setAttribute("width",w);i.setAttribute("height",Math.round(h0*w/w0));return}
+  if(id==="pwTabNeu"){pwTabelleNeu();return}
+  if(b.dataset.pwTab){pwTabelle(b.dataset.pwTab);return}
   if(id==="pwBearb"){pwEdit(true);return}
   if(id==="pwAbbr"){pwInhaltZeigen();return}
   if(id==="pwBildWeg"){const i=$("pwInhalt").querySelector("img.pw-sel");if(!i){pwMsg("Tippe zuerst auf ein Bild.",true);return}const f=i.closest("figure");i.remove();if(f&&!f.querySelector("img")&&!f.textContent.trim())f.remove();return}
   if(id==="pwSpeichern"){
-    const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info").forEach(x=>x.remove());c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));
+    const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info").forEach(x=>x.remove());c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));c.querySelectorAll(".pw-neu").forEach(x=>x.classList.remove("pw-neu"));pwFontWeg(c);
     const body=pwRein(c.innerHTML),html=body.innerHTML,text=body.textContent.replace(/\s+/g," ").trim();
     if(!text){pwMsg("Die Lerndoku ist leer. Mit «Abbrechen» holst du den Text zurück.",true);return}
     b.disabled=true;
@@ -432,6 +463,77 @@ async function pwKlick(e){
     if(!u){pwMsg(/docs\.live\.net/i.test($("pwOd").value)?"Das ist der Speicherort der Datei, kein Freigabe-Link. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen und diesen Link hier einfügen.":"Das ist kein Freigabe-Link von OneDrive. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen.",true,"pwOdMsg");return}
     const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;PWC.ansicht="live";pwDoku(PWC.id);return}
   if(id==="pwOdWeg"){const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].od;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwDoku(PWC.id);return}
+}
+/* Auswahl im Text merken (Knöpfe und Zahlenfelder nehmen sonst den Fokus weg) */
+document.addEventListener("selectionchange",()=>{if(!PWC||!PWC.edit)return;const s=getSelection(),b=$("pwInhalt");if(s.rangeCount&&b&&b.contains(s.anchorNode))PWC.range=s.getRangeAt(0).cloneRange()});
+function pwZurueckZurAuswahl(){const b=$("pwInhalt");if(!b)return;const s=getSelection();if(s.rangeCount&&b.contains(s.anchorNode))return;b.focus();if(PWC.range){s.removeAllRanges();s.addRange(PWC.range)}}
+const pwAuspacken=el=>el.replaceWith(...el.childNodes);
+/* Word-Befehle machen <font>; daraus werden Klassen (nur feste Farben und Grössen, kein freies Aussehen) */
+function pwFontWeg(root){
+  const hex=Object.fromEntries(PW_FARBEN.filter(x=>x[2]).map(([k,,h])=>[h,k]));
+  root.querySelectorAll("font").forEach(f=>{
+    const s=document.createElement("span"),c=String(f.getAttribute("color")||"").toLowerCase(),z=f.getAttribute("size");
+    if(c&&hex[c])s.classList.add("pw-f-"+hex[c]);
+    const g=Object.keys(PW_GR).find(k=>PW_GR[k][0]===z);if(g)s.classList.add("pw-g-"+g);
+    const st=f.getAttribute("style")||"";if(/background/i.test(st)&&!/transparent/i.test(st))s.classList.add("pw-m");
+    if(!s.classList.length){pwAuspacken(f);return}
+    s.append(...f.childNodes);f.replaceWith(s);
+    s.querySelectorAll("span").forEach(x=>{[...x.classList].forEach(k=>{if((s.className.includes("pw-f-")&&k.startsWith("pw-f-"))||(s.className.includes("pw-g-")&&k.startsWith("pw-g-")))x.classList.remove(k)});if(!x.classList.length&&!x.attributes.length+0)pwAuspacken(x)});
+  });
+  root.querySelectorAll("span[style]").forEach(x=>{if(/background/i.test(x.getAttribute("style"))&&!/transparent/i.test(x.getAttribute("style")))x.classList.add("pw-m");x.removeAttribute("style");if(!x.classList.length)pwAuspacken(x)});
+  root.querySelectorAll("span:not([class])").forEach(pwAuspacken);
+}
+function pwFormat(art,wert){
+  pwZurueckZurAuswahl();const s=getSelection();if(!s.rangeCount||s.isCollapsed){pwMsg("Markiere zuerst den Text, den du ändern willst.",true);return}
+  document.execCommand("styleWithCSS",false,false);
+  if(art==="farbe"){
+    if(wert==="std"){document.execCommand("foreColor",false,"#010101");$("pwInhalt").querySelectorAll('font[color="#010101"]').forEach(f=>{f.querySelectorAll("[class*='pw-f-']").forEach(x=>[...x.classList].forEach(k=>k.startsWith("pw-f-")&&x.classList.remove(k)));pwAuspacken(f)})}
+    else document.execCommand("foreColor",false,PW_FARBEN.find(x=>x[0]===wert)[2]);
+  }else if(art==="groesse"){
+    if(wert==="n"){document.execCommand("fontSize",false,"3");$("pwInhalt").querySelectorAll('font[size="3"]').forEach(f=>{f.querySelectorAll("[class*='pw-g-']").forEach(x=>[...x.classList].forEach(k=>k.startsWith("pw-g-")&&x.classList.remove(k)));pwAuspacken(f)})}
+    else document.execCommand("fontSize",false,PW_GR[wert][0]);
+  }else if(art==="mark"){
+    const a=s.anchorNode&&(s.anchorNode.nodeType===1?s.anchorNode:s.anchorNode.parentElement),m=a&&a.closest(".pw-m,[style*='background']");
+    if(m&&$("pwInhalt").contains(m)){m.classList.remove("pw-m");m.style.removeProperty("background-color");m.style.removeProperty("background");if(!m.getAttribute("style"))m.removeAttribute("style");if(m.tagName==="SPAN"&&!m.attributes.length)pwAuspacken(m)}else document.execCommand("hiliteColor",false,"#fff59d");
+  }
+  /* <font> bleibt beim Bearbeiten (die Auswahl bleibt so erhalten), beim Speichern wird es zu Klassen */
+}
+function pwZelle(){const s=getSelection();if(!s.rangeCount)return null;const n=s.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement);const c=e&&e.closest("td,th");return c&&$("pwInhalt").contains(c)?c:null}
+function pwTabelleNeu(){
+  const z=Math.max(1,Math.min(30,+$("pwTabZ").value||3)),sp=Math.max(1,Math.min(8,+$("pwTabS").value||2));
+  let h='<div class="pw-tw"><table class="pw-tabelle pw-neu">';
+  for(let r=0;r<z;r++){h+="<tr>";for(let c=0;c<sp;c++)h+=r===0&&z>1?"<th><br></th>":"<td><br></td>";h+="</tr>"}
+  h+="</table></div><p><br></p>";
+  pwZurueckZurAuswahl();
+  const b=$("pwInhalt"),s=getSelection();
+  if(!(s.rangeCount&&b.contains(s.anchorNode))){b.insertAdjacentHTML("beforeend",h);return}
+  if(pwZelle()){pwMsg("Setz den Cursor ausserhalb der Tabelle, um eine neue einzufügen.",true);return}
+  document.execCommand("insertHTML",false,h);
+}
+function pwTabelle(was){
+  pwZurueckZurAuswahl();const c=pwZelle();if(!c){pwMsg("Tippe zuerst in eine Zelle der Tabelle.",true);return}
+  const tr=c.parentElement,t=c.closest("table"),i=[...tr.children].indexOf(c),leer=x=>{const e=document.createElement(x);e.innerHTML="<br>";return e};
+  if(was==="zeile"){const n=document.createElement("tr");[...tr.children].forEach(()=>n.appendChild(leer("td")));tr.after(n)}
+  else if(was==="spalte"){[...t.rows].forEach(r=>{const z=r.children[i]||r.lastElementChild;const n=leer(z&&z.tagName==="TH"?"th":"td");if(z)z.after(n);else r.appendChild(n)})}
+  else if(was==="zeileweg"){if(t.rows.length>1)tr.remove();else(t.closest(".pw-tw")||t).remove()}
+  else if(was==="spalteweg"){if(tr.children.length>1)[...t.rows].forEach(r=>{const z=r.children[i];if(z)z.remove()});else(t.closest(".pw-tw")||t).remove()}
+  else if(was==="weg"){if(!arm(document.querySelector('[data-pw-tab="weg"]')))return;(t.closest(".pw-tw")||t).remove()}
+}
+async function pwBildEinfuegen(f){
+  if(!f)return;if(!/^image\//.test(f.type)){pwMsg("Das ist kein Bild.",true);return}
+  if(f.size>15*1024*1024){pwMsg("Das Bild ist grösser als 15 MB.",true);return}
+  const u=URL.createObjectURL(f);
+  try{
+    const i=await new Promise((res,rej)=>{const x=new Image();x.onload=()=>res(x);x.onerror=rej;x.src=u});
+    const k=Math.min(1,900/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
+    const w=Math.min(400,c.width),h=Math.round(w*c.height/c.width);
+    const html=`<figure><div class="pw-bilder"><img src="${c.toDataURL("image/jpeg",.78)}" alt="" width="${w}" height="${h}"></div></figure><p><br></p>`;
+    pwZurueckZurAuswahl();const b=$("pwInhalt"),s=getSelection();
+    if(s.rangeCount&&b.contains(s.anchorNode)&&!pwZelle())document.execCommand("insertHTML",false,html);else b.insertAdjacentHTML("beforeend",html);
+    pwMsg("Bild eingefügt. Tippe es an, um es grösser oder kleiner zu machen.");
+  }catch(e){pwMsg("Dieses Bild konnte nicht gelesen werden.",true)}
+  finally{URL.revokeObjectURL(u)}
 }
 function pwEdit(an){
   const box=$("pwInhalt"),l=$("pwLeiste");if(!box||!PWC)return;
@@ -455,11 +557,13 @@ async function pwWord(doc){
   if(PWC&&PWC.doc===doc&&!$("pwInhalt").querySelector("iframe")){const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info").forEach(x=>x.remove());body=pwRein(c.innerHTML)}
   else{const r=await pwInhalt(doc);if(r.fehlt)throw new Error("Der Inhalt ist auf diesem Gerät nicht da.");body=pwRein(r.html)}
   const runs=async(n,f={})=>{const out=[];for(const c of n.childNodes){
-    if(c.nodeType===3){const t=c.textContent.replace(/\s+/g," ");if(t.trim()||out.length)out.push(new D.TextRun({text:t,bold:f.b,italics:f.i}));continue}
+    if(c.nodeType===3){const t=c.textContent.replace(/\s+/g," ");if(t.trim()||out.length)out.push(new D.TextRun({text:t,bold:f.b,italics:f.i,underline:f.u?{}:undefined,highlight:f.m?"yellow":undefined,color:f.c?f.c.slice(1).toUpperCase():undefined,size:f.g||undefined}));continue}
     if(c.nodeType!==1)continue;const t=c.tagName;
     if(t==="BR"){out.push(new D.TextRun({text:"",break:1}));continue}
     if(t==="IMG"){const im=await pwBildDaten(c);if(im)out.push(new D.ImageRun(im),new D.TextRun(" "));continue}
-    out.push(...await runs(c,{b:f.b||t==="STRONG"||t==="B",i:f.i||t==="EM"||t==="I"}))}return out};
+    const k=c.classList,fa=[...k].find(x=>x.startsWith("pw-f-")),gr=[...k].find(x=>x.startsWith("pw-g-"));
+    out.push(...await runs(c,{...f,b:f.b||t==="STRONG"||t==="B",i:f.i||t==="EM"||t==="I",u:f.u||t==="U",m:f.m||k.contains("pw-m"),
+      c:fa?(PW_FARBEN.find(x=>"pw-f-"+x[0]===fa)||[])[2]:f.c,g:gr?(PW_GR[gr.slice(5)]||[])[1]:f.g}))}return out};
   const blockArt=el=>[...el.children].some(x=>/^(P|H[1-6]|UL|OL|TABLE|FIGURE|DIV)$/.test(x.tagName));
   const absatz=async(el,o={})=>new D.Paragraph({...o,children:await runs(el)});
   const bloecke=async(el,out)=>{for(const c of el.childNodes){
@@ -468,7 +572,8 @@ async function pwWord(doc){
     if(t==="H2")out.push(await absatz(c,{heading:D.HeadingLevel.HEADING_1}));
     else if(t==="H3")out.push(await absatz(c,{heading:D.HeadingLevel.HEADING_2}));
     else if(/^H[4-6]$/.test(t))out.push(await absatz(c,{heading:D.HeadingLevel.HEADING_3}));
-    else if(t==="UL"||t==="OL"){for(const li of c.children)out.push(await absatz(li,{bullet:{level:0}}))}
+    else if(t==="UL")for(const li of c.children)out.push(await absatz(li,{bullet:{level:0}}));
+    else if(t==="OL"){let n=1;for(const li of c.children)out.push(new D.Paragraph({indent:{left:360,hanging:360},children:[new D.TextRun((n++)+".\t"),...await runs(li)]}))}
     else if(t==="TABLE"){const rows=[];for(const tr of c.querySelectorAll("tr")){const cells=[];for(const td of tr.children){const inn=[];if(blockArt(td))await bloecke(td,inn);else inn.push(await absatz(td));if(!inn.length)inn.push(new D.Paragraph(""));cells.push(new D.TableCell({children:inn,columnSpan:+td.getAttribute("colspan")||1}))}if(cells.length)rows.push(new D.TableRow({children:cells}))}
       if(rows.length)out.push(new D.Table({rows,width:{size:100,type:D.WidthType.PERCENTAGE}}),new D.Paragraph(""))}
     else if(t==="FIGCAPTION"||(c.classList&&c.classList.contains("pw-cap")))out.push(await absatz(c,{style:"Caption"}));
@@ -485,6 +590,7 @@ async function pwWord(doc){
 function pwEingabe(e){if(e.target.id==="pwSuch")pwSuche()}
 async function pwWechsel(e){
   const t=e.target;
+  if(t.id==="pwBildDatei"){const f=t.files[0];t.value="";pwBildEinfuegen(f);return}
   if(t.id==="pwNeuFile"){const f=t.files[0];if(!f)return;
     if(f.size>PW_MAX){t.value="";pwMsg("Die Datei ist grösser als 20 MB. Verkleinere in Word die Bilder (Datei → Bilder komprimieren).",true,"pwNeuMsg");return}
     const n=$("pwNeuName");if(n&&!n.value.trim())n.value=f.name.replace(/\.docx$/i,"").replace(/^Lerndoku(mentation)?[_ -]*/i,"").replace(/[_]+/g," ").trim().slice(0,80);

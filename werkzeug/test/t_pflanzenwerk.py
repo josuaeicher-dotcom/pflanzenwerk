@@ -27,6 +27,8 @@ r = OxmlElement("w:r"); t = OxmlElement("w:t"); t.text = "Böser Link"; r.append
 d.add_heading("2. Arbeit", 1)
 d.add_paragraph("Zweiter Teil mit genug Text für die Vorschau.")
 TEST_DOCX = os.path.join(tmp, "Meine_Lerndoku.docx"); d.save(TEST_DOCX)
+from PIL import Image as _I
+BILD = os.path.join(tmp, "foto.png"); _I.new("RGB", (400, 300), (40, 160, 90)).save(BILD)
 BIG = os.path.join(tmp, "gross.docx"); open(BIG, "wb").write(b"0" * (21 * 1024 * 1024))
 
 def api(route):
@@ -140,6 +142,28 @@ try:
             n_img = pg.locator("#pwInhalt img").count()
             pg.click("#pwBildWeg"); pg.wait_for_timeout(100)
             ok(pg.locator("#pwInhalt img").count() == n_img - 1, "Josua: Bild antippen und löschen")
+            # Farbe, Grösse, Markieren auf ausgewähltem Text
+            waehle = """()=>{const p=document.querySelector('#pwInhalt p');const r=document.createRange();r.selectNodeContents(p);const s=getSelection();s.removeAllRanges();s.addRange(r)}"""
+            pg.evaluate(waehle); pg.click("[data-pw-farbe='rot']"); pg.wait_for_timeout(100)
+            pg.click("[data-pw-groesse='l']"); pg.wait_for_timeout(100)   # gleiche Auswahl, ohne neu zu markieren
+            pg.click("#pwMark"); pg.wait_for_timeout(100)
+            ok(pg.evaluate("!getSelection().isCollapsed") and pg.locator("#pwInhalt font[color]").count() >= 1 and pg.locator("#pwInhalt font[size='5']").count() >= 1, "Josua: Farbe, dann Grösse auf die gleiche Auswahl")
+            # Tabelle einfügen und erweitern
+            pg.evaluate("""()=>{const h=document.querySelector('#pwInhalt h2');const r=document.createRange();r.setStartAfter(h);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}""")
+            n_tab = pg.locator("#pwInhalt table").count()
+            pg.fill("#pwTabZ", "2"); pg.fill("#pwTabS", "3"); pg.click("#pwTabNeu"); pg.wait_for_timeout(200)
+            ok(pg.locator("#pwInhalt table").count() == n_tab + 1, "Josua: Tabelle eingefügt")
+            pg.evaluate("""()=>{const td=document.querySelector('#pwInhalt table.pw-neu td');const r=document.createRange();r.selectNodeContents(td);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}""")
+            pg.click("[data-pw-tab='zeile']"); pg.click("[data-pw-tab='spalte']"); pg.wait_for_timeout(100)
+            dims = pg.evaluate("(()=>{const t=document.querySelector('#pwInhalt table.pw-neu');return [t.rows.length,t.rows[0].cells.length]})()")
+            ok(dims == [3, 4], f"Josua: Zeile und Spalte hinzugefügt {dims}")
+            # Bild einfügen und vergrössern
+            n_img2 = pg.locator("#pwInhalt img").count()
+            pg.set_input_files("#pwBildDatei", BILD); pg.wait_for_timeout(800)
+            ok(pg.locator("#pwInhalt img").count() == n_img2 + 1, "Josua: Bild eingefügt")
+            neu = pg.locator("#pwInhalt img").last
+            neu.click(); w0 = int(neu.get_attribute("width")); pg.click("[data-pw-bild='+']"); pg.wait_for_timeout(100)
+            ok(int(neu.get_attribute("width")) > w0, "Josua: Bild grösser gemacht")
             pg.click("#pwSpeichern"); pg.wait_for_timeout(800)
             ok(not pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and "GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: Änderung gespeichert")
             with pg.expect_download() as dl:
@@ -148,9 +172,11 @@ try:
             import zipfile
             xml = zipfile.ZipFile(wpfad).read("word/document.xml").decode()
             ok("GEÄNDERT VON JOSUA" in xml and "<w:drawing" in xml and "1. Einleitung" in xml, "Josua: Word-Datei enthält die bearbeitete Version mit Bildern")
+            ok("C62828" in xml.upper() and "<w:tbl>" in xml, "Josua: Word-Datei hat die Farbe und die Tabelle")
             pg.click("#pwZurueck"); pg.wait_for_timeout(300); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
             pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(800)
             ok("GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: bearbeitete Version bleibt")
+            ok(pg.locator("#pwInhalt .pw-f-rot").count() >= 1 and pg.locator("#pwInhalt .pw-g-l").count() >= 1 and pg.locator("#pwInhalt .pw-m").count() >= 1 and pg.locator("#pwInhalt font").count() == 0 and pg.locator("#pwInhalt table.pw-tabelle").count() >= 1, "Josua: Farbe, Grösse, Markieren und Tabelle bleiben nach dem Speichern")
             pg.click("#pwZurueck"); pg.wait_for_timeout(300)
         # eigene Lerndoku hochladen (beide Seiten)
         pg.click("#pwNeu"); pg.wait_for_timeout(300)
