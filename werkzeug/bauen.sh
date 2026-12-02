@@ -5,6 +5,7 @@
 set -euo pipefail
 J=$(cd "$(dirname "$0")/.." && pwd); N=${1:?Pfad zum Nuria-Repo}; OUT=${2:?Ziel für Josuas Claude-Version}
 SRC="$J/werkzeug/quelle.html"
+python3 "$J/werkzeug/hintergruende.py" "$J" "$N" >/dev/null
 cd "$J" && python3 werkzeug/josua_bauen.py "$SRC" >/dev/null && python3 werkzeug/josua_stil.py "$SRC" "$OUT" >/dev/null
 cd "$N" && python3 werkzeug/nuria_bauen.py "$SRC" "$SRC" >/dev/null
 # Worker zuletzt: Josuas Worker bekommt die Pflanzen beider Seiten (Nachtschicht), Nurias Worker nutzt dasselbe Foto-Gedächtnis
