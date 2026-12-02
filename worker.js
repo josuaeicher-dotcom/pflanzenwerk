@@ -692,7 +692,7 @@ const KI_LISTE = [
   { id: "zai", name: "Z.ai (GLM)", secret: "ZAI_API_KEY", url: "https://api.z.ai/api/paas/v4/chat/completions", bild: "glm-4.6v-flash", text: "glm-4.7-flash",
     bildRoh: true, extra: { thinking: { type: "disabled" } }, maxBild: 60, gleich: 1, tag: { anfragen: 1000, geschaetzt: true }, tokFoto: 1600, link: "https://z.ai/manage-apikey/apikey-list", limits: "Flash-Modelle gratis; Grenzen nicht veröffentlicht (ca. 1 Anfrage gleichzeitig, ca. 1000 pro Tag)" },
   { id: "ovh", name: "OVHcloud", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", bild: "Qwen3.8-27B", text: "Qwen3.8-27B",
-    extra: { chat_template_kwargs: { enable_thinking: false } }, maxBild: 400, gleich: 1, proMinute: 2, tokFoto: 1500, link: "https://www.ovhcloud.com/de/public-cloud/ai-endpoints/", limits: "ohne Konto und ohne Schlüssel: 2 Anfragen pro Minute" },
+    extra: { chat_template_kwargs: { enable_thinking: false } }, maxBild: 400, gleich: 1, proMinute: 2, tokFoto: 1500, link: "https://www.ovhcloud.com/de/public-cloud/ai-endpoints/", limits: "ohne Konto und ohne Schlüssel: früher 2 Anfragen pro Minute, laut den Antworten von OVH jetzt nur noch 1 Anfrage pro Jahr" },
   { id: "cohere", name: "Cohere", secret: "COHERE_API_KEY", url: "https://api.cohere.com/v2/chat", art: "cohere", bild: "command-a-vision-07-2025", text: "command-a-vision-07-2025",
     gleich: 2, monat: { anfragen: 1000 }, tokFoto: 1600, link: "https://dashboard.cohere.com/api-keys", limits: "Trial-Schlüssel: 1000 Anfragen pro Monat, 20 pro Minute" }
 ];
@@ -744,6 +744,9 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
     let grund = "Limit pro Minute"; ms = Math.min(ms, 10 * 60e3);
     if (/per day|daily|\bTPD\b|\bRPD\b|quota|insufficient|balance|1113/i.test(t)) { ms = Math.max(ms, 36e5); grund = "Tageslimit"; }
     if (/\/ ?month|per month|monthly/i.test(t)) { const d = new Date(Date.now()); ms = Math.max(ms, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) - Date.now()); grund = "Monatslimit"; }
+    /* OVH ohne Konto: «1 Anfrage pro Jahr» (x-ratelimit-remaining-year: 0, ratelimit-reset in Sekunden, z. B. 29 Tage). Nicht alle 10 Minuten neu versuchen */
+    const jahr = r.headers.get("x-ratelimit-remaining-year"), rs = +(r.headers.get("ratelimit-reset") || 0);
+    if (jahr === "0" || rs > 864e2) { ms = Math.max(ms, Math.min(rs > 0 ? rs * 1e3 : 30 * 864e5, 31 * 864e5)); grund = jahr === "0" ? "Jahreslimit" : "Langes Limit"; }
     throw Object.assign(kiFehler(ki.name + " 429", Math.min(ms, 31 * 864e5), grund), { hdr });
   }
   if (r.status === 402) { let t = ""; try { t = (await r.text()).replace(/\s+/g, " ").slice(0, 70); } catch (e) {} throw kiFehler(ki.name + " 402 " + t, 36e5, "Gratis-Plan nicht aktiv (402)"); }
@@ -795,6 +798,9 @@ function kiRechnung(s, jetzt) {
     else if (k.schluessel === false) Object.assign(r, { status: "kein Schlüssel eingetragen", stufe: "leer", fotos: 0 });
     else {
       Object.assign(r, pause ? { status: (/limit/i.test(k.grund) ? k.grund : k.grund ? "Pause: " + k.grund : "Pause"), stufe: "pause" } : { status: "bereit", stufe: "an" });
+      /* Gratis-Plan aus (402) oder Schlüssel abgelehnt: bleibt so, bis eine Anfrage wieder klappt (nicht «bereit», nur weil die Pause vorbei ist) */
+      const hart = /402|Schlüssel ungültig/.test(k.grund || "");
+      if (hart) Object.assign(r, { status: k.grund, stufe: "aus" });
       if (ki.tag && ki.tag.tokens) {
         let req = frisch ? rest(/request/) : null; if (req == null) req = ki.tag.anfragen - genutzt;
         const tok = ki.tag.tokens - z(k.tokHeute);
@@ -820,7 +826,7 @@ function kiRechnung(s, jetzt) {
         else if (m != null) Object.assign(r, { fotos: Math.floor(m / avg), uebrig: m, einheit: "Tokens diesen Monat", reset: monatEnde, basis: "aus den Antwort-Headern (Monat)" });
         else r.basis = "Grenze nur im eigenen Konto sichtbar";
       }
-      if (pause && /Tages|Monats/.test(k.grund)) r.fotos = 0;
+      if ((pause && /Tages|Monats|Jahres|Langes/.test(k.grund)) || hart) r.fotos = 0;
       /* Angaben ausfüllen: 1 Anfrage pro Mal; bei Groq zählen auch die Tokens (ca. 4000 pro Mal) */
       if (r.fotos != null) r.angaben = ki.tag && ki.tag.tokens ? Math.min(r.fotos, Math.floor(Math.max(0, ki.tag.tokens - z(k.tokHeute)) / 4000)) : r.fotos;
     }
@@ -1478,6 +1484,14 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .sb{border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:14px 16px}.sb-k{display:flex;align-items:center;gap:8px;margin-bottom:10px}.sb-k i{width:12px;height:12px;border-radius:3px;flex:none}.sb-k b{font-size:1.02rem}
 .sb-r{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
 .sb dl{margin:0;display:grid;gap:6px}.sb dl div{display:grid;grid-template-columns:6.6rem 1fr;gap:8px;font-size:.86rem;line-height:1.4}.sb dt{color:var(--mute)}.sb dd{margin:0}.sb-l{display:inline-block;margin-top:10px;font-size:.84rem}
+.unten{width:min(76rem,calc(100vw - 40px));margin:30px 0 30px calc(50% - min(38rem,calc(50vw - 20px)))}
+.karte h2{font:600 1.02rem/1.3 var(--body);margin:0;letter-spacing:0}.karte .h2-unter{margin:2px 0 12px;font-size:.86rem}.unten>.dash-kopf h2{font:500 1.45rem/1.2 var(--display)}
+.k-held .held{font-size:1.85rem}.k-held .held-unter{font-size:.98rem}.k-held .streifen{margin:16px 0 8px}
+.karte .zus li:first-child{border-top:0}.karte .werte div:last-child,.karte .fehler li:last-child{border-bottom:0}.karte .satz{font-size:1.2rem}
+.karte .kis{border-top:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:10px}
+.karte .ki{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;background:var(--bg)}
+.k-sys>h2{font:500 1.45rem/1.2 var(--display)}.k-sys .sys-h{font-size:1.02rem;margin-top:26px}.karte .modelle li,.karte .fluss li,.karte .sb{background:var(--bg)}
+.karte .aufr td{font-size:1.05rem}.karte .schale{margin-top:10px}
 .dash-zw{margin:2px 0 10px;font:600 .92rem/1.3 var(--body);color:var(--mute);letter-spacing:.02em}.k-fuss{margin:10px 0 0}.qb .weg{background:var(--warn)}.qb .alle{background:color-mix(in srgb,var(--accent) 32%,transparent)}
 .hbar{display:flex;gap:2px;height:14px;margin:4px 0 12px;border-radius:7px;overflow:hidden;background:var(--leer)}.hbar i{display:block;min-width:3px}
 .hbar .f1,.dliste i.f1{background:var(--accent)}.hbar .f2,.dliste i.f2{background:color-mix(in srgb,var(--accent) 55%,var(--paper))}.hbar .f3,.dliste i.f3{background:var(--part)}.hbar .f4,.dliste i.f4{background:var(--warn)}.hbar .f0{background:var(--leer)}
@@ -1525,7 +1539,7 @@ function standSeite(s, jetzt, test) {
   const held = `<p class="held">Heute reicht es noch für <strong>ca. ${nf(G.fotos)} ${ein(G.fotos, "Foto", "Fotos")}</strong>.</p>
 <p class="held-unter">Das sind etwa <b>${nf(G.pflanzen)}</b> ${ein(G.pflanzen, "Pflanze", "Pflanzen")} (ca. ${String(G.proPflanze || FOTOS_PRO_PFLANZE).replace(".", ",")} Fotos pro Pflanze) oder ca. <b>${nf(G.angaben)}</b> Mal Angaben ausfüllen. Bei den Reserve-KIs braucht jedes Foto zwei Anfragen, weil immer zwei KIs einig sein müssen.${G.unbekannt && G.unbekannt.length ? ` Ohne ${esc(G.unbekannt.join(" und "))}: dort ist die Grenze nur im eigenen Konto sichtbar.` : ""}</p>`;
   /* «Das musst du tun»: nur Probleme, die Josua selbst lösen kann (Plan einschalten, neuen Schlüssel) */
-  const todo = KIS.filter(r => r.id !== "cf" && r.pause && /402|Schlüssel ungültig/.test(r.grund || "")).map(r => {
+  const todo = KIS.filter(r => r.id !== "cf" && /402|Schlüssel ungültig/.test(r.grund || "")).map(r => {
     const k = KI_LISTE.find(x => x.id === r.id) || {};
     if (/402/.test(r.grund)) return `<li><b>${esc(r.name)}</b>: Der Gratis-Plan ist noch nicht eingeschaltet. ${r.id === "mistral" ? `Auf <a href="https://admin.mistral.ai">admin.mistral.ai</a> den Gratis-Plan aktivieren (Datennutzung zustimmen, Handynummer bestätigen).` : `Im Konto den Gratis-Plan prüfen${k.link ? ` (<a href="${esc(k.link)}">Konto öffnen</a>)` : ""}.`} Danach unten bei «Selber testen» ${esc(r.name)} und «Testpflanze» wählen: Klappt es, ist ${esc(r.name)} sofort wieder bereit.</li>`;
     return `<li><b>${esc(r.name)}</b>: Der Schlüssel wird abgelehnt. Einen neuen Schlüssel erstellen${k.link ? ` (<a href="${esc(k.link)}">hier</a>)` : ""} und in Cloudflare bei josua-eicher als Secret «${esc(k.secret || "")}» neu eintragen.</li>`;
@@ -1792,8 +1806,10 @@ ${mehrKarten}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
 <p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Alles ist gratis.</p>
-${zutun}${dash}<div id="held" data-live>${held}${streifen}</div>
-<h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Keine KI entscheidet allein. Zahlen von heute.</p>
+${zutun}${dash}
+<section class="unten" aria-labelledby="unten-h"><div class="dash-kopf"><h2 id="unten-h">Alles im Detail</h2></div><div class="karten">
+<article class="karte breit k-held"><div id="held" data-live>${held}${streifen}</div></article>
+<article class="karte"><h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Keine KI entscheidet allein. Zahlen von heute.</p>
 <ol class="zus">
 <li><b>Cloudflare-Jury</b><span>Drei KIs von Cloudflare schauen jedes Foto an und entscheiden gemeinsam (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen als dritte Stimme).</span><em>${nf(z(H.cf))}</em></li>
 <li><b>Reserve, wenn Cloudflare am Limit ist</b><span>Die anderen KIs werden der Reihe nach gefragt: ${RESERVE_NAMEN}. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
@@ -1802,19 +1818,19 @@ ${zutun}${dash}<div id="held" data-live>${held}${streifen}</div>
 <li><b>Nur eine KI frei: Foto wartet</b><span>Dann entscheidet niemand allein, das Foto kommt später nochmals dran.</span><em>${nf(z(H.rWartet))}</em></li>
 </ol>
 <p class="klein">Angaben ausfüllen: Cloudflare, sonst die erste freie Reserve-KI (Texte lassen sich nicht so einfach vergleichen wie Fotos). Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p>
-<h2>Die KIs</h2><p class="h2-unter">Cloudflare prüft zuerst. Ist es am Limit, springen die anderen der Reihe nach ein.</p><ol class="kis" id="kis" data-live>${KIS.map(kiZeile).join("")}</ol>
-<h2>Was im Hintergrund läuft</h2>${lauft}
-<h2>Fehler der letzten 24 Stunden</h2><div id="fehlerliste" data-live>${fehler}</div>
-<h2>Verlauf</h2><p class="h2-unter">Geprüfte Fotos pro Tag, die letzten 14 Tage.</p>${verlauf}
-${aufrufeHtml(s.aufrufe, nf, datumT)}
-<h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
+</article>
+<article class="karte"><h2>Was im Hintergrund läuft</h2><p class="h2-unter">Die Aufträge, die von selbst laufen.</p>${lauft}</article>
+<article class="karte breit"><h2>Die KIs</h2><p class="h2-unter">Cloudflare prüft zuerst. Ist es am Limit, springen die anderen der Reihe nach ein.</p><ol class="kis" id="kis" data-live>${KIS.map(kiZeile).join("")}</ol></article>
+<article class="karte"><h2>Fehler der letzten 24 Stunden</h2><p class="h2-unter">Die neusten zuerst.</p><div id="fehlerliste" data-live>${fehler}</div></article>
+${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe, nf, datumT))}
+<article class="karte breit"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
-<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}
-<h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}
-
-${systemSeite(s, nf)}
-<h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
-<p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
+<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
+<article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
+<article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
+<p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
+<article class="karte breit k-sys">${systemSeite(s, nf)}</article>
+</div></section>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main><script src="/ki-live.js" defer></script></body></html>`;
 }
 /* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
