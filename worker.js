@@ -1125,6 +1125,22 @@ export class FotoGedaechtnis extends DurableObject {
       return { ...aus, fehler: name + ": " + String(e && e.message || e).slice(0, 80), ms: Date.now() - t0 };
     }
   }
+  /* mehr Zahlen für die KI-Übersicht: wird mit stand() zusammen höchstens jede Minute gezählt. fz = die eine Foto-Abfrage aus stand() */
+  mehrZahlen(now, fz) {
+    const T = 864e5, N = x => +x || 0, arten = {}, von = {}, a = { d: 0, w: 0, m: 0, alt: 0, qs: 0, qn: 0 };
+    for (const x of fz || []) {
+      const k = x.k || "", v = String(x.von || "");
+      arten[k] = (arten[k] || 0) + N(x.n); von[v] = (von[v] || 0) + N(x.n);
+      a.d += N(x.d); a.w += N(x.w); a.m += N(x.m); a.qs += N(x.qs); a.qn += N(x.qn);
+      if (N(x.alt) && (!a.alt || N(x.alt) < a.alt)) a.alt = N(x.alt);
+    }
+    const p = this.sql.exec("SELECT COUNT(*) AS cnt, SUM(fertig = 1 AND t >= ?) AS w, SUM(fertig = 1 AND t >= ?) AS d, SUM(fertig = 1 AND t < ?) AS faellig, SUM(fertig = 0) AS versucht, MAX(t) AS letzte FROM pflanze", now - 7 * T, now - T, now - 30 * T).one();
+    const offen = this.sql.exec("SELECT prio, typ, COUNT(*) AS cnt, MIN(t) AS alt, SUM(n > 0) AS wieder FROM offen GROUP BY prio, typ").toArray().map(x => ({ p: N(x.prio), typ: String(x.typ || ""), n: N(x.cnt), alt: N(x.alt), wieder: N(x.wieder) }));
+    const w = this.sql.exec("SELECT COUNT(*) AS cnt, COUNT(DISTINCT k) AS k FROM wahl").one();
+    return { arten: Object.entries(arten).map(([k, n]) => ({ k, n })), von: Object.entries(von).map(([v, n]) => ({ v, n })),
+      alter: { d: a.d, w: a.w, m: a.m, alt: a.alt, q: a.qn ? Math.round(a.qs / a.qn * 100) / 100 : null, qn: a.qn },
+      pfl: { n: N(p.cnt), w: N(p.w), d: N(p.d), faellig: N(p.faellig), versucht: N(p.versucht), letzte: N(p.letzte) }, offen, wahl: { n: N(w.cnt), k: N(w.k) } };
+  }
   async stand() {
     /* öffentlich erreichbar: die teuren Zählungen höchstens jede Minute und 50-mal pro Tag (Gratis-Grenze), sonst die letzten Zahlen */
     const now = this.jetzt();
@@ -1133,11 +1149,14 @@ export class FotoGedaechtnis extends DurableObject {
       this.zaehle("stand");
       const c = q => this.sql.exec(q).one().n;
       /* ein Durchgang: Fotos je Quelle (Rechnername der Adresse), daraus auch die Summen */
-      const quellen = this.sql.exec("SELECT substr(u, 9, instr(substr(u, 9), '/') - 1) AS h, COUNT(*) AS n, COUNT(k) AS b FROM foto GROUP BY h").toArray().map(x => ({ h: x.h, n: x.n, b: x.b }));
+      const T = 864e5, fz = this.sql.exec("SELECT substr(u, 9, instr(substr(u, 9), '/') - 1) AS h, k, von, COUNT(*) AS n, SUM(t >= ?) AS d, SUM(t >= ?) AS w, SUM(t >= ?) AS m, MIN(t) AS alt, SUM(q) AS qs, COUNT(q) AS qn FROM foto GROUP BY h, k, von", now - T, now - 7 * T, now - 30 * T).toArray();
+      const qm = new Map(); for (const x of fz) { const q = qm.get(x.h) || { h: x.h, n: 0, b: 0 }; q.n += +x.n || 0; if (x.k) q.b += +x.n || 0; qm.set(x.h, q); }
+      const quellen = [...qm.values()];
       const f = { a: quellen.reduce((x, q) => x + q.b, 0), b: quellen.reduce((x, q) => x + q.n, 0) };
       /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
       t = this.standZuletzt = { zeit: now, quellen, fotos: f.a, unklar: f.b - f.a, fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"),
         wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)") };
+      try { t.extra = this.mehrZahlen(now, fz); } catch (e) { t.extra = null; }
     }
     const s = { zeit: t.zeit, quellen: t.quellen, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
       pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length },
@@ -1153,6 +1172,7 @@ export class FotoGedaechtnis extends DurableObject {
     s.cf = { einheiten: +z.cfE || 0, kal: kal.k, kalN: kal.n, fotoN: vv.reduce((a, v) => a + (+v.cn || 0), 0) + (+z.cfFotoN || 0), fotoE: vv.reduce((a, v) => a + (+v.ce || 0), 0) + (+z.cfFotoE || 0) };
     s.verlauf = vv; s.fehler = this.json("fehler", []); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
     s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
+    s.extra = t.extra || null;
     s.rechnung = kiRechnung(s, now);
     return s;
   }
@@ -1162,6 +1182,55 @@ const Q_NAME = h => /wikimedia/.test(h) ? "Wikimedia Commons" : /plantnet/.test(
 const kurzModell = m => String(m || "–").replace(/^@cf\/[^/]+\//, "");
 const MODELL_NAME = [[/gpt-oss-120b/i, "GPT-OSS 120B"], [/llama-3\.3-70b/i, "Llama 3.3 70B"], [/llama-4-scout/i, "Llama 4 Scout"], [/llama-3\.2-11b-vision/i, "Llama 3.2 Vision"],
   [/qwen3\.8-27b/i, "Qwen 3.8 27B"], [/clef/i, "Clef"], [/mistral-small/i, "Mistral Small"], [/glm-4\.6v-flash/i, "GLM-4.6V Flash"], [/glm-4\.7-flash/i, "GLM-4.7 Flash"], [/command-a-vision/i, "Command A Vision"]];
+/* Steckbrief jeder KI, Technik hinter der Seite und Begriffe: zum Nachschauen, wie alles funktioniert */
+function mehrSystem(s, nf, e, mod) {
+  s = s || {};
+  const R = Array.isArray(s.rechnung) ? s.rechnung : [], KS = Array.isArray(s.kis) ? s.kis : [], X = s.extra || {}, H = s.heute || {};
+  const z = x => Number.isFinite(+x) ? Math.max(0, Math.floor(+x)) : 0;
+  const zeile = (k, v) => v === "" || v == null ? "" : `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  const cfR = R.find(r => r && r.id === "cf") || {};
+  const cf = `<li class="sb"><div class="sb-k"><i class="k-cf" aria-hidden="true"></i><b>Cloudflare Workers AI</b><span class="sb-r">zuerst</span></div><dl>
+${zeile("Fotos", "Jury: " + ["@cf/cloudflare/clef", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/qwen/qwen3.8-27b"].map(mod).join(", "))}${zeile("Texte", FREE_MODELS.map(mod).join(" → "))}
+${zeile("Gratis", `${nf(cfR.limit || 10000)} Neuronen pro Tag`)}${zeile("Pro Foto", cfR.proFoto ? `ca. ${nf(cfR.proFoto)} Neuronen` : "")}${zeile("Schlüssel", "keiner nötig, läuft direkt bei Cloudflare")}
+${zeile("Heute", `${nf(H.cf)} ${z(H.cf) === 1 ? "Foto" : "Fotos"} geprüft`)}${zeile("Status", e(cfR.status || ""))}</dl></li>`;
+  const grenze = k => k.tag ? [k.tag.anfragen && `${nf(k.tag.anfragen)} Anfragen`, k.tag.tokens && `${nf(k.tag.tokens)} Tokens`].filter(Boolean).join(" und ") + " pro Tag"
+    : k.monat ? [k.monat.anfragen && `${nf(k.monat.anfragen)} Anfragen`, k.monat.tokens && `${nf(k.monat.tokens)} Tokens`].filter(Boolean).join(" und ") + " pro Monat"
+    : k.proMinute ? `${nf(k.proMinute)} Anfragen pro Minute` : "";
+  const ki = KI_LISTE.map((k, i) => { const r = R.find(x => x && x.id === k.id) || {}, st = KS.find(x => x && x.id === k.id) || {};
+    return `<li class="sb"><div class="sb-k"><i class="${KI_FARBE(k.id)}" aria-hidden="true"></i><b>${e(k.name)}</b><span class="sb-r">${k.eingestellt ? "eingestellt" : `Reserve ${i + 1}`}</span></div><dl>
+${zeile("Fotos", mod(k.bild))}${zeile("Texte", mod(k.text))}${zeile("Gratis", e(k.limits || ""))}${zeile("Gerechnet mit", grenze(k))}
+${zeile("Pro Foto", k.tokFoto ? `ca. ${nf(k.tokFoto)} Tokens` : "")}${zeile("Gleichzeitig", k.gleich ? `${nf(k.gleich)} ${k.gleich === 1 ? "Anfrage" : "Anfragen"}` : "")}
+${zeile("Schlüssel", k.secret ? (st.schluessel ? "eingetragen" : "fehlt noch") : "keiner nötig")}${zeile("Bisher", `${nf(st.n)} Anfragen, ${nf(st.tok)} Tokens`)}${zeile("Status", e(r.status || ""))}</dl>
+${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//, "").split("/")[0])}</a>` : ""}</li>`; }).join("");
+  const P = s.pflanzen || {};
+  const tech = [
+    ["Lernseite", `eine einzige Seite mit allen ${nf(P.total)} Pflanzen, die auch ohne Internet geht (Service Worker)`],
+    ["Server", "Cloudflare Worker, Gratis-Plan: 100'000 Aufrufe pro Tag und 10 Millisekunden Rechenzeit pro Aufruf"],
+    ["Foto-Gedächtnis", "ein Durable Object mit eigener SQLite-Datenbank, eines für Josuas und Nurias Seite zusammen"],
+    ["Tabelle «foto»", `${nf(z(s.fotos) + z(s.unklar))} gespeicherte Urteile`],
+    ["Tabelle «offen»", `${nf(s.offen)} wartende Fotos (Platz für höchstens 3000)`],
+    ["Tabelle «pflanze»", `${nf(X.pfl && X.pfl.n)} nachgeschlagene Pflanzen`],
+    ["Tabelle «wahl»", `${nf(X.wahl && X.wahl.n)} Karteikarten-Noten`],
+    ["Zeitplan", "Cron-Aufträge von Cloudflare starten Tag- und Nachtschicht von selbst"],
+    ["Diese Seite", `zählt höchstens jede Minute und 50-mal pro Tag neu (heute ${nf(H.stand)}-mal), live nachgeladen jede Minute`],
+    ["Code", "liegt auf GitHub. Jede Änderung ist nach 1 bis 2 Minuten live"]];
+  const begriffe = [
+    ["Token", "ein Stück Text, etwa ein halbes bis ganzes Wort. Ein Foto zählt bei den KIs wie über tausend Tokens."],
+    ["Neuronen", "die Recheneinheit von Cloudflare. Je grösser das Modell, desto mehr Neuronen braucht eine Antwort."],
+    ["Modell", "das eigentliche KI-Programm, zum Beispiel Llama oder Qwen. Ein Anbieter hat oft viele Modelle."],
+    ["Jury", "mehrere KIs schauen dasselbe Foto an. Das Urteil gilt erst, wenn sie sich einig sind."],
+    ["Gedächtnis", "jedes Urteil wird gespeichert. Dasselbe Foto braucht dann keine KI mehr."],
+    ["Warteschlange", "Fotos, die noch geprüft werden müssen, weil gerade keine KI frei ist."],
+    ["Kontingent", "wie viel eine KI pro Tag, Minute oder Monat gratis machen darf."],
+    ["Tagschicht", "schlägt alle 15 Minuten eine Pflanze nach und sammelt Fotos, ganz ohne KI."],
+    ["Nachtschicht", "prüft am späten Abend die gesammelten Fotos aus der Warteschlange."],
+    ["Secret", "ein geheimer Schlüssel in Cloudflare. Nur der Worker kann ihn lesen, nie der Browser."],
+    ["UTC", "die Weltzeit. In der Schweiz ist es im Winter 1 Stunde und im Sommer 2 Stunden später."]];
+  const liste = L => L.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  return `<h3 class="sys-h">Steckbrief jeder KI</h3><p class="klein">Welches Modell, wie viel gratis und was schon gebraucht wurde. Die Reihenfolge ist die, in der sie einspringen.</p><ul class="steckb">${cf}${ki}</ul>
+<h3 class="sys-h">Technik hinter der Seite</h3><dl class="herkunft">${liste(tech)}</dl>
+<h3 class="sys-h">Begriffe kurz erklärt</h3><dl class="herkunft">${liste(begriffe)}</dl>`;
+}
 function systemSeite(s, nf) {
   const e = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const mod = m => { const id = kurzModell(m), t = (MODELL_NAME.find(([r]) => r.test(id)) || [0, id])[1]; return `<span class="mod" title="${e(id)}">${e(t)}</span>`; };
@@ -1191,7 +1260,8 @@ function systemSeite(s, nf) {
 </dl>
 <h3 class="sys-h">Welches KI-Modell macht was</h3>
 <ul class="modelle">${mz}</ul>
-<p class="klein">Fahre mit der Maus über einen Modellnamen, um die genaue Kennung zu sehen.</p>`;
+<p class="klein">Fahre mit der Maus über einen Modellnamen, um die genaue Kennung zu sehen.</p>
+${mehrSystem(s, nf, e, mod)}`;
 }
 /* KI-Übersicht für den Browser: dieselben Zahlen wie das JSON, im Look der Lernseite, ohne Skript.
    Oben die eine grosse Zahl (wie viele Fotos heute noch gehen), darunter ein Streifen mit dem Anteil jeder KI,
@@ -1356,6 +1426,14 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .ab-s i{display:block;width:44%;max-width:14px;min-height:2px;border-radius:3px 3px 0 0}
 .ab small{font-size:.72rem;color:var(--mute);font-variant-numeric:tabular-nums}
 .aj{background:var(--accent)}.an{background:var(--k-mistral)}
+.steckb{list-style:none;margin:8px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:12px}
+.sb{border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:14px 16px}.sb-k{display:flex;align-items:center;gap:8px;margin-bottom:10px}.sb-k i{width:12px;height:12px;border-radius:3px;flex:none}.sb-k b{font-size:1.02rem}
+.sb-r{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.sb dl{margin:0;display:grid;gap:6px}.sb dl div{display:grid;grid-template-columns:6.6rem 1fr;gap:8px;font-size:.86rem;line-height:1.4}.sb dt{color:var(--mute)}.sb dd{margin:0}.sb-l{display:inline-block;margin-top:10px;font-size:.84rem}
+.dash-zw{margin:2px 0 10px;font:600 .92rem/1.3 var(--body);color:var(--mute);letter-spacing:.02em}.k-fuss{margin:10px 0 0}.qb .weg{background:var(--warn)}.qb .alle{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+.hbar{display:flex;gap:2px;height:14px;margin:4px 0 12px;border-radius:7px;overflow:hidden;background:var(--leer)}.hbar i{display:block;min-width:3px}
+.hbar .f1,.dliste i.f1{background:var(--accent)}.hbar .f2,.dliste i.f2{background:color-mix(in srgb,var(--accent) 55%,var(--paper))}.hbar .f3,.dliste i.f3{background:var(--part)}.hbar .f4,.dliste i.f4{background:var(--warn)}.hbar .f0{background:var(--leer)}
+.tab td{font-size:1rem}.tab tbody th small{font-weight:400}.kpt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-w{font-size:1.55rem}.kpi .ring{width:30px;height:30px}.dash{margin-bottom:30px}}`;
 const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'" };
@@ -1534,9 +1612,94 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const amax = Math.max(1, ...AT.map(t => Math.max(z(t.josua), z(t.nuria))));
   const aufr = AT.length ? `<div class="abars" role="img" aria-label="Aufrufe pro Tag der letzten ${AT.length} Tage">${AT.map(t => `<div class="ab" title="${esc((t.heute ? "Heute" : tagK(t.d)) + ": Josua " + nf(t.josua) + ", Nuria " + nf(t.nuria))}"><div class="ab-s"><i class="aj" style="height:${pz(t.josua, amax)}%"></i><i class="an" style="height:${pz(t.nuria, amax)}%"></i></div><small>${t.heute ? "heute" : tagK(t.d).split(".")[0]}</small></div>`).join("")}</div><ul class="anteile"><li><i class="aj"></i>Josua ${nf(AH.josua)} heute</li><li><i class="an"></i>Nuria ${nf(AH.nuria)} heute</li></ul>` : `<p class="ruhig">Noch keine Aufrufe gezählt.</p>`;
   const alt = z(s.zeit) && jetzt - z(s.zeit) > 9e4 ? `<span class="live-alt">Fotos gezählt um ${uhr(z(s.zeit))}${U}</span>` : "";
+  /* --- noch mehr Zahlen: Trends, Rekorde, Prognose, Zeitplan als Countdown und Karten mit Details --- */
+  const X = s.extra || {}, XA = X.alter || {}, XP = X.pfl || {}, T1 = 864e5;
+  const vor = ms => { const m = Math.max(0, Math.round((jetzt - ms) / 6e4)); return m < 60 ? `vor ${m} Min.` : m < 2880 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
+  const komma = x => String(Math.round(x * 10) / 10).replace(".", ",");
+  const V14 = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).map(v => ({ d: String(v && v.d || ""), f: z(v && v.f), h: z(v && v.h), a: z(v && v.a), p: z(v && v.p), w: z(v && v.w), e: z(v && v.e), n: z(v && v.n) }))
+    .concat([{ d: "heute", f: fotoHeute, h: hit, a: z(H.angaben), p: z(H.pruefen), w: z(H.wahl), e: z(H.fehler), n: z(H.nacht), heute: true }]);
+  const su = (k, L) => (L || V14).reduce((a, v) => a + v[k], 0), alteTage = V14.filter(v => !v.heute);
+  const schnitt = alteTage.length ? Math.round(su("f", alteTage) / alteTage.length) : fotoHeute;
+  const rekord = V14.reduce((b, v) => v.f > b.f ? v : b, { f: 0, d: "" });
+  const w1 = su("f", V14.slice(-7)), w0 = su("f", V14.slice(-14, -7)), trend = V14.length >= 14 && w0 ? Math.round((w1 - w0) / w0 * 100) : null;
+  const hitQ = pz(su("h"), su("h") + su("f"));
+  const proTag = z(XP.w) / 7, restPfl = Math.max(0, total - nach);
+  const prognose = !total ? ["–", "die Pflanzenliste fehlt"] : !restPfl ? ["geschafft", `alle ${nf(total)} Pflanzen sind nachgeschlagen`]
+    : proTag > 0 ? [`ca. ${datumT(jetzt + Math.ceil(restPfl / proTag) * T1)}`, `noch ${nf(restPfl)} ${ein(restPfl, "Pflanze", "Pflanzen")}, zurzeit ca. ${komma(proTag)} pro Tag`]
+    : ["offen", `noch ${nf(restPfl)} ${ein(restPfl, "Pflanze", "Pflanzen")}, diese Woche keine nachgeschlagen`];
+  /* Zeitplan (UTC wie die Cron-Läufe): Tagschicht alle 15 Minuten von 05:00 bis 19:45, Nachtschicht ab 21:00 */
+  const mi = new Date(jetzt).getUTCMinutes(), tagAn = h >= 5 && (h < 19 || (h === 19 && mi < 45));
+  const tagT = tagAn ? jetzt - jetzt % 9e5 + 9e5 : d0 + (h >= 5 ? 29 : 5) * D, nachtT = d0 + 21 * D, nachtLaeuft = h >= 21;
+  const trendTiles = [
+    kpi("schnitt", "Ø pro Tag", nf(schnitt), `geprüfte Fotos, letzte ${nf(alteTage.length)} ${ein(alteTage.length, "Tag", "Tage")}`),
+    kpi("rekord", "Rekordtag", nf(rekord.f), rekord.f ? `Fotos ${rekord.heute ? "heute" : "am " + tagK(rekord.d)}` : "noch kein Rekord"),
+    kpi("woche", "Letzte 7 Tage", nf(w1), trend == null ? `${ein(w1, "Foto", "Fotos")} geprüft` : `${trend > 0 ? "+" : ""}${trend} % zur Woche davor`),
+    kpi("quote", "Gedächtnis-Quote", `${hitQ} %`, `${nf(su("h"))} Anfragen in 14 Tagen gespart`, mini(hitQ)),
+    kpi("prognose", "Alle Pflanzen fertig", prognose[0], prognose[1]),
+    kpi("propfl", "Fotos pro Pflanze", nach ? komma(z(s.fotos) / nach) : "–", "brauchbare Fotos im Schnitt"),
+    kpi("naechst", "Nächste Pflanze", wann(tagT), `Tagschicht, <span data-bis="${z(tagT)}">${wann(tagT)}</span>`),
+    kpi("nacht", "Nachtschicht", nachtLaeuft ? "läuft" : wann(nachtT), nachtLaeuft ? `bis ${uhr(d0 + 24 * D)}${U}, heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")}` : `beginnt <span data-bis="${z(nachtT)}">${wann(nachtT)}</span>`)
+  ].join("");
+  const balkenListe = (L, sum) => `<ul class="qbars">${L.map(([name, n, cls]) => `<li><div class="kz"><span><b>${esc(name)}</b></span><span>${nf(n)} · ${pz(n, sum)} %</span></div><div class="qb" role="img" aria-label="${esc(name)}: ${pz(n, sum)} Prozent"><i class="${cls || "gut"}" style="width:${Math.max(n ? 1 : 0, pz(n, sum))}%"></i></div></li>`).join("")}</ul>`;
+  const fuss = t => t ? `<p class="k-u k-fuss">${t}</p>` : "";
+  const leer = t => `<p class="ruhig">${t}</p>`;
+  const dlist = L => `<dl class="det">${L.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
+  /* Was auf den Fotos ist */
+  const AN = { pflanze: "Ganze Pflanze", blatt: "Blatt", bluete: "Blüte", "": "Aussortiert" };
+  const AR = (Array.isArray(X.arten) ? X.arten : []).map(a => ({ k: String(a && a.k || ""), n: z(a && a.n) })).sort((a, b) => b.n - a.n), asum = AR.reduce((a, x) => a + x.n, 0);
+  const artenK = asum ? balkenListe(AR.map(a => [AN[a.k] || a.k, a.n, a.k ? "gut" : "weg"]), asum) : leer("Noch keine Fotos geprüft.");
+  /* Wer entschieden hat */
+  const vg = { cf: 0, zwei: 0, uneinig: 0, unklar: 0, andere: 0 }, stimmen = {};
+  (Array.isArray(X.von) ? X.von : []).forEach(x => { const v = String(x && x.v || ""), n = z(x && x.n);
+    if (v === "cf") vg.cf += n; else if (v === "uneinig") vg.uneinig += n; else if (v === "unklar") vg.unklar += n;
+    else if (v.includes("+")) { vg.zwei += n; v.split("+").forEach(id => { stimmen[id] = (stimmen[id] || 0) + n; }); } else vg.andere += n; });
+  const vsum = Object.values(vg).reduce((a, b) => a + b, 0);
+  const vonK = vsum ? balkenListe([["Cloudflare-Jury", vg.cf], ["Zwei Reserve-KIs einig", vg.zwei], ["Drei KIs uneinig", vg.uneinig, "weg"], ["Foto liess sich nicht laden", vg.unklar, "weg"], ["Ältere Urteile", vg.andere, "alle"]].filter(x => x[1]), vsum)
+    + fuss(Object.keys(stimmen).length ? "Stimmen der Reserve-KIs: " + Object.entries(stimmen).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(KN(id))} <b>${nf(n)}</b>`).join(" · ") : "") : leer("Noch keine Urteile.");
+  /* Wie frisch das Gedächtnis ist */
+  const fr = [[z(XA.d), "f1", "letzte 24 Stunden"], [Math.max(0, z(XA.w) - z(XA.d)), "f2", "1 bis 7 Tage"], [Math.max(0, z(XA.m) - z(XA.w)), "f3", "7 bis 30 Tage"], [Math.max(0, geprueftAlle - z(XA.m)), "f4", "älter, wird neu geprüft"]];
+  const fsum = fr.reduce((a, x) => a + x[0], 0), qq = XA.q == null ? null : +XA.q <= 1 ? +XA.q * 10 : +XA.q;
+  const frischK = fsum ? `<div class="hbar" role="img" aria-label="${fr.map(x => nf(x[0]) + " " + x[2]).join(", ")}">${fr.map(([n, c]) => n ? `<i class="${c}" style="flex:${n}"></i>` : "").join("")}</div><ul class="dliste">${fr.map(([n, c, t]) => `<li><i class="${c}"></i><span>${t}</span><b>${nf(n)}</b><small>${pz(n, fsum)} %</small></li>`).join("")}</ul>`
+    + fuss((z(XA.alt) ? `Ältestes Urteil vom ${datumT(z(XA.alt))}. ` : "") + (qq != null && z(XA.qn) ? `Ø Bildqualität laut Cloudflare: <b>${komma(qq)} von 10</b> (${nf(XA.qn)} Fotos).` : "")) : leer("Noch keine Urteile.");
+  /* Warteschlange im Detail */
+  const OF = Array.isArray(X.offen) ? X.offen : [], PN = ["Gerade geöffnet, kommt zuerst", "Neu nachgeschlagen", "Wiederholung nach 30 Tagen"], TN = { pflanze: "ganze Pflanze", blatt: "Blatt", bluete: "Blüte" };
+  const osum = OF.reduce((a, o) => a + z(o && o.n), 0), byT = {};
+  OF.forEach(o => { const t = String(o && o.typ || "?"); byT[t] = (byT[t] || 0) + z(o && o.n); });
+  const oAlt = OF.reduce((m, o) => z(o && o.alt) && (!m || z(o.alt) < m) ? z(o.alt) : m, 0), oWieder = OF.reduce((a, o) => a + z(o && o.wieder), 0);
+  const warteK = osum ? balkenListe([0, 1, 2].map(p => [PN[p], OF.filter(o => z(o && o.p) === p).reduce((a, o) => a + z(o.n), 0)]).filter(x => x[1]), osum)
+    + fuss(`Gesucht: ${Object.entries(byT).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(TN[t] || t)} <b>${nf(n)}</b>`).join(" · ")}.${oAlt ? ` Das älteste Foto wartet seit ${vor(oAlt).slice(4)}.` : ""}${oWieder ? ` ${nf(oWieder)} ${ein(oWieder, "Foto liess", "Fotos liessen")} sich schon einmal nicht laden.` : ""}`) : leer("Die Warteschlange ist leer.");
+  /* Pflanzen-Fortschritt */
+  const pflK = `<div class="hbar" role="img" aria-label="${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${fertig ? `<i class="f1" style="flex:${fertig}"></i>` : ""}${wartend ? `<i class="f3" style="flex:${wartend}"></i>` : ""}${rest ? `<i class="f0" style="flex:${rest}"></i>` : ""}</div>`
+    + dlist([["Nachgeschlagen", `${nf(nach)} von ${nf(total)}`], ["Letzte 24 Stunden", nf(XP.d)], ["Letzte 7 Tage", nf(XP.w)], ["Bald wieder dran", nf(XP.faellig)], ["Angefangen, nicht fertig", nf(XP.versucht)], ["Zuletzt", z(XP.letzte) ? vor(z(XP.letzte)) : "–"]]);
+  /* 14 Tage in Zahlen */
+  const vierzehn = dlist([["Fotos neu geprüft", nf(su("f"))], ["Aus dem Gedächtnis", nf(su("h"))], ["Angaben ausgefüllt", nf(su("a"))], ["«Stimmt etwas nicht?»", nf(su("p"))], ["Karteikarten-Noten", nf(su("w"))], ["Nachtschicht geprüft", nf(su("n"))], ["Fehler bei Anfragen", nf(su("e"))], ["Noten gespeichert, gesamt", nf(X.wahl && X.wahl.n)]]);
+  /* Die KIs insgesamt */
+  const KS = Array.isArray(s.kis) ? s.kis.filter(Boolean) : [];
+  const kiTab = KS.length ? `<div class="aufr-w"><table class="aufr tab"><thead><tr><th scope="col">KI</th><th scope="col">Heute</th><th scope="col">Diesen Monat</th><th scope="col">Gesamt</th><th scope="col">Tokens gesamt</th></tr></thead><tbody>${KS.map(k => `<tr><th scope="row"><i class="${KI_FARBE(k.id)} kpt" aria-hidden="true"></i>${esc(k.name)}<small>${z(k.t) ? "zuletzt gefragt " + vor(z(k.t)) : "noch nie gefragt"}</small></th><td>${nf(z(k.heute) + z(k.texte))}</td><td>${nf(k.monat)}</td><td>${nf(k.n)}</td><td>${nf(k.tok)}</td></tr>`).join("")}</tbody></table></div>`
+    + fuss(`Anfragen der Reserve-KIs für Fotos und Texte. Cloudflare heute: ${nf(H.cf)} ${ein(H.cf, "Foto", "Fotos")}${s.cf ? `, Messung aus ${nf(s.cf.fotoN)} Fotos in 14 Tagen` : ""}.`) : leer("Keine KIs eingetragen.");
+  /* Seitenaufrufe im Detail */
+  const A30 = [...(Array.isArray(AUF.tage) ? AUF.tage : []), ...(AUF.heute ? [{ ...AUF.heute, heute: true }] : [])].slice(-30).filter(Boolean);
+  const aS = k => A30.reduce((a, t) => a + z(t[k]), 0), aTot = AUF.total || {}, aGes = z(aTot.josua) + z(aTot.nuria);
+  const aRek = A30.reduce((b, t) => z(t.josua) + z(t.nuria) > b.n ? { n: z(t.josua) + z(t.nuria), t } : b, { n: 0, t: null });
+  const aufrK = A30.length ? dlist([["Gesamt Josua", nf(aTot.josua)], ["Gesamt Nuria", nf(aTot.nuria)], ["Anteil Josua", pz(aTot.josua, aGes) + " %"], [`Ø pro Tag`, nf(Math.round((aS("josua") + aS("nuria")) / A30.length))], ["Besuche, 30 Tage", nf(aS("josua_b") + aS("nuria_b"))], ["Rekordtag", aRek.t ? `${nf(aRek.n)}, ${aRek.t.heute ? "heute" : tagK(aRek.t.d)}` : "–"]]) : leer("Noch keine Aufrufe gezählt.");
+  /* Wo Fehler passieren */
+  const FA = Array.isArray(s.fehler) ? s.fehler.filter(Boolean) : [], FO = {};
+  FA.forEach(f => { const w = String(f.wo || "anderes"); FO[w] = (FO[w] || 0) + 1; });
+  const FL = Object.entries(FO).sort((a, b) => b[1] - a[1]);
+  const fehlerK = FA.length ? balkenListe(FL.slice(0, 6).map(([w, n]) => [w, n, "weg"]), FA.length) + fuss(`Die letzten ${nf(FA.length)} gespeicherten Fehler${z(FA[0].t) ? `, seit ${wann(z(FA[0].t))}` : ""}.`) : leer("Keine Fehler gespeichert.");
+  const mehrKarten = `<article class="karte"><h3>Was auf den Fotos ist</h3><p class="k-u">So haben die KIs alle geprüften Fotos eingeteilt.</p>${artenK}</article>
+<article class="karte"><h3>Wer entschieden hat</h3><p class="k-u">Von wem das Urteil im Gedächtnis stammt.</p>${vonK}</article>
+<article class="karte"><h3>Wie frisch das Gedächtnis ist</h3><p class="k-u">Wann die Fotos geprüft wurden. Nach 30 Tagen kommen sie nochmals dran.</p>${frischK}</article>
+<article class="karte"><h3>Warteschlange im Detail</h3><p class="k-u">${nf(osum)} ${ein(osum, "Foto wartet", "Fotos warten")} auf eine freie KI.</p>${warteK}</article>
+<article class="karte"><h3>Pflanzen-Fortschritt</h3><p class="k-u">${pz(nach, total)} % der Pflanzen sind schon nachgeschlagen.</p>${pflK}</article>
+<article class="karte"><h3>14 Tage in Zahlen</h3><p class="k-u">Alles zusammengezählt, heute mit dabei.</p>${vierzehn}</article>
+<article class="karte breit"><h3>Die KIs insgesamt</h3><p class="k-u">Wie oft jede Reserve-KI schon gefragt wurde und wie viele Tokens sie gebraucht hat.</p>${kiTab}</article>
+<article class="karte"><h3>Seitenaufrufe im Detail</h3><p class="k-u">Josua und Nuria, die letzten ${nf(A30.length)} ${ein(A30.length, "Tag", "Tage")}.</p>${aufrK}</article>
+<article class="karte"><h3>Wo Fehler passieren</h3><p class="k-u">Nach Bereich, aus den letzten gespeicherten Fehlern.</p>${fehlerK}</article>`;
   const dash = `<section class="dash" id="live" data-live aria-labelledby="live-h">
 <div class="dash-kopf"><h2 id="live-h">Live-Statistik</h2><p class="live-z"><span class="puls" aria-hidden="true"></span><span>Aktualisiert <time data-seit="${z(jetzt)}">um ${uhr(jetzt)}${U}</time></span><span class="live-n" id="liveNaechst"></span>${alt}<button type="button" class="live-knopf" id="liveKnopf" hidden>Anhalten</button></p></div>
 <div class="kpis">${tiles}</div>
+<h3 class="dash-zw">Trends, Rekorde und Zeitplan</h3><div class="kpis">${trendTiles}</div>
 <div class="karten">
 <article class="karte breit"><h3>Geprüfte Fotos pro Tag</h3><p class="k-u">Farbig nach KI. Die gestrichelte Linie zeigt Fotos aus dem Gedächtnis (ohne neue Anfrage). Zeig auf einen Tag für alle Zahlen.</p>${svgVerlauf}<ul class="anteile">${legende}</ul></article>
 <article class="karte"><h3>Kontingent der KIs</h3><p class="k-u">Wie viel jede KI heute schon gebraucht hat und wann sie wieder frei ist.</p><ul class="kont">${kont}</ul></article>
@@ -1544,6 +1707,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <article class="karte"><h3>Woher die Fotos kommen</h3><p class="k-u">Heller Balken: gefunden, dunkler Balken: brauchbar.</p>${quellenBalken}</article>
 <article class="karte"><h3>Heute im Detail</h3><p class="k-u">Seit ${seit}.</p><dl class="det">${det}</dl></article>
 <article class="karte"><h3>Aufrufe pro Tag</h3><p class="k-u">Josua und Nuria nebeneinander.</p>${aufr}</article>
+${mehrKarten}
 </div></section>`;
   /* --- Anzuchtplatte --- */
   const satz = !total ? "Die Pflanzenliste fehlt noch." : fertig === total ? `Alle ${nf(total)} Pflanzen sind fertig geprüft.` : `${nf(fertig)} von ${nf(total)} Pflanzen ${ein(fertig, "ist", "sind")} fertig geprüft.`;
