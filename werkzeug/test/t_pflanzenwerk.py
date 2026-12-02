@@ -1,6 +1,6 @@
 """Test: Pflanzenwerk (Lerndokus, Pflanzen zuordnen, Hochladen, OneDrive, Drucken) auf Josuas und Nurias öffentlicher Seite.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_pflanzenwerk.py"""
-import io, json, os, subprocess, tempfile, time
+import base64, io, json, os, subprocess, tempfile, time
 import docx
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -87,18 +87,28 @@ try:
             pg.click("#pwWeg"); pg.wait_for_timeout(600)
             ok(pg.locator(".pw-k[data-pw='ruecken']").count() == 0 and pg.locator("#pwBox .pw-k").count() == 12 and pg.locator("#pwWegZeigen").count() == 0, "Josua: Lerndoku der Seite gelöscht, kein «Wieder einblenden»")
             pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
-            # Titel und Titelbild ändern: keine Vorschläge, alle Bilder zur Auswahl
-            pg.click("#pwKopfBearb"); pg.wait_for_timeout(600)
-            nb = pg.locator("#pwBildwahl .pw-bk").count(); alle = pg.evaluate("Object.keys(PWT.szenen).length")
-            ok(nb == alle and pg.locator("#pwTitelKi").count() == 0 and pg.locator("#pwAlleMotive").count() == 0 and "Passende" not in pg.locator("#pwKopf").inner_text(), f"Josua: keine Bild-Vorschläge, alle {alle} Bilder wählbar ({nb})")
-            pg.click("[data-pw-titel='baum']"); pg.click("[data-pw-grund='flieder']"); pg.fill("#pwNameNeu", "Topfen und Umtopfen")
-            pg.click("#pwKopfOk"); pg.wait_for_timeout(700)
+            # Titel und Titelbild ändern: keine Vorschläge, nur eigenes Bild hochladen
+            pg.click("#pwKopfBearb"); pg.wait_for_timeout(400)
+            ok(pg.locator("#pwBildwahl, [data-pw-titel], [data-pw-grund], #pwTitelKi, #pwAlleMotive").count() == 0 and pg.locator("#pwKopfFoto").count() == 1, "Josua: keine Titelbild-Vorschläge, nur «Bild hochladen»")
+            png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12P8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==")
+            pg.set_input_files("#pwKopfFoto", files=[{"name": "foto.png", "mimeType": "image/png", "buffer": png}]); pg.wait_for_timeout(500)
+            ok((pg.locator("#pwKopfVor").get_attribute("src") or "").startswith("data:image/jpeg"), "Josua: Vorschau des hochgeladenen Bildes")
+            pg.set_input_files("#pwKopfFoto", files=[{"name": "x.txt", "mimeType": "text/plain", "buffer": b"hallo"}]); pg.wait_for_timeout(300)
+            ok("Bild" in pg.locator("#pwKopfMsg").inner_text(), "Josua: falsche Datei wird abgelehnt")
+            pg.set_input_files("#pwKopfFoto", files=[{"name": "foto.png", "mimeType": "image/png", "buffer": png}]); pg.wait_for_timeout(500)
+            pg.fill("#pwNameNeu", "Topfen und Umtopfen")
+            pg.click("#pwKopfOk"); pg.wait_for_timeout(800)
             dd = json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["d"]["topfen"]
-            ok(pg.locator("#pwTitel").inner_text() == "Topfen und Umtopfen" and dd["bild"] == {"s": "baum", "g": "flieder"}, "Josua: Titel und Titelbild gespeichert")
-            ok((pg.locator(".pw-kb").get_attribute("src") or "").startswith("data:image/svg+xml"), "Josua: neues Titelbild oben in der Lerndoku")
-            pg.click("#pwZurueck"); pg.wait_for_timeout(500)
-            ok("Topfen und Umtopfen" in pg.locator(".pw-k[data-pw='topfen']").inner_text() and pg.locator(".pw-k[data-pw='topfen'] img").get_attribute("src").startswith("data:image/svg"), "Josua: Übersicht zeigt neuen Titel und Bild")
+            ok(pg.locator("#pwTitel").inner_text() == "Topfen und Umtopfen" and dd.get("foto") and "bild" not in dd and len(json.dumps(dd)) < 300, "Josua: Titel und eigenes Bild gespeichert (Bild nicht im Sync-Speicher)")
+            ok((pg.locator(".pw-kb").get_attribute("src") or "").startswith("data:image/jpeg"), "Josua: eigenes Titelbild oben in der Lerndoku")
+            pg.click("#pwZurueck"); pg.wait_for_timeout(700)
+            ok("Topfen und Umtopfen" in pg.locator(".pw-k[data-pw='topfen']").inner_text() and (pg.locator(".pw-k[data-pw='topfen'] img").get_attribute("src") or "").startswith("data:image/jpeg"), "Josua: Übersicht zeigt neuen Titel und eigenes Bild")
+            pg.reload(); pg.wait_for_timeout(600); pg.click("#pwBtn"); pg.wait_for_timeout(900)
+            ok((pg.locator(".pw-k[data-pw='topfen'] img").get_attribute("src") or "").startswith("data:image/jpeg"), "Josua: eigenes Bild nach Neuladen noch da")
             pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
+            pg.click("#pwKopfBearb"); pg.wait_for_timeout(300)
+            ok(pg.locator("#pwKopfWeg").count() == 1, "Josua: eigenes Bild kann entfernt werden")
+            pg.click("#pwKopfAb"); pg.wait_for_timeout(200)
             la = pg.evaluate("ALL.find(x=>!x.deleted).la"); pid = pg.evaluate("ALL.find(x=>!x.deleted).id")
             pg.click("#pwWahlKnopf"); pg.wait_for_timeout(200)
             n_liste = pg.locator("#pwWahlListe .pw-wz").count()
@@ -314,7 +324,6 @@ try:
         ok(pg.locator("#pwPfl .pw-pf").count() == 1, f"{name}: Pflanze in der neuen Lerndoku")
         pg.click("#pwZurueck"); pg.wait_for_timeout(500)
         hk = pg.locator(".pw-k", has_text="Hecke schneiden")
-        motiv = pg.evaluate("Object.values(JSON.parse(localStorage.getItem('pk:pw')).d).find(x=>x.name==='Hecke schneiden').bild.s")
         # Zwischenspeicher: nicht gespeicherte Änderung überlebt das Neuladen
         hk.click(); pg.wait_for_timeout(800); pg.click("#pwBearb"); pg.wait_for_timeout(300)
         pg.locator("#pwInhalt p").first.click(); pg.keyboard.press("End"); pg.keyboard.type(" ENTWURFTEXT"); pg.wait_for_timeout(2500)
@@ -325,7 +334,7 @@ try:
         ok("ENTWURFTEXT" in pg.locator("#pwInhalt").inner_text(), f"{name}: Entwurf wiederhergestellt")
         pg.keyboard.press("Control+s"); pg.wait_for_timeout(900); pg.click("#pwZurueck"); pg.wait_for_timeout(400)
         hk = pg.locator(".pw-k", has_text="Hecke schneiden")
-        ok(hk.count() == 1 and motiv == "hecke" and (hk.locator("img").get_attribute("src") or "").startswith("data:image/svg"), f"{name}: neue Lerndoku mit passendem Titelbild ({motiv})")
+        ok(hk.count() == 1 and (hk.locator("img").get_attribute("src") or "").endswith("eigene.svg"), f"{name}: neue Lerndoku ohne vorgeschlagenes Titelbild")
         pg.close()
         # nach Neuladen noch da (IndexedDB)
         pg2, errs2 = neue_seite(ctx, url)

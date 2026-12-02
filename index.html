@@ -2252,8 +2252,8 @@ function pwListe(){
 async function pwDocs(){
   /* gespeicherte Angaben nie blind übernehmen (könnten aus einer Sicherungsdatei kommen): OneDrive-Link neu prüfen, nur saubere ids */
   const L=await pwListe(),o=pwLoad(),od=d=>d&&d.od?pwOdLink(d.od):"",weg=d=>!!(d&&d.weg),wahl=d=>d&&d.bild&&/^[a-z0-9-]+$/.test(d.bild.s||"")&&/^[a-z]+$/.test(d.bild.g||"")?{s:d.bild.s,g:d.bild.g}:null,
-    out=L.map(x=>({...x,...(o.d[x.id]?{t:+o.d[x.id].t||0,od:od(o.d[x.id]),name:String(o.d[x.id].name||x.name).slice(0,80),wahl:wahl(o.d[x.id]),weg:weg(o.d[x.id])}:{})}));
-  for(const [id,d] of Object.entries(o.d))if(d&&d.own&&/^e[a-z0-9]{4,30}$/.test(id)&&!out.some(x=>x.id===id))out.push({id,name:String(d.name||"Lerndoku").slice(0,80),herkunft:String(d.herkunft||"Lerndoku").slice(0,40),own:true,t:+d.t||0,od:od(d),bild:"/pflanzenwerk/eigene.svg",wahl:wahl(d)});
+    out=L.map(x=>({...x,...(o.d[x.id]?{t:+o.d[x.id].t||0,od:od(o.d[x.id]),name:String(o.d[x.id].name||x.name).slice(0,80),wahl:wahl(o.d[x.id]),foto:+o.d[x.id].foto||0,weg:weg(o.d[x.id])}:{})}));
+  for(const [id,d] of Object.entries(o.d))if(d&&d.own&&/^e[a-z0-9]{4,30}$/.test(id)&&!out.some(x=>x.id===id))out.push({id,name:String(d.name||"Lerndoku").slice(0,80),herkunft:String(d.herkunft||"Lerndoku").slice(0,40),own:true,t:+d.t||0,od:od(d),bild:"/pflanzenwerk/eigene.svg",wahl:wahl(d),foto:+d.foto||0});
   return out;
 }
 /* ---- Titelbilder: gleiche Zeichnungen wie beim Bauen (pflanzenwerk/titel_szenen.json), die Seite setzt nur den Rahmen darum ---- */
@@ -2265,6 +2265,30 @@ function pwTitelSvg(k,g,titel){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="${esc(titel||z.name)}"><defs><filter id="k" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect width="800" height="500" fill="${f[0]}"/><circle cx="640" cy="120" r="70" fill="#fbfaf4" opacity=".55"/><rect y="392" width="800" height="108" fill="${f[1]}"/><line x1="0" y1="392" x2="800" y2="392" ${S}/>${z.motiv}<rect width="800" height="500" fill="${f[0]}" filter="url(#k)"/></svg>`;
 }
 const pwSvgUrl=svg=>svg?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg):"";
+/* eigenes Titelbild: verkleinert als JPEG im Gerätespeicher und im Konto (nicht im Sync-Speicher, der ist zu klein) */
+const PW_FOTO_RE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/,PWF=new Map();
+async function pwFotoHol(id,t){
+  const k="titel-"+id,c=PWF.get(k);if(c&&c.t===t)return c.u;
+  let r=await pwIdbGet(k);
+  if(!r||+r.t!==t){try{const f=await pwFsGet(k);if(f&&PW_FOTO_RE.test(f.html)){r={id:k,html:f.html,t:f.t};pwIdbPut(r).catch(()=>{})}}catch(e){}}
+  const u=r&&PW_FOTO_RE.test(r.html||"")?r.html:"";PWF.set(k,{t,u});return u;
+}
+async function pwFotosEinsetzen(root){
+  for(const im of (root||document).querySelectorAll("img[data-pw-foto]")){const u=await pwFotoHol(im.dataset.pwFoto,+im.dataset.pwFotoT||0);if(u&&im.isConnected)im.src=u}
+}
+function pwFotoKlein(file){
+  return new Promise((res,rej)=>{
+    if(!file||!/^image\//.test(file.type||"")){rej(new Error("Bitte ein Bild wählen (JPG, PNG oder HEIC als Foto)."));return}
+    if(file.size>25e6){rej(new Error("Das Bild ist zu gross (höchstens 25 MB)."));return}
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{URL.revokeObjectURL(u);const W=960,H=600,sc=Math.max(W/im.naturalWidth,H/im.naturalHeight),w=im.naturalWidth*sc,h=im.naturalHeight*sc;
+      const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+      res(c.toDataURL("image/jpeg",.8))};
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Dieses Bild kann der Browser nicht öffnen. Versuch ein JPG oder PNG."))};
+    im.src=u;
+  });
+}
+const pwFotoAttr=x=>x.foto?` data-pw-foto="${esc(x.id)}" data-pw-foto-t="${+x.foto}"`:"";
 const pwBildVon=x=>x.wahl&&PWT?pwSvgUrl(pwTitelSvg(x.wahl.s,x.wahl.g,x.name))||x.bild:x.bild;
 /* Motive, die zum Titel und Text passen (ohne KI: Stichworte zählen, der Titel zählt dreifach) */
 function pwMotivTreffer(name,text){
@@ -2475,6 +2499,8 @@ function pwTextTreffer(text,schon){
 .pw-toc a{display:block;color:var(--accent);padding:2px 0;break-inside:avoid}
 .pw-doku{font-size:1rem;line-height:1.62;max-width:72ch}
 .pw-doku h2{font:500 1.4rem/1.2 var(--display);margin:28px 0 8px;scroll-margin-top:12px}
+.pw-fotow{display:grid;gap:10px;max-width:420px}.pw-fotow img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
+.pw-vh-in{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.pw-vh-in:focus-visible+*,.pw-fotow label.btn:focus-within{outline:2px solid currentColor}
 .pw-auto-l{list-style:none;padding:0;margin:0;columns:2 240px;column-gap:24px}.pw-auto-l li{break-inside:avoid;margin:0 0 4px}.pw-auto-l .pw-zg{background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.pw-auto-l .pw-zg:hover i{text-decoration:underline}
 .pw-doku h3{font:500 1.12rem/1.25 var(--display);margin:20px 0 6px}
 .pw-doku p{margin:0 0 10px}.pw-doku ul,.pw-doku ol{margin:0 0 12px;padding-left:1.3em}
@@ -2606,7 +2632,7 @@ async function pwOpen(id){
   d.innerHTML=`<h2 id="pwT">Pflanzenwerk</h2><p class="qhint">Deine Lerndokus mit den Pflanzen, mit denen du gearbeitet hast.</p><p class="pw-msg">Wird geladen …</p>`;
   const alle=await pwDocs(),o=pwLoad(),docs=alle.filter(x=>!x.weg);
   if(docs.some(x=>x.wahl))await pwSzenen();
-  const karte=x=>{const n=pwPflanzen(o,x.id).length;return `<button type="button" class="pw-k" data-pw="${esc(x.id)}">${x.bild||x.wahl?`<img src="${esc(pwBildVon(x))}" alt="" loading="lazy">`:`<span class="pw-ph" aria-hidden="true">${esc((x.name||"?")[0])}</span>`}<span class="pw-kt"><b>${esc(x.name)}</b><span class="pw-h">${esc(x.herkunft)}${x.own?" · selber hochgeladen":""}</span><span class="pw-n">${pwAnz(n)}</span></span></button>`};
+  const karte=x=>{const n=pwPflanzen(o,x.id).length;return `<button type="button" class="pw-k" data-pw="${esc(x.id)}">${x.bild||x.wahl||x.foto?`<img src="${esc(pwBildVon(x)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(x)} alt="" loading="lazy">`:`<span class="pw-ph" aria-hidden="true">${esc((x.name||"?")[0])}</span>`}<span class="pw-kt"><b>${esc(x.name)}</b><span class="pw-h">${esc(x.herkunft)}${x.own?" · selber hochgeladen":""}</span><span class="pw-n">${pwAnz(n)}</span></span></button>`};
   d.innerHTML=`<h2 id="pwT">Pflanzenwerk</h2>
 <p class="qhint">Deine Lerndokus mit den Pflanzen, mit denen du gearbeitet hast. Tippe auf eine Lerndoku zum Lesen und um Pflanzen hinzuzufügen.</p>
 ${docs.length?`<div class="pw-grid">${docs.map(karte).join("")}</div>`:`<p class="pw-leer">Noch keine Lerndoku. Schreib deine erste Lerndoku direkt hier oder lade eine Word-Datei hoch – danach kannst du ihr die Pflanzen zuordnen.</p>`}
@@ -2624,6 +2650,7 @@ ${docs.length?`<div class="pw-grid">${docs.map(karte).join("")}</div>`:`<p class
 <label for="pwNeuFile">Word-Datei (.docx, höchstens 20 MB)</label><input type="file" id="pwNeuFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
 <p class="pw-msg" id="pwNeuMsg" role="status"></p>
 <div class="pw-row"><button type="button" class="btn primary" id="pwNeuOk">Hochladen</button><button type="button" class="btn" id="pwNeuAb">Abbrechen</button></div></div>`;
+  pwFotosEinsetzen(d);
 }
 async function pwDoku(id){
   const d=pwBox(),docs=await pwDocs(),doc=docs.find(x=>x.id===id);
@@ -2633,7 +2660,7 @@ async function pwDoku(id){
   PWC={id,doc,text:doc.text||"",ansicht:doc.od&&navigator.onLine!==false?"live":"gespeichert"};
   const dl=`<button type="button" class="btn small" id="pwWord">Word herunterladen</button>`+(doc.built&&!doc.t?`<a class="btn small" href="${esc(doc.pdf)}" target="_blank" rel="noopener">PDF</a>`:"");
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
-<div class="pw-kopfz">${doc.bild||doc.wahl?`<img class="pw-kb" src="${esc(pwBildVon(doc))}" alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber erstellt":""} · <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
+<div class="pw-kopfz">${doc.bild||doc.wahl||doc.foto?`<img class="pw-kb" src="${esc(pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(doc)} alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber erstellt":""} · <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
 <div id="pwKopf" class="pw-form" hidden></div>
 <div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
@@ -2688,7 +2715,7 @@ async function pwDoku(id){
 <p class="pw-msg">Wer deine Seite öffnet, kann die Lerndoku dann lesen. Zeigt es nichts an, tippe oben auf «Gespeicherte Version».</p>
 <div class="pw-row"><input id="pwOd" type="text" placeholder="Freigabe-Link von OneDrive einfügen" autocomplete="off" value="${esc(doc.od||"")}" aria-label="Freigabe-Link von OneDrive"><button type="button" class="btn small" id="pwOdOk">Verbinden</button>${doc.od?`<button type="button" class="btn small" id="pwOdWeg">Trennen</button>`:""}</div>
 <p class="pw-msg" id="pwOdMsg" role="status"></p></section>`;
-  pwPflZeigen();await pwInhaltZeigen();
+  pwFotosEinsetzen(d);pwPflZeigen();await pwInhaltZeigen();
 }
 const PW_VORLAGE=`<h2>1. Einleitung</h2><p>Worum geht es bei dieser Arbeit? Warum ist sie wichtig? Was beschreibe ich in dieser Lerndokumentation?</p>
 <h2>2. Vorbereitung</h2><p>Was muss ich vorbereiten, bevor ich anfange?</p>
@@ -2700,21 +2727,18 @@ const PW_VORLAGE=`<h2>1. Einleitung</h2><p>Worum geht es bei dieser Arbeit? Waru
 <h2>8. Materialliste</h2><ul><li>…</li></ul>`;
 async function pwKopf(){
   const k=$("pwKopf");if(!k.hidden){k.hidden=true;return}
-  await pwSzenen();if(!PWT){pwMsg("Die Titelbilder konnten nicht geladen werden. Bist du online?",true);return}
-  const w=PWC.doc.wahl,tr=pwMotivTreffer(PWC.doc.name,PWC.text);
-  const s0=w?w.s:(tr[0]||"eigene"),liste=[...new Set([s0,...Object.keys(PWT.szenen)])].filter(k=>PWT.szenen[k]);
-  PWC.kopf={s:s0,g:w?w.g:"minze",liste};
-  k.innerHTML=`<label for="pwNameNeu">Titel</label><input type="text" id="pwNameNeu" maxlength="80" value="${esc(PWC.doc.name)}">
-<p class="pw-lab">Titelbild</p><div class="pw-farbw" role="group" aria-label="Hintergrundfarbe">${Object.entries(PWT.gruende).map(([g,f])=>`<button type="button" class="pw-fw" data-pw-grund="${g}" style="background:${f[0]}" aria-label="Hintergrund ${g}"></button>`).join("")}</div>
-<div class="pw-bwahl" id="pwBildwahl" role="group" aria-label="Titelbild wählen"></div>
+  const doc=PWC.doc,jetzt=doc.foto?await pwFotoHol(doc.id,doc.foto):"";
+  PWC.kopf={foto:null,weg:false,hat:!!jetzt};
+  k.innerHTML=`<label for="pwNameNeu">Titel</label><input type="text" id="pwNameNeu" maxlength="80" value="${esc(doc.name)}">
+<p class="pw-lab">Titelbild</p>
+<div class="pw-fotow"><img id="pwKopfVor" alt="Titelbild" src="${esc(jetzt||pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}">
+<div class="pw-row"><label class="btn small" for="pwKopfFoto">Eigenes Bild hochladen</label><input type="file" id="pwKopfFoto" accept="image/*" class="pw-vh-in">${jetzt?`<button type="button" class="btn small" id="pwKopfWeg">Eigenes Bild entfernen</button>`:""}</div></div>
 <p class="pw-msg" id="pwKopfMsg" role="status"></p>
 <div class="pw-row"><button type="button" class="btn primary" id="pwKopfOk">Speichern</button><button type="button" class="btn" id="pwKopfAb">Abbrechen</button></div>`;
-  k.hidden=false;pwKopfBilder();$("pwNameNeu").focus();
-}
-function pwKopfBilder(){
-  const K=PWC.kopf,w=$("pwBildwahl");if(!w)return;
-  w.innerHTML=K.liste.map(s=>`<button type="button" class="pw-bk" data-pw-titel="${s}" aria-pressed="${s===K.s}"><img src="${pwSvgUrl(pwTitelSvg(s,K.g,PWT.szenen[s].name))}" alt=""><span>${esc(PWT.szenen[s].name)}</span></button>`).join("");
-  document.querySelectorAll("#pwKopf [data-pw-grund]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.pwGrund===K.g)));
+  $("pwKopfFoto").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;$("pwKopfMsg").textContent="Bild wird vorbereitet …";
+    try{const u=await pwFotoKlein(f);PWC.kopf.foto=u;PWC.kopf.weg=false;$("pwKopfVor").src=u;$("pwKopfMsg").textContent="Mit «Speichern» übernehmen."}
+    catch(err){$("pwKopfMsg").textContent=err.message}});
+  k.hidden=false;$("pwNameNeu").focus();
 }
 function pwMsg(t,err,el="pwMsg"){const m=$(el);if(m){m.textContent=t;m.classList.toggle("err",!!err)}}
 function pwPflZeigenNurChips(){const w=$("pwWahl"),warZu=!w||w.hidden;if(warZu){pwPflZeigen();return}const sl=$("pwWahlListe").scrollTop;pwPflZeigen(true);$("pwWahlListe").scrollTop=sl}
@@ -2866,9 +2890,9 @@ async function pwKlick(e){
     const name=$("pwSchreibName").value.trim().slice(0,80);if(!name){pwMsg("Bitte einen Titel eingeben.",true,"pwSchreibMsg");return}
     b.disabled=true;
     try{
-      await pwSzenen();const nid="e"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),html=PW_VORLAGE;
-      const a=await pwAblegen(nid,name,{html,text:name}),x=o(),best=pwMotivTreffer(name,"")[0]||"eigene",gr=Object.keys((PWT||{}).gruende||{minze:1});
-      x.d[nid]={name,herkunft:$("pwSchreibHer").value,own:1,t:a.t,bild:{s:best,g:gr[Object.keys(x.d).length%gr.length]}};pwSave(x);
+      const nid="e"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),html=PW_VORLAGE;
+      const a=await pwAblegen(nid,name,{html,text:name}),x=o();
+      x.d[nid]={name,herkunft:$("pwSchreibHer").value,own:1,t:a.t};pwSave(x);
       await pwDoku(nid);PWC.ansicht="gespeichert";pwEdit(true);pwMsg("Deine neue Lerndoku. Schreib direkt in die Vorlage und speichere mit «Speichern».");
     }catch(err){pwMsg(err.message||"Das hat nicht geklappt.",true,"pwSchreibMsg");b.disabled=false}
     return;
@@ -2906,11 +2930,14 @@ async function pwKlick(e){
   if(id==="pwLernen"){pwLernen();return}
   if(id==="pwKopfBearb"){pwKopf();return}
   if(id==="pwKopfAb"){$("pwKopf").hidden=true;return}
-  if(b.dataset.pwTitel){PWC.kopf.s=b.dataset.pwTitel;pwKopfBilder();return}
-  if(b.dataset.pwGrund){PWC.kopf.g=b.dataset.pwGrund;pwKopfBilder();return}
+  if(id==="pwKopfWeg"){PWC.kopf.foto=null;PWC.kopf.weg=true;$("pwKopfVor").src=PWC.doc.built?PWC.doc.bild:"/pflanzenwerk/eigene.svg";$("pwKopfMsg").textContent="Mit «Speichern» wird das eigene Bild entfernt.";b.remove();return}
   if(id==="pwKopfOk"){
     const nn=$("pwNameNeu").value.trim().slice(0,80);if(!nn){$("pwKopfMsg").textContent="Der Titel darf nicht leer sein.";return}
-    const x=o(),alt=x.d[PWC.id]||{};x.d[PWC.id]={...alt,bild:{s:PWC.kopf.s,g:PWC.kopf.g}};
+    const x=o(),alt=x.d[PWC.id]||{},K=PWC.kopf;x.d[PWC.id]={...alt};
+    if(K.foto){b.disabled=true;$("pwKopfMsg").textContent="Bild wird gespeichert …";const t=Date.now(),r={id:"titel-"+PWC.id,html:K.foto,text:"",name:"",t};
+      try{await pwIdbPut(r)}catch(e){b.disabled=false;$("pwKopfMsg").textContent="Das Bild konnte auf diesem Gerät nicht gespeichert werden.";return}
+      pwFsPut(r.id,r).catch(()=>{});PWF.set(r.id,{t,u:K.foto});x.d[PWC.id].foto=t;delete x.d[PWC.id].bild}
+    else if(K.weg){delete x.d[PWC.id].foto;delete x.d[PWC.id].bild;pwIdbDel("titel-"+PWC.id);pwFsDel("titel-"+PWC.id)}
     if(nn!==PWC.doc.name||alt.name)x.d[PWC.id].name=nn;if(PWC.doc.own)Object.assign(x.d[PWC.id],{own:1,herkunft:PWC.doc.herkunft});
     pwSave(x);const i=PWC.id;await pwDoku(i);pwMsg("Titel und Titelbild gespeichert.");return}
   if(b.closest("#pwLeiste")&&!b.closest(".pw-pop")){pwMenuZu()}
@@ -2957,7 +2984,7 @@ async function pwKlick(e){
   if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
-  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);toast("Lerndoku gelöscht.");pwOpen();return}
+  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
     const u=pwOdLink($("pwOd").value);
     if(!u){pwMsg(/docs\.live\.net/i.test($("pwOd").value)?"Das ist der Speicherort der Datei, kein Freigabe-Link. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen und diesen Link hier einfügen.":"Das ist kein Freigabe-Link von OneDrive. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen.",true,"pwOdMsg");return}
