@@ -34,6 +34,13 @@ def oeffnen(pg):
         pg.click("#mMehr > summary"); pg.wait_for_timeout(150)
         pg.click("#awBtn"); pg.wait_for_timeout(250)
 
+def klick(pg, sel):
+    """Klickt im Aussehen-Fenster und wechselt vorher auf den richtigen Reiter."""
+    t = "hg" if "data-hg" in sel else "au" if "data-au" in sel else "ei"
+    if pg.locator(f"#awTab-{t}").get_attribute("aria-selected") != "true":
+        pg.click(f"#awTab-{t}")
+    pg.click(sel)
+
 try:
     with sync_playwright() as p:
         br = p.chromium.launch()
@@ -50,26 +57,26 @@ try:
             ok(pg.locator("#awPanel [data-au] svg").count() == 30, f"{name}: jeder Aufbau hat ein Vorschaubild")
             ok(pg.locator("#awPanel").is_visible() and pg.evaluate("document.activeElement.closest('#awPanel')!==null"), f"{name}: Auswahlfenster offen, Fokus darin")
             # Hintergrund wählen
-            pg.click("#awPanel [data-hg='nebelwald']"); pg.wait_for_timeout(300)
+            klick(pg, "#awPanel [data-hg='nebelwald']"); pg.wait_for_timeout(300)
             st = pg.evaluate("({hg:document.documentElement.dataset.hg,th:document.documentElement.dataset.theme,img:getComputedStyle(document.getElementById('hgEbene')).backgroundImage,pos:getComputedStyle(document.getElementById('hgEbene')).position,bg:getComputedStyle(document.body).backgroundColor})")
             ok(st["hg"] == "nebelwald" and "/hintergrund/nebelwald.svg" in st["img"] and st["pos"] == "fixed", f"{name}: Hintergrund gesetzt ({st['img'][:60]})")
             ok(st["th"] == "dark" and st["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), f"{name}: dunkler Hintergrund schaltet dunkle Schrift ein, Seite durchsichtig")
             ok(pg.locator("#awPanel [data-hg='nebelwald']").get_attribute("aria-pressed") == "true", f"{name}: Auswahl markiert")
             r = pg.evaluate("fetch('/hintergrund/nebelwald.svg').then(r=>r.status+' '+r.headers.get('content-type'))")
             ok(r.startswith("200") and "svg" in r, f"{name}: Hintergrund-Datei wird geliefert ({r})")
-            pg.click("#awPanel [data-hg='winter']"); pg.wait_for_timeout(200)
+            klick(pg, "#awPanel [data-hg='winter']"); pg.wait_for_timeout(200)
             ok(pg.evaluate("document.documentElement.dataset.theme") == "light", f"{name}: heller Hintergrund schaltet helle Schrift ein")
             # Aufbau wählen: Dock unten
-            pg.click("#awPanel [data-au='dock']"); pg.wait_for_timeout(300)
+            klick(pg, "#awPanel [data-au='dock']"); pg.wait_for_timeout(300)
             d = pg.evaluate("(()=>{const r=document.querySelector('.hero .row'),b=r.getBoundingClientRect();return {nav:document.documentElement.dataset.nav,pos:getComputedStyle(r).position,bottom:b.bottom,h:innerHeight}})()")
             ok(d["nav"] == "dock" and d["pos"] == "fixed" and d["h"] - d["bottom"] < 40, f"{name}: Dock unten ({d})")
             ok(pg.locator("#lernBtn").is_visible() and pg.locator("#famBtn").is_visible(), f"{name}: Knöpfe im Dock sichtbar")
             # Seitenleiste
-            pg.click("#awPanel [data-au='seitenleiste']"); pg.wait_for_timeout(300)
+            klick(pg, "#awPanel [data-au='seitenleiste']"); pg.wait_for_timeout(300)
             s = pg.evaluate("(()=>{const r=document.querySelector('.hero .row').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return {x:r.left,w:r.width,mx:m.left,dir:getComputedStyle(document.querySelector('.hero .row')).flexDirection}})()")
             ok(s["x"] < 40 and s["dir"] == "column" and s["mx"] >= s["x"] + s["w"], f"{name}: Seitenleiste links, Inhalt daneben ({s})")
             # Raster mit 3 Spalten
-            pg.click("#awPanel [data-au='dock-raster']"); pg.wait_for_timeout(300)
+            klick(pg, "#awPanel [data-au='dock-raster']"); pg.wait_for_timeout(300)
             g = pg.evaluate("(()=>{const l=document.getElementById('list');return {d:getComputedStyle(l).display,c:getComputedStyle(l).gridTemplateColumns.split(' ').length}})()")
             ok(g["d"] == "grid" and g["c"] == 3, f"{name}: Karten im Raster mit 3 Spalten ({g})")
             pg.click("#awZu"); pg.wait_for_timeout(150)
@@ -94,32 +101,40 @@ try:
                 else:
                     ok(not k["inRow"] and abs(k["right"] - k["mr"]) < 4 and k["top"] < 130, f"{name}: Konto oben rechts bei «{a_}» ({k})")
             cdp = ctx.new_cdp_session(pg); cdp.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-transparency", "value": "reduce"}]}); pg.wait_for_timeout(100)
-            fb = pg.evaluate("(()=>{const b=document.getElementById('lernBtn'),c=getComputedStyle(b);return [c.backgroundColor,c.color]})()")
-            ok(fb[0] != fb[1] and fb[0] not in ("rgba(0, 0, 0, 0)",), f"{name}: «Lernen» bleibt farbig, auch mit «Transparenz aus» ({fb})")
+            fb = pg.evaluate("(()=>{const l=getComputedStyle(document.getElementById('lernBtn')),q=getComputedStyle(document.getElementById('quizBtn'));return [l.backgroundColor,q.backgroundColor,document.getElementById('lernBtn').classList.contains('primary')]})()")
+            ok(fb[0] == fb[1] and not fb[2], f"{name}: «Lernen» sieht aus wie die anderen Knöpfe, nur «Konto» ist farbig ({fb})")
             cdp.send("Emulation.setEmulatedMedia", {"features": []})
             b_ = pg.evaluate("(()=>{const b=document.querySelector('.bar'),c=getComputedStyle(b),s=document.getElementById('q').getBoundingClientRect(),r=b.getBoundingClientRect();return {rad:parseFloat(c.borderTopLeftRadius),inset:Math.round(s.left-r.left)}})()")
             ok(b_["rad"] >= 12 and b_["inset"] >= 6, f"{name}: Suchleiste mit runden Ecken und Abstand ({b_})")
             # selber anpassen
             oeffnen(pg)
             ok(pg.locator("#awPanel [data-e]").count() >= 20, f"{name}: Teil «Selber anpassen» da")
-            pg.click("#awPanel [data-e='nav'][data-v='links']"); pg.click("#awPanel [data-e='liste'][data-v='raster3']"); pg.click("#awPanel [data-e='titel'][data-v='gross']"); pg.wait_for_timeout(200)
+            klick(pg, "#awPanel [data-e='nav'][data-v='links']"); klick(pg, "#awPanel [data-e='liste'][data-v='raster3']"); klick(pg, "#awPanel [data-e='titel'][data-v='gross']"); pg.wait_for_timeout(200)
             e_ = pg.evaluate("({au:document.documentElement.dataset.au,nav:document.documentElement.dataset.nav,li:document.documentElement.dataset.liste,ti:document.documentElement.dataset.titel})")
             ok(e_ == {"au": "eigen", "nav": "links", "li": "raster3", "ti": "gross"}, f"{name}: eigener Aufbau übernommen ({e_})")
             ok(pg.locator("#awPanel [data-e='nav'][data-v='links']").get_attribute("aria-pressed") == "true", f"{name}: Wahl beim Anpassen markiert")
-            pg.click("#awPanel [data-e='nav'][data-v='oben']"); pg.click("#awPanel [data-r-hoch='famBtn']"); pg.click("#awPanel [data-r-hoch='famBtn']"); pg.wait_for_timeout(200)
+            klick(pg, "#awPanel [data-e='nav'][data-v='oben']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); pg.wait_for_timeout(200)
             o_ = pg.evaluate("['lernBtn','quizBtn','listBtn','famBtn'].map(i=>Math.round(document.getElementById(i).getBoundingClientRect().left))")
             ok(o_[3] < o_[1] < o_[2] and o_[0] < o_[3], f"{name}: Knopf-Reihenfolge geändert, Familien vor Lerntest ({o_})")
-            pg.click("#awPanel [data-e='konto'][data-v='menue']"); pg.wait_for_timeout(150)
+            klick(pg, "#awPanel [data-e='konto'][data-v='menue']"); pg.wait_for_timeout(150)
             ok(pg.evaluate("!!document.getElementById('kontoBtn').closest('.hero .row')"), f"{name}: Konto auf Wunsch in der Menüreihe")
             pg.reload(); pg.wait_for_timeout(500)
             sv = json.loads(pg.evaluate("localStorage.getItem('pk:aussehen')"))
             ok(sv.get("au") == "eigen" and sv["e"]["liste"] == "raster3" and sv["r"][1] == "famBtn" and pg.evaluate("document.documentElement.dataset.konto") == "menue", f"{name}: eigener Aufbau nach Neuladen noch da ({sv})")
-            oeffnen(pg); pg.click("#awPanel [data-r-zurueck]"); pg.click("#awPanel [data-e='konto'][data-v='oben']"); pg.wait_for_timeout(150)
+            oeffnen(pg); klick(pg, "#awPanel [data-r-zurueck]"); klick(pg, "#awPanel [data-e='konto'][data-v='oben']"); pg.wait_for_timeout(150)
             ok(json.loads(pg.evaluate("localStorage.getItem('pk:aussehen')")).get("r") in (None, []), f"{name}: Reihenfolge zurückgesetzt")
             # zurück auf Standard
-            oeffnen(pg); pg.click("#awPanel [data-hg='']"); pg.click("#awPanel [data-au='klassisch']"); pg.wait_for_timeout(200)
+            oeffnen(pg); klick(pg, "#awPanel [data-hg='']"); klick(pg, "#awPanel [data-au='klassisch']"); pg.wait_for_timeout(200)
             z = pg.evaluate("({hg:document.documentElement.dataset.hg||'',th:document.documentElement.dataset.theme||'',vis:getComputedStyle(document.getElementById('hgEbene')).display,pos:getComputedStyle(document.querySelector('.hero .row')).position})")
             ok(z["hg"] == "" and z["th"] == "" and z["vis"] == "none" and z["pos"] != "fixed", f"{name}: zurück auf Standard ({z})")
+            # Rundgang: startet nicht in Tests, lässt sich aber starten, überspringen und merkt sich das
+            ok(pg.locator("#rgBox").count() == 0 or pg.locator("#rgBox").is_hidden(), f"{name}: Rundgang startet nicht automatisch in Tests")
+            pg.evaluate("localStorage.removeItem('pk:rundgang');window.rgStart()"); pg.wait_for_timeout(300)
+            ok(pg.locator("#rgBox").is_visible() and pg.locator("#rgSkip").is_visible(), f"{name}: Rundgang mit «Überspringen»")
+            pg.click("#rgWeiter"); pg.wait_for_timeout(300)
+            ok("2 von" in pg.inner_text("#rgNr") and pg.inner_text("#rgT") == "Suchen", f"{name}: Rundgang zeigt die Suche")
+            pg.click("#rgSkip"); pg.wait_for_timeout(150)
+            ok(pg.locator("#rgBox").is_hidden() and pg.evaluate("localStorage.getItem('pk:rundgang')") == "fertig", f"{name}: «Überspringen» beendet den Rundgang und merkt es sich")
             ok(not errs, f"{name}: keine Fehler PC {errs[:2]}")
             ctx.close()
             # Handy
@@ -141,7 +156,7 @@ try:
             # alle 30 Aufbauten ohne Fehler und ohne Überlauf auf dem Handy
             bad = []
             for a in pg.eval_on_selector_all("#awPanel [data-au]", "b=>b.map(x=>x.dataset.au)"):
-                pg.click(f"#awPanel [data-au='{a}']")
+                klick(pg, f"#awPanel [data-au='{a}']")
                 if pg.evaluate("document.documentElement.scrollWidth") > 392: bad.append(a)
             ok(not bad, f"{name}: alle 30 Aufbauten passen aufs Handy {bad}")
             ok(not errs, f"{name}: keine Fehler Handy {errs[:2]}")

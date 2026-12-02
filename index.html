@@ -3221,8 +3221,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-pw-open]")
 window.pwOpen=pwOpen;
 {const f=$("famBtn");if(f&&!$("pwBtn")){const b=document.createElement("button");b.type="button";b.className="btn";b.id="pwBtn";b.textContent="Pflanzenwerk";f.after(b);b.onclick=()=>pwOpen()}}
 
-/* Hintergrund und Aufbau selber wählen: 30 Hintergründe (je eine kleine SVG-Datei unter /hintergrund/, nur die gewählte wird geladen)
-   und 30 Aufbauten (wo Knöpfe, Suche und Pflanzenkarten stehen). Gespeichert in pk:aussehen, synchronisiert mit dem Konto. */
+/* Aussehen: 30 Hintergründe (je eine kleine SVG-Datei unter /hintergrund/, nur die gewählte wird geladen),
+   30 fertige Aufbauten und «Selber anpassen» mit Live-Vorschau. Drei Reiter in einem Fenster.
+   Gespeichert in pk:aussehen, synchronisiert mit dem Konto.
+   Dazu: nur «Konto» ist in der Knopfreihe farbig gefüllt, und ein Rundgang beim ersten Besuch (pk:rundgang). */
 (()=>{
 const AK="pk:aussehen",root=document.documentElement;
 const AHG=[["blaetter", "Blätter bei Nacht", 1, "#0f1a16"], ["graeser", "Gräser im Abendlicht", 1, "#2a2a24"], ["bokeh", "Bokeh im Garten", 1, "#142019"], ["nebelwald", "Nebelwald", 1, "#2d4250"], ["dschungel", "Dschungel", 1, "#0a2416"], ["monstera", "Monstera", 1, "#0d2219"], ["farn", "Farn im Schatten", 1, "#101a12"], ["huegel", "Hügel am Morgen", 0, "#e9f0ea"], ["hoehenlinien", "Höhenlinien", 0, "#eef0e6"], ["bluetenblaetter", "Blütenblätter", 0, "#fbeef2"], ["glashaus", "Gewächshaus im Sonnenuntergang", 1, "#2b1a1f"], ["teich", "Seerosenteich", 1, "#0f2a33"], ["jahresringe", "Jahresringe", 0, "#f1e6d6"], ["wurzeln", "Erde und Wurzeln", 1, "#2a1d14"], ["lavendel", "Lavendelfeld", 1, "#2a2140"], ["herbstlaub", "Herbstlaub", 1, "#2a1810"], ["winter", "Winterruhe", 0, "#dde8f0"], ["moos", "Moospolster", 1, "#1c2a14"], ["zeichnung", "Botanische Zeichnung", 0, "#f6f3ea"], ["polarlicht", "Polarlicht", 1, "#071018"], ["sonnenblumen", "Sonnenblumen", 0, "#f6efcf"], ["kakteen", "Kakteen", 0, "#f4d9b0"], ["regen", "Regen auf Glas", 1, "#132228"], ["kirschbluete", "Kirschblüte", 0, "#fdf3f5"], ["fenster", "Gewächshaus-Fenster", 1, "#0f1f19"], ["pusteblume", "Pusteblume", 1, "#1b2430"], ["algen", "Algenwald", 1, "#08262a"], ["mosaik", "Mosaik", 1, "#10201a"], ["gluehwuermchen", "Glühwürmchen", 1, "#0d1710"], ["pressblumen", "Gepresste Blumen", 0, "#f3ead4"]];
@@ -3230,6 +3232,8 @@ const AHG=[["blaetter", "Blätter bei Nacht", 1, "#0f1a16"], ["graeser", "Gräse
 const AAU=[["klassisch","Klassisch","oben","liste","schmal","normal","normal"],["mitte","Alles mittig","mitte","liste","schmal","mitte","gross"],["seitenleiste","Seitenleiste","links","raster2","breit","normal","normal"],["dock","Dock unten","dock","liste","schmal","normal","normal"],["dock-raster","Dock und Raster","dock","raster3","breit","normal","normal"],["insel","Insel oben","insel","raster2","breit","mitte","normal"],["kompakt","Kompakte Liste","oben","kompakt","schmal","klein","normal"],["galerie","Galerie gross","oben","galerie","breit","gross","normal"],["rechts","Seitenleiste rechts","rechts","raster2","breit","normal","normal"],["suche-unten","Suche unten","oben","raster2","breit","normal","unten"],["spotlight","Spotlight","mitte","kompakt","schmal","gross","gross"],["grosse-schrift","Grosse Schrift","oben","gross","schmal","gross","normal"],["breit-links","Breit mit Seitenleiste","links","raster3","voll","klein","normal"],["dock-galerie","Dock und Galerie","dock","galerie","breit","gross","gross"],["noetigste","Nur das Nötigste","oben","raster3","voll","klein","gross"],["insel-liste","Insel und Liste","insel","liste","schmal","mitte","gross"],["links-kompakt","Seitenleiste kompakt","links","kompakt","breit","klein","normal"],["rechts-galerie","Rechts und Galerie","rechts","galerie","voll","normal","normal"],["mitte-raster","Mittig mit Raster","mitte","raster3","breit","mitte","gross"],["dock-kompakt","Dock und kompakt","dock","kompakt","schmal","klein","normal"],["insel-galerie","Insel und Galerie","insel","galerie","breit","gross","normal"],["zwei-spalten","Zwei Spalten","oben","raster2","breit","normal","normal"],["drei-spalten","Drei Spalten","oben","raster3","voll","normal","normal"],["daumen","Daumen-Suche","oben","liste","schmal","gross","unten"],["links-gross","Seitenleiste und grosse Karten","links","gross","breit","normal","normal"],["rechts-kompakt","Rechts kompakt","rechts","kompakt","schmal","klein","gross"],["dock-titel","Dock mit grossem Titel","dock","liste","schmal","gross","gross"],["insel-kompakt","Insel kompakt","insel","kompakt","breit","klein","normal"],["mitte-galerie","Mittig mit Galerie","mitte","galerie","breit","mitte","normal"],["links-unten","Seitenleiste und Suche unten","links","raster2","breit","klein","unten"]];
 /* selber anpassen: Felder und ihre Werte */
 const AFE=[["nav","Menü",[["oben","Oben"],["mitte","Mittig"],["links","Links"],["rechts","Rechts"],["dock","Dock unten"],["insel","Insel oben"]]],["konto","Konto",[["oben","Oben rechts"],["menue","In der Menüreihe"]]],["titel","Titel",[["normal","Normal"],["gross","Gross"],["mitte","Mittig"],["klein","Klein"]]],["suche","Suche",[["normal","Normal"],["gross","Gross"],["unten","Unten"]]],["liste","Pflanzen",[["liste","Liste"],["kompakt","Kompakt"],["gross","Grosse Karten"],["raster2","2 Spalten"],["raster3","3 Spalten"],["galerie","Galerie"]]],["breite","Breite",[["schmal","Schmal"],["breit","Breit"],["voll","Ganz breit"]]]];
+/* Reihenfolge im Fenster «Selber anpassen» und kurze Erklärung je Feld */
+const AEI=[["nav","Wo stehen die Knöpfe?","Lernen, Lerntest, Meine Listen und so weiter."],["liste","Wie sehen die Pflanzen aus?","Als Liste, als Karten oder als Raster mit mehreren Spalten."],["konto","Wo ist der Konto-Knopf?",""],["suche","Wie ist die Suche?","«Unten» ist praktisch auf dem Handy, dort erreicht der Daumen sie gut."],["titel","Wie gross ist der Titel?",""],["breite","Wie breit ist die Seite?","Gilt nur auf grossen Bildschirmen."]];
 const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["listBtn","Meine Listen"],["famBtn","Familien"],["pwBtn","Pflanzenwerk"]];
 const AFK=["nav","liste","breite","titel","suche"];
 const aLesen=()=>{let v={};try{v=JSON.parse(localStorage.getItem(AK)||"{}")||{}}catch(e){}
@@ -3240,8 +3244,10 @@ const aLesen=()=>{let v={};try{v=JSON.parse(localStorage.getItem(AK)||"{}")||{}}
   return o};
 const aWerte=v=>{if(v.au==="eigen")return AFK.map(k=>v.e[k]);const a=AAU.find(x=>x[0]===v.au)||AAU[0];return a.slice(2)};
 const aSchreiben=v=>{v=Object.assign({},v);if(v.k!=="menue")delete v.k;const t=JSON.stringify(v);try{(typeof store!=="undefined"&&store.set)?store.set(AK,t):localStorage.setItem(AK,t)}catch(e){}};
-let aEbene=null;
+let aEbene=null,aTab="hg";
 const aBreit=matchMedia("(min-width:900px)");
+/* Nur «Konto» ist in der Knopfreihe farbig gefüllt. «Lernen» sieht aus wie die anderen Knöpfe. */
+function aFarbe(){const l=document.getElementById("lernBtn");if(l&&l.classList.contains("primary"))l.classList.remove("primary")}
 function aKonto(k,nav){
   const kb=document.getElementById("kontoBtn"),hero=document.querySelector("header.hero"),row=document.querySelector(".hero .row");if(!kb||!hero||!row)return;
   let wo=k==="menue"?"menue":(nav==="rechts"&&aBreit.matches?"leiste":"oben");root.dataset.konto=wo;
@@ -3252,48 +3258,81 @@ function aKonto(k,nav){
 function aReihe(r){const ids=r&&r.length?r:AKN.map(x=>x[0]);if(r&&r.length)root.dataset.reihe="eigen";else delete root.dataset.reihe;
   AKN.forEach(([id])=>{const b=document.getElementById(id);if(b)b.style.order=r&&r.length?String(ids.indexOf(id)<0?50:ids.indexOf(id)):""})}
 const aPfeil=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d?"m6 9 6 6 6-6":"m6 15 6-6 6 6"}"/></svg>`;
-function aReiheListe(r){const ids=r&&r.length?r:AKN.map(x=>x[0]);return ids.map((id,i)=>{const n=(AKN.find(x=>x[0]===id)||[,id])[1];return `<li><span>${n}</span><button type="button" class="aw-p" data-r-hoch="${id}" aria-label="${n} nach vorne"${i===0?" disabled":""}>${aPfeil(0)}</button><button type="button" class="aw-p" data-r-runter="${id}" aria-label="${n} nach hinten"${i===ids.length-1?" disabled":""}>${aPfeil(1)}</button></li>`}).join("")}
+function aReiheListe(r){const ids=r&&r.length?r:AKN.map(x=>x[0]);return ids.map((id,i)=>{const n=(AKN.find(x=>x[0]===id)||[,id])[1];return `<li><span class="aw-nr">${i+1}</span><span class="aw-rn">${n}</span><button type="button" class="aw-p" data-r-hoch="${id}" aria-label="${n} nach vorne"${i===0?" disabled":""}>${aPfeil(0)}</button><button type="button" class="aw-p" data-r-runter="${id}" aria-label="${n} nach hinten"${i===ids.length-1?" disabled":""}>${aPfeil(1)}</button></li>`}).join("")}
+/* aktuelle Werte als Skizzen-Zeile: [, , Menü, Liste, Breite, Titel, Suche, Konto] */
+const aJetzt=v=>["","",...aWerte(v),v.k];
 function aAnwenden(){
   const v=aLesen(),h=AHG.find(x=>x[0]===v.hg);
   if(!aEbene){aEbene=document.getElementById("hgEbene")||document.createElement("div");aEbene.id="hgEbene";aEbene.setAttribute("aria-hidden","true");if(!aEbene.isConnected)document.body.prepend(aEbene)}
   if(h){root.dataset.hg=h[0];aEbene.style.backgroundColor=h[3];aEbene.style.backgroundImage=`url("/hintergrund/${h[0]}.svg")`;root.dataset.theme=h[2]?"dark":"light";root.dataset.hgTheme="1"}
   else{delete root.dataset.hg;aEbene.style.backgroundImage="";if(root.dataset.hgTheme){delete root.dataset.theme;delete root.dataset.hgTheme}}
   const w=aWerte(v);root.dataset.au=v.au;AFK.forEach((k,i)=>root.dataset[k]=w[i]);
-  aKonto(v.k,w[0]);aReihe(v.r);
+  aFarbe();aKonto(v.k,w[0]);aReihe(v.r);
   document.querySelectorAll(".aussehen [data-hg]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.hg===(h?h[0]:""))));
   document.querySelectorAll(".aussehen [data-au]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.au===v.au)));
-  document.querySelectorAll(".aussehen [data-e]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.e==="konto"?b.dataset.v===v.k:root.dataset[b.dataset.e]===b.dataset.v)));
+  const eb=document.getElementById("awEiBody");if(eb)eb.innerHTML=aEigenHtml(v);
+  const vs=document.getElementById("awVorBild");if(vs)vs.innerHTML=aSkizze(aJetzt(v));
+  const vt=document.getElementById("awVorText");if(vt)vt.textContent=v.au==="eigen"?"Dein eigener Aufbau":"Vorlage «"+((AAU.find(x=>x[0]===v.au)||AAU[0])[1])+"»";
   const rl=document.getElementById("awReihe");if(rl)rl.innerHTML=aReiheListe(v.r);
   const hi=document.getElementById("awEigen");if(hi)hi.hidden=v.au!=="eigen";
 }
-/* kleines Vorschaubild für einen Aufbau */
+/* kleines Vorschaubild für einen Aufbau. a = [id, Name, Menü, Liste, Breite, Titel, Suche, Konto]. Farbig ist nur der Konto-Knopf. */
 function aSkizze(a){
-  const [,,nav,li,br,ti,su]=a,W=120,H=80,f="currentColor",ac="var(--accent)";let s="",x0=8,x1=W-8;
-  if(nav==="links"){s+=`<rect x="4" y="4" width="22" height="72" rx="4" fill="${f}" opacity=".22"/>`;for(let i=0;i<5;i++)s+=`<rect x="7" y="${10+i*8}" width="16" height="5" rx="2" fill="${i?f:ac}" opacity="${i?.5:1}"/>`;x0=30}
-  if(nav==="rechts"){s+=`<rect x="94" y="4" width="22" height="72" rx="4" fill="${f}" opacity=".22"/>`;for(let i=0;i<5;i++)s+=`<rect x="97" y="${10+i*8}" width="16" height="5" rx="2" fill="${i?f:ac}" opacity="${i?.5:1}"/>`;x1=90}
+  const [,,nav,li,br,ti,su,ko]=a,W=120,H=80,f="currentColor",ac="var(--accent)",kMenue=ko==="menue";let s="",x0=8,x1=W-8;
+  const leiste=(x,akz)=>{s+=`<rect x="${x}" y="4" width="22" height="72" rx="4" fill="${f}" opacity=".22"/>`;for(let i=0;i<5;i++)s+=`<rect x="${x+3}" y="${i===akz?66:10+i*8}" width="16" height="5" rx="2" fill="${i===akz?ac:f}" opacity="${i===akz?1:.5}"/>`};
+  if(nav==="links"){leiste(4,kMenue?4:-1);x0=30}
+  if(nav==="rechts"){leiste(94,kMenue?4:-1);x1=90}
   if(br==="schmal"&&nav!=="links"&&nav!=="rechts"){x0=20;x1=100}
+  if(br==="breit"&&nav!=="links"&&nav!=="rechts"){x0=12;x1=108}
   const w=x1-x0,mid=(x0+x1)/2;let y=nav==="insel"?16:6;
-  if(nav==="insel")s+=`<rect x="${mid-24}" y="4" width="48" height="8" rx="4" fill="${f}" opacity=".35"/><rect x="${mid-22}" y="6" width="10" height="4" rx="2" fill="${ac}"/>`;
-  const tw=ti==="gross"?w*.8:ti==="klein"?w*.35:w*.55,th=ti==="gross"?9:ti==="klein"?4:6,tx=(ti==="mitte"||nav==="mitte")?mid-tw/2:x0;
+  const pille=(py,n)=>{const pw=n*10+(kMenue?12:0)+6;s+=`<rect x="${mid-pw/2}" y="${py}" width="${pw}" height="8" rx="4" fill="${f}" opacity=".35"/>`;for(let i=0;i<n;i++)s+=`<rect x="${mid-pw/2+3+i*10}" y="${py+2}" width="8" height="4" rx="2" fill="${f}" opacity=".55"/>`;if(kMenue)s+=`<rect x="${mid+pw/2-13}" y="${py+2}" width="10" height="4" rx="2" fill="${ac}"/>`};
+  if(nav==="insel")pille(4,4);
+  /* Konto oben rechts (bei der rechten Seitenleiste steht es zuoberst in der Leiste) */
+  const kOben=!kMenue;
+  if(kOben){const kx=nav==="rechts"?97:x1-15,ky=nav==="rechts"?10:(nav==="insel"?16:6);s+=`<rect x="${kx}" y="${ky}" width="${nav==="rechts"?16:15}" height="${nav==="rechts"?5:6}" rx="2.5" fill="${ac}"/>`}
+  let tw=ti==="gross"?w*.8:ti==="klein"?w*.35:w*.55;const th=ti==="gross"?9:ti==="klein"?4:6,zentriert=ti==="mitte"||nav==="mitte";
+  if(kOben&&nav!=="rechts")tw=Math.min(tw,zentriert?w-40:w-20);
+  const tx=zentriert?mid-tw/2:x0;
   s+=`<rect x="${tx}" y="${y}" width="${tw}" height="${th}" rx="2" fill="${f}" opacity=".75"/>`;y+=th+4;
-  if(nav==="oben"||nav==="mitte"){const n=4,bw=Math.min(14,(w-12)/n),sx=nav==="mitte"?mid-(n*bw+(n-1)*3)/2:x0;for(let i=0;i<n;i++)s+=`<rect x="${sx+i*(bw+3)}" y="${y}" width="${bw}" height="5" rx="2.5" fill="${i?f:ac}" opacity="${i?.45:1}"/>`;y+=9}
+  if(nav==="oben"||nav==="mitte"){const n=kMenue?5:4,bw=Math.min(13,(w-12)/n),sx=nav==="mitte"?mid-(n*bw+(n-1)*3)/2:x0;for(let i=0;i<n;i++){const k=kMenue&&i===n-1;s+=`<rect x="${sx+i*(bw+3)}" y="${y}" width="${bw}" height="5" rx="2.5" fill="${k?ac:f}" opacity="${k?1:.45}"/>`}y+=9}
   if(su!=="unten"){const sh=su==="gross"?8:6;s+=`<rect x="${x0}" y="${y}" width="${w}" height="${sh}" rx="${sh/2}" fill="${f}" opacity=".3"/>`;y+=sh+4}
   const bottom=(nav==="dock"||su==="unten")?66:76;
   if(li==="liste"||li==="kompakt"||li==="gross"){const h=li==="kompakt"?4:li==="gross"?11:7,g=li==="kompakt"?2:3;while(y+h<=bottom){s+=`<rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="2" fill="${f}" opacity=".22"/>`;y+=h+g}}
   else{const c=li==="raster3"?3:2,ch=li==="galerie"?22:14,cw=(w-(c-1)*3)/c;for(let r=0;y+ch<=bottom;r++){for(let k=0;k<c;k++)s+=`<rect x="${x0+k*(cw+3)}" y="${y}" width="${cw}" height="${ch}" rx="3" fill="${f}" opacity=".22"/>`;y+=ch+3}}
-  if(nav==="dock")s+=`<rect x="${mid-30}" y="69" width="60" height="8" rx="4" fill="${f}" opacity=".35"/><rect x="${mid-28}" y="71" width="12" height="4" rx="2" fill="${ac}"/>`;
+  if(nav==="dock")pille(69,4);
   if(su==="unten")s+=`<rect x="${mid-34}" y="${nav==="dock"?58:69}" width="68" height="8" rx="4" fill="${f}" opacity=".35"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${s}</svg>`;
+}
+const aHaken=`<svg class="aw-ha" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="var(--accent)"/><path d="m7 12.5 3.2 3.2L17 9" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/* «Selber anpassen»: jede Wahl zeigt als Bild, wie die Seite damit aussähe */
+function aEigenHtml(v){
+  const jetzt=aJetzt(v),idx={nav:2,liste:3,breite:4,titel:5,suche:6,konto:7};
+  return AEI.map(([k,frage,hilfe])=>{const fe=AFE.find(x=>x[0]===k);const wert=jetzt[idx[k]];
+    return `<section class="aw-gr" aria-labelledby="awL${k}"><h4 id="awL${k}">${frage}</h4>${hilfe?`<p class="aw-h">${hilfe}</p>`:""}<div class="aw-opt" role="group" aria-labelledby="awL${k}">${fe[2].map(([val,t])=>{const a=jetzt.slice();a[idx[k]]=val;const an=wert===val;
+      return `<button type="button" class="aw-o" data-e="${k}" data-v="${val}" aria-pressed="${an}">${aSkizze(a)}<span>${t}</span>${an?aHaken:""}</button>`}).join("")}</div></section>`}).join("");
 }
 function aUi(){
   if(document.getElementById("awPanel"))return;
   const p=document.createElement("div");p.id="awPanel";p.className="aussehen";p.hidden=true;p.setAttribute("role","dialog");p.setAttribute("aria-labelledby","awT");
-  p.innerHTML=`<div class="aw-kopf"><h2 id="awT">Hintergrund und Aufbau</h2><button type="button" class="btn primary" id="awZu">Fertig</button></div><h3 id="awHg">Hintergrund</h3><p class="aw-h">Die ersten fünf sind deine Lieblinge. Nur der gewählte Hintergrund wird geladen.</p><div class="aw-hg" role="group" aria-labelledby="awHg"><button type="button" class="aw-k" data-hg=""><span class="aw-leer">Keiner</span><span>Kein Hintergrund</span></button>${AHG.map(h=>`<button type="button" class="aw-k" data-hg="${h[0]}"><img src="/hintergrund/${h[0]}.svg" alt="" loading="lazy" width="120" height="80" style="background:${h[3]}"><span>${h[1]}</span></button>`).join("")}</div><h3 id="awAu">Aufbau</h3><p class="aw-h">Wo die Knöpfe, die Suche und die Pflanzen stehen. Auf dem Handy wird eine Seitenleiste zur normalen Knopfreihe.</p><div class="aw-au" role="group" aria-labelledby="awAu">${AAU.map(a=>`<button type="button" class="aw-k" data-au="${a[0]}">${aSkizze(a)}<span>${a[1]}</span></button>`).join("")}</div><h3 id="awEi">Selber anpassen</h3><p class="aw-h">Stell alles einzeln ein. Sobald du hier etwas wählst, ist es dein eigener Aufbau.</p><p class="aw-h aw-ok" id="awEigen" hidden>Dein eigener Aufbau ist aktiv.</p><div class="aw-e">${AFE.map(([k,l,w])=>`<div class="aw-z"><span class="aw-l" id="awL${k}">${l}</span><div class="aw-seg" role="group" aria-labelledby="awL${k}">${w.map(([val,t])=>`<button type="button" data-e="${k}" data-v="${val}">${t}</button>`).join("")}</div></div>`).join("")}<div class="aw-z"><span class="aw-l" id="awLr">Reihenfolge der Knöpfe</span><div><ol class="aw-r" id="awReihe" aria-labelledby="awLr"></ol><button type="button" class="btn small" data-r-zurueck>Reihenfolge zurücksetzen</button></div></div></div>`;
+  const tabs=[["hg","Hintergrund"],["au","Vorlagen"],["ei","Selber anpassen"]];
+  p.innerHTML=`<div class="aw-kopf"><h2 id="awT">Aussehen</h2><button type="button" class="btn primary" id="awZu">Fertig</button></div>
+<div class="aw-tabs" role="tablist" aria-label="Aussehen">${tabs.map(([id,t])=>`<button type="button" role="tab" id="awTab-${id}" data-tab="${id}" aria-controls="awSeite-${id}">${t}</button>`).join("")}</div>
+<div class="aw-seite" role="tabpanel" id="awSeite-hg" aria-labelledby="awTab-hg"><p class="aw-h">Die ersten fünf sind deine Lieblinge. Nur der gewählte Hintergrund wird geladen.</p><div class="aw-hg"><button type="button" class="aw-k" data-hg=""><span class="aw-leer">Keiner</span><span>Kein Hintergrund</span></button>${AHG.map(h=>`<button type="button" class="aw-k" data-hg="${h[0]}"><img src="/hintergrund/${h[0]}.svg" alt="" loading="lazy" width="120" height="80" style="background:${h[3]}"><span>${h[1]}</span></button>`).join("")}</div></div>
+<div class="aw-seite" role="tabpanel" id="awSeite-au" aria-labelledby="awTab-au"><p class="aw-h">Fertige Aufbauten mit einem Klick. Möchtest du nur einen Teil ändern? Dann geh zu «Selber anpassen».</p><div class="aw-au">${AAU.map(a=>`<button type="button" class="aw-k" data-au="${a[0]}">${aSkizze(a.concat("oben"))}<span>${a[1]}</span></button>`).join("")}</div></div>
+<div class="aw-seite" role="tabpanel" id="awSeite-ei" aria-labelledby="awTab-ei"><div class="aw-ei">
+<aside class="aw-vor" aria-label="Vorschau"><div class="aw-vor-bild" id="awVorBild"></div><div class="aw-vor-txt"><b>So sieht es aus</b><span id="awVorText"></span><span class="aw-ok" id="awEigen" hidden>Deine Änderungen sind schon gespeichert.</span><button type="button" class="btn small" data-a-zurueck>Alles zurücksetzen</button></div></aside>
+<div class="aw-ei-l"><div id="awEiBody"></div>
+<section class="aw-gr" aria-labelledby="awLr"><h4 id="awLr">In welcher Reihenfolge stehen die Knöpfe?</h4><p class="aw-h">Mit den Pfeilen nach vorne oder nach hinten schieben.</p><ol class="aw-r" id="awReihe" aria-labelledby="awLr"></ol><button type="button" class="btn small" data-r-zurueck>Reihenfolge zurücksetzen</button></section>
+<p class="aw-h aw-fuss">Auf dem Handy wird eine Seitenleiste automatisch zur normalen Knopfreihe.</p></div></div></div>`;
   document.body.appendChild(p);
   let zurueck=null;
+  const zeige=(id,fokus)=>{aTab=id;tabs.forEach(([t])=>{const b=p.querySelector(`#awTab-${t}`),s=p.querySelector(`#awSeite-${t}`);b.setAttribute("aria-selected",String(t===id));b.tabIndex=t===id?0:-1;s.hidden=t!==id});if(fokus)p.querySelector(`#awTab-${id}`).focus();p.scrollTop=0};
+  window.awTab=id=>zeige(id,false);
   const zu=()=>{p.hidden=true;if(zurueck&&zurueck.isConnected)try{zurueck.focus()}catch(e){}};
-  window.awOeffnen=()=>{zurueck=document.activeElement;p.hidden=false;aAnwenden();const a=p.querySelector('[aria-pressed="true"]')||p.querySelector("#awZu");try{a.focus({preventScroll:true})}catch(e){}};
-  p.addEventListener("click",e=>{if(e.target.closest("#awZu")){zu();return}const b=e.target.closest("button[data-hg],button[data-au],button[data-e],button[data-r-hoch],button[data-r-runter],button[data-r-zurueck]");if(!b||b.disabled)return;const v=aLesen();
+  window.awOeffnen=tab=>{zurueck=document.activeElement;p.hidden=false;zeige(typeof tab==="string"?tab:aTab,false);aAnwenden();const a=p.querySelector(`#awSeite-${aTab} [aria-pressed="true"]`)||p.querySelector(`#awTab-${aTab}`);try{a.focus({preventScroll:true})}catch(e){}};
+  p.addEventListener("click",e=>{if(e.target.closest("#awZu")){zu();return}
+    const t=e.target.closest("[data-tab]");if(t){zeige(t.dataset.tab,false);return}
+    const b=e.target.closest("button[data-hg],button[data-au],button[data-e],button[data-r-hoch],button[data-r-runter],button[data-r-zurueck],button[data-a-zurueck]");if(!b||b.disabled)return;let v=aLesen();
     if("hg" in b.dataset)v.hg=b.dataset.hg;
     if("au" in b.dataset){v.au=b.dataset.au;delete v.e}
     if(b.dataset.e==="konto")v.k=b.dataset.v;
@@ -3301,14 +3340,22 @@ function aUi(){
     const id=b.dataset.rHoch||b.dataset.rRunter;
     if(id){const ids=v.r&&v.r.length?v.r.slice():AKN.map(x=>x[0]);const i=ids.indexOf(id),j=i+(b.dataset.rHoch?-1:1);if(i>=0&&j>=0&&j<ids.length){[ids[i],ids[j]]=[ids[j],ids[i]];v.r=ids}}
     if("rZurueck" in b.dataset)delete v.r;
+    if("aZurueck" in b.dataset)v={hg:v.hg,au:"klassisch",k:"oben"};
     if(!v.r||!v.r.length)delete v.r;
     aSchreiben(v);aAnwenden();
+    /* Fokus bleibt auf dem gewählten Knopf, auch wenn die Bilder neu gezeichnet werden */
+    if(b.dataset.e){const nb=p.querySelector(`[data-e="${b.dataset.e}"][data-v="${b.dataset.v}"]`);if(nb)nb.focus({preventScroll:true})}
     if(id){const nb=p.querySelector(`[data-r-${b.dataset.rHoch?"hoch":"runter"}="${id}"]`);if(nb&&!nb.disabled)nb.focus();else{const o=p.querySelector(`[data-r-${b.dataset.rHoch?"runter":"hoch"}="${id}"]`);if(o)o.focus()}}});
-  p.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();zu()}});
-  const knopf=()=>{if(document.getElementById("awBtn"))return;const m=document.querySelector("#mMehr .menu-p");const b=document.createElement("button");b.type="button";b.className="btn";b.id="awBtn";b.textContent="Hintergrund und Aufbau";b.addEventListener("click",()=>window.awOeffnen());
-    if(m){const fw=m.querySelector(".farbwahl");fw?fw.before(b):m.appendChild(b)}else{const h=document.querySelector("header.hero");if(h)h.after(b)}};
+  p.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();zu();return}
+    const t=e.target.closest("[role=tab]");if(t&&(e.key==="ArrowRight"||e.key==="ArrowLeft")){e.preventDefault();const i=tabs.findIndex(x=>x[0]===t.dataset.tab),n=tabs[(i+(e.key==="ArrowRight"?1:tabs.length-1))%tabs.length][0];zeige(n,true)}});
+  const knopf=()=>{const m=document.querySelector("#mMehr .menu-p");
+    if(!document.getElementById("awBtn")){const b=document.createElement("button");b.type="button";b.className="btn";b.id="awBtn";b.textContent="Aussehen anpassen";b.addEventListener("click",()=>window.awOeffnen());
+      if(m){const fw=m.querySelector(".farbwahl");fw?fw.before(b):m.appendChild(b)}else{const h=document.querySelector("header.hero");if(h)h.after(b)}}
+    const aw=document.getElementById("awBtn");
+    if(m&&aw&&aw.parentElement!==m){const fw=m.querySelector(".farbwahl");fw?fw.before(aw):m.appendChild(aw)}
+    if(m&&!document.getElementById("rgBtn")){const r=document.createElement("button");r.type="button";r.className="btn";r.id="rgBtn";r.textContent="Rundgang starten";r.addEventListener("click",()=>{const d=document.getElementById("mMehr");if(d)d.open=false;window.rgStart&&window.rgStart()});aw.after(r)}};
   knopf();setTimeout(knopf,0);setTimeout(knopf,1600);
-  aAnwenden();
+  zeige(aTab,false);aAnwenden();
 }
 const aCss=document.createElement("style");aCss.textContent=`
 #hgEbene{position:fixed;inset:0;z-index:-1;background:center/cover no-repeat;display:none;pointer-events:none}
@@ -3316,28 +3363,41 @@ html[data-hg] #hgEbene{display:block}
 html[data-hg] body{background:transparent}
 html[data-hg]{--glas:color-mix(in srgb,var(--surface) 64%,transparent);--glas-karte:color-mix(in srgb,var(--surface) 84%,transparent);--glas-leiste:color-mix(in srgb,var(--surface) 70%,transparent)}
 html[data-hg] #list .p,html[data-hg] .planbar,html[data-hg] .pdt,html[data-hg] .filters .fsec,html[data-hg] .fbox{background:var(--glas-karte)}
-html[data-hg] .btn:not(.primary):not([aria-pressed="true"]):not([aria-expanded="true"]):not([disabled]),html[data-hg] .search,html[data-hg] .chip:not([aria-pressed="true"]),html[data-hg] select,html[data-hg] .farbwahl>summary{background:var(--glas)}
+html[data-hg] .btn:not(.primary):not([aria-pressed="true"]):not([aria-expanded="true"]):not([disabled]):not(#kontoBtn.in),html[data-hg] .search,html[data-hg] .chip:not([aria-pressed="true"]),html[data-hg] select,html[data-hg] .farbwahl>summary{background:var(--glas)}
 html[data-hg] .bar{background:color-mix(in srgb,var(--bg) 30%,transparent);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);border-radius:18px;padding:8px}
 html[data-hg][data-theme="dark"] :is(.hero h1,.hero .sub,#count,.letter){text-shadow:0 1px 14px rgba(0,0,0,.65)}
 html[data-hg][data-theme="light"] :is(.hero h1,.hero .sub,#count,.letter){text-shadow:0 1px 14px rgba(255,255,255,.8)}
-.aussehen{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(980px,100vw);max-height:min(64dvh,640px);overflow:auto;z-index:60;padding:0 16px 18px;padding-bottom:max(18px,env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -14px 50px rgba(0,0,0,.3);overscroll-behavior:contain}
-.aussehen .aw-kopf{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0 10px;background:var(--surface)}.aussehen h2{margin:0;font-size:1.15rem}
-.aussehen h3{margin:4px 0 2px;font-size:1rem}.aussehen .aw-h{margin:0 0 10px;color:var(--mute);font-size:.86rem}
-.aussehen .aw-hg,.aussehen .aw-au{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;margin-bottom:14px}
-.aussehen .aw-k{display:flex;flex-direction:column;gap:5px;align-items:stretch;text-align:left;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:.8rem;line-height:1.25;min-width:0}
-.aussehen .aw-k img,.aussehen .aw-k svg,.aussehen .aw-leer{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:8px;object-fit:cover}
-.aussehen .aw-k svg{background:var(--surface);color:var(--ink)}
+.aussehen{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(1040px,100vw);max-height:min(86dvh,780px);overflow:auto;z-index:60;padding:0 18px 20px;padding-bottom:max(20px,env(safe-area-inset-bottom));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:0 -14px 50px rgba(0,0,0,.3);overscroll-behavior:contain}
+.aussehen .aw-kopf{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 0 10px;background:var(--surface)}.aussehen h2{margin:0;font:500 1.5rem/1.1 var(--display,Georgia,serif)}
+.aussehen .aw-tabs{position:sticky;top:62px;z-index:2;display:flex;gap:4px;padding:4px;margin:0 0 16px;background:var(--bg);border:1px solid var(--line);border-radius:14px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.aussehen .aw-tabs button{border:0;background:none;color:var(--mute);font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;white-space:nowrap;min-height:40px}
+.aussehen .aw-tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.aussehen .aw-tabs button:hover:not([aria-selected="true"]){color:var(--ink)}
+.aussehen h3{margin:4px 0 2px;font-size:1rem}.aussehen .aw-h{margin:0 0 10px;color:var(--mute);font-size:.88rem}
+.aussehen .aw-hg,.aussehen .aw-au{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.aussehen .aw-k{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;border:1px solid var(--line);border-radius:14px;padding:6px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:.82rem;line-height:1.25;min-width:0}
+.aussehen .aw-k img,.aussehen .aw-k svg,.aussehen .aw-leer{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:9px;object-fit:cover}
+.aussehen .aw-k svg,.aussehen .aw-o svg,.aussehen .aw-vor-bild svg{background:var(--surface);color:var(--ink)}
 .aussehen .aw-leer{display:grid;place-items:center;background:var(--bg);border:1px dashed var(--line);color:var(--mute)}
-.aussehen .aw-k[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.aussehen .aw-k:active{transform:scale(.97)}
-.aussehen .aw-e{display:grid;gap:12px;margin-bottom:8px}.aussehen .aw-z{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;align-items:start}
-@media (max-width:600px){.aussehen .aw-z{grid-template-columns:1fr}}
-.aussehen .aw-l{font-weight:600;font-size:.9rem;padding-top:8px}.aussehen .aw-ok{color:var(--accent);font-weight:600}
-.aussehen .aw-seg{display:flex;flex-wrap:wrap;gap:6px}.aussehen .aw-seg button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:.86rem;cursor:pointer;min-height:36px}
-.aussehen .aw-seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.aussehen .aw-r{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px;max-width:340px}.aussehen .aw-r li{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.aussehen .aw-r li span{flex:1}
-.aussehen .aw-p{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}.aussehen .aw-p[disabled]{opacity:.35;cursor:default}
-@media (prefers-reduced-motion:no-preference){.aussehen .aw-k{transition:transform .1s ease-out}}
+.aussehen .aw-k[aria-pressed="true"],.aussehen .aw-o[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.aussehen .aw-k:hover,.aussehen .aw-o:hover{border-color:var(--accent)}
+.aussehen .aw-ei{display:grid;grid-template-columns:250px minmax(0,1fr);gap:24px;align-items:start}
+.aussehen .aw-vor{position:sticky;top:122px;display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--bg)}
+.aussehen .aw-vor-bild svg{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.aussehen .aw-vor-txt{display:grid;gap:4px;font-size:.88rem;color:var(--mute)}.aussehen .aw-vor-txt b{color:var(--ink);font-size:.95rem}.aussehen .aw-vor-txt .btn{justify-self:start;margin-top:6px}
+.aussehen .aw-ok{color:var(--accent);font-weight:600}
+.aussehen .aw-gr{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line)}
+.aussehen .aw-gr h4{margin:0 0 2px;font-size:1rem}
+.aussehen .aw-opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;margin-top:8px}
+.aussehen .aw-o{position:relative;display:flex;flex-direction:column;gap:6px;align-items:stretch;border:1px solid var(--line);border-radius:14px;padding:6px 6px 8px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:.84rem;font-weight:600;line-height:1.2;text-align:center;min-width:0}
+.aussehen .aw-o svg{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:9px}
+.aussehen .aw-o .aw-ha{position:absolute;top:-7px;right:-7px;width:22px;height:22px;background:none;aspect-ratio:auto}
+.aussehen .aw-fuss{margin-top:-4px}
+.aussehen .aw-r{list-style:none;margin:8px 0 10px;padding:0;display:grid;gap:6px;max-width:380px}.aussehen .aw-r li{display:flex;align-items:center;gap:8px;padding:5px 5px 5px 8px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.aussehen .aw-nr{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font-size:.78rem;font-weight:600;color:var(--mute)}.aussehen .aw-rn{flex:1;font-weight:600}
+.aussehen .aw-p{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);cursor:pointer}.aussehen .aw-p[disabled]{opacity:.35;cursor:default}
+@media (max-width:760px){.aussehen{padding-inline:14px}.aussehen .aw-tabs{width:100%}.aussehen .aw-tabs button{flex:1;padding-inline:8px}.aussehen .aw-ei{grid-template-columns:1fr;gap:16px}.aussehen .aw-vor{position:static;grid-template-columns:132px 1fr;align-items:center;padding:10px}.aussehen .aw-opt{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}}
+@media (prefers-reduced-motion:no-preference){.aussehen .aw-k,.aussehen .aw-o{transition:transform .1s ease-out,border-color .15s}.aussehen .aw-k:active,.aussehen .aw-o:active{transform:scale(.97)}}
 html[data-breite="breit"] main{max-width:1180px}html[data-breite="voll"] main{max-width:1480px}
 html[data-titel="gross"] .hero h1{font-size:clamp(2.4rem,7vw,4.4rem);letter-spacing:-.03em;line-height:1}
 html[data-titel="klein"] .hero h1{font-size:1.45rem}
@@ -3374,13 +3434,100 @@ html[data-nav="links"][data-suche="unten"] .bar{left:calc(50% + 128px)}
 html[data-suche="unten"] .bar{position:fixed;left:50%;transform:translateX(-50%);top:auto;bottom:max(12px,env(safe-area-inset-bottom));width:min(760px,calc(100vw - 24px));z-index:24;border-radius:22px;padding:10px;background:color-mix(in srgb,var(--surface) 75%,transparent);-webkit-backdrop-filter:blur(20px) saturate(170%);backdrop-filter:blur(20px) saturate(170%);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.18)}
 html[data-suche="unten"] body{padding-bottom:150px}
 html[data-suche="unten"] :is(#filters,#vpanel):not([hidden]){position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px);width:min(760px,calc(100vw - 24px));max-height:55vh;overflow:auto;z-index:24;background:var(--surface);border-radius:20px;padding:14px;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.2)}
-@media (prefers-reduced-transparency:reduce){html[data-hg] .bar{background:var(--bg)!important}html[data-hg] :is(#list .p,.btn:not(.primary):not([aria-pressed="true"]):not([aria-expanded="true"]):not([disabled]),.search,.chip:not([aria-pressed="true"]),select,.hero .row,.planbar,.pdt){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
+@media (prefers-reduced-transparency:reduce){html[data-hg] .bar{background:var(--bg)!important}html[data-hg] :is(#list .p,.btn:not(.primary):not([aria-pressed="true"]):not([aria-expanded="true"]):not([disabled]):not(#kontoBtn.in),.search,.chip:not([aria-pressed="true"]),select,.hero .row,.planbar,.pdt){background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 `;
 document.head.appendChild(aCss);
 aAnwenden();
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",aUi);else aUi();
 addEventListener("storage",e=>{if(e.key===AK)aAnwenden()});
 aBreit.addEventListener("change",aAnwenden);
+})();
+/* Rundgang: zeigt beim ersten Besuch kurz, was die Seite kann. «Überspringen» oder Esc beendet ihn sofort.
+   Danach steht pk:rundgang auf "fertig". Neu starten im Menü «Mehr» > «Rundgang starten». */
+(()=>{
+const RK="pk:rundgang",$i=id=>document.getElementById(id),$q=s=>document.querySelector(s);
+const SCHRITTE=[
+  {t:"Willkommen!",x:"In einer Minute zeige ich dir, was diese Seite alles kann. Du kannst den Rundgang jederzeit überspringen."},
+  {el:()=>$i("q"),t:"Suchen",x:"Tipp einen lateinischen oder deutschen Namen ein. Ein paar Buchstaben reichen schon."},
+  {el:()=>$i("fbtn"),t:"Filter",x:"Zeig nur bestimmte Pflanzen, zum Beispiel nach Pflanzenart, Verwendung, Standort, Blütezeit oder Farbe."},
+  {el:()=>$i("vbtn"),t:"Angaben",x:"Wähl, was die Steckbriefe zeigen. Zum Üben kannst du zum Beispiel nur die Namen zeigen."},
+  {el:()=>$i("nowBtn"),t:"Blüht jetzt",x:"Zeigt nur die Pflanzen, die in diesem Monat blühen."},
+  {el:()=>$q("#list .p"),t:"Pflanzenkarte",x:"Tipp eine Karte an, dann siehst du den ganzen Steckbrief mit Fotos. Die Monatsleiste zeigt, wann die Pflanze blüht."},
+  {el:()=>$i("lernBtn"),t:"Lernen",x:"Hier lernst du die Pflanzen mit Lernkarten. Was du noch nicht kannst, kommt öfter dran."},
+  {el:()=>$i("quizBtn"),t:"Lerntest",x:"Ein Test wie an der Prüfung, mit Punkten und Note."},
+  {el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Du kannst sie auch teilen."},
+  {el:()=>$i("famBtn"),t:"Familien",x:"Alle Pflanzen nach Pflanzenfamilien geordnet."},
+  {el:()=>$i("pwBtn"),t:"Pflanzenwerk",x:"Hier schreibst du deine Lerndokus und druckst eine Übersicht."},
+  {el:()=>$i("addBtn"),t:"Neue Pflanze",x:"Füg selber Pflanzen hinzu, die noch fehlen."},
+  {el:()=>$q("#mDruck>summary"),t:"Drucken / Excel",x:"Druck Lernkarten und Listen oder speichere sie als Excel- oder Word-Datei."},
+  {el:()=>$i("kontoBtn"),t:"Konto",x:"Melde dich an. Dann sind dein Lernstand, deine Listen und dein Aussehen auf allen Geräten gleich."},
+  {el:()=>$q("#mMehr>summary"),t:"Mehr",x:"Hier findest du «Aussehen anpassen» für Hintergrund und Aufbau. Und hier startest du diesen Rundgang wieder."},
+  {t:"Fertig!",x:"Jetzt kennst du das Wichtigste. Viel Erfolg beim Lernen!"}
+];
+const sichtbar=el=>{if(!el||!el.isConnected||el.closest("[hidden]"))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0};
+let liste=[],i=0,box=null,loch=null,blase=null,zurueck=null,raf=0;
+const merken=()=>{try{(typeof store!=="undefined"&&store.set)?store.set(RK,"fertig"):localStorage.setItem(RK,"fertig")}catch(e){try{localStorage.setItem(RK,"fertig")}catch(_){}}};
+function bauen(){
+  box=document.createElement("div");box.id="rgBox";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-labelledby","rgT");box.setAttribute("aria-describedby","rgX");
+  box.innerHTML=`<div class="rg-loch" aria-hidden="true"></div><div class="rg-blase"><div class="rg-kopf"><span class="rg-nr" id="rgNr"></span><button type="button" class="rg-skip" id="rgSkip">Überspringen</button></div><h2 id="rgT"></h2><p id="rgX"></p><div class="rg-punkte" id="rgPunkte" aria-hidden="true"></div><div class="rg-nav"><button type="button" class="btn" id="rgZur">Zurück</button><button type="button" class="btn primary" id="rgWeiter">Weiter</button></div></div>`;
+  document.body.appendChild(box);loch=box.querySelector(".rg-loch");blase=box.querySelector(".rg-blase");
+  box.addEventListener("click",e=>{if(e.target.closest("#rgSkip"))ende();else if(e.target.closest("#rgWeiter"))geh(1);else if(e.target.closest("#rgZur"))geh(-1)});
+  box.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();ende();return}
+    if(e.key==="ArrowRight"){e.preventDefault();geh(1);return}
+    if(e.key==="ArrowLeft"){e.preventDefault();geh(-1);return}
+    if(e.key==="Tab"){const f=[...blase.querySelectorAll("button:not([disabled]):not([hidden])")];if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
+  addEventListener("resize",platz);addEventListener("scroll",platz,{passive:true});
+}
+function platz(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(!box||box.hidden)return;const s=liste[i],el=s&&s.el&&s.el();
+  const vw=innerWidth,vh=innerHeight,bw=Math.min(360,vw-24);blase.style.width=bw+"px";const bh=blase.offsetHeight;
+  if(!el||!sichtbar(el)){box.classList.add("rg-mitte");loch.style.cssText="";blase.style.left=Math.round((vw-bw)/2)+"px";blase.style.top=Math.round(Math.max(12,(vh-bh)/2))+"px";return}
+  box.classList.remove("rg-mitte");const r=el.getBoundingClientRect(),pad=6;
+  loch.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
+  /* Knöpfe in einer Seitenleiste: Blase daneben, damit die anderen Knöpfe sichtbar bleiben */
+  const seite=r.width<300&&vw>=900&&(r.right>vw-300||r.left<300)&&(r.right>vw-300?r.left-pad-12-bw>=12:r.right+pad+12+bw<=vw-12);
+  let top,left;
+  if(seite){left=r.right>vw-300?r.left-pad-12-bw:r.right+pad+12;top=Math.max(12,Math.min(r.top+r.height/2-bh/2,vh-bh-12))}
+  else{top=r.bottom+pad+12;if(top+bh>vh-12){const oben=r.top-pad-12-bh;top=oben>=12?oben:Math.max(12,vh-bh-12)}
+    left=r.left+r.width/2-bw/2;left=Math.max(12,Math.min(left,vw-bw-12))}
+  blase.style.left=Math.round(left)+"px";blase.style.top=Math.round(top)+"px"})}
+function zeigen(){const s=liste[i],el=s.el&&s.el();
+  $i("rgT").textContent=s.t;$i("rgX").textContent=s.x;$i("rgNr").textContent=`${i+1} von ${liste.length}`;
+  $i("rgPunkte").innerHTML=liste.map((_,k)=>`<span${k===i?' class="an"':""}></span>`).join("");
+  const z=$i("rgZur");z.hidden=i===0;const w=$i("rgWeiter");w.textContent=i===0?"Los geht's":i===liste.length-1?"Fertig":"Weiter";
+  $i("rgSkip").hidden=i===liste.length-1;
+  if(el&&sichtbar(el)){const r=el.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-200){const fix=getComputedStyle(el).position==="fixed"||el.closest(".hero .row")&&getComputedStyle(el.closest(".hero .row")).position==="fixed";if(!fix)el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}}
+  platz();setTimeout(platz,350);w.focus({preventScroll:true})}
+function geh(d){const n=i+d;if(n<0)return;if(n>=liste.length){ende();return}i=n;zeigen()}
+function ende(){merken();if(box){box.hidden=true}document.documentElement.classList.remove("rg-an");if(zurueck&&zurueck.isConnected)try{zurueck.focus({preventScroll:true})}catch(e){}}
+window.rgStart=()=>{
+  ["mMehr","mDruck"].forEach(id=>{const d=$i(id);if(d)d.open=false});
+  const p=$i("awPanel");if(p&&!p.hidden)p.hidden=true;
+  liste=SCHRITTE.filter(s=>!s.el||sichtbar(s.el()));if(!box)bauen();
+  zurueck=document.activeElement;i=0;box.hidden=false;document.documentElement.classList.add("rg-an");zeigen()};
+const css=document.createElement("style");css.textContent=`
+#rgBox{position:fixed;inset:0;z-index:200}
+#rgBox .rg-loch{position:fixed;border-radius:14px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,6,18,.62);pointer-events:none}
+#rgBox.rg-mitte .rg-loch{left:50%;top:50%;width:0;height:0;box-shadow:0 0 0 9999px rgba(10,6,18,.62)}
+#rgBox .rg-blase{position:fixed;box-sizing:border-box;padding:16px 18px 14px;border-radius:18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#rgBox .rg-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+#rgBox .rg-nr{font-size:.8rem;color:var(--mute);font-weight:600}
+#rgBox .rg-skip{border:0;background:none;color:var(--mute);font:inherit;font-size:.88rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 4px;margin:-8px -4px}
+#rgBox .rg-skip:hover{color:var(--ink)}
+#rgBox h2{margin:0 0 4px;font:500 1.35rem/1.15 var(--display,Georgia,serif)}
+#rgBox p{margin:0 0 12px;line-height:1.45}
+#rgBox .rg-punkte{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}#rgBox .rg-punkte span{width:6px;height:6px;border-radius:50%;background:var(--line)}#rgBox .rg-punkte span.an{background:var(--accent);width:16px;border-radius:3px}
+#rgBox .rg-nav{display:flex;justify-content:flex-end;gap:8px}
+@media (prefers-reduced-motion:no-preference){#rgBox .rg-loch{transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}#rgBox .rg-blase{transition:left .25s ease,top .25s ease}}
+`;
+document.head.appendChild(css);
+/* beim ersten Besuch automatisch, aber nicht in automatischen Tests und nicht, wenn schon ein Fenster offen ist */
+const auto=()=>{let fertig=null;try{fertig=localStorage.getItem(RK)}catch(e){}
+  if(fertig||navigator.webdriver||/[?&]rundgang=aus/.test(location.search))return;
+  if(document.querySelector("dialog[open]"))return;
+  window.rgStart()};
+const los=()=>setTimeout(auto,1200);
+if(document.readyState==="complete")los();else addEventListener("load",los);
 })();
 
 
