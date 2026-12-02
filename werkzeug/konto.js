@@ -82,6 +82,9 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
   const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
+/* Lerndokus sind privat: nach der Anmeldung den Zugang holen (Cookie), danach die Liste neu laden */
+function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null}}).catch(()=>{})}
+function pwZugangWeg(){fetch("/api/pw-zugang",{method:"DELETE"}).catch(()=>{});if(typeof PWLp!=="undefined"){PWL=null;PWLp=null}}
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
 async function kontoClick(e){
   const b=e.target.closest("[data-k]");if(!b)return;
@@ -100,7 +103,7 @@ async function kontoClick(e){
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
       if(syncDirty){say("Das Speichern im Konto hat nicht geklappt. Bist du online? Versuch es gleich nochmals.");return}
       kRemember(fbUser&&fbUser.email);
-      await FB.signOut(FB.auth);
+      await FB.signOut(FB.auth);pwZugangWeg();
       syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:undo");
       try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
       location.reload();
@@ -130,7 +133,7 @@ async function kontoClick(e){
     else if(a==="out"){
       if(!armBk2(b))return;
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
-      await FB.signOut(FB.auth);
+      await FB.signOut(FB.auth);pwZugangWeg();
       syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");
       location.reload();
     }
@@ -147,7 +150,7 @@ async function kontoStart(){
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
     fbReady=true;
     let first=true;
-    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first)}first=false});
+    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&syncDirty){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }

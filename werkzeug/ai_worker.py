@@ -234,6 +234,54 @@ async function pruefen(req, env, ctx) {
     return new Response(m.slice(0, 200), { status: /limit|quota|429|neuron/i.test(m) ? 429 : 502 });
   }
 }
+/* ---- Josuas Lerndokus sind privat: nur für sein eigenes Konto. Nach der Anmeldung schickt der Browser das Firebase-Token einmal an
+   /api/pw-zugang. Der Worker prüft es (Signatur von Google, Projekt, Ablauf, richtiges Konto) und setzt ein Cookie, das nur für
+   /pflanzenwerk/ gilt und 7 Tage hält. Ohne gültiges Cookie gibt es die Lerndokus nicht (404). Die Programme im Ordner bleiben frei. ---- */
+const PW_PROJEKT = "pflanzenwerk-2e630", PW_BESITZER = ["oOIIjFSQWzRNFCUQQB5MEmVrtPE3"];
+const PW_PRIVAT = /^\/pflanzenwerk\/(liste\.json$|[^/]+\/)/;
+let PW_KEYS = null, PW_KEYS_T = 0;
+const pwB64 = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+async function pwSchluessel() {
+  if (PW_KEYS && Date.now() - PW_KEYS_T < 36e5) return PW_KEYS;
+  const r = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+  const j = await r.json(); PW_KEYS = Array.isArray(j && j.keys) ? j.keys : []; PW_KEYS_T = Date.now(); return PW_KEYS;
+}
+async function pwTokenPruefen(tok) {
+  const t = String(tok || "").split("."); if (t.length !== 3 || tok.length > 4000) return null;
+  const td = x => JSON.parse(new TextDecoder().decode(pwB64(x))), kopf = td(t[0]), daten = td(t[1]);
+  if (kopf.alg !== "RS256") return null;
+  const jwk = (await pwSchluessel()).find(k => k.kid === kopf.kid); if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, pwB64(t[2]), new TextEncoder().encode(t[0] + "." + t[1]));
+  const jetzt = Date.now() / 1000;
+  if (!ok || daten.aud !== PW_PROJEKT || daten.iss !== "https://securetoken.google.com/" + PW_PROJEKT || !(daten.exp > jetzt) || !(daten.iat <= jetzt + 300) || !daten.sub) return null;
+  return String(daten.sub);
+}
+async function pwHmac(env, text) {
+  const g = env.PW_GEHEIM || env.GROQ_API_KEY || env.MISTRAL_API_KEY || env.COHERE_API_KEY || env.ZAI_API_KEY; if (!g) return null;
+  const k = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pw-zugang|" + g)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function pwDarf(req, env) {
+  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("pkpw=")); if (!c) return false;
+  const [bis, sig] = c.slice(5).split("."); if (!(+bis > Date.now()) || !sig) return false;
+  const h = await pwHmac(env, "pw|" + bis); return !!h && h === sig;
+}
+const PW_WEG = "pkpw=; Max-Age=0; Path=/pflanzenwerk/; HttpOnly; Secure; SameSite=Strict";
+async function pwZugang(req, env) {
+  if (req.method === "DELETE") return new Response(null, { status: 204, headers: { "set-cookie": PW_WEG } });
+  let tok = ""; try { tok = String((await req.json()).token || ""); } catch (e) {}
+  let uid = null; try { uid = await pwTokenPruefen(tok); } catch (e) {}
+  if (!uid || !PW_BESITZER.includes(uid)) return Response.json({ ok: false }, { status: 403, headers: { "set-cookie": PW_WEG, "cache-control": "no-store" } });
+  const bis = Date.now() + 7 * 864e5, sig = await pwHmac(env, "pw|" + bis);
+  if (!sig) return Response.json({ ok: false }, { status: 503 });
+  return Response.json({ ok: true }, { headers: { "cache-control": "no-store", "set-cookie": `pkpw=${bis}.${sig}; Max-Age=604800; Path=/pflanzenwerk/; HttpOnly; Secure; SameSite=Strict` } });
+}
+async function pwDatei(req, env) {
+  if (!(await pwDarf(req, env))) return new Response("Nicht gefunden", { status: 404, headers: { "cache-control": "no-store" } });
+  const r = await env.ASSETS.fetch(req), a = new Response(r.body, r);
+  a.headers.set("cache-control", "private, no-store"); return a;
+}
 /* ---- Seitenaufrufe (über den Offline-Speicher der Seite kommt der Abruf als «empty», aber mit Accept text/html): nur die Seite selber (kein Bild, kein Skript), keine Bots. Besucher pro Tag über ein Cookie, das nur das Datum enthält. ---- */
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|lighthouse/i;
 async function seitenAufruf(req, env, ctx) {
@@ -1569,6 +1617,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) return seitenAufruf(req, env, ctx);
+    if (PW_PRIVAT.test(url.pathname)) return pwDatei(req, env);
     /* Herkunft prüfen: andere Webseiten dürfen die KI nicht brauchen. Ausnahme: die Stand-Seite (nur Zahlen, auch per Link aus dem Chat) */
     if (url.pathname.startsWith("/api/") && !(req.method === "GET" && url.pathname === "/api/fotos-stand")) {
       const o = req.headers.get("origin");
@@ -1586,6 +1635,7 @@ export default {
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
     if (url.pathname === "/api/fotos-neu" && req.method === "POST") return fotosApi(env, "neu", req);
+    if (url.pathname === "/api/pw-zugang" && (req.method === "POST" || req.method === "DELETE")) return pwZugang(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";
