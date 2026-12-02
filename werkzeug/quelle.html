@@ -3912,7 +3912,7 @@ async function shHash(){
     const a=$("addBtn"),u=$("undoBtn");if(a&&tools.firstElementChild!==a)tools.prepend(a);if(u&&a&&a.nextElementSibling!==u)a.after(u);
     for(const [d,p] of [[druck,pD],[mehr,pM]]){const h=![...p.children].some(x=>!x.hidden);if(d.hidden!==h)d.hidden=h}
     const k=$("kontoBtn"),row=document.querySelector(".hero .row"),f=$("famBtn");
-    if(k&&row&&row.lastElementChild!==k){row.appendChild(k)}
+    if(k&&row&&!document.documentElement.dataset.konto&&row.lastElementChild!==k){row.appendChild(k)}
     if(f&&$("listBtn")&&$("listBtn").nextElementSibling!==f)$("listBtn").after(f);
   }
   place();

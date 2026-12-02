@@ -84,6 +84,38 @@ try:
             ok(pg.evaluate("[document.documentElement.dataset.hg,document.documentElement.dataset.au]") == ["winter", "dock-raster"], f"{name}: nach Neuladen noch da")
             oeffnen(pg); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
             ok(pg.locator("#awPanel").is_hidden(), f"{name}: Esc schliesst das Auswahlfenster")
+            # Konto überall oben rechts, Suchleiste sauber
+            pg.click("#awZu") if pg.locator("#awPanel").is_visible() else None
+            for a_ in ["klassisch", "seitenleiste", "dock", "insel", "galerie", "mitte", "rechts"]:
+                pg.evaluate(f"localStorage.setItem('pk:aussehen',JSON.stringify({{hg:'graeser',au:'{a_}'}}))"); pg.reload(); pg.wait_for_timeout(500)
+                k = pg.evaluate("(()=>{const k=document.getElementById('kontoBtn'),r=k.getBoundingClientRect(),m=document.querySelector('.hero').getBoundingClientRect();return {top:Math.round(r.top),right:Math.round(r.right),mr:Math.round(m.right),vw:innerWidth,inRow:!!k.closest('.hero .row'),first:k.parentElement.firstElementChild===k}})()")
+                if a_ == "rechts":
+                    ok(k["inRow"] and k["first"] and k["right"] > k["vw"] - 60 and k["top"] < 120, f"{name}: Konto zuoberst in der rechten Leiste ({k})")
+                else:
+                    ok(not k["inRow"] and abs(k["right"] - k["mr"]) < 4 and k["top"] < 130, f"{name}: Konto oben rechts bei «{a_}» ({k})")
+            cdp = ctx.new_cdp_session(pg); cdp.send("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-transparency", "value": "reduce"}]}); pg.wait_for_timeout(100)
+            fb = pg.evaluate("(()=>{const b=document.getElementById('lernBtn'),c=getComputedStyle(b);return [c.backgroundColor,c.color]})()")
+            ok(fb[0] != fb[1] and fb[0] not in ("rgba(0, 0, 0, 0)",), f"{name}: «Lernen» bleibt farbig, auch mit «Transparenz aus» ({fb})")
+            cdp.send("Emulation.setEmulatedMedia", {"features": []})
+            b_ = pg.evaluate("(()=>{const b=document.querySelector('.bar'),c=getComputedStyle(b),s=document.getElementById('q').getBoundingClientRect(),r=b.getBoundingClientRect();return {rad:parseFloat(c.borderTopLeftRadius),inset:Math.round(s.left-r.left)}})()")
+            ok(b_["rad"] >= 12 and b_["inset"] >= 6, f"{name}: Suchleiste mit runden Ecken und Abstand ({b_})")
+            # selber anpassen
+            oeffnen(pg)
+            ok(pg.locator("#awPanel [data-e]").count() >= 20, f"{name}: Teil «Selber anpassen» da")
+            pg.click("#awPanel [data-e='nav'][data-v='links']"); pg.click("#awPanel [data-e='liste'][data-v='raster3']"); pg.click("#awPanel [data-e='titel'][data-v='gross']"); pg.wait_for_timeout(200)
+            e_ = pg.evaluate("({au:document.documentElement.dataset.au,nav:document.documentElement.dataset.nav,li:document.documentElement.dataset.liste,ti:document.documentElement.dataset.titel})")
+            ok(e_ == {"au": "eigen", "nav": "links", "li": "raster3", "ti": "gross"}, f"{name}: eigener Aufbau übernommen ({e_})")
+            ok(pg.locator("#awPanel [data-e='nav'][data-v='links']").get_attribute("aria-pressed") == "true", f"{name}: Wahl beim Anpassen markiert")
+            pg.click("#awPanel [data-e='nav'][data-v='oben']"); pg.click("#awPanel [data-r-hoch='famBtn']"); pg.click("#awPanel [data-r-hoch='famBtn']"); pg.wait_for_timeout(200)
+            o_ = pg.evaluate("['lernBtn','quizBtn','listBtn','famBtn'].map(i=>Math.round(document.getElementById(i).getBoundingClientRect().left))")
+            ok(o_[3] < o_[1] < o_[2] and o_[0] < o_[3], f"{name}: Knopf-Reihenfolge geändert, Familien vor Lerntest ({o_})")
+            pg.click("#awPanel [data-e='konto'][data-v='menue']"); pg.wait_for_timeout(150)
+            ok(pg.evaluate("!!document.getElementById('kontoBtn').closest('.hero .row')"), f"{name}: Konto auf Wunsch in der Menüreihe")
+            pg.reload(); pg.wait_for_timeout(500)
+            sv = json.loads(pg.evaluate("localStorage.getItem('pk:aussehen')"))
+            ok(sv.get("au") == "eigen" and sv["e"]["liste"] == "raster3" and sv["r"][1] == "famBtn" and pg.evaluate("document.documentElement.dataset.konto") == "menue", f"{name}: eigener Aufbau nach Neuladen noch da ({sv})")
+            oeffnen(pg); pg.click("#awPanel [data-r-zurueck]"); pg.click("#awPanel [data-e='konto'][data-v='oben']"); pg.wait_for_timeout(150)
+            ok(json.loads(pg.evaluate("localStorage.getItem('pk:aussehen')")).get("r") in (None, []), f"{name}: Reihenfolge zurückgesetzt")
             # zurück auf Standard
             oeffnen(pg); pg.click("#awPanel [data-hg='']"); pg.click("#awPanel [data-au='klassisch']"); pg.wait_for_timeout(200)
             z = pg.evaluate("({hg:document.documentElement.dataset.hg||'',th:document.documentElement.dataset.theme||'',vis:getComputedStyle(document.getElementById('hgEbene')).display,pos:getComputedStyle(document.querySelector('.hero .row')).position})")
@@ -99,6 +131,8 @@ try:
             pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({hg:'dschungel',au:'dock'}))"); pg.reload(); pg.wait_for_timeout(600)
             m = pg.evaluate("(()=>{const r=document.querySelector('.hero .row'),b=r.getBoundingClientRect();return {pos:getComputedStyle(r).position,l:b.left,r:b.right,bottom:b.bottom,sw:document.documentElement.scrollWidth}})()")
             ok(m["pos"] == "fixed" and m["l"] >= 0 and m["r"] <= 391 and 844 - m["bottom"] < 40 and m["sw"] <= 392, f"{name}: Dock auf dem Handy passt in den Bildschirm ({m})")
+            k = pg.evaluate("(()=>{const k=document.getElementById('kontoBtn'),r=k.getBoundingClientRect();return {top:Math.round(r.top),right:Math.round(r.right),inRow:!!k.closest('.hero .row')}})()")
+            ok(not k["inRow"] and k["right"] > 330 and k["top"] < 80, f"{name}: Konto auf dem Handy oben rechts, nicht im Dock ({k})")
             pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({hg:'dschungel',au:'dock-raster'}))"); pg.reload(); pg.wait_for_timeout(600)
             g = pg.evaluate("getComputedStyle(document.getElementById('list')).gridTemplateColumns.split(' ').length")
             ok(g == 1, f"{name}: Raster auf dem Handy einspaltig ({g})")
