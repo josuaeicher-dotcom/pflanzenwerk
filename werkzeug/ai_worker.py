@@ -1071,9 +1071,63 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .stand{margin:48px 0 0;color:var(--mute);font-size:.92rem}.stand a{white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (min-width:600px){h1{font-size:3rem}.held{font-size:2.7rem}.schale{grid-template-columns:repeat(36,1fr);gap:3px;padding:10px}.schale .m{display:none}.schale .d{display:block}
-.ki{grid-template-columns:1fr 11rem}.test{padding:22px 24px}}`;
+.ki{grid-template-columns:1fr 11rem}.test{padding:22px 24px}}
+.dash{width:min(76rem,calc(100vw - 40px));margin:6px 0 44px calc(50% - min(38rem,calc(50vw - 20px)))}
+.dash-kopf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:14px}.dash h2{margin:0}
+.live-z{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0;color:var(--mute);font-size:.9rem}
+.puls{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}
+@media (prefers-reduced-motion:no-preference){.puls{animation:puls 2s ease-out infinite}@keyframes puls{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}80%,100%{box-shadow:0 0 0 9px transparent}}}
+.live-aus .puls,.live-fehler .puls{animation:none;background:var(--mute)}.live-fehler .live-n{color:var(--warn)}
+.live-n:empty{display:none}.live-alt{font-size:.85rem}
+.live-knopf{min-height:34px;padding:5px 14px;font-size:.86rem;background:transparent;color:var(--ink);border:1px solid var(--line)}.live-knopf:hover{border-color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin-bottom:14px}
+.kpi{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 14px 13px;border:1px solid var(--line);border-radius:16px;background:var(--paper);min-width:0}
+.kpi-l{font-size:.8rem;font-weight:600;color:var(--mute)}.kpi:has(.ring) .kpi-l{padding-right:44px}
+.kpi-w{font:500 1.95rem/1.1 var(--display);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em;margin-top:2px}
+.kpi-u{font-size:.82rem;color:var(--mute);line-height:1.35}
+.kpi.warn .kpi-w{color:var(--warn)}
+.kpi-b{display:block;height:5px;margin-top:8px;border-radius:3px;background:var(--leer);overflow:hidden}.kpi-b i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.kpi .ring{position:absolute;top:12px;right:12px;width:38px;height:38px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:4.5}.ring-g{stroke:var(--leer)}.ring-v{stroke:var(--accent);stroke-linecap:round}
+.kpi.neu{border-color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.kpi.neu{animation:neu 2.6s ease-out}@keyframes neu{0%{background:color-mix(in srgb,var(--accent) 22%,var(--paper))}100%{background:var(--paper)}}}
+.karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:12px}
+.karte{border:1px solid var(--line);border-radius:18px;background:var(--paper);padding:16px 16px 14px;min-width:0}.karte.breit{grid-column:1/-1}
+.karte h3{margin:0;font:600 1.02rem/1.3 var(--body)}.k-u{margin:2px 0 12px;color:var(--mute);font-size:.86rem}
+.chart{display:block;width:100%;height:auto;margin:4px 0 8px;overflow:visible}
+.chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{fill:var(--mute);font:500 10px var(--body);font-variant-numeric:tabular-nums}.chart .ax-h{fill:var(--ink);font-weight:600}.chart .wz{fill:var(--ink);font-size:9px}
+.chart .hov{fill:transparent}.chart .tg:hover .hov{fill:var(--leer)}.chart .heute .hov{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
+.chart .hitl{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.65}.chart .hitp{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
+.chart .k-cf{fill:var(--k-cf)}.chart .k-groq{fill:var(--k-groq)}.chart .k-mistral{fill:var(--k-mistral)}.chart .k-zai{fill:var(--k-zai)}.chart .k-ovh{fill:var(--k-ovh)}.chart .k-cohere{fill:var(--k-cohere)}.chart .k-github{fill:var(--mute)}
+.leg-hit{background:none!important;border:2px dashed var(--ink);opacity:.7}
+.kont{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.kk,.kz{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px}
+.kn{display:flex;align-items:center;gap:8px;font-weight:600}.kn i{width:11px;height:11px;border-radius:3px;flex:none}.kk .status{font-size:.84rem;color:var(--mute)}
+.kbar{height:10px;margin:6px 0 4px;border-radius:5px;background:var(--leer);overflow:hidden}.kbar i{display:block;height:100%;border-radius:5px}
+.kz{font-size:.8rem;color:var(--mute);font-variant-numeric:tabular-nums}.kz b{color:var(--ink);font-weight:600}
+.donut-w{display:flex;flex-wrap:wrap;align-items:center;gap:16px 22px}
+.donut{width:150px;height:150px;flex:none}.donut circle{fill:none;stroke-width:6}.donut .ring-g{stroke:var(--leer)}
+.donut .d-gut{stroke:var(--accent)}.donut .d-weg{stroke:var(--warn)}.donut .d-wart{stroke:var(--part)}
+.donut .d-z{fill:var(--ink);font:500 7px var(--display)}.donut .d-t{fill:var(--mute);font:500 3.4px var(--body)}
+.dliste{list-style:none;margin:0;padding:0;display:grid;gap:8px;flex:1;min-width:10rem}
+.dliste li{display:grid;grid-template-columns:12px 1fr auto auto;gap:8px;align-items:baseline;font-size:.92rem}
+.dliste i{width:12px;height:12px;border-radius:3px;align-self:center}.dliste i.d-gut{background:var(--accent)}.dliste i.d-weg{background:var(--warn)}.dliste i.d-wart{background:var(--part)}
+.dliste b{font-variant-numeric:tabular-nums}.dliste small{color:var(--mute);font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+.qbars{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.qb{position:relative;height:10px;margin-top:5px;border-radius:5px;background:var(--leer);overflow:hidden}.qb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.qb .alle{background:color-mix(in srgb,var(--accent) 32%,transparent)}.qb .gut{background:var(--accent)}
+.det{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.det div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.det dt{color:var(--mute)}.det dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.det{grid-template-columns:1fr}}
+.abars{display:flex;align-items:flex-end;gap:5px;height:130px;margin-bottom:10px}
+.ab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;min-width:0}
+.ab-s{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.ab-s i{display:block;width:44%;max-width:14px;min-height:2px;border-radius:3px 3px 0 0}
+.ab small{font-size:.72rem;color:var(--mute);font-variant-numeric:tabular-nums}
+.aj{background:var(--accent)}.an{background:var(--k-mistral)}
+@media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-w{font-size:1.55rem}.kpi .ring{width:30px;height:30px}.dash{margin-bottom:30px}}`;
 const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" };
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'" };
 const KI_FARBE = id => "k-" + (/^(cf|groq|mistral|zai|ovh|cohere)$/.test(id) ? id : "github");
 /* Anleitung zum Eintragen der Schlüssel: wo man ihn bekommt (Links), genauer Secret-Name */
 const KI_ANLEITUNG = {
@@ -1154,7 +1208,7 @@ function standSeite(s, jetzt, test) {
   const [ln, lnw] = lauf(L.nacht, "noch nie"), [lt, ltw] = lauf(L.tag, "noch nie");
   const fotoHeute = z(H.cf) + KIS.filter(r => r.id !== "cf").reduce((a, r) => a + z(r.heute), 0);
   const seit = (datum(d0) === datum(jetzt) ? "" : "gestern ") + uhr(d0) + U;
-  const lauft = `<dl class="werte">
+  const lauft = `<dl class="werte" id="hinter" data-live>
 ${wert("Foto-Prüfung", `${nf(fotoHeute)} neu geprüft`, `${nf(H.hit)} aus dem Gedächtnis`, `seit ${seit}, beim Öffnen einer Pflanze`)}
 ${wert("Angaben ausfüllen", `${nf(H.angaben)} Mal`, z(H.angabenLeer) ? `${nf(H.angabenLeer)} Mal ohne freie KI` : "", "/api/angaben")}
 ${wert("«Stimmt etwas nicht?»", `${nf(H.pruefen)} Mal`, z(H.pruefenLeer) ? `${nf(H.pruefenLeer)} Mal ohne freie KI` : "", "/api/pruefen")}
@@ -1173,6 +1227,93 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
     const fr = z(v.f), rr = Math.min(fr, z(v.r)), ht = Math.round(fr / vmax * 96);
     return `<li><span class="n" aria-hidden="true">${fr ? nf(fr) : ""}</span><span class="bar" style="height:${Math.max(2, ht)}px" aria-hidden="true">${rr ? `<span class="r" style="height:${Math.round(rr / fr * 100)}%"></span>` : ""}</span><small aria-hidden="true">${kurz}</small><span class="sr">${tt}: ${nf(fr)} Fotos geprüft${rr ? `, davon ${nf(rr)} von Reserve-KIs` : ""}</span></li>`; }).join("")}</ol>
 <ul class="anteile" style="margin-top:10px"><li><i class="k-cf"></i>Cloudflare</li><li><i class="k-groq"></i>Reserve-KIs</li></ul>`;
+  /* --- Live-Statistik: Kacheln und Diagramme. ki-live.js holt die Seite jede Minute neu und tauscht alle Teile mit data-live aus --- */
+  const pz = (a, b) => z(b) > 0 ? Math.round(z(a) / z(b) * 100) : 0;
+  const kpi = (id, label, wert, unter, extra, warn) => `<div class="kpi${warn ? " warn" : ""}" data-k="${id}"><span class="kpi-l">${label}</span><b class="kpi-w">${wert}</b>${unter ? `<span class="kpi-u">${unter}</span>` : ""}${extra || ""}</div>`;
+  const ring = p => `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100" class="ring-g"/><circle cx="18" cy="18" r="15.5" pathLength="100" class="ring-v" stroke-dasharray="${Math.min(100, Math.max(0, p))} 100"/></svg>`;
+  const mini = p => `<span class="kpi-b" aria-hidden="true"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></span>`;
+  const bereit = KIS.filter(r => r.stufe === "an"), pausiert = KIS.filter(r => r.stufe === "pause" || r.stufe === "aus");
+  const tokHeute = KIS.reduce((a, r) => a + z(r.tokHeute), 0), hit = z(H.hit), geprueftAlle = z(s.fotos) + z(s.unklar);
+  const AUF = s.aufrufe || {}, AH = AUF.heute || {}, aufHeute = z(AH.josua) + z(AH.nuria), besHeute = z(AH.josua_b) + z(AH.nuria_b);
+  const fehler24 = (Array.isArray(s.fehler) ? s.fehler : []).filter(f => f && z(f.t) > jetzt - 24 * D);
+  const tiles = [
+    kpi("moeglich", "Heute noch möglich", `ca. ${nf(G.fotos)}`, `${ein(G.fotos, "Foto", "Fotos")}, etwa ${nf(G.pflanzen)} ${ein(G.pflanzen, "Pflanze", "Pflanzen")}`),
+    kpi("geprueft", "Heute neu geprüft", nf(fotoHeute), `${ein(fotoHeute, "Foto", "Fotos")} von den KIs`),
+    kpi("gedaechtnis", "Aus dem Gedächtnis", nf(hit), `${pz(hit, hit + fotoHeute)} % der Fotos heute ohne KI-Anfrage`, mini(pz(hit, hit + fotoHeute))),
+    kpi("brauchbar", "Brauchbare Fotos", nf(s.fotos), `${pz(s.fotos, geprueftAlle)} % von ${nf(geprueftAlle)} geprüften`, mini(pz(s.fotos, geprueftAlle))),
+    kpi("warte", "Warteschlange", nf(s.offen), wartend ? `${ein(s.offen, "Foto", "Fotos")} bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")}` : ein(s.offen, "Foto wartet", "Fotos warten")),
+    kpi("pflanzen", "Pflanzen fertig", `${pz(fertig, total)} %`, `${nf(fertig)} von ${nf(total)} ganz geprüft${wartend ? `, bei ${nf(wartend)} warten noch Fotos` : ""}`, ring(pz(fertig, total))),
+    kpi("kis", "KIs bereit", `${bereit.length} von ${KIS.length}`, pausiert.length ? `Pause: ${esc(pausiert.map(r => r.name).join(", "))}` : "alle bereit", "", !bereit.length),
+    kpi("tokens", "Tokens heute", nf(tokHeute), "über alle Reserve-KIs"),
+    kpi("aufrufe", "Aufrufe heute", nf(aufHeute), `${nf(besHeute)} ${ein(besHeute, "Besucher", "Besucher")} auf beiden Seiten`),
+    kpi("fehler", "Fehler in 24 Std.", nf(fehler24.length), fehler24.length ? `zuletzt um ${uhr(z(fehler24[fehler24.length - 1].t))}${U}` : "alles ruhig", "", fehler24.length > 10)
+  ].join("");
+  /* Diagramm: geprüfte Fotos pro Tag, gestapelt nach KI, dazu die Linie «aus dem Gedächtnis» */
+  const KIF = ["cf", ...KIS.filter(r => r.id !== "cf").map(r => r.id)];
+  const KN = id => (KIS.find(r => r.id === id) || {}).name || (id === "cf" ? "Cloudflare" : id);
+  const tagK = d => d === "heute" ? "heute" : String(d || "").slice(8, 10).replace(/^0/, "") + "." + String(d || "").slice(5, 7).replace(/^0/, "") + ".";
+  const VK = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).map(v => ({ d: String(v && v.d || ""), h: z(v && v.h), t: KIF.map(id => id === "cf" ? z(v && v.cf) : z(v && v["k_" + id])) }))
+    .concat([{ d: "heute", h: hit, t: KIF.map(id => id === "cf" ? z(H.cf) : z(H[id])) }]);
+  const svgVerlauf = (() => {
+    const W = 640, HH = 220, l = 40, r = 10, t = 14, b = 28, n = VK.length, bw = (W - l - r) / n;
+    const tot = VK.map(v => v.t.reduce((a, x) => a + x, 0)), mx = Math.max(4, ...tot, ...VK.map(v => v.h));
+    const p10 = Math.pow(10, Math.floor(Math.log10(mx))), m = mx / p10, oben = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 4 ? 4 : m <= 5 ? 5 : 10) * p10;
+    const y = v => t + (HH - t - b) * (1 - v / oben);
+    let g = "";
+    for (let i = 0; i <= 4; i++) { const v = oben * i / 4, yy = y(v).toFixed(1); g += `<line x1="${l}" x2="${W - r}" y1="${yy}" y2="${yy}" class="gl"/><text x="${l - 6}" y="${yy}" class="ax" text-anchor="end" dominant-baseline="middle">${nf(v)}</text>`; }
+    VK.forEach((v, i) => {
+      const x = l + i * bw + bw * .17, w = bw * .66; let acc = 0, seg = "";
+      v.t.forEach((c, k) => { if (!c) return; const y1 = y(acc + c), y0 = y(acc); seg += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.5, y0 - y1).toFixed(1)}" rx="1.5" class="${KI_FARBE(KIF[k])}"/>`; acc += c; });
+      const tip = `${tagK(v.d)}: ${nf(tot[i])} ${ein(tot[i], "Foto", "Fotos")} geprüft` + v.t.map((c, k) => c ? `, ${KN(KIF[k])} ${nf(c)}` : "").join("") + `. ${nf(v.h)} aus dem Gedächtnis.`;
+      g += `<g class="tg${v.d === "heute" ? " heute" : ""}"><title>${esc(tip)}</title><rect x="${(l + i * bw).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${HH - t - b}" class="hov"/>${seg}${tot[i] ? `<text x="${(l + i * bw + bw / 2).toFixed(1)}" y="${(y(tot[i]) - 4).toFixed(1)}" class="ax wz" text-anchor="middle">${nf(tot[i])}</text>` : ""}<text x="${(l + i * bw + bw / 2).toFixed(1)}" y="${HH - 9}" class="ax${v.d === "heute" ? " ax-h" : ""}" text-anchor="middle">${v.d === "heute" ? "heute" : tagK(v.d).split(".")[0]}</text></g>`;
+    });
+    const pts = VK.map((v, i) => `${(l + i * bw + bw / 2).toFixed(1)},${y(v.h).toFixed(1)}`).join(" ");
+    g += `<polyline points="${pts}" class="hitl"/>` + VK.map((v, i) => `<circle cx="${(l + i * bw + bw / 2).toFixed(1)}" cy="${y(v.h).toFixed(1)}" r="3" class="hitp"/>`).join("");
+    return `<svg viewBox="0 0 ${W} ${HH}" class="chart" role="img" aria-label="Geprüfte Fotos pro Tag in den letzten ${n} Tagen, nach KI">${g}</svg>`;
+  })();
+  const genutzt = KIF.filter((id, k) => VK.some(v => v.t[k]));
+  const legende = genutzt.map(id => `<li><i class="${KI_FARBE(id)}"></i>${esc(KN(id))}</li>`).join("") + `<li><i class="leg-hit"></i>aus dem Gedächtnis</li>`;
+  /* Kontingent jeder KI: Balken, Status, Countdown bis frei und bis neu */
+  const kont = KIS.map(r => {
+    let p = null;
+    if (r.id === "cf") p = pz(r.verbraucht, r.limit);
+    else if (z(r.limit) && r.uebrig != null && r.einheit !== "Anfragen pro Minute") p = pz(z(r.limit) - z(r.uebrig), r.limit);
+    const cls = { an: "s-an", pause: "s-pause", aus: "s-aus", leer: "s-leer", weg: "s-weg" }[r.stufe] || "s-leer";
+    const bis = z(r.pause) > jetzt && r.stufe !== "an" && Math.abs(z(r.pause) - z(r.reset)) > 6e4 ? ` · frei <span data-bis="${z(r.pause)}">${wann(r.pause)}</span>` : "";
+    const neu = z(r.reset) > jetzt ? ` · neu <span data-bis="${z(r.reset)}">${wann(r.reset)}</span>` : "";
+    return `<li><div class="kk"><span class="kn"><i class="${KI_FARBE(r.id)}" aria-hidden="true"></i>${esc(r.name)}</span><span class="status ${cls}">${esc(r.status || "")}</span></div>
+<div class="kbar" role="img" aria-label="${p == null ? "Grenze nicht bekannt" : p + " Prozent verbraucht"}"><i class="${KI_FARBE(r.id)}" style="width:${p == null ? 0 : Math.max(p ? 2 : 0, p)}%"></i></div>
+<div class="kz"><span>${p == null ? "Grenze nicht bekannt" : `${p} % verbraucht`}${bis}${neu}</span><span><b>${nf(r.heute)}</b> ${ein(r.heute, "Foto", "Fotos")}${z(r.texte) ? ` · <b>${nf(r.texte)}</b> ${ein(r.texte, "Text", "Texte")}` : ""}${z(r.tokHeute) ? ` · <b>${nf(r.tokHeute)}</b> Tokens` : ""}</span></div></li>`;
+  }).join("");
+  /* Was mit den Fotos passiert: Ring */
+  const dn = [[z(s.fotos), "gut", "brauchbar"], [z(s.unklar), "weg", "aussortiert"], [z(s.offen), "wart", "warten noch"]], dsum = dn.reduce((a, x) => a + x[0], 0);
+  let dacc = 0;
+  const donut = `<svg viewBox="0 0 42 42" class="donut" role="img" aria-label="${dn.map(x => nf(x[0]) + " " + x[2]).join(", ")}"><circle cx="21" cy="21" r="15.915" class="ring-g"/>${dn.map(([v, c]) => { const p = dsum ? v / dsum * 100 : 0, o = 25 - dacc; dacc += p; return p ? `<circle cx="21" cy="21" r="15.915" class="d-${c}" stroke-dasharray="${p.toFixed(2)} ${(100 - p).toFixed(2)}" stroke-dashoffset="${o.toFixed(2)}"/>` : ""; }).join("")}<text x="21" y="21" text-anchor="middle" class="d-z">${nf(dsum)}</text><text x="21" y="26.5" text-anchor="middle" class="d-t">Fotos</text></svg>`;
+  const dliste = dn.map(([v, c, t]) => `<li><i class="d-${c}"></i><span>${t}</span><b>${nf(v)}</b><small>${pz(v, dsum)} %</small></li>`).join("");
+  /* Woher die Fotos kommen */
+  const QN = h => /wikimedia/.test(h) ? "Wikimedia Commons" : /plantnet/.test(h) ? "Pl@ntNet" : /inaturalist/.test(h) ? "iNaturalist" : /openverse/.test(h) ? "Openverse" : /gbif/.test(h) ? "GBIF" : h || "andere";
+  const QM = {}; (Array.isArray(s.quellen) ? s.quellen : []).forEach(q => { const k = QN(String(q && q.h || "")); QM[k] = QM[k] || { n: 0, b: 0 }; QM[k].n += z(q.n); QM[k].b += z(q.b); });
+  const QL = Object.entries(QM).sort((a, b) => b[1].n - a[1].n), qmax = Math.max(1, ...QL.map(x => x[1].n));
+  const quellenBalken = QL.length ? `<ul class="qbars">${QL.map(([k, q]) => `<li><div class="kz"><span><b>${esc(k)}</b></span><span>${nf(q.b)} von ${nf(q.n)} brauchbar · ${pz(q.b, q.n)} %</span></div><div class="qb" role="img" aria-label="${nf(q.b)} von ${nf(q.n)} brauchbar"><i class="alle" style="width:${pz(q.n, qmax)}%"></i><i class="gut" style="width:${pz(q.b, qmax)}%"></i></div></li>`).join("")}</ul>` : `<p class="ruhig">Noch keine Fotos geprüft.</p>`;
+  /* Heute im Detail */
+  const det = [["Neue Fotos vorgemerkt", H.neuOffen], ["Angaben ausgefüllt", H.angaben], ["«Stimmt etwas nicht?»", H.pruefen], ["Zwei KIs waren einig", H.rEinig], ["Dritte KI hat entschieden", H.rDritte], ["Aussortiert, zu unklar", H.rUneinig], ["Foto wartet auf zweite KI", H.rWartet], ["Nachtschicht geprüft", H.nacht], ["Fehler bei Anfragen", H.fehler], ["Selber getestet", H.tests]]
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${nf(v)}</dd></div>`).join("");
+  /* Aufrufe pro Tag */
+  const AT = [...(Array.isArray(AUF.tage) ? AUF.tage : []), ...(AUF.heute ? [{ ...AUF.heute, heute: true }] : [])].slice(-14);
+  const amax = Math.max(1, ...AT.map(t => Math.max(z(t.josua), z(t.nuria))));
+  const aufr = AT.length ? `<div class="abars" role="img" aria-label="Aufrufe pro Tag der letzten ${AT.length} Tage">${AT.map(t => `<div class="ab" title="${esc((t.heute ? "Heute" : tagK(t.d)) + ": Josua " + nf(t.josua) + ", Nuria " + nf(t.nuria))}"><div class="ab-s"><i class="aj" style="height:${pz(t.josua, amax)}%"></i><i class="an" style="height:${pz(t.nuria, amax)}%"></i></div><small>${t.heute ? "heute" : tagK(t.d).split(".")[0]}</small></div>`).join("")}</div><ul class="anteile"><li><i class="aj"></i>Josua ${nf(AH.josua)} heute</li><li><i class="an"></i>Nuria ${nf(AH.nuria)} heute</li></ul>` : `<p class="ruhig">Noch keine Aufrufe gezählt.</p>`;
+  const alt = z(s.zeit) && jetzt - z(s.zeit) > 9e4 ? `<span class="live-alt">Fotos gezählt um ${uhr(z(s.zeit))}${U}</span>` : "";
+  const dash = `<section class="dash" id="live" data-live aria-labelledby="live-h">
+<div class="dash-kopf"><h2 id="live-h">Live-Statistik</h2><p class="live-z"><span class="puls" aria-hidden="true"></span><span>Aktualisiert <time data-seit="${z(jetzt)}">um ${uhr(jetzt)}${U}</time></span><span class="live-n" id="liveNaechst"></span>${alt}<button type="button" class="live-knopf" id="liveKnopf" hidden>Anhalten</button></p></div>
+<div class="kpis">${tiles}</div>
+<div class="karten">
+<article class="karte breit"><h3>Geprüfte Fotos pro Tag</h3><p class="k-u">Farbig nach KI. Die gestrichelte Linie zeigt Fotos aus dem Gedächtnis (ohne neue Anfrage). Zeig auf einen Tag für alle Zahlen.</p>${svgVerlauf}<ul class="anteile">${legende}</ul></article>
+<article class="karte"><h3>Kontingent der KIs</h3><p class="k-u">Wie viel jede KI heute schon gebraucht hat und wann sie wieder frei ist.</p><ul class="kont">${kont}</ul></article>
+<article class="karte"><h3>Was mit den Fotos passiert</h3><p class="k-u">Alle Fotos, die die Seite je gefunden hat.</p><div class="donut-w">${donut}<ul class="dliste">${dliste}</ul></div></article>
+<article class="karte"><h3>Woher die Fotos kommen</h3><p class="k-u">Heller Balken: gefunden, dunkler Balken: brauchbar.</p>${quellenBalken}</article>
+<article class="karte"><h3>Heute im Detail</h3><p class="k-u">Seit ${seit}.</p><dl class="det">${det}</dl></article>
+<article class="karte"><h3>Aufrufe pro Tag</h3><p class="k-u">Josua und Nuria nebeneinander.</p>${aufr}</article>
+</div></section>`;
   /* --- Anzuchtplatte --- */
   const satz = !total ? "Die Pflanzenliste fehlt noch." : fertig === total ? `Alle ${nf(total)} Pflanzen sind fertig geprüft.` : `${nf(fertig)} von ${nf(total)} Pflanzen ${ein(fertig, "ist", "sind")} fertig geprüft.`;
   const topf = (n, c) => (c ? `<i class="${c}"></i>` : "<i></i>").repeat(n), mulde = (n, c) => (c ? `<b class="${c}"></b>` : "<b></b>").repeat(n);
@@ -1208,7 +1349,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
 <p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Alles ist gratis.</p>
-${zutun}${held}${streifen}
+${zutun}${dash}<div id="held" data-live>${held}${streifen}</div>
 <h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Keine KI entscheidet allein. Zahlen von heute.</p>
 <ol class="zus">
 <li><b>Cloudflare-Jury</b><span>Drei KIs von Cloudflare schauen jedes Foto an und entscheiden gemeinsam (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen als dritte Stimme).</span><em>${nf(z(H.cf))}</em></li>
@@ -1218,9 +1359,9 @@ ${zutun}${held}${streifen}
 <li><b>Nur eine KI frei: Foto wartet</b><span>Dann entscheidet niemand allein, das Foto kommt später nochmals dran.</span><em>${nf(z(H.rWartet))}</em></li>
 </ol>
 <p class="klein">Angaben ausfüllen: Cloudflare, sonst die erste freie Reserve-KI (Texte lassen sich nicht so einfach vergleichen wie Fotos). Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p>
-<h2>Die KIs</h2><p class="h2-unter">Cloudflare prüft zuerst. Ist es am Limit, springen die anderen der Reihe nach ein.</p><ol class="kis">${KIS.map(kiZeile).join("")}</ol>
+<h2>Die KIs</h2><p class="h2-unter">Cloudflare prüft zuerst. Ist es am Limit, springen die anderen der Reihe nach ein.</p><ol class="kis" id="kis" data-live>${KIS.map(kiZeile).join("")}</ol>
 <h2>Was im Hintergrund läuft</h2>${lauft}
-<h2>Fehler der letzten 24 Stunden</h2>${fehler}
+<h2>Fehler der letzten 24 Stunden</h2><div id="fehlerliste" data-live>${fehler}</div>
 <h2>Verlauf</h2><p class="h2-unter">Geprüfte Fotos pro Tag, die letzten 14 Tage.</p>${verlauf}
 ${aufrufeHtml(s.aufrufe, nf, datumT)}
 <h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
@@ -1231,7 +1372,7 @@ ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig
 ${systemSeite(s, nf)}
 <h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p>
-<p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main></body></html>`;
+<p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main><script src="/ki-live.js" defer></script></body></html>`;
 }
 /* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
 async function fotosApi(env, was, req, seite) {

@@ -81,9 +81,10 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok(t.includes('06:00–20:45') && t.includes('22:00–01:00'), 'Zeitplan Winterzeit: 06:00–20:45 und Nachtschicht ab 22:00');
   ok((t.match(/läuft gerade/g) || []).length === 1 && /20:45<\/span>[\s\S]{0,200}läuft gerade/.test(t), 'tagsüber: Tagschicht läuft gerade');
   ok(t.includes('Cloudflare') && /bereit/.test(t) && t.includes('kein Schlüssel eingetragen'), 'KI: Cloudflare bereit, Groq ohne Schlüssel');
-  ok(!/<script/i.test(t) && !/NaN|undefined/.test(t), 'kein Skript, keine kaputten Zahlen');
+  ok((t.match(/<script\b[^>]*>/gi) || []).join() === '<script src="/ki-live.js" defer>' && !/NaN|undefined/.test(t), 'nur das Live-Skript als Datei, kein Skript im Text, keine kaputten Zahlen');
   const csp = r.headers.get('content-security-policy') || '';
-  ok(/default-src 'none'/.test(csp) && /frame-ancestors 'none'/.test(csp) && !/script-src/.test(csp), 'strenge CSP ohne Skripte');
+  ok(/default-src 'none'/.test(csp) && /frame-ancestors 'none'/.test(csp) && /script-src 'self'(;|$)/.test(csp) && !/unsafe-inline'[^;]*;?\s*connect/.test(csp) && !/script-src[^;]*unsafe/.test(csp), 'strenge CSP: Skripte nur als eigene Datei');
+  ok(t.includes('id="live" data-live') && (t.match(/class="kpi[ "]/g) || []).length === 10 && t.includes('<svg viewBox="0 0 640 220" class="chart"'), 'Live-Statistik mit 10 Kacheln und Verlauf-Diagramm');
   ok(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('cache-control') === 'no-store' && /accept/i.test(r.headers.get('vary') || ''), 'nosniff, no-store, Vary: Accept');
 
   r = await hol('/api/fotos-stand?json');

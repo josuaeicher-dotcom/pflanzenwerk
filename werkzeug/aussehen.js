@@ -219,83 +219,172 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 addEventListener("storage",e=>{if(e.key===AK)aAnwenden()});
 aBreit.addEventListener("change",aAnwenden);
 })();
-/* Rundgang: zeigt beim ersten Besuch kurz, was die Seite kann. «Überspringen» oder Esc beendet ihn sofort.
-   Danach steht pk:rundgang auf "fertig". Neu starten im Menü «Mehr» > «Rundgang starten». */
+/* Rundgang: zeigt beim ersten Besuch, was die Seite kann. Begrüssung mit Wahl (ganzer Rundgang oder nur das Wichtigste),
+   dann Schritt für Schritt mit Kapitel, Fortschritt und kleinen Vorführungen (Suche tippt selbst, Filter und Steckbrief gehen auf).
+   Am Ende Abkürzungen zum Loslegen. «Überspringen» oder Esc beendet ihn sofort, pk:rundgang merkt es sich (auch im Konto).
+   Neu starten im Menü «Mehr» > «Rundgang starten». */
 (()=>{
 const RK="pk:rundgang",$i=id=>document.getElementById(id),$q=s=>document.querySelector(s);
+const ruhig=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
+/* kleine Symbole (24×24, Strich) */
+const IK={
+  suche:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',
+  auge:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  bluete:'<circle cx="12" cy="12" r="2.6"/><path d="M12 9.4C10.5 6 11 3.5 12 3c1 .5 1.5 3 0 6.4M14.6 12c3.4-1.5 5.9-1 6.4 0-.5 1-3 1.5-6.4 0M12 14.6c1.5 3.4 1 5.9 0 6.4-1-.5-1.5-3 0-6.4M9.4 12C6 13.5 3.5 13 3 12c.5-1 3-1.5 6.4 0"/>',
+  karte:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9h6M7 13h10M7 16.5h4"/>',
+  lernen:'<path d="M3 6.5 12 3l9 3.5-9 3.5-9-3.5Z"/><path d="M7 8.5V14c0 1.7 2.2 3 5 3s5-1.3 5-3V8.5"/>',
+  test:'<path d="M9 4h6M9 4a2 2 0 0 0-2 2v0H5v15h14V6h-2a2 2 0 0 0-2-2"/><path d="m8.5 13.5 2.5 2.5 4.5-5"/>',
+  liste:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  familie:'<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M12 12 6.3 17.2M12 12l5.7 5.2"/>',
+  werk:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+  plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  druck:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+  konto:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  mehr:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  blatt:'<path d="M5 19C5 10 10 4 20 4c0 10-6 15-15 15Z"/><path d="M5 19 13 11"/>'
+};
+const ik=(n,k)=>`<svg class="${k||"rg-ik"}" viewBox="0 0 24 24" aria-hidden="true">${IK[n]||IK.blatt}</svg>`;
+/* --- Vorführungen: werden beim Verlassen des Schritts wieder rückgängig gemacht --- */
+let tippT=0,qAlt=null;
+const tippen=()=>{const q=$i("q");if(!q)return;if(qAlt==null)qAlt=q.value;clearTimeout(tippT);const w="Acer";let n=0;
+  const los=()=>{n++;q.value=w.slice(0,n);q.dispatchEvent(new Event("input",{bubbles:true}));if(n<w.length)tippT=setTimeout(los,170)};
+  if(ruhig()){q.value=w;q.dispatchEvent(new Event("input",{bubbles:true}))}else{q.value="";tippT=setTimeout(los,350)}};
+const tippenWeg=()=>{clearTimeout(tippT);const q=$i("q");if(q&&qAlt!=null){q.value=qAlt;q.dispatchEvent(new Event("input",{bubbles:true}))}qAlt=null};
+const aufKnopf=(k,p)=>({el:()=>$i(k),an(s){const b=$i(k);if(b&&b.getAttribute("aria-expanded")==="false"){b.click();s._auf=true}},aus(s){const b=$i(k);if(s._auf&&b&&b.getAttribute("aria-expanded")==="true")b.click();s._auf=false},ziel:()=>{const x=$i(p);return x&&sichtbar(x)?x:$i(k)}});
 const SCHRITTE=[
-  {t:"Willkommen!",x:"In einer Minute zeige ich dir, was diese Seite alles kann. Du kannst den Rundgang jederzeit überspringen."},
-  {el:()=>$i("q"),t:"Suchen",x:"Tipp einen lateinischen oder deutschen Namen ein. Ein paar Buchstaben reichen schon."},
-  {el:()=>$i("fbtn"),t:"Filter",x:"Zeig nur bestimmte Pflanzen, zum Beispiel nach Pflanzenart, Verwendung, Standort, Blütezeit oder Farbe."},
-  {el:()=>$i("vbtn"),t:"Angaben",x:"Wähl, was die Steckbriefe zeigen. Zum Üben kannst du zum Beispiel nur die Namen zeigen."},
-  {el:()=>$i("nowBtn"),t:"Blüht jetzt",x:"Zeigt nur die Pflanzen, die in diesem Monat blühen."},
-  {el:()=>$q("#list .p"),t:"Pflanzenkarte",x:"Tipp eine Karte an, dann siehst du den ganzen Steckbrief mit Fotos. Die Monatsleiste zeigt, wann die Pflanze blüht."},
-  {el:()=>$i("lernBtn"),t:"Lernen",x:"Hier lernst du die Pflanzen mit Lernkarten. Was du noch nicht kannst, kommt öfter dran."},
-  {el:()=>$i("quizBtn"),t:"Lerntest",x:"Ein Test wie an der Prüfung, mit Punkten und Note."},
-  {el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Du kannst sie auch teilen."},
-  {el:()=>$i("famBtn"),t:"Familien",x:"Alle Pflanzen nach Pflanzenfamilien geordnet."},
-  {el:()=>$i("pwBtn"),t:"Pflanzenwerk",x:"Hier schreibst du deine Lerndokus und druckst eine Übersicht."},
-  {el:()=>$i("addBtn"),t:"Neue Pflanze",x:"Füg selber Pflanzen hinzu, die noch fehlen."},
-  {el:()=>$q("#mDruck>summary"),t:"Drucken / Excel",x:"Druck Lernkarten und Listen oder speichere sie als Excel- oder Word-Datei."},
-  {el:()=>$i("kontoBtn"),t:"Konto",x:"Melde dich an. Dann sind dein Lernstand, deine Listen und dein Aussehen auf allen Geräten gleich."},
-  {el:()=>$q("#mMehr>summary"),t:"Mehr",x:"Hier findest du «Aussehen anpassen» für Hintergrund und Aufbau. Und hier startest du diesen Rundgang wieder."},
-  {t:"Fertig!",x:"Jetzt kennst du das Wichtigste. Viel Erfolg beim Lernen!"}
+  {id:"start"},
+  {kap:"Finden",ik:"suche",kurz:1,el:()=>$i("q"),t:"Suchen",x:"Tipp einen lateinischen oder deutschen Namen ein. Ein paar Buchstaben reichen schon, die Liste filtert sofort.",tipp:"Schau zu: Ich tippe gerade «Acer».",an:tippen,aus:tippenWeg},
+  {kap:"Finden",ik:"filter",...aufKnopf("fbtn","filters"),t:"Filter",x:"Zeig nur bestimmte Pflanzen: nach Pflanzenart, Verwendung, Wechselflor, Standort, Blütezeit oder Farbe. Mehrere Filter lassen sich kombinieren.",tipp:"«Filter zurücksetzen» zeigt wieder alle."},
+  {kap:"Finden",ik:"auge",...aufKnopf("vbtn","vpanel"),t:"Angaben",x:"Wähl, was die Steckbriefe zeigen. Zum Üben schaltest du zum Beispiel alles aus und lässt nur die Namen stehen.",tipp:"So wird die Liste zu deinem Lernblatt."},
+  {kap:"Finden",ik:"bluete",el:()=>$i("nowBtn"),t:"Blüht jetzt",x:"Ein Tipp, und du siehst nur die Pflanzen, die in diesem Monat blühen. Praktisch für den Rundgang durch den Garten."},
+  {kap:"Finden",ik:"karte",kurz:1,el:()=>$q("#list .p.open")||$q("#list .p"),t:"Pflanzenkarte",x:"Tipp eine Karte an, dann öffnet sich der ganze Steckbrief mit Fotos, Familie, Wuchs und Pflege. Die Monatsleiste zeigt, wann die Pflanze blüht.",tipp:"Ich habe die erste Karte für dich geöffnet.",
+    an(s){const p=$q("#list .p");if(p&&!p.classList.contains("open")){const h=p.querySelector(".head");if(h){h.click();s._auf=p}}},
+    aus(s){const p=s._auf;if(p&&p.isConnected&&p.classList.contains("open")){const h=p.querySelector(".head");if(h)h.click()}s._auf=null}},
+  {kap:"Lernen",ik:"lernen",kurz:1,el:()=>$i("lernBtn"),t:"Lernen",x:"Lernkarten mit Wiederholung: Was du noch nicht kannst, kommt öfter dran, was sitzt, seltener. So lernst du nur, was nötig ist."},
+  {kap:"Lernen",ik:"test",kurz:1,el:()=>$i("quizBtn"),t:"Lerntest",x:"Ein Test wie an der Prüfung, mit Punkten und Note. Danach kannst du nur die Fehler nochmals üben."},
+  {kap:"Lernen",ik:"liste",el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Lernen und Lerntest gehen dann nur mit dieser Liste.",tipp:"Listen kannst du auch mit anderen teilen."},
+  {kap:"Lernen",ik:"familie",el:()=>$i("famBtn"),t:"Familien",x:"Alle Pflanzen nach Pflanzenfamilien geordnet. Gut, um Verwandtschaften zu verstehen."},
+  {kap:"Lernen",ik:"werk",el:()=>$i("pwBtn"),t:"Pflanzenwerk",x:"Hier schreibst du deine Lerndokus und druckst eine Übersicht aller Pflanzen."},
+  {kap:"Dein Werkzeug",ik:"plus",el:()=>$i("addBtn"),t:"Neue Pflanze",x:"Fehlt eine Pflanze? Füg sie selber hinzu. Die KI hilft beim Ausfüllen der Angaben."},
+  {kap:"Dein Werkzeug",ik:"druck",el:()=>$q("#mDruck>summary"),t:"Drucken / Excel",x:"Druck Karteikarten oder speichere die angezeigte Liste als Excel- oder Word-Datei."},
+  {kap:"Dein Werkzeug",ik:"konto",kurz:1,el:()=>$i("kontoBtn"),t:"Konto",x:"Melde dich an. Dann sind dein Lernstand, deine Listen und dein Aussehen auf allen Geräten gleich."},
+  {kap:"Dein Werkzeug",ik:"mehr",el:()=>$q("#mMehr>summary"),t:"Mehr",x:"Hier passt du unter «Aussehen anpassen» Hintergrund und Aufbau an. Und hier startest du diesen Rundgang jederzeit wieder."},
+  {id:"ende"}
 ];
 const sichtbar=el=>{if(!el||!el.isConnected||el.closest("[hidden]"))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0};
-let liste=[],i=0,box=null,loch=null,blase=null,zurueck=null,raf=0;
+const ziel=s=>s&&(s.ziel?s.ziel():s.el?s.el():null);
+let liste=[],i=0,box=null,loch=null,blase=null,zurueck=null,raf=0,kurzModus=false,wisch=null,folgeNr=0;
 const merken=()=>{try{(typeof store!=="undefined"&&store.set)?store.set(RK,"fertig"):localStorage.setItem(RK,"fertig")}catch(e){try{localStorage.setItem(RK,"fertig")}catch(_){}}};
+const pc=()=>matchMedia("(hover:hover) and (pointer:fine)").matches;
 function bauen(){
   box=document.createElement("div");box.id="rgBox";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");box.setAttribute("aria-labelledby","rgT");box.setAttribute("aria-describedby","rgX");
-  box.innerHTML=`<div class="rg-loch" aria-hidden="true"></div><div class="rg-blase"><div class="rg-kopf"><span class="rg-nr" id="rgNr"></span><button type="button" class="rg-skip" id="rgSkip">Überspringen</button></div><h2 id="rgT"></h2><p id="rgX"></p><div class="rg-punkte" id="rgPunkte" aria-hidden="true"></div><div class="rg-nav"><button type="button" class="btn" id="rgZur">Zurück</button><button type="button" class="btn primary" id="rgWeiter">Weiter</button></div></div>`;
+  box.innerHTML=`<div class="rg-loch" aria-hidden="true"></div><div class="rg-blase" id="rgBlase"></div>`;
   document.body.appendChild(box);loch=box.querySelector(".rg-loch");blase=box.querySelector(".rg-blase");
-  box.addEventListener("click",e=>{if(e.target.closest("#rgSkip"))ende();else if(e.target.closest("#rgWeiter"))geh(1);else if(e.target.closest("#rgZur"))geh(-1)});
+  box.addEventListener("click",e=>{const b=e.target.closest("button,[data-rg]");if(!b)return;const a=b.dataset.rg;
+    if(a==="skip"||a==="zu")ende();else if(a==="weiter")geh(1);else if(a==="zurueck")geh(-1);
+    else if(a==="lang"||a==="kurz"){kurzModus=a==="kurz";start2()}
+    else if(a==="nochmal"){kurzModus=false;start2()}
+    else if(a&&a.startsWith("los:")){const ziel=a.slice(4);ende();setTimeout(()=>{if(ziel==="aussehen"){window.awOeffnen&&window.awOeffnen("hg")}else{const k=$i(ziel);if(k)k.click()}},60)}});
   box.addEventListener("keydown",e=>{
     if(e.key==="Escape"){e.preventDefault();e.stopPropagation();ende();return}
-    if(e.key==="ArrowRight"){e.preventDefault();geh(1);return}
-    if(e.key==="ArrowLeft"){e.preventDefault();geh(-1);return}
+    const s=liste[i];if(s&&s.id!=="start"&&s.id!=="ende"){if(e.key==="ArrowRight"){e.preventDefault();geh(1);return}if(e.key==="ArrowLeft"){e.preventDefault();geh(-1);return}}
     if(e.key==="Tab"){const f=[...blase.querySelectorAll("button:not([disabled]):not([hidden])")];if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
+  /* Wischen auf dem Handy: nach links = weiter, nach rechts = zurück */
+  blase.addEventListener("touchstart",e=>{const t=e.touches[0];wisch={x:t.clientX,y:t.clientY}},{passive:true});
+  blase.addEventListener("touchend",e=>{if(!wisch)return;const t=e.changedTouches[0],dx=t.clientX-wisch.x,dy=t.clientY-wisch.y;wisch=null;const s=liste[i];if(!s||s.id)return;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)geh(dx<0?1:-1)},{passive:true});
   addEventListener("resize",platz);addEventListener("scroll",platz,{passive:true});
 }
-function platz(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(!box||box.hidden)return;const s=liste[i],el=s&&s.el&&s.el();
-  const vw=innerWidth,vh=innerHeight,bw=Math.min(360,vw-24);blase.style.width=bw+"px";const bh=blase.offsetHeight;
-  if(!el||!sichtbar(el)){box.classList.add("rg-mitte");loch.style.cssText="";blase.style.left=Math.round((vw-bw)/2)+"px";blase.style.top=Math.round(Math.max(12,(vh-bh)/2))+"px";return}
+function platz(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(!box||box.hidden)return;const s=liste[i],el=ziel(s);
+  const vw=innerWidth,vh=innerHeight,gross=s&&s.id,bw=Math.min(gross?440:380,vw-24);blase.style.width=bw+"px";const bh=blase.offsetHeight;
+  if(gross||!el||!sichtbar(el)){box.classList.add("rg-mitte");loch.style.cssText="";blase.style.left=Math.round((vw-bw)/2)+"px";blase.style.top=Math.round(Math.max(12,(vh-bh)/2))+"px";return}
   box.classList.remove("rg-mitte");const r=el.getBoundingClientRect(),pad=6;
-  loch.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px`;
+  const lt=Math.max(4,r.top-pad),lb=Math.min(vh-4,r.bottom+pad);
+  loch.style.cssText=`left:${r.left-pad}px;top:${lt}px;width:${r.width+pad*2}px;height:${Math.max(0,lb-lt)}px`;
   /* Knöpfe in einer Seitenleiste: Blase daneben, damit die anderen Knöpfe sichtbar bleiben */
-  const seite=r.width<300&&vw>=900&&(r.right>vw-300||r.left<300)&&(r.right>vw-300?r.left-pad-12-bw>=12:r.right+pad+12+bw<=vw-12);
+  const seite=r.width<300&&vw>=900&&(r.right>vw-300||r.left<300)&&(r.right>vw-300?r.left-pad-14-bw>=12:r.right+pad+14+bw<=vw-12);
   let top,left;
-  if(seite){left=r.right>vw-300?r.left-pad-12-bw:r.right+pad+12;top=Math.max(12,Math.min(r.top+r.height/2-bh/2,vh-bh-12))}
-  else{top=r.bottom+pad+12;if(top+bh>vh-12){const oben=r.top-pad-12-bh;top=oben>=12?oben:Math.max(12,vh-bh-12)}
+  if(seite){left=r.right>vw-300?r.left-pad-14-bw:r.right+pad+14;top=Math.max(12,Math.min(r.top+r.height/2-bh/2,vh-bh-12))}
+  else{top=lb+14;if(top+bh>vh-12){const oben=lt-14-bh;top=oben>=12?oben:Math.max(12,vh-bh-12)}
     left=r.left+r.width/2-bw/2;left=Math.max(12,Math.min(left,vw-bw-12))}
   blase.style.left=Math.round(left)+"px";blase.style.top=Math.round(top)+"px"})}
-function zeigen(){const s=liste[i],el=s.el&&s.el();
-  $i("rgT").textContent=s.t;$i("rgX").textContent=s.x;$i("rgNr").textContent=`${i+1} von ${liste.length}`;
-  $i("rgPunkte").innerHTML=liste.map((_,k)=>`<span${k===i?' class="an"':""}></span>`).join("");
-  const z=$i("rgZur");z.hidden=i===0;const w=$i("rgWeiter");w.textContent=i===0?"Los geht's":i===liste.length-1?"Fertig":"Weiter";
-  $i("rgSkip").hidden=i===liste.length-1;
-  if(el&&sichtbar(el)){const r=el.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-200){const fix=getComputedStyle(el).position==="fixed"||el.closest(".hero .row")&&getComputedStyle(el.closest(".hero .row")).position==="fixed";if(!fix)el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}}
-  platz();setTimeout(platz,350);w.focus({preventScroll:true})}
-function geh(d){const n=i+d;if(n<0)return;if(n>=liste.length){ende();return}i=n;zeigen()}
-function ende(){merken();if(box){box.hidden=true}document.documentElement.classList.remove("rg-an");if(zurueck&&zurueck.isConnected)try{zurueck.focus({preventScroll:true})}catch(e){}}
+const schritte=()=>liste.filter(s=>!s.id);
+const moeglich=kurz=>SCHRITTE.filter(s=>!s.id&&(!kurz||s.kurz)&&sichtbar(s.el()));
+function htmlStart(){const n=moeglich(false).length,k=moeglich(true).length;
+  return `<div class="rg-held" aria-hidden="true">${ik("blatt","rg-gross")}<span class="rg-b1"></span><span class="rg-b2"></span></div>
+<h2 id="rgT">Willkommen!</h2><p id="rgX">Schön, dass du da bist. In einer Minute zeige ich dir, was diese Seite alles kann: Pflanzen finden, lernen und deine Werkzeuge.</p>
+<div class="rg-wahl"><button type="button" class="btn primary rg-gr" data-rg="lang" id="rgWeiter"><b>Ganzer Rundgang</b><small>${n} Schritte · ca. 1 Minute</small></button>
+<button type="button" class="btn rg-gr" data-rg="kurz"><b>Nur das Wichtigste</b><small>${k} Schritte · ca. 20 Sekunden</small></button></div>
+<button type="button" class="rg-skip" data-rg="skip" id="rgSkip">Überspringen, ich schau mich selber um</button>`}
+function htmlEnde(){const los=[["lernBtn","Jetzt lernen","lernen"],["quizBtn","Lerntest machen","test"],["aussehen","Aussehen anpassen","auge"]].filter(([id])=>id==="aussehen"?!!window.awOeffnen:!!$i(id));
+  return `<div class="rg-held rg-fest" aria-hidden="true">${ik("blatt","rg-gross")}${ruhig()?"":Array.from({length:14},(_,k)=>`<i style="--x:${(k*37)%100};--d:${(k%5)*.12}s;--r:${(k*53)%360}deg"></i>`).join("")}</div>
+<h2 id="rgT">Geschafft!</h2><p id="rgX">Jetzt kennst du das Wichtigste. Womit willst du anfangen?</p>
+<div class="rg-los">${los.map(([id,t,ic])=>`<button type="button" class="btn" data-rg="los:${id}">${ik(ic)}<span>${t}</span></button>`).join("")}</div>
+<div class="rg-nav"><button type="button" class="rg-skip" data-rg="nochmal">Rundgang nochmals ansehen</button><button type="button" class="btn primary" data-rg="zu" id="rgWeiter">Fertig</button></div>`}
+function htmlSchritt(s){const S=schritte(),n=S.indexOf(s),N=S.length,kaps=[...new Set(S.map(x=>x.kap))];
+  return `<div class="rg-kopf"><span class="rg-kap">${kaps.map(k=>`<span${k===s.kap?' class="an"':""}>${k}</span>`).join("")}</span><button type="button" class="rg-skip" data-rg="skip" id="rgSkip">Überspringen</button></div>
+<div class="rg-fort" aria-hidden="true"><i style="width:${Math.round((n+1)/N*100)}%"></i></div>
+<div class="rg-titel">${ik(s.ik)}<div><span class="rg-nr" id="rgNr">Schritt ${n+1} von ${N}</span><h2 id="rgT">${s.t}</h2></div></div>
+<p id="rgX">${s.x}</p>${s.tipp?`<p class="rg-tipp">${s.tipp}</p>`:""}
+<div class="rg-nav">${pc()?`<span class="rg-tasten" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> Tasten</span>`:`<span class="rg-tasten" aria-hidden="true">Wischen geht auch</span>`}<button type="button" class="btn" data-rg="zurueck" id="rgZur"${n===0?" hidden":""}>Zurück</button><button type="button" class="btn primary" data-rg="weiter" id="rgWeiter">${n===N-1?"Abschliessen":"Weiter"}</button></div>`}
+function zeigen(){const s=liste[i];
+  blase.className="rg-blase"+(s.id?" rg-"+s.id:"");
+  blase.innerHTML=s.id==="start"?htmlStart():s.id==="ende"?htmlEnde():htmlSchritt(s);
+  if(s.an)try{s.an(s)}catch(e){}
+  const el=ziel(s);
+  const rollen=()=>{const e=ziel(s);if(e&&sichtbar(e)){const r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-220){const fix=getComputedStyle(e).position==="fixed"||(e.closest(".hero .row")&&getComputedStyle(e.closest(".hero .row")).position==="fixed");if(!fix)e.scrollIntoView({block:r.height>innerHeight*.6?"start":"center",behavior:ruhig()?"auto":"smooth"})}}platz()};
+  if(el)rollen();platz();setTimeout(rollen,s.an?260:0);
+  /* Panels und Karten gehen animiert auf: das Loch folgt dem Ziel noch kurz mit */
+  const bis=performance.now()+1800,nr=++folgeNr,folgen=()=>{if(nr!==folgeNr||!box||box.hidden)return;platz();if(performance.now()<bis)setTimeout(folgen,60)};folgen();
+  const w=$i("rgWeiter");if(w)w.focus({preventScroll:true})}
+function weg(){const s=liste[i];if(s&&s.aus)try{s.aus(s)}catch(e){}}
+function geh(d){const n=i+d;if(n<0||n>=liste.length)return;weg();i=n;zeigen()}
+function start2(){weg();const S=moeglich(kurzModus);liste=[SCHRITTE[0],...S,SCHRITTE[SCHRITTE.length-1]];i=1;zeigen()}
+function ende(){weg();merken();if(box)box.hidden=true;document.documentElement.classList.remove("rg-an");if(zurueck&&zurueck.isConnected)try{zurueck.focus({preventScroll:true})}catch(e){}}
 window.rgStart=()=>{
   ["mMehr","mDruck"].forEach(id=>{const d=$i(id);if(d)d.open=false});
   const p=$i("awPanel");if(p&&!p.hidden)p.hidden=true;
-  liste=SCHRITTE.filter(s=>!s.el||sichtbar(s.el()));if(!box)bauen();
+  if(!box)bauen();kurzModus=false;liste=[SCHRITTE[0],SCHRITTE[SCHRITTE.length-1]];
   zurueck=document.activeElement;i=0;box.hidden=false;document.documentElement.classList.add("rg-an");zeigen()};
 const css=document.createElement("style");css.textContent=`
 #rgBox{position:fixed;inset:0;z-index:200}
-#rgBox .rg-loch{position:fixed;border-radius:14px;box-shadow:0 0 0 2px var(--accent),0 0 0 9999px rgba(10,6,18,.62);pointer-events:none}
-#rgBox.rg-mitte .rg-loch{left:50%;top:50%;width:0;height:0;box-shadow:0 0 0 9999px rgba(10,6,18,.62)}
-#rgBox .rg-blase{position:fixed;box-sizing:border-box;padding:16px 18px 14px;border-radius:18px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.35)}
-#rgBox .rg-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
-#rgBox .rg-nr{font-size:.8rem;color:var(--mute);font-weight:600}
-#rgBox .rg-skip{border:0;background:none;color:var(--mute);font:inherit;font-size:.88rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 4px;margin:-8px -4px}
-#rgBox .rg-skip:hover{color:var(--ink)}
-#rgBox h2{margin:0 0 4px;font:500 1.35rem/1.15 var(--display,Georgia,serif)}
-#rgBox p{margin:0 0 12px;line-height:1.45}
-#rgBox .rg-punkte{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}#rgBox .rg-punkte span{width:6px;height:6px;border-radius:50%;background:var(--line)}#rgBox .rg-punkte span.an{background:var(--accent);width:16px;border-radius:3px}
-#rgBox .rg-nav{display:flex;justify-content:flex-end;gap:8px}
-@media (prefers-reduced-motion:no-preference){#rgBox .rg-loch{transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}#rgBox .rg-blase{transition:left .25s ease,top .25s ease}}
+#rgBox .rg-loch{position:fixed;border-radius:14px;box-shadow:0 0 0 2px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent),0 0 0 9999px rgba(10,6,18,.64);pointer-events:none}
+#rgBox.rg-mitte .rg-loch{left:50%;top:50%;width:0;height:0;box-shadow:0 0 0 9999px rgba(10,6,18,.64)}
+#rgBox .rg-blase{position:fixed;box-sizing:border-box;padding:16px 18px 14px;border-radius:20px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 22px 60px rgba(0,0,0,.38)}
+#rgBox .rg-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#rgBox .rg-kap{display:flex;flex-wrap:wrap;gap:4px;font-size:.74rem;font-weight:600}#rgBox .rg-kap span{padding:3px 9px;border-radius:999px;color:var(--mute);background:var(--bg)}#rgBox .rg-kap span.an{background:var(--accent-soft,var(--bg));color:var(--ink)}
+#rgBox .rg-skip{border:0;background:none;color:var(--mute);font:inherit;font-size:.86rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 4px;margin:-8px -4px}#rgBox .rg-skip:hover{color:var(--ink)}
+#rgBox .rg-fort{height:4px;border-radius:2px;background:var(--line);margin:0 0 14px;overflow:hidden}#rgBox .rg-fort i{display:block;height:100%;background:var(--accent);border-radius:2px}
+#rgBox .rg-titel{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+#rgBox .rg-ik{flex:none;width:42px;height:42px;padding:9px;border-radius:12px;background:var(--accent-soft,var(--bg));color:var(--accent);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:border-box}
+#rgBox .rg-nr{display:block;font-size:.76rem;color:var(--mute);font-weight:600}
+#rgBox h2{margin:0;font:500 1.4rem/1.15 var(--display,Georgia,serif)}
+#rgBox p{margin:0 0 10px;line-height:1.5}
+#rgBox .rg-tipp{display:flex;gap:8px;font-size:.88rem;color:var(--mute);padding:8px 10px;border-radius:10px;background:var(--bg)}#rgBox .rg-tipp::before{content:"Tipp";font-weight:600;color:var(--accent)}
+#rgBox .rg-nav{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px}
+#rgBox .rg-tasten{margin-right:auto;font-size:.76rem;color:var(--mute);display:flex;align-items:center;gap:4px}
+#rgBox kbd{font:600 .72rem/1 var(--body,sans-serif);padding:3px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--bg);color:var(--ink)}
+#rgBox .rg-start,#rgBox .rg-ende{text-align:center;padding:22px 22px 18px}
+#rgBox .rg-held{position:relative;width:84px;height:84px;margin:0 auto 10px;display:grid;place-items:center;border-radius:50%;background:var(--accent-soft,var(--bg))}
+#rgBox .rg-gross{width:44px;height:44px;fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#rgBox .rg-b1,#rgBox .rg-b2{position:absolute;border-radius:50%;background:var(--accent);opacity:.35}#rgBox .rg-b1{width:12px;height:12px;top:6px;right:2px}#rgBox .rg-b2{width:8px;height:8px;bottom:10px;left:0}
+#rgBox .rg-start h2,#rgBox .rg-ende h2{font-size:1.8rem;margin-bottom:6px}
+#rgBox .rg-wahl{display:grid;gap:8px;margin:16px 0 10px}
+#rgBox .rg-gr{display:flex;flex-direction:column;align-items:center;gap:1px;width:100%;padding:11px 14px;border-radius:14px}#rgBox .rg-gr small{font-size:.8rem;opacity:.85;font-weight:400}
+#rgBox .rg-los{display:grid;gap:8px;margin:14px 0 4px}#rgBox .rg-los .btn{justify-content:flex-start;gap:10px;padding:10px 14px;border-radius:14px;width:100%}
+#rgBox .rg-los .rg-ik{width:32px;height:32px;padding:6px;border-radius:9px}
+#rgBox .rg-ende .rg-nav{justify-content:space-between}
+#rgBox .rg-fest i{position:absolute;top:40%;left:calc(var(--x)*1%);width:9px;height:14px;border-radius:9px 0;background:var(--accent);opacity:0}
+@media (prefers-reduced-motion:no-preference){
+#rgBox .rg-loch{transition:left .3s ease,top .3s ease,width .3s ease,height .3s ease}
+#rgBox .rg-blase{transition:left .3s ease,top .3s ease}
+#rgBox .rg-blase>*{animation:rgEin .32s ease both}
+#rgBox .rg-held{animation:rgPop .5s cubic-bezier(.2,1.4,.4,1) both}
+#rgBox .rg-fest i{animation:rgBlatt 1.6s ease-out var(--d) both}
+@keyframes rgEin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rgPop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes rgBlatt{0%{opacity:0;transform:translate(0,0) rotate(0)}15%{opacity:.9}100%{opacity:0;transform:translate(calc((var(--x) - 50)*1.4px),-90px) rotate(var(--r))}}}
+@media (max-width:480px){#rgBox .rg-blase{padding:14px 14px 12px}#rgBox .rg-kap span:not(.an){display:none}}
 `;
 document.head.appendChild(css);
 /* beim ersten Besuch automatisch, aber nicht in automatischen Tests und nicht, wenn schon ein Fenster offen ist */
