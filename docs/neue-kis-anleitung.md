@@ -37,7 +37,7 @@ Danach auf der [KI-Übersicht](https://josua-eicher.pflanzenwerk.workers.dev/api
 
 - **Was sie kann:** Google Gemini 2.5 Flash-Lite. Versteht Fotos und Text zuverlässig. Sie ist die günstigste gute KI mit Guthaben.
 - **Kosten:** etwa 0.10 $ pro 1 Million Eingabe-Tokens. Ein Foto braucht etwa 260 bis 420 Tokens, also etwa 0.00005 $ pro Foto. **10 $ reichen für etwa 200'000 Fotos.** Das ist eine Schätzung. Quelle: [ai.google.dev/pricing](https://ai.google.dev/gemini-api/docs/pricing)
-- **Wie sie eingesetzt wird:** Gemini kommt immer zuletzt. Zuerst prüfen die Gratis-KIs. Nur wenn keine Gratis-KI mehr frei ist, entscheidet Gemini allein. So wartet kein Foto stundenlang, und das Guthaben wird kaum gebraucht. Höchstens 1500 Fotos pro Tag.
+- **Wie sie eingesetzt wird:** Gemini arbeitet ganz normal im Team mit, wie die Gratis-KIs. Auch bei Gemini müssen zwei KIs dasselbe sagen. Nur wenn keine andere KI mehr frei ist, entscheidet Gemini allein. So wartet kein Foto stundenlang. Höchstens 3000 Fotos pro Tag (ca. 0.15 $).
 - **Anmelden und Guthaben laden:**
   1. [aistudio.google.com](https://aistudio.google.com/) mit einem Google-Konto öffnen.
   2. Links «Get API key» → «Create API key». Den Schlüssel kopieren.
@@ -50,7 +50,7 @@ Danach auf der [KI-Übersicht](https://josua-eicher.pflanzenwerk.workers.dev/api
 
 - Ein Foto gilt erst, wenn zwei KIs dasselbe sagen. Sind sie uneinig, entscheidet eine dritte.
 - Ist nur eine KI frei, wird ihre Stimme beim Foto gespeichert. Beim nächsten Versuch reicht dann eine zweite KI, die dasselbe sagt. So geht keine Antwort verloren.
-- Die **Tagesprüfung** schaut tagsüber alle 5 Minuten, ob Fotos warten, und prüft sie, sobald irgendeine KI wieder frei ist. Eine KI wie CheapLLM, die nur 3 Fotos pro Stunde kann, wird so voll ausgenutzt.
+- Die **Tagesprüfung** schaut tagsüber jede Minute, ob Fotos warten, und prüft sie, sobald irgendeine KI wieder frei ist. Eine KI wie CheapLLM, die nur 3 Fotos pro Stunde kann, wird so voll ausgenutzt.
 - Die **Nachtschicht** prüft nachts weiter.
 - Gemini springt nur ein, wenn sonst keine KI frei ist.
 
