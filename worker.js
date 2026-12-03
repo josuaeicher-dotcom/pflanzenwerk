@@ -1676,6 +1676,9 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <ul class="anteile" style="margin-top:10px"><li><i class="k-cf"></i>Cloudflare</li><li><i class="k-groq"></i>andere KIs</li></ul>`;
   /* --- Live-Statistik: Kacheln und Diagramme. ki-live.js holt die Seite jede Minute neu und tauscht alle Teile mit data-live aus --- */
   const pz = (a, b) => z(b) > 0 ? Math.round(z(a) / z(b) * 100) : 0;
+  /* Noch zu prüfen: Warteschlange + geschätzte Fotos der Pflanzen, die noch nicht nachgeschlagen sind
+     (so viele, wie bisher im Schnitt pro nachgeschlagene Pflanze gefunden wurden) */
+  const gefunden = z(s.fotos) + z(s.unklar) + z(s.offen), nochPfl = Math.max(0, total - nach), nochSuche = nach ? Math.round(nochPfl * gefunden / nach) : 0, nochAlle = z(s.offen) + nochSuche;
   const kpi = (id, label, wert, unter, extra, warn) => `<div class="kpi${warn ? " warn" : ""}" data-k="${id}"><span class="kpi-l">${label}</span><b class="kpi-w">${wert}</b>${unter ? `<span class="kpi-u">${unter}</span>` : ""}${extra || ""}</div>`;
   const ring = p => `<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" pathLength="100" class="ring-g"/><circle cx="18" cy="18" r="15.5" pathLength="100" class="ring-v" stroke-dasharray="${Math.min(100, Math.max(0, p))} 100"/></svg>`;
   const mini = p => `<span class="kpi-b" aria-hidden="true"><i style="width:${Math.min(100, Math.max(0, p))}%"></i></span>`;
@@ -1688,7 +1691,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
     kpi("geprueft", "Heute neu geprüft", nf(fotoHeute), `${ein(fotoHeute, "Foto", "Fotos")} von den KIs`),
     kpi("gedaechtnis", "Aus dem Gedächtnis", nf(hit), `${pz(hit, hit + fotoHeute)} % der Fotos heute ohne KI-Anfrage`, mini(pz(hit, hit + fotoHeute))),
     kpi("brauchbar", "Brauchbare Fotos", nf(s.fotos), `${pz(s.fotos, geprueftAlle)} % von ${nf(geprueftAlle)} geprüften`, mini(pz(s.fotos, geprueftAlle))),
-    kpi("warte", "Warteschlange", nf(s.offen), wartend ? `${ein(s.offen, "Foto", "Fotos")} bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")}` : ein(s.offen, "Foto wartet", "Fotos warten")),
+    kpi("noch", "Noch zu prüfen", `ca. ${nf(nochAlle)}`, nochSuche ? `${nf(s.offen)} in der Warteschlange + ca. ${nf(nochSuche)} bei ${nf(nochPfl)} ${ein(nochPfl, "Pflanze", "Pflanzen")}, die noch nicht nachgeschlagen ${ein(nochPfl, "ist", "sind")}` : `${ein(nochAlle, "Foto", "Fotos")}, alle schon in der Warteschlange`),
     kpi("pflanzen", "Pflanzen fertig", `${pz(fertig, total)} %`, `${nf(fertig)} von ${nf(total)} ganz geprüft${wartend ? `, bei ${nf(wartend)} warten noch Fotos` : ""}`, ring(pz(fertig, total))),
     kpi("kis", "KIs bereit", `${bereit.length} von ${KIS.length}`, pausiert.length ? `Pause: ${esc(pausiert.map(r => r.name).join(", "))}` : "alle bereit", "", !bereit.length),
     kpi("tokens", "Tokens heute", nf(tokHeute), "über alle KIs ausser Cloudflare"),
@@ -1765,6 +1768,10 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const prognose = !total ? ["–", "die Pflanzenliste fehlt"] : !restPfl ? ["geschafft", `alle ${nf(total)} Pflanzen sind nachgeschlagen`]
     : proTag > 0 ? [`ca. ${datumT(jetzt + Math.ceil(restPfl / proTag) * T1)}`, `noch ${nf(restPfl)} ${ein(restPfl, "Pflanze", "Pflanzen")}, zurzeit ca. ${komma(proTag)} pro Tag`]
     : ["offen", `noch ${nf(restPfl)} ${ein(restPfl, "Pflanze", "Pflanzen")}, diese Woche keine nachgeschlagen`];
+  /* (steht nach «prognose») Alle Fotos geprüft: beim Tempo der letzten Tage (oder heute, wenn schneller); nicht vor dem Nachschlagen der letzten Pflanze */
+  const tempo = Math.max(schnitt, fotoHeute), tageFoto = tempo ? Math.ceil(nochAlle / tempo) : null, tagePfl = restPfl && proTag > 0 ? Math.ceil(restPfl / proTag) : 0;
+  const fotoFertig = !nochAlle ? ["geschafft", "alle gefundenen Fotos sind geprüft"] : tageFoto == null ? ["offen", "noch keine Fotos geprüft"]
+    : [`ca. ${datumT(jetzt + Math.max(tageFoto, tagePfl) * T1)}`, `noch ca. ${nf(nochAlle)} Fotos, zurzeit ca. ${nf(tempo)} pro Tag${tagePfl > tageFoto ? ", zuerst müssen die Pflanzen nachgeschlagen sein" : ""}${restPfl ? `. Alle Pflanzen nachgeschlagen: ${prognose[0]}` : ""}`];
   /* Zeitplan (UTC wie die Cron-Läufe): Tagschicht alle 15 Minuten von 05:00 bis 19:45, Nachtschicht ab 21:00 */
   const mi = new Date(jetzt).getUTCMinutes(), tagAn = h >= 5 && (h < 19 || (h === 19 && mi < 45));
   const tagT = tagAn ? jetzt - jetzt % 9e5 + 9e5 : d0 + (h >= 5 ? 29 : 5) * D, nachtT = d0 + 21 * D, nachtLaeuft = h >= 21;
@@ -1773,7 +1780,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
     kpi("rekord", "Rekordtag", nf(rekord.f), rekord.f ? `Fotos ${rekord.heute ? "heute" : "am " + tagK(rekord.d)}` : "noch kein Rekord"),
     kpi("woche", "Letzte 7 Tage", nf(w1), trend == null ? `${ein(w1, "Foto", "Fotos")} geprüft` : `${trend > 0 ? "+" : ""}${trend} % zur Woche davor`),
     kpi("quote", "Gedächtnis-Quote", `${hitQ} %`, `${nf(su("h"))} Anfragen in 14 Tagen gespart`, mini(hitQ)),
-    kpi("prognose", "Alle Pflanzen fertig", prognose[0], prognose[1]),
+    kpi("fotofertig", "Alle Fotos geprüft", fotoFertig[0], fotoFertig[1]),
     kpi("propfl", "Fotos pro Pflanze", nach ? komma(z(s.fotos) / nach) : "–", "brauchbare Fotos im Schnitt"),
     kpi("naechst", "Nächste Pflanze", wann(tagT), `Tagschicht, <span data-bis="${z(tagT)}">${wann(tagT)}</span>`),
     kpi("nacht", "Nachtschicht", nachtLaeuft ? "läuft" : wann(nachtT), nachtLaeuft ? `bis ${uhr(d0 + 24 * D)}${U}, heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")}` : `beginnt <span data-bis="${z(nachtT)}">${wann(nachtT)}</span>`)

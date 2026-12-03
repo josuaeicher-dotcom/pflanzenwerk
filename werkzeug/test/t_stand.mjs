@@ -85,6 +85,7 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   const csp = r.headers.get('content-security-policy') || '';
   ok(/default-src 'none'/.test(csp) && /frame-ancestors 'none'/.test(csp) && /script-src 'self'(;|$)/.test(csp) && !/unsafe-inline'[^;]*;?\s*connect/.test(csp) && !/script-src[^;]*unsafe/.test(csp), 'strenge CSP: Skripte nur als eigene Datei');
   ok(t.includes('id="live" data-live') && (t.match(/class="kpi[ "]/g) || []).length === 18 && t.includes('<svg viewBox="0 0 640 220" class="chart"'), 'Live-Statistik mit 18 Kacheln und Verlauf-Diagramm');
+  ok(/Noch zu prüfen/.test(t) && /Alle Fotos geprüft/.test(t), 'Kacheln «Noch zu prüfen» und «Alle Fotos geprüft»');
   ok(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('cache-control') === 'no-store' && /accept/i.test(r.headers.get('vary') || ''), 'nosniff, no-store, Vary: Accept');
 
   r = await hol('/api/fotos-stand?json');
