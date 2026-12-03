@@ -1,4 +1,4 @@
-"""Test: Hintergrund (30) und Aufbau (30) selber wählen, auf Josuas und Nurias Seite, PC und Handy.
+"""Test: Hintergrund (50) und Aufbau (30) selber wählen, auf Josuas und Nurias Seite, PC und Handy.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_aussehen.py"""
 import json, subprocess, time
 from playwright.sync_api import sync_playwright
@@ -19,7 +19,7 @@ for d, _ in SRV:
     for f in fs:
         try: ET.parse(os.path.join(d, "hintergrund", f))
         except Exception as e: bad.append(f)
-    ok(len(fs) == 30 and not bad, f"{d}: 30 gültige Hintergrund-Dateien {bad}")
+    ok(len(fs) == 50 and not bad, f"{d}: 50 gültige Hintergrund-Dateien {bad}")
 FAV = ["blaetter", "graeser", "bokeh", "nebelwald", "dschungel"]
 
 def seite(ctx, url):
@@ -50,7 +50,7 @@ try:
             ok(pg.locator("#mMehr #awBtn").count() == 1, f"{name}: Knopf «Hintergrund und Aufbau» im Menü «Mehr»")
             oeffnen(pg)
             hg = pg.eval_on_selector_all("#awPanel [data-hg]", "b=>b.map(x=>x.dataset.hg)")
-            ok(len([x for x in hg if x]) == 30 and "" in hg, f"{name}: 30 Hintergründe plus «Keiner» ({len(hg)})")
+            ok(len([x for x in hg if x]) == 50 and "" in hg, f"{name}: 50 Hintergründe plus «Keiner» ({len(hg)})")
             ok([x for x in hg if x][:5] == FAV, f"{name}: Lieblinge zuerst ({[x for x in hg if x][:5]})")
             au = pg.eval_on_selector_all("#awPanel [data-au]", "b=>b.map(x=>x.dataset.au)")
             ok(len(au) == 30 and au[0] == "klassisch", f"{name}: 30 Aufbauten, zuerst «Klassisch» ({len(au)})")
