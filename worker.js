@@ -702,7 +702,7 @@ const KI_LISTE = [
     wahl: { listen: ["https://api.siliconflow.com/v1/models?sub_type=chat", "https://api.siliconflow.cn/v1/models?sub_type=chat"], re: [/GLM-4\.1V-9B/i, /Qwen3-VL-8B/i, /Qwen2\.5-VL-7B/i, /VL|vision|\d(\.\d)?V\b/i], nicht: /OCR|embed|rerank/i },
     maxBild: 1000, gleich: 1, tokFoto: 1800, link: "https://cloud.siliconflow.com/account/ak", limits: "laut Preisliste kein Gratis-Bildmodell, nur einmal 1 $ Startguthaben" },
   /* Pollinations: kein tägliches Gratis-Kontingent mehr, nur Guthaben aus «Quests» */
-  { id: "pollinations", name: "Pollinations", secret: "POLLINATIONS_API_KEY", secretRe: /POLL?INATION/i, url: "https://gen.pollinations.ai/v1/chat/completions", bild: "openai/gpt-6-luna", text: "openai/gpt-6-luna",
+  { id: "pollinations", name: "Pollinations", secret: "POLLINATIONS_API_KEY", secretRe: /POL+I?NA|POLLEN/i, url: "https://gen.pollinations.ai/v1/chat/completions", bild: "openai/gpt-6-luna", text: "openai/gpt-6-luna",
     maxBild: 300, gleich: 1, tokFoto: 1500, link: "https://enter.pollinations.ai/keys", limits: "kein tägliches Gratis-Kontingent mehr, nur einmaliges Guthaben aus «Quests»" }
 ];
 /* Rate-Limit-Header (x-ratelimit-*, ratelimit*) einer Antwort, gekürzt */
@@ -765,7 +765,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
   if (r.status === 405) { let t = ""; try { t = (await r.text()).slice(0, 80); } catch (e) {} throw kiFehler(ki.name + " 405 " + t, 36e5, "Fehler 405 (Anbieter lehnt die Anfrage ab)"); }
   if (r.status === 401 || r.status === 403) throw kiFehler(ki.name + " " + r.status, 36e5, ki.secret ? "Schlüssel ungültig" : "gesperrt");
   if (r.status === 404 || r.status === 410) throw kiFehler(ki.name + " " + r.status, 216e5, "Modell nicht gefunden");
-  if (r.status >= 500) throw kiFehler(ki.name + " " + r.status, 5 * 60e3, "Störung beim Anbieter");
+  if (r.status >= 500) { let t = ""; try { t = (await r.text()).replace(/\s+/g, " ").slice(0, 80); } catch (e) {} throw kiFehler(ki.name + " " + r.status + " " + t, 5 * 60e3, "Störung beim Anbieter (" + r.status + ")"); }
   if (!r.ok) { let t = ""; try { t = (await r.text()).slice(0, 100); } catch (e) {} /* 413/415/422: dieses eine Foto passt der KI nicht → nur 1 Minute Pause, nicht 10 */
     throw kiFehler(ki.name + " " + r.status + " " + t, [413, 415, 422].includes(r.status) ? 60e3 : 0, "Fehler " + r.status); }
   const j = await r.json().catch(() => null);
@@ -963,7 +963,9 @@ export class FotoGedaechtnis extends DurableObject {
       /* Text-Fehler mit Grenze pausieren nur die Texte; Schlüssel- und Netzfehler gelten für beides */
       const nurText = !img && /Tages|Monats|Minute/.test(e && e.grund || "");
       this.setze(ki.id + (nurText ? "_t_pause" : "_pause"), now + (e && e.pauseMs || 10 * 60e3));
-      this.fehler("KI", ki.name + ": " + (e && e.grund || String(e && e.message || e)) + (/ 402 ./.test(e && e.message || "") ? " – " + e.message.slice(e.message.indexOf("402") + 4) : ""));
+      /* bei 402, 4xx und 5xx die Antwort des Anbieters mitschreiben, damit man sieht, was los ist */
+      const em = String(e && e.message || ""), ec = em.match(/ (40[0-9]|41\d|42[0-8]|5\d\d) (.+)$/);
+      this.fehler("KI", ki.name + ": " + (e && e.grund || em || String(e)) + (ec && ec[2].trim() ? " – " + ec[2].trim().slice(0, 70) : ""));
       return null;
     } finally { this.busy[ki.id]--; }
   }
@@ -1186,7 +1188,8 @@ export class FotoGedaechtnis extends DurableObject {
     if (ki && ki.secret && !geheim(this.env, ki)) return { fehler: `Für ${name} ist noch kein Schlüssel eingetragen.` };
     if (ki && ki.nurBild && art === "text") return { fehler: `${name} kann nur Fotos anschauen, keine Texte. Bitte «Testfoto» wählen.` };
     /* Pause wegen Gratis-Plan oder Schlüssel: Test trotzdem erlauben, damit man nach dem Einschalten sofort sieht, ob es geht */
-    if (ki && this.kiPause(id) > now && !/402|Schlüssel/.test(this.kiStand(id).grund || "")) return { fehler: `${name} macht gerade Pause.` };
+    /* nur bei echten Limits nicht testen; nach Fehlern (402, Schlüssel, Störung, Modell) soll man sofort wieder prüfen können */
+    if (ki && this.kiPause(id) > now && /limit/i.test(this.kiStand(id).grund || "")) return { fehler: `${name} ist am Limit: ${this.kiStand(id).grund}.` };
     if (!ki && this.cfZu()) return { fehler: "Cloudflare ist für heute am Limit." };
     if (now - (+this.wert("test_t") || 0) < TEST_ABSTAND) return { fehler: "Bitte 15 Sekunden warten bis zum nächsten Test." };
     const P = this.proben(), probe = P.length ? P[(z.tests || 0) % P.length] : null;
@@ -1253,13 +1256,16 @@ export class FotoGedaechtnis extends DurableObject {
     s.kis = KI_LISTE.map(ki => {
       const k = this.kiStand(ki.id);
       return { id: ki.id, name: ki.name, eingestellt: ki.eingestellt || null, schluessel: ki.secret ? !!geheim(this.env, ki) : null, pause: this.kiPause(ki.id), grund: k.grund || "",
-        hdr: k.hdr || {}, ht: k.ht || 0, t: k.t || 0, heute: +z[ki.id] || 0, texte: +z[ki.id + "_t"] || 0, tokHeute: +z[ki.id + "_tok"] || 0, monat: k.m === mo ? k.mn || 0 : 0, n: k.n || 0, tok: k.tok || 0 };
+        hdr: k.hdr || {}, ht: k.ht || 0, t: k.t || 0, modell: ki.wahl ? (this.json("modell_" + ki.id, null) || {}).bild || "" : "", heute: +z[ki.id] || 0, texte: +z[ki.id + "_t"] || 0, tokHeute: +z[ki.id + "_tok"] || 0, monat: k.m === mo ? k.mn || 0 : 0, n: k.n || 0, tok: k.tok || 0 };
     });
     const vv = verlauf.slice(-14);
     s.cf = { einheiten: +z.cfE || 0, kal: kal.k, kalN: kal.n, fotoN: vv.reduce((a, v) => a + (+v.cn || 0), 0) + (+z.cfFotoN || 0), fotoE: vv.reduce((a, v) => a + (+v.ce || 0), 0) + (+z.cfFotoE || 0) };
     s.verlauf = vv; s.fehler = this.json("fehler", []); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
     s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
     s.extra = t.extra || null;
+    /* Secrets, die keiner KI gehören (nur die ersten 3 Buchstaben): hilft, wenn ein Name falsch geschrieben ist */
+    const bek = new Set(["PW_GEHEIM", "ANTHROPIC_API_KEY", ...KI_LISTE.map(k => geheimName(this.env, k) || k.secret)]);
+    s.fremd = Object.keys(this.env || {}).filter(n => typeof this.env[n] === "string" && !bek.has(n)).map(n => n.slice(0, 3)).slice(0, 10);
     s.rechnung = kiRechnung(s, now);
     return s;
   }
@@ -1285,7 +1291,7 @@ ${zeile("Heute", `${nf(H.cf)} ${z(H.cf) === 1 ? "Foto" : "Fotos"} geprüft`)}${z
     : k.proMinute ? `${nf(k.proMinute)} Anfragen pro Minute` : "";
   const ki = KI_LISTE.map((k, i) => { const r = R.find(x => x && x.id === k.id) || {}, st = KS.find(x => x && x.id === k.id) || {};
     return `<li class="sb"><div class="sb-k"><i class="${KI_FARBE(k.id)}" aria-hidden="true"></i><b>${e(k.name)}</b><span class="sb-r">${k.eingestellt ? "eingestellt" : `Reserve ${i + 1}`}</span></div><dl>
-${zeile("Fotos", mod(k.bild))}${zeile("Texte", mod(k.text))}${zeile("Gratis", e(k.limits || ""))}${zeile("Gerechnet mit", grenze(k))}
+${zeile("Fotos", mod(st.modell || k.bild))}${zeile("Texte", mod(st.modell || k.text))}${zeile("Gratis", e(k.limits || ""))}${zeile("Gerechnet mit", grenze(k))}
 ${zeile("Pro Foto", k.tokFoto ? `ca. ${nf(k.tokFoto)} Tokens` : "")}${zeile("Gleichzeitig", k.gleich ? `${nf(k.gleich)} ${k.gleich === 1 ? "Anfrage" : "Anfragen"}` : "")}
 ${zeile("Schlüssel", k.secret ? (st.schluessel ? "eingetragen" : "fehlt noch") : "keiner nötig")}${zeile("Bisher", `${nf(st.n)} Anfragen, ${nf(st.tok)} Tokens`)}${zeile("Status", e(r.status || ""))}</dl>
 ${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//, "").split("/")[0])}</a>` : ""}</li>`; }).join("");
@@ -1829,7 +1835,7 @@ ${mehrKarten}
 <button type="submit">Test starten</button>
 <p class="klein">Testfoto: ein Foto, das die Jury schon sicher beurteilt hat (${nf(s.proben)} bereit). Testpflanze: «Wie heisst Acer campestre auf Deutsch?». Heute noch ${nf(testsUebrig)} von ${nf(tz.max || TEST_MAX)} Tests.</p>${erg}</form>`;
   /* --- Schlüssel --- */
-  const CF_WEG = "Cloudflare öffnen: dash.cloudflare.com → Workers &amp; Pages → <b>josua-eicher</b> (danach gleich nochmals bei <b>nuria-willi</b>) → Settings → Variables and Secrets → «+ Add».";
+  const CF_WEG = "Cloudflare öffnen: dash.cloudflare.com → Workers &amp; Pages → <b>josua-eicher</b> → Settings → Variables and Secrets → «+ Add». Nur dort: Nurias Seite benutzt dieselben KIs.";
   const schl = KI_LISTE.filter(k => k.secret && !k.eingestellt).map(k => { const r = KIS.find(x => x.id === k.id) || {}, A = KI_ANLEITUNG[k.id] || [];
     return `<details><summary>${esc(k.name)} <small>${r.stufe === "leer" ? "noch kein Schlüssel" : "Schlüssel eingetragen"}</small></summary><ol>
 <li><a href="${esc(k.link)}">${esc(k.link.replace(/^https:\/\//, ""))}</a> öffnen. ${esc(A[0] || "")}</li><li>${esc(A[1] || "")}</li>
@@ -1864,7 +1870,7 @@ ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe,
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
-<article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach springt die KI von selbst ein, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p><div class="schl">${schl}</div></article>
+<article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach springt die KI von selbst ein, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p>${Array.isArray(s.fremd) && s.fremd.length ? `<p class="klein"><b>Achtung:</b> In Cloudflare ${s.fremd.length === 1 ? "steht ein Secret" : `stehen ${s.fremd.length} Secrets`}, das keiner KI gehört (beginnt mit ${s.fremd.map(x => `«${esc(x)}…»`).join(", ")}). Wahrscheinlich ist der Name falsch geschrieben: genau so eintragen, wie unten steht.</p>` : ""}<div class="schl">${schl}</div></article>
 <article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
 <article class="karte breit k-sys">${systemSeite(s, nf)}</article>
