@@ -1382,7 +1382,7 @@ function systemSeite(s, nf) {
 <dl class="herkunft">
 <div><dt>Grunddaten</dt><dd><span class="tag">deine Pflanzenliste</span>Name, deutscher Name, Familie, Blütezeit und alles, was du selbst eingetragen hast.</dd></div>
 <div><dt>Name und Familie</dt><dd><span class="tag">GBIF</span>Die weltweite Pflanzen-Datenbank prüft, ob es den Namen gibt, und liefert Familie und heute gültigen Namen. Unbekannter Name: Die KI erfindet nichts.</dd></div>
-<div><dt>Fehlende Angaben</dt><dd><span class="tag">KI</span>«Angaben ergänzen» und «Stimmt etwas nicht?»: zuerst Cloudflare, sonst die erste freie Reserve-KI.</dd></div>
+<div><dt>Fehlende Angaben</dt><dd><span class="tag">KI</span>«Angaben ergänzen» und «Stimmt etwas nicht?»: zuerst Cloudflare, sonst die erste freie andere KI.</dd></div>
 <div><dt>Fotos</dt><dd><span class="tag">Internet + KI</span>wie oben; eigene Fotos bleiben nur auf deinem Gerät.</dd></div>
 </dl>
 <h3 class="sys-h">Welches KI-Modell macht was</h3>
