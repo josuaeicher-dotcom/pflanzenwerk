@@ -25,14 +25,14 @@ ok(!/GitHub Models|GITHUB_MODELS_TOKEN|id: "github"/.test(src), 'GitHub Models g
 const seite = fs.readFileSync('index.html', 'utf8');
 ok(/data-wkneu/.test(seite) && /\/api\/fotos-neu/.test(seite), 'Knopf «Fotos neu prüfen» auf der Lernseite');
 /* ein Foto, das eine KI ablehnt (400/413/422), pausiert sie nur kurz */
-const e = new W.FotoGedaechtnis(neuesCtx(), { MISTRAL_API_KEY: 'm' });
+const e = new W.FotoGedaechtnis(neuesCtx(), { CHEAPLLM_API_KEY: 'm' });
 const f0 = globalThis.fetch; globalThis.fetch = async () => new Response('{"message":"Invalid image"}', { status: 422 });
-const T = Date.now(); await e.kiRuf(W.KI_LISTE ? W.KI_LISTE.find(k => k.id === 'mistral') : { id: 'mistral', name: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', secret: 'MISTRAL_API_KEY', bild: 'm', text: 'm' }, 'x', 'data:image/jpeg;base64,AA', 20);
+const T = Date.now(); await e.kiRuf(W.KI_LISTE ? W.KI_LISTE.find(k => k.id === 'cheapllm') : { id: 'cheapllm', name: 'CheapLLM', url: 'https://api.mistral.ai/v1/chat/completions', secret: 'CHEAPLLM_API_KEY', bild: 'm', text: 'm' }, 'x', 'data:image/jpeg;base64,AA', 20);
 globalThis.fetch = f0;
-const p = e.kiPause('mistral') - T;
-ok(p > 0 && p <= 2 * 60e3, 'abgelehntes Foto: Mistral nur ca. 1 Minute Pause (' + Math.round(p / 1e3) + ' s)');
-ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
-{ const html = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(); ok(!/So richtest du die Schlüssel ein/.test(html), 'Schlüssel-Anleitung von der Übersicht entfernt'); ok(/So arbeiten die KIs zusammen/.test(html) && /zwei dasselbe sagen/.test(html) && /Groq → Mistral/.test(html), 'Übersicht erklärt die Zusammenarbeit und die Reihenfolge'); }
+const p = e.kiPause('cheapllm') - T;
+ok(p > 0 && p <= 2 * 60e3, 'abgelehntes Foto: CheapLLM nur ca. 1 Minute Pause (' + Math.round(p / 1e3) + ' s)');
+ok(/422/.test(e.kiStand('cheapllm').grund), 'Grund nennt den Fehlercode 422');
+{ const html = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(); ok(!/So richtest du die Schlüssel ein/.test(html), 'Schlüssel-Anleitung von der Übersicht entfernt'); ok(/So arbeiten die KIs zusammen/.test(html) && /zwei dasselbe sagen/.test(html) && /Groq → Z\.ai/.test(html), 'Übersicht erklärt die Zusammenarbeit und die Reihenfolge'); }
 { /* nicht erreichbar: echter Grund steht da; eigenes Teilanfragen-Limit pausiert die KI nicht */
   const g = new W.FotoGedaechtnis(neuesCtx(), { GROQ_API_KEY: 'g' }), f1 = globalThis.fetch, gq = { id: 'groq', name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', secret: 'GROQ_API_KEY', bild: 'b', text: 't' };
   globalThis.fetch = async () => { throw new Error('Too many subrequests.'); };
@@ -47,12 +47,12 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   ok(a && seen === 'Bearer gsk_abc', 'Schlüssel mit Leerzeichen/Zeilenumbruch/Anführungszeichen wird bereinigt (Groq «Invalid header value»)');
   const now = Date.now();
   globalThis.fetch = async () => new Response('{"message":"payment required"}', { status: 402 });
-  t = mk('mistral', 'MISTRAL_API_KEY', { MISTRAL_API_KEY: 'm' }); await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
-  ok(/Gratis-Plan/.test(t.d.kiStand('mistral').grund) && t.d.kiPause('mistral') - now >= 30 * 60e3 && t.d.kiPause('mistral') - now <= 36e5 + 5e3, 'Mistral 402: «Gratis-Plan nicht aktiv», 1 Stunde Pause');
+  t = mk('cheapllm', 'CHEAPLLM_API_KEY', { CHEAPLLM_API_KEY: 'm' }); await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
+  ok(/Gratis-Plan/.test(t.d.kiStand('cheapllm').grund) && t.d.kiPause('cheapllm') - now >= 30 * 60e3 && t.d.kiPause('cheapllm') - now <= 36e5 + 5e3, 'CheapLLM 402: «Gratis-Plan nicht aktiv», 1 Stunde Pause');
   globalThis.fetch = async () => new Response('busy', { status: 429, headers: { 'retry-after': String(Math.floor(now / 1000) + 30) } });
-  t = mk('ovh', null, {}); t.ki.secret = undefined; await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
-  const po = t.d.kiPause('ovh') - now;
-  ok(po >= 30e3 && po <= 10 * 60e3, 'OVH: Zeitpunkt statt Dauer im Header → kurze Pause, nicht bis Ende Dezember (' + Math.round(po / 1e3) + ' s)');
+  t = mk('cheapllm', null, {}); t.ki.secret = undefined; await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
+  const po = t.d.kiPause('cheapllm') - now;
+  ok(po >= 30e3 && po <= 10 * 60e3, 'CheapLLM: Zeitpunkt statt Dauer im Header → kurze Pause, nicht bis Ende Dezember (' + Math.round(po / 1e3) + ' s)');
   globalThis.fetch = async () => new Response('Method Not Allowed', { status: 405 });
   t = mk('zai', 'ZAI_API_KEY', { ZAI_API_KEY: 'z' }); await t.d.kiRuf(t.ki, 'x', 'data:image/jpeg;base64,AA', 20);
   ok(/405/.test(t.d.kiStand('zai').grund) && t.d.kiPause('zai') - now >= 50 * 60e3, 'Z.ai 405: 1 Stunde Pause statt jede Minute neu');
@@ -69,16 +69,16 @@ ok(/422/.test(e.kiStand('mistral').grund), 'Grund nennt den Fehlercode 422');
   const env2 = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => g } };
   const h = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env2, { waitUntil() {} })).text();
   ok(/Systemübersicht/.test(h) && /Wikimedia Commons/.test(h) && /Pl@ntNet/.test(h), 'Übersicht zeigt Foto-Quellen');
-  ok(/GBIF/.test(h) && /gpt-oss-120b/.test(h) && /mistral-small-latest/.test(h) && /llama-4-scout/i.test(h), 'Übersicht zeigt Steckbrief-Quellen und welches Modell was macht');
-  ok(/class="fluss"/.test(h) && /50\s?%/.test(h) && /Llama 4 Scout/.test(h) && /Mistral Small/.test(h) && /title="mistral-small-latest"/.test(h), 'besser: Datenfluss, Anteil brauchbar in %, lesbare Modellnamen (genaue Kennung im Tooltip)');
+  ok(/GBIF/.test(h) && /gpt-oss-120b/.test(h) && /deepseek-v4.1-flash-1017/.test(h) && /llama-4-scout/i.test(h), 'Übersicht zeigt Steckbrief-Quellen und welches Modell was macht');
+  ok(/class="fluss"/.test(h) && /50\s?%/.test(h) && /Llama 4 Scout/.test(h) && /DeepSeek V4.1 Flash/.test(h) && /title="deepseek-v4.1-flash-1017"/.test(h), 'besser: Datenfluss, Anteil brauchbar in %, lesbare Modellnamen (genaue Kennung im Tooltip)');
 }
 { /* «Das musst du tun»: Probleme, die nur Josua lösen kann */
-  const g = new W.FotoGedaechtnis(neuesCtx(), { MISTRAL_API_KEY: 'm', GROQ_API_KEY: 'g' });
-  g.setze('ki_mistral', JSON.stringify({ grund: 'Gratis-Plan nicht aktiv (402)' })); g.setze('mistral_pause', Date.now() + 36e5);
+  const g = new W.FotoGedaechtnis(neuesCtx(), { CHEAPLLM_API_KEY: 'm', GROQ_API_KEY: 'g' });
+  g.setze('ki_cheapllm', JSON.stringify({ grund: 'Gratis-Plan nicht aktiv (402)' })); g.setze('cheapllm_pause', Date.now() + 36e5);
   g.setze('ki_groq', JSON.stringify({ grund: 'Schlüssel ungültig' })); g.setze('groq_pause', Date.now() + 36e5);
   const env3 = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => g }, GROQ_API_KEY: 'g' };
   const h = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env3, { waitUntil() {} })).text();
-  ok(/Das musst du tun/.test(h) && /Mistral[\s\S]{0,200}Gratis-Plan/.test(h) && /Groq[\s\S]{0,200}neuen Schlüssel/.test(h), 'Kasten «Das musst du tun» mit Mistral-Plan und neuem Groq-Schlüssel');
+  ok(/Das musst du tun/.test(h) && /CheapLLM[\s\S]{0,200}Gratis-Plan/.test(h) && /Groq[\s\S]{0,200}neuen Schlüssel/.test(h), 'Kasten «Das musst du tun» mit CheapLLM-Plan und neuem Groq-Schlüssel');
   const g2 = new W.FotoGedaechtnis(neuesCtx(), {});
   const h2 = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), { ...env3, FOTOS: { idFromName: n => n, get: () => g2 } }, { waitUntil() {} })).text();
   ok(!/Das musst du tun/.test(h2), 'ohne Probleme kein Kasten');

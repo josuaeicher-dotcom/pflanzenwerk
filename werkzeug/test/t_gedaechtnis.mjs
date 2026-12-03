@@ -8,8 +8,8 @@ let A = {}, calls = [], groqReq = [], groqAntwort = null;
 globalThis.fetch = async (u, o) => {
   u = String(u.url || u);
   if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
-  /* zweite KI (OVH, ohne Schlüssel) antwortet wie Groq: Reserve-Urteile brauchen zwei einige KIs */
-  if (/ovh\.net/.test(u)) return groqAntwort(JSON.parse(o.body));
+  /* zweite KI (Moondream) antwortet wie Groq: Reserve-Urteile brauchen zwei einige KIs */
+  if (/moondream\.ai/.test(u)) { const r = await groqAntwort({}); if (!r.ok) return r; const j = await r.json(); return Response.json({ answer: j.choices[0].message.content }); }
   if (u === 'https://api.groq.com/openai/v1/chat/completions') { const b = JSON.parse(o.body); groqReq.push({ b, h: o.headers }); return groqAntwort(b); }
   throw new Error('unerwartet ' + u);
 };
@@ -53,7 +53,7 @@ T += 6 * 60e3; A = { clef: clef('blatt', 0.9) }; calls = []; j = await d.pruefen
 ok(calls.length === 1 && j.k[0] === 'blatt', 'nach 5 Minuten wieder Cloudflare');
 
 // 5) Cloudflare leer + Groq-Schlüssel → Groq
-d = neu({ GROQ_API_KEY: 'gsk_test' }); A = { clef: new Error('4006 daily neurons') }; groqReq = [];
+d = neu({ GROQ_API_KEY: 'gsk_test', MOONDREAM_API_KEY: 'md_test' }); A = { clef: new Error('4006 daily neurons') }; groqReq = [];
 groqAntwort = () => Response.json({ choices: [{ message: { content: 'LEAF' } }] });
 const ug = img(); j = await d.pruefen(P([ug]));
 const g = groqReq[0];
@@ -65,7 +65,7 @@ groqAntwort = () => Response.json({ choices: [{ message: { content: '<think>FLOW
 j = await d.pruefen(P([img()])); ok(j.k[0] === 'blatt', '<think>-Text wird ignoriert');
 
 // 6) Groq 429 → Pause (Minute / Tag), Foto wartet
-d = neu({ GROQ_API_KEY: 'gsk_test' }); A = { clef: new Error('4006 daily neurons') };
+d = neu({ GROQ_API_KEY: 'gsk_test', MOONDREAM_API_KEY: 'md_test' }); A = { clef: new Error('4006 daily neurons') };
 groqAntwort = () => new Response('{"error":{"message":"Rate limit reached for model on tokens per minute (TPM): Limit 8000"}}', { status: 429, headers: { 'retry-after': '30' } });
 j = await d.pruefen(P([img()])); st = await d.stand();
 ok(j.offen === 1 && st.groqPause >= T + 60e3 - 1 && st.groqPause < T + 120e3, 'Groq Minutenlimit: 1 Minute Pause');
@@ -101,7 +101,7 @@ await d.pruefen(P([img(), img(), img()])); st = await d.stand();
 ok(st.offen === 2, 'Warteschlange höchstens MAX_OFFEN');
 
 // 11) Groq-Modell weg (404) → 6 Stunden Pause statt bei jedem Foto neu
-d = neu({ GROQ_API_KEY: 'gsk_test' }); A = { clef: new Error('4006 daily neurons') };
+d = neu({ GROQ_API_KEY: 'gsk_test', MOONDREAM_API_KEY: 'md_test' }); A = { clef: new Error('4006 daily neurons') };
 groqAntwort = () => new Response('{"error":{"message":"The model qwen/qwen3.8-27b does not exist"}}', { status: 404 });
 j = await d.pruefen(P([img()])); st = await d.stand();
 ok(j.offen === 1 && st.groqPause >= T + 6 * 36e5 - 1, 'Groq 404: 6 Stunden Pause, Foto wartet');

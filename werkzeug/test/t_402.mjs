@@ -1,20 +1,20 @@
-// Test: Mistral 402 (Gratis-Plan nicht aktiv) – kurze Pause, Grund sichtbar, «Selber testen» geht trotz Pause, Erfolg hebt die Pause auf
+// Test: 402 (Gratis-Plan nicht aktiv) – kurze Pause, Grund sichtbar, «Selber testen» geht trotz Pause, Erfolg hebt die Pause auf
 import { ladeWorker } from './lade_worker.mjs';
 import { neuesCtx } from './do_shim.mjs';
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 const W = await ladeWorker();
-const d = new W.FotoGedaechtnis(neuesCtx(), { MISTRAL_API_KEY: 'abc123abc123abc123abc123abc123ab' });
-const mistral = W.KI_LISTE ? W.KI_LISTE.find(k => k.id === 'mistral') : null;
-let antwort = () => new Response('{"message":"Please activate the Experiment plan","type":"payment_required"}', { status: 402 });
+const d = new W.FotoGedaechtnis(neuesCtx(), { CHEAPLLM_API_KEY: 'sk-cheap-abc123abc123abc123' });
+const ki = W.KI_LISTE ? W.KI_LISTE.find(k => k.id === 'cheapllm') : null;
+let antwort = () => new Response('{"message":"Please activate the free plan","type":"payment_required"}', { status: 402 });
 globalThis.fetch = async () => antwort();
 const t0 = d.jetzt();
-await d.kiRuf(mistral || { id: 'mistral', name: 'Mistral', url: 'https://api.mistral.ai/x', secret: 'MISTRAL_API_KEY', bild: 'm', text: 'm' }, 'x', null, 20);
-const p = d.kiPause('mistral') - t0;
+await d.kiRuf(ki || { id: 'cheapllm', name: 'CheapLLM', url: 'https://cheapllm.shop/v1/chat/completions', secret: 'CHEAPLLM_API_KEY', bild: 'm', text: 'm' }, 'x', null, 20);
+const p = d.kiPause('cheapllm') - t0;
 ok(p > 0 && p <= 36e5 + 5e3, '402: höchstens 1 Stunde Pause (war ' + Math.round(p / 6e4) + ' Min.)');
-ok(/Experiment plan/.test(JSON.stringify(d.json('fehler', []))), '402: die Antwort von Mistral steht in der Fehlerliste');
+ok(/activate the free plan/.test(JSON.stringify(d.json('fehler', []))), '402: die Antwort des Anbieters steht in der Fehlerliste');
 antwort = () => Response.json({ choices: [{ message: { content: 'Feldahorn' } }], usage: { total_tokens: 9 } });
 d.setze('test_t', 0);
-const r = await d.test({ ki: 'mistral', art: 'text' });
+const r = await d.test({ ki: 'cheapllm', art: 'text' });
 ok(!r.fehler && r.richtig, '«Selber testen» geht trotz 402-Pause (nach dem Einschalten sofort prüfbar): ' + JSON.stringify(r).slice(0, 120));
-ok(d.kiPause('mistral') <= d.jetzt(), 'erfolgreiche Antwort hebt die Pause auf');
+ok(d.kiPause('cheapllm') <= d.jetzt(), 'erfolgreiche Antwort hebt die Pause auf');
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK'); process.exit(fails ? 1 : 0);

@@ -258,7 +258,7 @@ async function pwTokenPruefen(tok) {
   return String(daten.sub);
 }
 async function pwHmac(env, text) {
-  const g = env.PW_GEHEIM || env.GROQ_API_KEY || env.MISTRAL_API_KEY || env.COHERE_API_KEY || env.ZAI_API_KEY; if (!g) return null;
+  const g = env.PW_GEHEIM || env.GROQ_API_KEY || env.COHERE_API_KEY || env.ZAI_API_KEY; if (!g) return null;
   const k = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("pw-zugang|" + g)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -456,14 +456,23 @@ const KI_LISTE = [
   { id: "groq", name: "Groq", secret: "GROQ_API_KEY", schl: /gsk_[A-Za-z0-9]{20,}/, url: "https://api.groq.com/openai/v1/chat/completions", bild: "qwen/qwen3.8-27b", text: "openai/gpt-oss-120b",
     maxTok: "max_completion_tokens", extraBild: { reasoning_effort: "none", reasoning_format: "hidden" }, extraText: { reasoning_effort: "medium" }, gleich: 3,
     tag: { anfragen: 1000, tokens: 200000 }, tokFoto: 2300, reset: "utc", link: "https://console.groq.com/keys", limits: "1000 Anfragen und 200'000 Tokens pro Tag, 8000 Tokens pro Minute" },
-  { id: "mistral", name: "Mistral", secret: "MISTRAL_API_KEY", url: "https://api.mistral.ai/v1/chat/completions", bild: "mistral-small-latest", text: "mistral-small-latest",
-    bildStr: true, gleich: 1, tokFoto: 1800, monat: { tokens: 1e9 }, link: "https://console.mistral.ai/api-keys", limits: "Gratis-Plan «Experiment»: 1 Anfrage pro Sekunde, 500'000 Tokens pro Minute, ca. 1 Mia. Tokens pro Monat pro Modell (genaue Zahl: admin.mistral.ai → Limits)" },
   { id: "zai", name: "Z.ai (GLM)", secret: "ZAI_API_KEY", url: "https://api.z.ai/api/paas/v4/chat/completions", bild: "glm-4.6v-flash", text: "glm-4.7-flash",
     bildRoh: true, extra: { thinking: { type: "disabled" } }, maxBild: 60, gleich: 1, tag: { anfragen: 1000, geschaetzt: true }, tokFoto: 1600, link: "https://z.ai/manage-apikey/apikey-list", limits: "Flash-Modelle gratis; Grenzen nicht veröffentlicht (ca. 1 Anfrage gleichzeitig, ca. 1000 pro Tag)" },
-  { id: "ovh", name: "OVHcloud", url: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions", bild: "Qwen3.8-27B", text: "Qwen3.8-27B",
-    extra: { chat_template_kwargs: { enable_thinking: false } }, maxBild: 400, gleich: 1, proMinute: 2, tokFoto: 1500, link: "https://www.ovhcloud.com/de/public-cloud/ai-endpoints/", limits: "ohne Konto und ohne Schlüssel: früher 2 Anfragen pro Minute, laut den Antworten von OVH jetzt nur noch 1 Anfrage pro Jahr" },
   { id: "cohere", name: "Cohere", secret: "COHERE_API_KEY", url: "https://api.cohere.com/v2/chat", art: "cohere", bild: "command-a-vision-07-2025", text: "command-a-vision-07-2025",
-    gleich: 2, monat: { anfragen: 1000 }, tokFoto: 1600, link: "https://dashboard.cohere.com/api-keys", limits: "Trial-Schlüssel: 1000 Anfragen pro Monat, 20 pro Minute" }
+    gleich: 2, monat: { anfragen: 1000 }, tokFoto: 1600, link: "https://dashboard.cohere.com/api-keys", limits: "Trial-Schlüssel: 1000 Anfragen pro Monat, 20 pro Minute" },
+  /* Moondream: eigenes Format (Frage + Bild), kann nur Fotos anschauen. Gratis-Plan: 5 $ Guthaben, jeden Monat neu */
+  { id: "moondream", name: "Moondream", secret: "MOONDREAM_API_KEY", art: "moondream", nurBild: true, url: "https://api.moondream.ai/v1/query", bild: "moondream (Standard-Modell)", text: "–",
+    gleich: 2, tokFoto: 1000, link: "https://moondream.ai/", limits: "Gratis-Plan: 5 $ Guthaben pro Monat (erneuert sich jeden Monat), 2 Anfragen pro Sekunde, ohne Kreditkarte" },
+  /* CheapLLM: dauerhafte Gratis-Stufe pro Stunde, klein aber gratis */
+  { id: "cheapllm", name: "CheapLLM", secret: "CHEAPLLM_API_KEY", url: "https://cheapllm.shop/v1/chat/completions", bild: "deepseek-v4.1-flash-1017", text: "deepseek-v4.1-flash-1017",
+    maxBild: 200, gleich: 1, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", limits: "Gratis-Stufe: 5000 Eingabe- und 1000 Ausgabe-Tokens pro Stunde (ca. 3 Fotos pro Stunde), ohne Kreditkarte" },
+  /* SiliconFlow: Bildmodell wird aus der Modell-Liste des Kontos gewählt (.com oder .cn, je nach Schlüssel) */
+  { id: "siliconflow", name: "SiliconFlow", secret: "SILICONFLOW_API_KEY", secretRe: /SIL+ICON/i, url: "https://api.siliconflow.com/v1/chat/completions", bild: "automatisch (Bildmodell)", text: "automatisch (Bildmodell)",
+    wahl: { listen: ["https://api.siliconflow.com/v1/models?sub_type=chat", "https://api.siliconflow.cn/v1/models?sub_type=chat"], re: [/GLM-4\.1V-9B/i, /Qwen3-VL-8B/i, /Qwen2\.5-VL-7B/i, /VL|vision|\d(\.\d)?V\b/i], nicht: /OCR|embed|rerank/i },
+    maxBild: 1000, gleich: 1, tokFoto: 1800, link: "https://cloud.siliconflow.com/account/ak", limits: "laut Preisliste kein Gratis-Bildmodell, nur einmal 1 $ Startguthaben" },
+  /* Pollinations: kein tägliches Gratis-Kontingent mehr, nur Guthaben aus «Quests» */
+  { id: "pollinations", name: "Pollinations", secret: "POLLINATIONS_API_KEY", secretRe: /POLL?INATION/i, url: "https://gen.pollinations.ai/v1/chat/completions", bild: "openai/gpt-6-luna", text: "openai/gpt-6-luna",
+    maxBild: 300, gleich: 1, tokFoto: 1500, link: "https://enter.pollinations.ai/keys", limits: "kein tägliches Gratis-Kontingent mehr, nur einmaliges Guthaben aus «Quests»" }
 ];
 /* Rate-Limit-Header (x-ratelimit-*, ratelimit*) einer Antwort, gekürzt */
 function kiHeader(h) { const o = {}; if (h && h.forEach) h.forEach((v, k) => { if (/ratelimit/i.test(k) && Object.keys(o).length < 12) o[k.toLowerCase()] = String(v).slice(0, 40); }); return o; }
@@ -483,14 +492,17 @@ function schluessel(v, form) {
   if (m) return m[0];
   return t.replace(/\s+/g, "").replace(/^["']+|["']+$/g, "").replace(/^Bearer/i, "").replace(/^[A-Z_]+=/, "");
 }
+/* Secret lesen. Manche KIs finden ihren Schlüssel auch unter einem ähnlichen Namen (z. B. Tippfehler «SILLICONFLOW_KEY») */
+function geheimName(env, ki) { if (!ki || !ki.secret || !env) return null; if (env[ki.secret]) return ki.secret; if (!ki.secretRe) return null; return Object.keys(env).find(n => ki.secretRe.test(n) && typeof env[n] === "string" && env[n].trim()) || null; }
+const geheim = (env, ki) => { const n = geheimName(env, ki); return n ? env[n] : ""; };
 const kiFehler = (m, pauseMs, grund) => Object.assign(new Error(m), { pauseMs, grund });
 /* Eine Reserve-KI fragen. bild = data-URL oder null (nur Text). Gibt { text, tok, hdr } zurück, wirft bei Fehler (mit pauseMs). */
 async function kiFrage(env, ki, frage, bild, maxTok) {
   const content = bild ? [{ type: "text", text: frage }, { type: "image_url", image_url: ki.bildStr ? bild : { url: ki.bildRoh ? bild.slice(bild.indexOf(",") + 1) : bild } }] : frage;
   const extra = { ...(ki.extra || {}), ...((bild ? ki.extraBild : ki.extraText) || {}) };
-  const body = { model: bild ? ki.bild : ki.text, messages: [{ role: "user", content }], temperature: 0, [ki.maxTok || "max_tokens"]: maxTok, ...extra };
+  const body = ki.art === "moondream" ? { image_url: bild, question: frage, stream: false } : { model: bild ? ki.bild : ki.text, messages: [{ role: "user", content }], temperature: 0, [ki.maxTok || "max_tokens"]: maxTok, ...extra };
   const headers = { "content-type": "application/json", "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" };
-  if (ki.secret) headers.authorization = "Bearer " + schluessel(env[ki.secret], ki.schl);
+  if (ki.secret) { const k = schluessel(geheim(env, ki), ki.schl); if (ki.art === "moondream") headers["x-moondream-auth"] = k; else headers.authorization = "Bearer " + k; }
   const send = b => fetch(ki.url, { method: "POST", headers, body: JSON.stringify(b) });
   let r;
   try {
@@ -527,7 +539,8 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
     throw kiFehler(ki.name + " " + r.status + " " + t, [413, 415, 422].includes(r.status) ? 60e3 : 0, "Fehler " + r.status); }
   const j = await r.json().catch(() => null);
   let text = "", tok = 0;
-  if (ki.art === "cohere") {
+  if (ki.art === "moondream") text = String(j && j.answer || "");
+  else if (ki.art === "cohere") {
     text = ((j && j.message && j.message.content) || []).map(c => c && c.text || "").join("");
     const u = j && j.usage && (j.usage.tokens || j.usage.billed_units) || {}; tok = (+u.input_tokens || 0) + (+u.output_tokens || 0);
   } else {
@@ -575,7 +588,7 @@ function kiRechnung(s, jetzt) {
         const tok = ki.tag.tokens - z(k.tokHeute);
         Object.assign(r, { fotos: Math.max(0, Math.min(req, Math.floor(tok / avg))), uebrig: Math.max(0, tok), limit: ki.tag.tokens, reset: frisch && h["x-ratelimit-reset-requests"] ? z(k.ht) + dauerMs(h["x-ratelimit-reset-requests"]) : tagEnde, basis: "aus Anfragen und Tokens pro Tag" });
       } else if (ki.monat && ki.monat.tokens) {
-        /* Mistral: Rest aus dem Header, sonst Monatsgrenze minus (Anfragen diesen Monat × Tokens pro Foto) */
+        /* Monats-Tokens: Rest aus dem Header, sonst Monatsgrenze minus (Anfragen diesen Monat × Tokens pro Foto) */
         const hm = frisch ? rest(/month|monat/) : null, m = hm != null ? hm : Math.max(0, ki.monat.tokens - z(k.monat) * avg);
         /* «heute» = Monatsrest gleichmässig auf die restlichen Tage verteilt, damit die Gesamtzahl nicht explodiert */
         const tageRest = Math.max(1, Math.ceil((monatEnde - jetzt) / 864e5)), viel = Math.floor(m / avg / tageRest) > FOTOS_TAG_MAX;
@@ -670,7 +683,7 @@ export class FotoGedaechtnis extends DurableObject {
   kiStand(id) { return this.json("ki_" + id, {}); }
   kiPause(id) { return +(this.wert(id + "_pause") || 0); }
   kiZu(ki, text) {
-    if (ki.eingestellt || !ki.url || (ki.secret && !this.env[ki.secret]) || (this.busy[ki.id] || 0) >= (ki.gleich || 1)) return true;
+    if (ki.eingestellt || !ki.url || (ki.secret && !geheim(this.env, ki)) || (text && ki.nurBild) || (this.busy[ki.id] || 0) >= (ki.gleich || 1)) return true;
     /* Text- und Bildmodell haben eigene Grenzen: ein Text-Limit pausiert nur die Texte */
     if (this.kiPause(ki.id) > this.jetzt() || (text && this.kiPause(ki.id + "_t") > this.jetzt())) return true;
     if (!text && this.sub != null && this.sub < 3) return true;
@@ -678,13 +691,31 @@ export class FotoGedaechtnis extends DurableObject {
     return false;
   }
   reserveFrei() { return KI_LISTE.some(k => !this.kiZu(k)); }
+  /* KI mit «wahl»: das Bildmodell aus der Modell-Liste des Kontos holen (eine Woche gemerkt) */
+  async kiWahl(ki) {
+    const c = this.json("modell_" + ki.id, null);
+    if (c && c.url && c.bild && this.jetzt() - (c.t || 0) < 7 * 864e5) return { ...ki, url: c.url, bild: c.bild, text: c.bild };
+    const key = schluessel(geheim(this.env, ki), ki.schl); let f = "";
+    for (const lu of ki.wahl.listen) {
+      let r; try { r = await fetch(lu, { headers: { authorization: "Bearer " + key } }); } catch (e) { f = "nicht erreichbar"; continue; }
+      if (r.status === 401 || r.status === 403) { f = "Schlüssel ungültig"; continue; }
+      if (!r.ok) { f = "Fehler " + r.status; continue; }
+      const j = await r.json().catch(() => null), ids = ((j && j.data) || []).map(m => String(m && m.id || "")).filter(Boolean);
+      let bild = null; for (const re of ki.wahl.re) { bild = ids.find(i => re.test(i) && !(ki.wahl.nicht && ki.wahl.nicht.test(i))); if (bild) break; }
+      if (!bild) throw kiFehler(ki.name + ": kein Bildmodell unter " + ids.length + " Modellen", 216e5, "kein Bildmodell gefunden");
+      const url = lu.replace(/\/models.*$/, "/chat/completions");
+      this.setze("modell_" + ki.id, JSON.stringify({ url, bild, t: this.jetzt() }));
+      return { ...ki, url, bild, text: bild };
+    }
+    throw kiFehler(ki.name + ": Modell-Liste " + f, 36e5, f === "Schlüssel ungültig" ? f : "Modell-Liste nicht abrufbar (" + f + ")");
+  }
   /* eine Reserve-KI fragen, Header, Tokens und Pausen merken (2 geschriebene Zeilen pro Aufruf) */
   async kiRuf(ki, frage, img, maxTok) {
     this.busy[ki.id] = (this.busy[ki.id] || 0) + 1;
     if (this.sub != null) this.sub -= 2; // höchstens 2 Teilanfragen pro Aufruf (mit Wiederholung bei 400)
     const now = this.jetzt(), mo = this.heute().slice(0, 7);
     try {
-      const a = await kiFrage(this.env, ki, frage, img, maxTok), s = this.kiStand(ki.id);
+      const a = await kiFrage(this.env, ki.wahl ? await this.kiWahl(ki) : ki, frage, img, maxTok), s = this.kiStand(ki.id);
       if (s.m !== mo) { s.m = mo; s.mn = 0; }
       s.mn = (s.mn || 0) + 1; s.grund = ""; s.t = now;
       if (this.kiPause(ki.id) > now) this.setze(ki.id + "_pause", 0); /* klappt wieder (z. B. Gratis-Plan eingeschaltet): Pause sofort aufheben */
@@ -695,6 +726,7 @@ export class FotoGedaechtnis extends DurableObject {
       return a;
     } catch (e) {
       const s = this.kiStand(ki.id); s.grund = e && e.grund || "Fehler"; s.ft = now;
+      if (ki.wahl && /Modell nicht gefunden|kein Bildmodell/.test(s.grund)) this.setze("modell_" + ki.id, "");
       if (e && e.hdr && Object.keys(e.hdr).length) { s.hdr = e.hdr; s.ht = now; }
       this.setze("ki_" + ki.id, JSON.stringify(s));
       /* Text-Fehler mit Grenze pausieren nur die Texte; Schlüssel- und Netzfehler gelten für beides */
@@ -920,7 +952,8 @@ export class FotoGedaechtnis extends DurableObject {
     if (!name) return { fehler: "Diese KI gibt es nicht." };
     if ((z.tests || 0) >= TEST_MAX) return { fehler: `Heute wurden schon ${TEST_MAX} Tests gemacht. Morgen geht es wieder.` };
     if (ki && ki.eingestellt) return { fehler: `${name} ist seit ${ki.eingestellt} eingestellt.` };
-    if (ki && ki.secret && !this.env[ki.secret]) return { fehler: `Für ${name} ist noch kein Schlüssel eingetragen.` };
+    if (ki && ki.secret && !geheim(this.env, ki)) return { fehler: `Für ${name} ist noch kein Schlüssel eingetragen.` };
+    if (ki && ki.nurBild && art === "text") return { fehler: `${name} kann nur Fotos anschauen, keine Texte. Bitte «Testfoto» wählen.` };
     /* Pause wegen Gratis-Plan oder Schlüssel: Test trotzdem erlauben, damit man nach dem Einschalten sofort sieht, ob es geht */
     if (ki && this.kiPause(id) > now && !/402|Schlüssel/.test(this.kiStand(id).grund || "")) return { fehler: `${name} macht gerade Pause.` };
     if (!ki && this.cfZu()) return { fehler: "Cloudflare ist für heute am Limit." };
@@ -988,7 +1021,7 @@ export class FotoGedaechtnis extends DurableObject {
     const z = s.heute, mo = this.heute().slice(0, 7), verlauf = this.json("verlauf", []), kal = this.cfKal();
     s.kis = KI_LISTE.map(ki => {
       const k = this.kiStand(ki.id);
-      return { id: ki.id, name: ki.name, eingestellt: ki.eingestellt || null, schluessel: ki.secret ? !!this.env[ki.secret] : null, pause: this.kiPause(ki.id), grund: k.grund || "",
+      return { id: ki.id, name: ki.name, eingestellt: ki.eingestellt || null, schluessel: ki.secret ? !!geheim(this.env, ki) : null, pause: this.kiPause(ki.id), grund: k.grund || "",
         hdr: k.hdr || {}, ht: k.ht || 0, t: k.t || 0, heute: +z[ki.id] || 0, texte: +z[ki.id + "_t"] || 0, tokHeute: +z[ki.id + "_tok"] || 0, monat: k.m === mo ? k.mn || 0 : 0, n: k.n || 0, tok: k.tok || 0 };
     });
     const vv = verlauf.slice(-14);
@@ -1004,7 +1037,7 @@ export class FotoGedaechtnis extends DurableObject {
 const Q_NAME = h => /wikimedia/.test(h) ? "Wikimedia Commons" : /plantnet/.test(h) ? "Pl@ntNet" : /inaturalist/.test(h) ? "iNaturalist" : /openverse/.test(h) ? "Openverse" : /staticflickr/.test(h) ? "Flickr (über Openverse)" : /gbif/.test(h) ? "GBIF" : h;
 const kurzModell = m => String(m || "–").replace(/^@cf\/[^/]+\//, "");
 const MODELL_NAME = [[/gpt-oss-120b/i, "GPT-OSS 120B"], [/llama-3\.3-70b/i, "Llama 3.3 70B"], [/llama-4-scout/i, "Llama 4 Scout"], [/llama-3\.2-11b-vision/i, "Llama 3.2 Vision"],
-  [/qwen3\.8-27b/i, "Qwen 3.8 27B"], [/clef/i, "Clef"], [/mistral-small/i, "Mistral Small"], [/glm-4\.6v-flash/i, "GLM-4.6V Flash"], [/glm-4\.7-flash/i, "GLM-4.7 Flash"], [/command-a-vision/i, "Command A Vision"]];
+  [/qwen3\.8-27b/i, "Qwen 3.8 27B"], [/clef/i, "Clef"], [/mistral-small/i, "Mistral Small"], [/glm-4\.6v-flash/i, "GLM-4.6V Flash"], [/glm-4\.7-flash/i, "GLM-4.7 Flash"], [/command-a-vision/i, "Command A Vision"], [/moondream/i, "Moondream"], [/deepseek-v4\.1-flash/i, "DeepSeek V4.1 Flash"], [/gpt-6-luna/i, "GPT-6 Luna"], [/automatisch/i, "wird automatisch gewählt"]];
 /* Steckbrief jeder KI, Technik hinter der Seite und Begriffe: zum Nachschauen, wie alles funktioniert */
 function mehrSystem(s, nf, e, mod) {
   s = s || {};
@@ -1091,10 +1124,10 @@ ${mehrSystem(s, nf, e, mod)}`;
    dann jede KI als Zeile, was im Hintergrund läuft, Verlauf, die Anzuchtplatte (ein Topf pro Pflanze), Selber testen, Schlüssel-Anleitung. */
 const STAND_CSS = `.aufr-w{overflow-x:auto}.aufr{border-collapse:collapse;width:100%;margin:6px 0 18px;font-variant-numeric:tabular-nums}.aufr th,.aufr td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.aufr th:first-child{text-align:left}.aufr thead th{font-weight:600;color:var(--mute);font-size:.88rem;white-space:nowrap}.aufr tbody th{font-weight:600}.aufr td{font-size:1.15rem}.aufr small{display:block;font-size:.78rem;color:var(--mute)}
 :root{--bg:#edf2ee;--paper:#f7faf7;--ink:#15271e;--mute:#4f5f57;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;
---k-cf:#2a6849;--k-groq:#5d9b74;--k-mistral:#b57a12;--k-zai:#5a6fa6;--k-ovh:#3f8c93;--k-cohere:#a5566c;--leer:#dfe7e1;
+--k-cf:#2a6849;--k-groq:#5d9b74;--k-moondream:#b57a12;--k-zai:#5a6fa6;--k-cheapllm:#3f8c93;--k-cohere:#a5566c;--k-siliconflow:#76609e;--k-pollinations:#9a6b3a;--leer:#dfe7e1;
 --display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#111b15;--paper:#16231b;--ink:#e5eee7;--mute:#9db0a4;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f;
---k-cf:#7ccfa2;--k-groq:#4f9c70;--k-mistral:#e0a73c;--k-zai:#8fa2dc;--k-ovh:#6fc0c6;--k-cohere:#dc8ea3;--leer:#22342a}}
+--k-cf:#7ccfa2;--k-groq:#4f9c70;--k-moondream:#e0a73c;--k-zai:#8fa2dc;--k-cheapllm:#6fc0c6;--k-cohere:#dc8ea3;--k-siliconflow:#b9a2e0;--k-pollinations:#d9a56e;--leer:#22342a}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--body)}
 main{max-width:44rem;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
@@ -1111,7 +1144,7 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .anteile{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.92rem;color:var(--mute)}
 .anteile li{display:flex;align-items:center;gap:7px}.anteile i{width:12px;height:12px;border-radius:3px;flex:none}
 .anteile b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-mistral{background:var(--k-mistral)}.k-zai{background:var(--k-zai)}.k-ovh{background:var(--k-ovh)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
+.k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-moondream{background:var(--k-moondream)}.k-zai{background:var(--k-zai)}.k-cheapllm{background:var(--k-cheapllm)}.k-cohere{background:var(--k-cohere)}.k-siliconflow{background:var(--k-siliconflow)}.k-pollinations{background:var(--k-pollinations)}.k-github{background:var(--mute)}
 h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
 .h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
 .zutun{border:2px solid var(--warn);border-radius:12px;padding:4px 16px 8px;margin:18px 0 26px}.zutun h2{margin:12px 0 4px}.zutun ul{margin:0;padding-left:1.1rem}.zutun li{margin:6px 0}
@@ -1222,7 +1255,7 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{fill:var(--mute);font:500 10px var(--body);font-variant-numeric:tabular-nums}.chart .ax-h{fill:var(--ink);font-weight:600}.chart .wz{fill:var(--ink);font-size:9px}
 .chart .hov{fill:transparent}.chart .tg:hover .hov{fill:var(--leer)}.chart .heute .hov{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
 .chart .hitl{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.65}.chart .hitp{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
-.chart .k-cf{fill:var(--k-cf)}.chart .k-groq{fill:var(--k-groq)}.chart .k-mistral{fill:var(--k-mistral)}.chart .k-zai{fill:var(--k-zai)}.chart .k-ovh{fill:var(--k-ovh)}.chart .k-cohere{fill:var(--k-cohere)}.chart .k-github{fill:var(--mute)}
+.chart .k-cf{fill:var(--k-cf)}.chart .k-groq{fill:var(--k-groq)}.chart .k-moondream{fill:var(--k-moondream)}.chart .k-zai{fill:var(--k-zai)}.chart .k-cheapllm{fill:var(--k-cheapllm)}.chart .k-cohere{fill:var(--k-cohere)}.chart .k-siliconflow{fill:var(--k-siliconflow)}.chart .k-pollinations{fill:var(--k-pollinations)}.chart .k-github{fill:var(--mute)}
 .leg-hit{background:none!important;border:2px dashed var(--ink);opacity:.7}
 .kont{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .kk,.kz{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px}
@@ -1248,7 +1281,7 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .ab-s{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
 .ab-s i{display:block;width:44%;max-width:14px;min-height:2px;border-radius:3px 3px 0 0}
 .ab small{font-size:.72rem;color:var(--mute);font-variant-numeric:tabular-nums}
-.aj{background:var(--accent)}.an{background:var(--k-mistral)}
+.aj{background:var(--accent)}.an{background:var(--k-moondream)}
 .steckb{list-style:none;margin:8px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:12px}
 .sb{border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:14px 16px}.sb-k{display:flex;align-items:center;gap:8px;margin-bottom:10px}.sb-k i{width:12px;height:12px;border-radius:3px;flex:none}.sb-k b{font-size:1.02rem}
 .sb-r{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
@@ -1261,6 +1294,7 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .karte .ki{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;background:var(--bg)}
 .k-sys>h2{font:500 1.45rem/1.2 var(--display)}.k-sys .sys-h{font-size:1.02rem;margin-top:26px}.karte .modelle li,.karte .fluss li,.karte .sb{background:var(--bg)}
 .karte .aufr td{font-size:1.05rem}.karte .schale{margin-top:10px}
+.schl details{border-top:1px solid var(--line);padding:10px 0}.schl details:first-child{border-top:0}.schl summary{cursor:pointer;font-weight:600}.schl summary small{font-weight:400;color:var(--mute);margin-left:8px}.schl ol{margin:10px 0 6px;padding-left:1.3em}.schl li{margin:4px 0}
 .dash-zw{margin:2px 0 10px;font:600 .92rem/1.3 var(--body);color:var(--mute);letter-spacing:.02em}.k-fuss{margin:10px 0 0}.qb .weg{background:var(--warn)}.qb .alle{background:color-mix(in srgb,var(--accent) 32%,transparent)}
 .hbar{display:flex;gap:2px;height:14px;margin:4px 0 12px;border-radius:7px;overflow:hidden;background:var(--leer)}.hbar i{display:block;min-width:3px}
 .hbar .f1,.dliste i.f1{background:var(--accent)}.hbar .f2,.dliste i.f2{background:color-mix(in srgb,var(--accent) 55%,var(--paper))}.hbar .f3,.dliste i.f3{background:var(--part)}.hbar .f4,.dliste i.f4{background:var(--warn)}.hbar .f0{background:var(--leer)}
@@ -1268,11 +1302,14 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-w{font-size:1.55rem}.kpi .ring{width:30px;height:30px}.dash{margin-bottom:30px}}`;
 const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'" };
-const KI_FARBE = id => "k-" + (/^(cf|groq|mistral|zai|ovh|cohere)$/.test(id) ? id : "github");
+const KI_FARBE = id => "k-" + (/^(cf|groq|zai|cohere|moondream|cheapllm|siliconflow|pollinations)$/.test(id) ? id : "github");
 /* Anleitung zum Eintragen der Schlüssel: wo man ihn bekommt (Links), genauer Secret-Name */
 const KI_ANLEITUNG = {
   groq: ["Auf console.groq.com mit E-Mail anmelden (gratis, ohne Kreditkarte).", "Links «API Keys», dann «Create API Key», Namen eingeben, Schlüssel kopieren."],
-  mistral: ["Auf console.mistral.ai anmelden und den Gratis-Plan «Experiment» wählen (Handynummer bestätigen, keine Kreditkarte).", "«API Keys», dann «Create new key», Schlüssel kopieren."],
+  moondream: ["Auf moondream.ai mit E-Mail anmelden («Start free», gratis, ohne Kreditkarte).", "In der Cloud-Konsole «API Keys», dann neuen Schlüssel erstellen und kopieren."],
+  cheapllm: ["Auf cheapllm.shop/signup mit E-Mail anmelden (gratis, ohne Kreditkarte).", "Im Dashboard einen neuen Schlüssel erstellen (beginnt mit sk-cheap-) und kopieren."],
+  siliconflow: ["Auf cloud.siliconflow.com anmelden.", "«API Keys», neuen Schlüssel erstellen und kopieren."],
+  pollinations: ["Auf enter.pollinations.ai anmelden.", "Neuen «Secret key» (beginnt mit sk_) erstellen und kopieren."],
   zai: ["Auf z.ai anmelden (gratis). Die Flash-Modelle kosten nichts.", "«API Keys», dann «Create API Key», Schlüssel kopieren."],
   cohere: ["Auf dashboard.cohere.com anmelden (gratis, ohne Kreditkarte).", "«API Keys»: dort ist schon ein «Trial key», diesen kopieren."]
 };
@@ -1310,7 +1347,7 @@ function standSeite(s, jetzt, test) {
   /* «Das musst du tun»: nur Probleme, die Josua selbst lösen kann (Plan einschalten, neuen Schlüssel) */
   const todo = KIS.filter(r => r.id !== "cf" && /402|Schlüssel ungültig/.test(r.grund || "")).map(r => {
     const k = KI_LISTE.find(x => x.id === r.id) || {};
-    if (/402/.test(r.grund)) return `<li><b>${esc(r.name)}</b>: Der Gratis-Plan ist noch nicht eingeschaltet. ${r.id === "mistral" ? `Auf <a href="https://admin.mistral.ai">admin.mistral.ai</a> den Gratis-Plan aktivieren (Datennutzung zustimmen, Handynummer bestätigen).` : `Im Konto den Gratis-Plan prüfen${k.link ? ` (<a href="${esc(k.link)}">Konto öffnen</a>)` : ""}.`} Danach unten bei «Selber testen» ${esc(r.name)} und «Testpflanze» wählen: Klappt es, ist ${esc(r.name)} sofort wieder bereit.</li>`;
+    if (/402/.test(r.grund)) return `<li><b>${esc(r.name)}</b>: Der Gratis-Plan ist noch nicht eingeschaltet. ${`Im Konto den Gratis-Plan prüfen${k.link ? ` (<a href="${esc(k.link)}">Konto öffnen</a>)` : ""}.`} Danach unten bei «Selber testen» ${esc(r.name)} und «Testpflanze» wählen: Klappt es, ist ${esc(r.name)} sofort wieder bereit.</li>`;
     return `<li><b>${esc(r.name)}</b>: Der Schlüssel wird abgelehnt. Einen neuen Schlüssel erstellen${k.link ? ` (<a href="${esc(k.link)}">hier</a>)` : ""} und in Cloudflare bei josua-eicher als Secret «${esc(k.secret || "")}» neu eintragen.</li>`;
   });
   const zutun = todo.length ? `<section class="zutun" aria-labelledby="zutun-h"><h2 id="zutun-h">Das musst du tun</h2><ul>${todo.join("")}</ul></section>` : "";
@@ -1561,7 +1598,7 @@ ${mehrKarten}
 <button type="submit">Test starten</button>
 <p class="klein">Testfoto: ein Foto, das die Jury schon sicher beurteilt hat (${nf(s.proben)} bereit). Testpflanze: «Wie heisst Acer campestre auf Deutsch?». Heute noch ${nf(testsUebrig)} von ${nf(tz.max || TEST_MAX)} Tests.</p>${erg}</form>`;
   /* --- Schlüssel --- */
-  const CF_WEG = "Cloudflare öffnen: dash.cloudflare.com → Workers &amp; Pages → <b>josua-eicher</b> → Settings → Variables and Secrets → «+ Add».";
+  const CF_WEG = "Cloudflare öffnen: dash.cloudflare.com → Workers &amp; Pages → <b>josua-eicher</b> (danach gleich nochmals bei <b>nuria-willi</b>) → Settings → Variables and Secrets → «+ Add».";
   const schl = KI_LISTE.filter(k => k.secret && !k.eingestellt).map(k => { const r = KIS.find(x => x.id === k.id) || {}, A = KI_ANLEITUNG[k.id] || [];
     return `<details><summary>${esc(k.name)} <small>${r.stufe === "leer" ? "noch kein Schlüssel" : "Schlüssel eingetragen"}</small></summary><ol>
 <li><a href="${esc(k.link)}">${esc(k.link.replace(/^https:\/\//, ""))}</a> öffnen. ${esc(A[0] || "")}</li><li>${esc(A[1] || "")}</li>
@@ -1596,6 +1633,7 @@ ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe,
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
+<article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach springt die KI von selbst ein, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p><div class="schl">${schl}</div></article>
 <article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
 <article class="karte breit k-sys">${systemSeite(s, nf)}</article>

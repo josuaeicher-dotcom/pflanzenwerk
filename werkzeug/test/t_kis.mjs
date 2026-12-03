@@ -1,16 +1,19 @@
-// Test: Reserve-Kette (Groq → Mistral → GitHub (eingestellt) → Z.ai → OVHcloud → Cohere), Pausen, Header, Zähler, Zahlen der KI-Übersicht.
+// Test: Reserve-Kette (Groq → Z.ai → Cohere → Moondream → CheapLLM → SiliconFlow → Pollinations), Pausen, Header, Zähler, Zahlen der KI-Übersicht.
 // Aufruf im Josua-Repo nach dem Bauen: node werkzeug/test/t_kis.mjs
 import { ladeWorker } from './lade_worker.mjs';
 import { neuesCtx } from './do_shim.mjs';
 const W = await ladeWorker();
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 
-const URL_ = { groq: 'https://api.groq.com/openai/v1/chat/completions', mistral: 'https://api.mistral.ai/v1/chat/completions',
-  zai: 'https://api.z.ai/api/paas/v4/chat/completions', ovh: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', cohere: 'https://api.cohere.com/v2/chat' };
+const URL_ = { groq: 'https://api.groq.com/openai/v1/chat/completions', zai: 'https://api.z.ai/api/paas/v4/chat/completions', cohere: 'https://api.cohere.com/v2/chat',
+  moondream: 'https://api.moondream.ai/v1/query', cheapllm: 'https://cheapllm.shop/v1/chat/completions', siliconflow: 'https://api.siliconflow.com/v1/chat/completions',
+  siliconflowCn: 'https://api.siliconflow.cn/v1/chat/completions', pollinations: 'https://gen.pollinations.ai/v1/chat/completions' };
+let listen = {};
 let antw = {}, req = [];
 globalThis.fetch = async (u, o) => {
   u = String(u.url || u);
   if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
+  if (/\/v1\/models/.test(u)) { const f = listen[u]; listen.gefragt = (listen.gefragt || []).concat(u); return f ? f(o) : new Response('nein', { status: 404 }); }
   const id = Object.keys(URL_).find(k => URL_[k] === u);
   if (!id) throw new Error('unerwartet ' + u);
   if (/github/.test(u)) throw new Error('GitHub darf nie gefragt werden');
@@ -25,57 +28,61 @@ let T = Date.UTC(2026, 10, 29, 21, 0, 0);
 function neu(env = {}) { const d = new W.FotoGedaechtnis(neuesCtx(), { AI, ...env }); d.jetzt = () => T; return d; }
 let n = 0; const img = () => 'https://upload.wikimedia.org/k' + (n++) + '.jpg';
 const P = u => ({ la: 'Acer campestre', typ: 'Baum', u: [u] });
-const ALLE = { GROQ_API_KEY: 'g', MISTRAL_API_KEY: 'm', GITHUB_MODELS_TOKEN: 'gh', ZAI_API_KEY: 'z', COHERE_API_KEY: 'c' };
+const ALLE = { GROQ_API_KEY: 'g', GITHUB_MODELS_TOKEN: 'gh', ZAI_API_KEY: 'z', COHERE_API_KEY: 'c', MOONDREAM_API_KEY: 'md', CHEAPLLM_API_KEY: 'ch' };
+const coh = t => () => Response.json({ message: { content: [{ type: 'text', text: t }] }, usage: { tokens: { input_tokens: 1500, output_tokens: 2 } } });
+const md = t => () => Response.json({ answer: t });
 
-// 1) Reihenfolge: Groq zuerst, Mistral bei Groq-Pause, GitHub nie (eingestellt)
-let d = neu(ALLE); antw = { groq: oai('LEAF', { 'x-ratelimit-remaining-requests': '997', 'x-ratelimit-limit-requests': '1000', 'x-ratelimit-reset-requests': '2m30s' }), mistral: oai('LEAF') }; req = [];
+// 1) Reihenfolge: Groq zuerst, dann Z.ai, Cohere; GitHub nie (eingestellt)
+let d = neu(ALLE); antw = { groq: oai('LEAF', { 'x-ratelimit-remaining-requests': '997', 'x-ratelimit-limit-requests': '1000', 'x-ratelimit-reset-requests': '2m30s' }), zai: oai('LEAF') }; req = [];
 let j = await d.pruefen(P(img()));
-ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'groq,mistral', 'Cloudflare leer → Groq und Mistral einig (Blatt)');
-antw.groq = () => new Response('{"error":{"message":"Rate limit reached ... tokens per day (TPD)"}}', { status: 429, headers: { 'retry-after': '60' } }); antw.mistral = oai('FLOWER'); antw.zai = oai('FLOWER'); req = [];
+ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'groq,zai', 'Cloudflare leer → Groq und Z.ai einig (Blatt)');
+antw.groq = () => new Response('{"error":{"message":"Rate limit reached ... tokens per day (TPD)"}}', { status: 429, headers: { 'retry-after': '60' } }); antw.zai = oai('FLOWER'); antw.cohere = coh('FLOWER'); req = [];
 j = await d.pruefen(P(img()));
-ok(j.k[0] === 'bluete' && req.map(r => r.id).join() === 'groq,mistral,zai', 'Groq Tageslimit → Mistral und Z.ai einig (Blüte)');
-const m0 = req[1];
-ok(m0.b.model === 'mistral-small-latest' && m0.h.authorization === 'Bearer m' && typeof m0.b.messages[0].content[1].image_url === 'string' && m0.b.messages[0].content[1].image_url.startsWith('data:image/jpeg;base64,'), 'Mistral: Modell, Schlüssel, Bild als data-URL');
+ok(j.k[0] === 'bluete' && req.map(r => r.id).join() === 'groq,zai,cohere', 'Groq Tageslimit → Z.ai und Cohere einig (Blüte)');
 let s = await d.stand();
-const kg = s.kis.find(k => k.id === 'groq'), km = s.kis.find(k => k.id === 'mistral');
+const kg = s.kis.find(k => k.id === 'groq'), km = s.kis.find(k => k.id === 'zai');
 ok(kg.pause >= T + 36e5 && /Tageslimit/.test(kg.grund), 'Groq: eigene Pause mind. 1 Std., Grund Tageslimit');
 ok(kg.hdr['x-ratelimit-remaining-requests'] === '997' && kg.heute === 1 && kg.tokHeute === 2100, 'Groq: Header gespeichert, 1 Foto, 2100 Tokens heute');
-ok(km.heute === 2 && km.pause === 0, 'Mistral: 2 Fotos, keine Pause');
+ok(km.heute === 2 && km.pause === 0, 'Z.ai: 2 Fotos, keine Pause');
 ok(!s.kis.some(k => k.id === 'github'), 'GitHub Models nicht mehr in der Liste');
 
-// 2) Fehlender Schlüssel → übersprungen; OVH braucht keinen Schlüssel, Z.ai Bild roh in base64, ohne Nachdenken
-d = neu({}); antw = { ovh: oai('<think>hmm</think>PLANT') }; req = [];
+// 2) Fehlender Schlüssel → übersprungen; Moondream (eigenes Format) und CheapLLM; Z.ai Bild roh in base64, ohne Nachdenken
+d = neu({}); antw = {}; req = [];
 j = await d.pruefen(P(img()));
-ok(j.k[0] === null && req.map(r => r.id).join() === 'ovh', 'ohne Schlüssel: nur OVH (anonym) gefragt, allein entscheidet sie nicht');
-ok(!req[0].h.authorization && req[0].b.model === 'Qwen3.8-27B', 'OVH ohne Schlüssel, Modell Qwen3.8-27B');
+ok(j.k[0] === null && j.offen === 1 && req.length === 0, 'ohne Schlüssel: keine Reserve-KI gefragt, Foto wartet');
 s = await d.stand();
-ok(s.kis.find(k => k.id === 'zai').schluessel === false && s.kis.find(k => k.id === 'ovh').schluessel === null, 'Übersicht: Z.ai kein Schlüssel, OVH braucht keinen');
+ok(s.kis.find(k => k.id === 'zai').schluessel === false && s.kis.find(k => k.id === 'moondream').schluessel === false && !s.kis.some(k => /mistral|ovh/.test(k.id)), 'Übersicht: kein Schlüssel, Mistral und OVH weg');
+d = neu({ MOONDREAM_API_KEY: 'md', CHEAPLLM_API_KEY: 'ch' }); antw = { moondream: md('LEAF'), cheapllm: oai('LEAF') }; req = [];
+j = await d.pruefen(P(img()));
+ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'moondream,cheapllm', 'Moondream und CheapLLM einig (Blatt)');
+ok(req[0].h['x-moondream-auth'] === 'md' && !req[0].h.authorization && String(req[0].b.image_url).startsWith('data:image/jpeg;base64,') && req[0].b.question && !req[0].b.model, 'Moondream: eigener Schlüssel-Header, Bild als data-URL, Frage');
+ok(req[1].b.model === 'deepseek-v4.1-flash-1017' && req[1].h.authorization === 'Bearer ch' && String(req[1].b.messages[0].content[1].image_url.url).startsWith('data:'), 'CheapLLM: Modell, Schlüssel, Bild');
 d = neu({ ZAI_API_KEY: 'z' }); antw = { zai: oai('LEAF') }; req = [];
 await d.pruefen(P(img()));
 const z0 = req[0];
 ok(z0.id === 'zai' && z0.b.model === 'glm-4.6v-flash' && z0.b.thinking && z0.b.thinking.type === 'disabled' && !String(z0.b.messages[0].content[1].image_url.url).startsWith('data:'), 'Z.ai: Modell glm-4.6v-flash, ohne Nachdenken, Bild als base64');
 
 // 3) Unbrauchbare Antwort → nächste KI, Foto nicht als «unklar» gemerkt
-d = neu({ ZAI_API_KEY: 'z', COHERE_API_KEY: 'c' }); antw = { zai: oai('Ich weiss es nicht'), ovh: () => new Response('busy', { status: 429 }), cohere: () => Response.json({ message: { content: [{ type: 'text', text: 'FLOWER' }] }, usage: { tokens: { input_tokens: 1500, output_tokens: 2 } } }) }; req = [];
+d = neu({ ZAI_API_KEY: 'z', COHERE_API_KEY: 'c', CHEAPLLM_API_KEY: 'ch' }); antw = { zai: oai('Ich weiss es nicht'), cohere: coh('FLOWER'), cheapllm: () => new Response('busy', { status: 429 }) }; req = [];
 const u3 = img(); j = await d.pruefen(P(u3));
-ok(j.k[0] === null && req.map(r => r.id).join() === 'zai,ovh,cohere', 'unklare Antwort und 429 → weiter bis Cohere, die allein nicht entscheidet');
-ok(req[2].b.model === 'command-a-vision-07-2025' && req[2].h.authorization === 'Bearer c', 'Cohere: Modell und Schlüssel');
+ok(j.k[0] === null && req.map(r => r.id).join() === 'zai,cohere,cheapllm', 'unklare Antwort → weiter; Cohere allein entscheidet nicht, CheapLLM 429');
+ok(req[1].b.model === 'command-a-vision-07-2025' && req[1].h.authorization === 'Bearer c', 'Cohere: Modell und Schlüssel');
 s = await d.stand();
 const kc = s.kis.find(k => k.id === 'cohere');
 ok(kc.monat === 1 && kc.tokHeute === 1502, 'Cohere: Monatszähler 1, Tokens 1502');
-ok(s.kis.find(k => k.id === 'ovh').pause >= T + 60e3, 'OVH 429: eigene Pause');
+ok(s.kis.find(k => k.id === 'cheapllm').pause >= T + 60e3, 'CheapLLM 429: eigene Pause');
 
 // 4) gleichzeitig: Z.ai höchstens 1 Anfrage auf einmal
-d = neu({ ZAI_API_KEY: 'z' }); let lauf = 0, max = 0;
-antw = { zai: async () => { lauf++; max = Math.max(max, lauf); await new Promise(r => setTimeout(r, 15)); lauf--; return oai('LEAF')(); }, ovh: oai('LEAF') }; req = [];
+d = neu({ ZAI_API_KEY: 'z', MOONDREAM_API_KEY: 'md' }); let lauf = 0, max = 0;
+antw = { zai: async () => { lauf++; max = Math.max(max, lauf); await new Promise(r => setTimeout(r, 15)); lauf--; return oai('LEAF')(); }, moondream: md('LEAF') }; req = [];
 await d.pruefen({ la: 'Acer campestre', typ: 'Baum', u: [img(), img(), img()] });
-ok(max === 1 && req.some(r => r.id === 'ovh'), 'Z.ai nie mehr als 1 gleichzeitig, Rest an OVH');
+ok(max === 1 && req.some(r => r.id === 'moondream'), 'Z.ai nie mehr als 1 gleichzeitig, Rest an Moondream');
 
 // 5) 401 → Pause «Schlüssel ungültig»; Netzfehler → kurze Pause, nicht Fehler
-d = neu({ MISTRAL_API_KEY: 'm' }); antw = { mistral: () => new Response('no', { status: 401 }) }; req = [];
+d = neu({ CHEAPLLM_API_KEY: 'ch' }); antw = { cheapllm: () => new Response('no', { status: 401 }) }; req = [];
 j = await d.pruefen(P(img()));
 s = await d.stand();
-ok(j.offen === 1 && /Schlüssel/.test(s.kis.find(k => k.id === 'mistral').grund) && s.kis.find(k => k.id === 'ovh').pause > T, 'Mistral 401: Schlüssel ungültig; OVH nicht erreichbar: Pause; Foto wartet');
+ok(j.offen === 1 && /Schlüssel/.test(s.kis.find(k => k.id === 'cheapllm').grund) && s.kis.find(k => k.id === 'cheapllm').pause > T, 'CheapLLM 401: Schlüssel ungültig, Pause; Foto wartet');
 ok(Array.isArray(s.fehler) && s.fehler.length >= 1 && s.fehler.length <= 20, 'Fehler der letzten Stunden gemerkt');
 
 // 6) Texte (Angaben): Reserve, wenn Cloudflare am Limit ist
@@ -102,7 +109,7 @@ ok(Array.isArray(s.verlauf) && s.verlauf.length === 1 && s.verlauf[0].f === 50, 
 
 // 8) Groq-Rechnung aus Headern und Tokens; Gesamt = Summe der bereiten KIs
 d = neu({ GROQ_API_KEY: 'g' }); cfFehler = new Error('4006 daily neurons');
-antw = { groq: oai('LEAF', { 'x-ratelimit-remaining-requests': '900' }, 2000), ovh: () => new Response('x', { status: 429 }) };
+antw = { groq: oai('LEAF', { 'x-ratelimit-remaining-requests': '900' }, 2000) };
 for (let i = 0; i < 3; i++) await d.pruefen(P(img()));
 s = await d.stand(); r = s.rechnung.find(k => k.id === 'groq');
 ok(r.fotos === Math.min(900, Math.floor((200000 - 6000) / 2000)) && r.fotos === 97, 'Groq: min(900 Anfragen, 194000/2000 Tokens) = 97 Fotos');
@@ -168,7 +175,7 @@ ok(s.rechnung.find(k => k.id === 'cohere').status === 'kein Schlüssel eingetrag
   r = await W.default.fetch(new Request(O + '/api/fotos-stand', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'null', 'sec-fetch-site': 'cross-site' }, body: 'ki=groq&art=text' }), env, {});
   ok(r.status === 403, 'Origin null von fremder Seite: 403');
   // b) Cohere Minutenlimit ist kein Monatslimit
-  d = neu({ COHERE_API_KEY: 'c' }); antw = { ovh: () => new Response('x', { status: 429 }), cohere: () => new Response('{"message":"You are using a Trial key, which is limited to 20 API calls / minute."}', { status: 429 }) };
+  d = neu({ COHERE_API_KEY: 'c' }); antw = { cohere: () => new Response('{"message":"You are using a Trial key, which is limited to 20 API calls / minute."}', { status: 429 }) };
   await d.pruefen(P(img()));
   let k = (await d.stand()).kis.find(x => x.id === 'cohere');
   ok(k.pause < T + 10 * 60e3 && !/Monat/.test(k.grund), 'Cohere 20/Minute: kurze Pause, kein Monatslimit (' + k.grund + ')');
@@ -190,11 +197,35 @@ ok(s.rechnung.find(k => k.id === 'cohere').status === 'kein Schlüssel eingetrag
   ok(n2 === 100, 'höchstens 100 Reserve-Texte pro Tag (' + n2 + ')');
   // e) Teilanfragen-Budget: 12 neue Fotos, alle Reserve-Antworten unklar → nie mehr als 45 Teilanfragen
   d = neu(ALLE); let f = 0; const f0 = globalThis.fetch; globalThis.fetch = async (u, o) => { f++; return f0(u, o); };
-  antw = { groq: oai('hmm'), mistral: oai('hmm'), zai: oai('hmm'), ovh: oai('hmm'), cohere: () => Response.json({ message: { content: [{ type: 'text', text: 'hmm' }] } }) };
+  antw = { groq: oai('hmm'), zai: oai('hmm'), cohere: coh('hmm'), moondream: md('hmm'), cheapllm: oai('hmm') };
   await d.pruefen({ la: 'Acer campestre', typ: 'Baum', u: Array.from({ length: 12 }, img) });
   globalThis.fetch = f0;
   ok(f <= 45, 'Teilanfragen pro Aufruf ≤ 45 (' + f + ')');
   Date.now = echt;
+}
+
+// 12) SiliconFlow und Pollinations: Schlüssel unter ähnlichem Namen, Bildmodell aus der Modell-Liste, kein Bildmodell → lange Pause
+{
+  cfFehler = new Error('4006 daily neurons');
+  d = neu({ SILLICONFLOW_KEY: 'sf', POLLINATIONS: 'pk' });
+  listen = { 'https://api.siliconflow.com/v1/models?sub_type=chat': () => new Response('x', { status: 401 }),
+    'https://api.siliconflow.cn/v1/models?sub_type=chat': o => Response.json({ data: [{ id: 'Qwen/Qwen3-8B' }, { id: 'PaddlePaddle/PaddleOCR-VL-1.5' }, { id: 'Qwen/Qwen2.5-VL-7B-Instruct' }] }) };
+  antw = { siliconflowCn: oai('LEAF'), pollinations: oai('LEAF') }; req = [];
+  j = await d.pruefen(P(img()));
+  ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'siliconflowCn,pollinations', 'SiliconFlow (.cn, weil .com den Schlüssel ablehnt) und Pollinations einig (' + req.map(r => r.id) + ')');
+  ok(req[0].b.model === 'Qwen/Qwen2.5-VL-7B-Instruct' && req[0].h.authorization === 'Bearer sf', 'SiliconFlow: Bildmodell aus der Liste (nicht OCR), Schlüssel aus SILLICONFLOW_KEY');
+  ok(req[1].b.model === 'openai/gpt-6-luna' && req[1].h.authorization === 'Bearer pk', 'Pollinations: Modell, Schlüssel aus POLLINATIONS');
+  listen.gefragt = []; req = []; await d.pruefen(P(img()));
+  ok(listen.gefragt.length === 0, 'Modell gemerkt: Liste nicht jedes Mal neu geholt');
+  d = neu({ SILICONFLOW_API_KEY: 'sf' }); listen = { 'https://api.siliconflow.com/v1/models?sub_type=chat': () => Response.json({ data: [{ id: 'Qwen/Qwen3-8B' }] }) }; req = [];
+  await d.pruefen(P(img())); s = await d.stand();
+  const ks = s.kis.find(k => k.id === 'siliconflow');
+  ok(req.length === 0 && /kein Bildmodell/.test(ks.grund) && ks.pause >= T + 5 * 36e5, 'nur Textmodelle: «kein Bildmodell gefunden», 6 Stunden Pause');
+  d = neu({ MOONDREAM_API_KEY: 'md' }); d.setze('test_t', 0);
+  const t = await d.test({ ki: 'moondream', art: 'text' });
+  ok(/nur Fotos/.test(t.fehler || ''), 'Moondream kann keine Texte: klare Meldung beim Testen');
+  const tx = await d.text({ prompt: 'x', art: 'angaben', cfFehler: '4006 daily neurons' });
+  ok(tx === null, 'Moondream wird für Texte nie gefragt');
 }
 
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
