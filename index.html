@@ -1124,7 +1124,12 @@ function setupUI(){
   /* Ein Foto, das sich nicht laden lässt (z. B. gelöscht), wird sauber ersetzt statt als kaputtes Bild angezeigt */
   $("list").addEventListener("error",e=>{
     const t=e.target;if(!t||t.tagName!=="IMG")return;
+    /* Wikimedia: ist eine Bildgrösse überlastet (Fehler 429), klappt oft eine andere. Bis zu zwei andere Grössen versuchen */
+    const m=t.src.match(/^https:\/\/(thumb|upload)\.wikimedia\.org\/.*\/(\d+)px-/),v=+(t.dataset.v||0);
+    if(m&&v<2){const o=+(t.dataset.o||(t.dataset.o=m[2])),gr=[330,960,250].filter(x=>x!==o);t.dataset.v=v+1;t.src=t.src.replace(/\/\d+px-/,"/"+gr[v]+"px-");return}
     if(t.classList.contains("thumb")){t.remove();return}
+    /* lädt gar nicht: Foto ausblenden statt einer leeren Kachel «Foto nicht ladbar» */
+    const fg=t.closest("figure");if(fg){fg.hidden=true;return}
     const s=document.createElement("span");s.className="nofoto";s.textContent="Foto nicht ladbar";t.replaceWith(s);
   },true);
 }

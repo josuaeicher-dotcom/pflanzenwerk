@@ -362,7 +362,10 @@ function qText(la, typ) {
   return wkQ(la, typ) + (TYP_EN[typ] && !WK_TN[typ] ? `\nNote: ${la} is ${TYP_EN[typ]}.` : "");
 }
 async function getImg(u) {
-  const r = await fetch(u, { headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" }, cf: { cacheTtl: 86400, cacheEverything: true } });
+  const hol = x => fetch(x, { headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" }, cf: { cacheTtl: 86400, cacheEverything: true } });
+  let r = await hol(u);
+  /* Wikimedia-Bildserver überlastet (429/503) bei dieser Grösse: einmal eine andere Grösse versuchen */
+  if (!r.ok && /^https:\/\/(thumb|upload)\.wikimedia\.org\/.*\/\d+px-/.test(u)) { const w = /\/330px-/.test(u) ? 960 : 330; r = await hol(u.replace(/\/\d+px-/, "/" + w + "px-")); }
   if (!r.ok) return null;
   const ct = (r.headers.get("content-type") || "").split(";")[0].trim();
   if (!/^image\/(jpeg|png|webp)$/.test(ct)) return null;
