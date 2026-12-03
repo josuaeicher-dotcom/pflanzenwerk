@@ -787,7 +787,7 @@ const RESERVE_NAMEN = KI_LISTE.map(k => k.name.replace(/ \(.*\)/, "")).join(" �
 /* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
 const FOTOS_TAG_MAX = 1000;
 /* Cron der Tagschicht (wrangler.jsonc): alle 5 Minuten, versetzt zum Nachschlagen */
-const TAG_PRUEFEN = "2-59/5 4-20 * * *";
+const TAG_PRUEFEN = "* 4-20 * * *";
 const TEST_MAX = 20, TEST_ABSTAND = 15e3, RESERVE_TEXT_MAX = 100;
 const TEST_TEXT = "Wie heisst die Pflanze «Acer campestre» auf Deutsch? Antworte nur mit dem deutschen Namen.";
 /* Zahlen der KI-Übersicht: für jede KI Status, heute genutzt, übrig und «reicht noch für ca. X Fotos».
@@ -924,8 +924,8 @@ export class FotoGedaechtnis extends DurableObject {
   }
   kiStand(id) { return this.json("ki_" + id, {}); }
   kiPause(id) { return +(this.wert(id + "_pause") || 0); }
-  kiZu(ki, text) {
-    if (ki.eingestellt || !ki.url || (ki.secret && !geheim(this.env, ki)) || (text && ki.nurBild) || (this.busy[ki.id] || 0) >= (ki.gleich || 1)) return true;
+  kiZu(ki, text, ohneBusy) {
+    if (ki.eingestellt || !ki.url || (ki.secret && !geheim(this.env, ki)) || (text && ki.nurBild) || (!ohneBusy && (this.busy[ki.id] || 0) >= (ki.gleich || 1))) return true;
     /* Text- und Bildmodell haben eigene Grenzen: ein Text-Limit pausiert nur die Texte */
     if (this.kiPause(ki.id) > this.jetzt() || (text && this.kiPause(ki.id + "_t") > this.jetzt())) return true;
     if (ki.tagMax) { const z = this.zaehler(); if ((+z[ki.id] || 0) + (+z[ki.id + "_t"] || 0) >= ki.tagMax) return true; }
@@ -933,7 +933,12 @@ export class FotoGedaechtnis extends DurableObject {
     if (ki.monat) { const s = this.kiStand(ki.id); if (s.m === this.heute().slice(0, 7) && (s.mn || 0) >= ki.monat.anfragen) return true; }
     return false;
   }
-  reserveFrei() { return KI_LISTE.some(k => !this.kiZu(k)); }
+  reserveFrei() { return KI_LISTE.some(k => !this.kiZu(k, false, true)); }
+  /* KI gerade mit einem anderen Foto beschäftigt: kurz warten statt überspringen (höchstens 20 Sekunden).
+     So springt nicht gleich die nächste KI (oder die bezahlte) ein, nur weil eine Gratis-KI eine Sekunde lang besetzt ist. */
+  async platz(ki) { const g = ki.gleich || 1; for (let i = 0; i < 80 && (this.busy[ki.id] || 0) >= g; i++) await new Promise(r => setTimeout(r, 250));
+    if ((this.busy[ki.id] || 0) >= g || this.kiZu(ki, false, true)) return false;
+    this.busy[ki.id] = (this.busy[ki.id] || 0) + 1; return true; } /* Platz reserviert: nach der Anfrage wieder freigeben */
   /* eine Reserve-KI fragen, Header, Tokens und Pausen merken (2 geschriebene Zeilen pro Aufruf) */
   async kiRuf(ki, frage, img, maxTok) {
     this.busy[ki.id] = (this.busy[ki.id] || 0) + 1;
@@ -1014,22 +1019,29 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Ein Foto beurteilen: Cloudflare-Jury, sonst die Reserve-KIs der Reihe nach; null = kein Kontingent frei.
      Eine unbrauchbare Antwort einer Reserve-KI zählt nicht als Urteil: dann kommt die nächste. */
-  async urteil(la, typ, img, u) {
-    if (!this.cfZu()) {
+  async urteil(la, typ, img, u, start = 0) {
+    /* Jury: bis zu 3 Anfragen an Cloudflare, sie zählen zur Grenze von 50 Teilanfragen pro Aufruf */
+    if (!this.cfZu() && (this.sub == null || this.sub >= 4)) {
+      if (this.sub != null) this.sub -= 3;
       try {
         const r = await judge(this.env, la, typ, img), e = r.n >= 3 ? 3.5 : r.n;
         this.zaehleViele({ cf: 1, cfE: e, cfFotoN: 1, cfFotoE: e }); if (u) this.probe(u, la, typ, r.k);
         return { k: r.k || null, q: r.q, von: "cf", n: r.n };
-      } catch (e) { if (!this.cfFehler(e)) throw e; }
+      } catch (e) { if (/subrequest/i.test(String(e && e.message || e))) { this.sub = 0; return null; } if (!this.cfFehler(e)) throw e; }
     }
     /* Reserve-KIs arbeiten zusammen: ein Foto gilt erst, wenn zwei dasselbe sagen. Sind sich die ersten zwei uneinig,
        entscheidet eine dritte (Mehrheit); sagen drei etwas anderes, ist das Foto zu unklar und wird aussortiert.
        Ist nur eine KI frei, entscheidet sie nicht allein: das Foto wartet, ihre Stimme wird gemerkt und zählt beim nächsten Mal mit.
        Ausnahme: die bezahlte KI (allein: true) kommt zuletzt und entscheidet, damit kein Foto stundenlang wartet. */
     const alt = u ? this.stimmenLesen(u) : [], stimmen = [...alt];
-    for (const ki of KI_LISTE) {
-      if (stimmen.some(x => x.id === ki.id) || this.kiZu(ki)) continue;
-      const a = await this.kiRuf(ki, ki.bildFrage ? ki.bildFrage(la, typ) : qText(la, typ), img, ki.maxBild || 20);
+    /* Team statt Rangliste: werden mehrere Fotos gleichzeitig geprüft, beginnt jedes bei einer anderen Gratis-KI (start).
+       So arbeiten alle freien KIs parallel. Die bezahlte KI (allein) kommt immer zuletzt. */
+    const gr = KI_LISTE.filter(k => !k.allein), o = gr.length ? ((Math.floor(start) % gr.length) + gr.length) % gr.length : 0;
+    const reihe = [...gr.slice(o), ...gr.slice(0, o), ...KI_LISTE.filter(k => k.allein)];
+    for (const ki of reihe) {
+      if (stimmen.some(x => x.id === ki.id) || this.kiZu(ki, false, true)) continue;
+      if (!(await this.platz(ki))) continue;
+      let a; try { a = await this.kiRuf(ki, ki.bildFrage ? ki.bildFrage(la, typ) : qText(la, typ), img, ki.maxBild || 20); } finally { this.busy[ki.id]--; }
       const k = a && wkWord(a.text);
       if (!k) { if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); } continue; }
       stimmen.push({ k, id: ki.id });
@@ -1042,12 +1054,12 @@ export class FotoGedaechtnis extends DurableObject {
     return null;
   }
   /* gleiche URL gleichzeitig nur einmal prüfen */
-  async beurteile(u, la, typ, prio) {
+  async beurteile(u, la, typ, prio, start = 0) {
     if (this.laufend.has(u)) return this.laufend.get(u);
     const p = (async () => {
       let img = null; try { img = await getImg(u); } catch (e) {}
       if (!img) return { fehlt: true };
-      let r; try { r = await this.urteil(la, typ, img, u); } catch (e) { this.fehler("Foto-Prüfung", e && e.message || e); return { fehler: true }; }
+      let r; try { r = await this.urteil(la, typ, img, u, start); } catch (e) { this.fehler("Foto-Prüfung", e && e.message || e); return { fehler: true }; }
       if (!r) return { offen: this.vormerken(u, la, typ, prio) };
       this.merke(u, r); return r;
     })();
@@ -1064,7 +1076,7 @@ export class FotoGedaechtnis extends DurableObject {
     this.sub = 45 - gut.filter(u => !mem.has(u)).length;
     let hit = 0, n2 = 0, offen = 0;
     const neu = gut.filter(u => !mem.has(u));
-    for (let i = 0; i < neu.length; i += 5) await Promise.all(neu.slice(i, i + 5).map(async u => { const r = await this.beurteile(u, la, typ, 0); res.set(u, r); if (r && r.n) n2 += r.n - 1; }));
+    for (let i = 0; i < neu.length; i += 5) await Promise.all(neu.slice(i, i + 5).map(async (u, j) => { const r = await this.beurteile(u, la, typ, 0, i + j); res.set(u, r); if (r && r.n) n2 += r.n - 1; }));
     list.forEach((u, i) => {
       if (!IMG_HOSTS.test(u)) return;
       const m = mem.get(u); if (m) { k[i] = m.k; q[i] = m.q; hit++; return; }
@@ -1144,19 +1156,19 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Tag: alle 5 Minuten wartende Fotos prüfen, wenn eine KI frei ist (die Gratis-Grenzen erneuern sich laufend, so bleibt nichts liegen) */
   async tagschicht() { if (!this.anzahlOffen() || (this.cfZu() && !this.reserveFrei())) return { art: "ruhe" }; const r = await this.schicht(); this.zaehle("tagGeprueft", r.geprueft || 0); return { art: "pruefen", ...r }; }
-  /* Nacht: bis 4 Fotos aus der Warteschlange prüfen; Bild 3-mal nicht ladbar oder Fehler → «unklar» */
+  /* Nacht und Tagesprüfung: bis 8 Fotos gleichzeitig aus der Warteschlange prüfen (jedes bei einer anderen KI beginnend); Bild 3-mal nicht ladbar oder Fehler → «unklar» */
   async schicht() {
     if (this.cfZu() && !this.reserveFrei()) return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true };
-    const rows = this.sql.exec("SELECT u, la, typ, n FROM offen ORDER BY prio, t LIMIT 4").toArray();
+    const rows = this.sql.exec("SELECT u, la, typ, n FROM offen ORDER BY prio, t LIMIT 8").toArray();
     this.sub = 45 - rows.length;
     let geprueft = 0;
-    await Promise.all(rows.map(async r => {
+    await Promise.all(rows.map(async (r, i) => {
       if (this.laufend.has(r.u)) return;
       const p = (async () => {
         const fehl = () => { if (r.n + 1 >= 3) this.merke(r.u, { k: null, q: null, von: "unklar" }); else this.sql.exec("UPDATE offen SET n=n+1 WHERE u=?", r.u); };
         let img = null; try { img = await getImg(r.u); } catch (e) {}
         if (!img) { fehl(); return null; }
-        let x = null; try { x = await this.urteil(r.la, r.typ, img, r.u); } catch (e) { this.fehler("Nachtschicht", e && e.message || e); fehl(); return null; }
+        let x = null; try { x = await this.urteil(r.la, r.typ, img, r.u, i); } catch (e) { this.fehler("Nachtschicht", e && e.message || e); fehl(); return null; }
         if (x) { this.merke(r.u, x); geprueft++; this.zaehle("nacht"); }
         return x;
       })();
@@ -1324,7 +1336,7 @@ ${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//
     ["Warteschlange", "Fotos, die noch geprüft werden müssen, weil gerade keine KI frei ist."],
     ["Kontingent", "wie viel eine KI pro Tag, Minute oder Monat gratis machen darf."],
     ["Tagschicht", "schlägt alle 15 Minuten eine Pflanze nach und sammelt Fotos, ganz ohne KI."],
-    ["Tagesprüfung", "prüft tagsüber alle 5 Minuten wartende Fotos, sobald irgendeine KI frei ist."],
+    ["Tagesprüfung", "prüft tagsüber jede Minute bis zu 8 wartende Fotos gleichzeitig, verteilt auf alle freien KIs."],
     ["Nachtschicht", "prüft am späten Abend die gesammelten Fotos aus der Warteschlange."],
     ["Secret", "ein geheimer Schlüssel in Cloudflare. Nur der Worker kann ihn lesen, nie der Browser."],
     ["UTC", "die Weltzeit. In der Schweiz ist es im Winter 1 Stunde und im Sommer 2 Stunden später."]];
@@ -1387,7 +1399,7 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .held-unter{margin:10px 0 0;font-size:1.05rem;color:var(--mute)}.held-unter b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .streifen{display:flex;height:22px;margin:22px 0 10px;border-radius:6px;overflow:hidden;background:var(--leer);gap:2px}
 .streifen span{display:block;min-width:4px}
-.anteile{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.92rem;color:var(--mute)}
+.anteile{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.92rem;color:var(--mute)}.anteile .aus{opacity:.6}
 .anteile li{display:flex;align-items:center;gap:7px}.anteile i{width:12px;height:12px;border-radius:3px;flex:none}
 .anteile b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-moondream{background:var(--k-moondream)}.k-zai{background:var(--k-zai)}.k-cheapllm{background:var(--k-cheapllm)}.k-cohere{background:var(--k-cohere)}.k-gemini{background:var(--k-gemini)}.k-github{background:var(--mute)}
@@ -1598,7 +1610,7 @@ function standSeite(s, jetzt, test) {
   const zutun = todo.length ? `<section class="zutun" aria-labelledby="zutun-h"><h2 id="zutun-h">Das musst du tun</h2><ul>${todo.join("")}</ul></section>` : "";
   const teile = KIS.filter(r => z(r.fotos) > 0);
   const streifen = G.fotos > 0 ? `<div class="streifen" aria-hidden="true">${teile.map(r => `<span class="${KI_FARBE(r.id)}" style="flex:${z(r.fotos)}"></span>`).join("")}</div>
-<ul class="anteile">${teile.map(r => `<li><i class="${KI_FARBE(r.id)}"></i>${esc(r.name)} <b>${nf(r.fotos)}</b></li>`).join("")}</ul>` : `<div class="streifen" aria-hidden="true"></div><p class="klein">Alle KIs sind für heute am Limit oder ohne Schlüssel. Fotos warten in der Warteschlange.</p>`;
+<ul class="anteile">${KIS.filter(r => r.stufe !== "weg").map(r => `<li${z(r.fotos) ? "" : ' class="aus"'}><i class="${KI_FARBE(r.id)}"></i>${esc(r.name)} <b>${z(r.fotos) ? nf(r.fotos) : r.fotos == null ? "?" : r.stufe === "leer" ? "ohne Schlüssel" : "0"}</b></li>`).join("")}</ul>` : `<div class="streifen" aria-hidden="true"></div><p class="klein">Alle KIs sind für heute am Limit oder ohne Schlüssel. Fotos warten in der Warteschlange.</p>`;
   /* --- jede KI als Zeile --- */
   const kiZeile = r => {
     const st = esc(r.status) + (r.pause && r.stufe !== "an" ? ` bis ${wann(r.pause)}` : ""), cls = { an: "s-an", pause: "s-pause", aus: "s-aus", leer: "s-leer", weg: "s-weg" }[r.stufe] || "s-leer";
@@ -1694,7 +1706,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
     return `<svg viewBox="0 0 ${W} ${HH}" class="chart" role="img" aria-label="Geprüfte Fotos pro Tag in den letzten ${n} Tagen, nach KI">${g}</svg>`;
   })();
   const genutzt = KIF.filter((id, k) => VK.some(v => v.t[k]));
-  const legende = genutzt.map(id => `<li><i class="${KI_FARBE(id)}"></i>${esc(KN(id))}</li>`).join("") + `<li><i class="leg-hit"></i>aus dem Gedächtnis</li>`;
+  const legende = KIF.map(id => `<li><i class="${KI_FARBE(id)}"></i>${esc(KN(id))}</li>`).join("") + `<li><i class="leg-hit"></i>aus dem Gedächtnis</li>`;
   /* Kontingent jeder KI: Balken, Status, Countdown bis frei und bis neu */
   const kont = KIS.map(r => {
     let p = null;
@@ -1762,13 +1774,13 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const AR = (Array.isArray(X.arten) ? X.arten : []).map(a => ({ k: String(a && a.k || ""), n: z(a && a.n) })).sort((a, b) => b.n - a.n), asum = AR.reduce((a, x) => a + x.n, 0);
   const artenK = asum ? balkenListe(AR.map(a => [AN[a.k] || a.k, a.n, a.k ? "gut" : "weg"]), asum) : leer("Noch keine Fotos geprüft.");
   /* Wer entschieden hat */
-  const vg = { cf: 0, zwei: 0, uneinig: 0, unklar: 0, andere: 0 }, stimmen = {};
+  const vg = { cf: 0, zwei: 0, allein: 0, uneinig: 0, unklar: 0, andere: 0 }, stimmen = {};
   (Array.isArray(X.von) ? X.von : []).forEach(x => { const v = String(x && x.v || ""), n = z(x && x.n);
     if (v === "cf") vg.cf += n; else if (v === "uneinig") vg.uneinig += n; else if (v === "unklar") vg.unklar += n;
-    else if (v.includes("+")) { vg.zwei += n; v.split("+").forEach(id => { stimmen[id] = (stimmen[id] || 0) + n; }); } else vg.andere += n; });
+    else if (v.includes("+")) { vg.zwei += n; v.split("+").forEach(id => { stimmen[id] = (stimmen[id] || 0) + n; }); } else if (KIF.includes(v)) { vg.allein += n; stimmen[v] = (stimmen[v] || 0) + n; } else vg.andere += n; });
   const vsum = Object.values(vg).reduce((a, b) => a + b, 0);
-  const vonK = vsum ? balkenListe([["Cloudflare-Jury", vg.cf], ["Zwei Reserve-KIs einig", vg.zwei], ["Drei KIs uneinig", vg.uneinig, "weg"], ["Foto liess sich nicht laden", vg.unklar, "weg"], ["Ältere Urteile", vg.andere, "alle"]].filter(x => x[1]), vsum)
-    + fuss(Object.keys(stimmen).length ? "Stimmen der Reserve-KIs: " + Object.entries(stimmen).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(KN(id))} <b>${nf(n)}</b>`).join(" · ") : "") : leer("Noch keine Urteile.");
+  const vonK = vsum ? balkenListe([["Cloudflare-Jury", vg.cf], ["Zwei Reserve-KIs einig", vg.zwei], ["Bezahlte KI allein", vg.allein], ["Drei KIs uneinig", vg.uneinig, "weg"], ["Foto liess sich nicht laden", vg.unklar, "weg"], ["Ältere Urteile", vg.andere, "alle"]].filter(x => x[1]), vsum)
+    + fuss(Object.keys(stimmen).length ? "Stimmen der Reserve-KIs: " + KIF.filter(id => id !== "cf").map(id => [id, stimmen[id] || 0]).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(KN(id))} <b>${nf(n)}</b>`).join(" · ") : "") : leer("Noch keine Urteile.");
   /* Wie frisch das Gedächtnis ist */
   const fr = [[z(XA.d), "f1", "letzte 24 Stunden"], [Math.max(0, z(XA.w) - z(XA.d)), "f2", "1 bis 7 Tage"], [Math.max(0, z(XA.m) - z(XA.w)), "f3", "7 bis 30 Tage"], [Math.max(0, geprueftAlle - z(XA.m)), "f4", "älter, wird neu geprüft"]];
   const fsum = fr.reduce((a, x) => a + x[0], 0), qq = XA.q == null ? null : +XA.q <= 1 ? +XA.q * 10 : +XA.q;
@@ -1788,8 +1800,10 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const vierzehn = dlist([["Fotos neu geprüft", nf(su("f"))], ["Aus dem Gedächtnis", nf(su("h"))], ["Angaben ausgefüllt", nf(su("a"))], ["«Stimmt etwas nicht?»", nf(su("p"))], ["Karteikarten-Noten", nf(su("w"))], ["Nachtschicht geprüft", nf(su("n"))], ["Fehler bei Anfragen", nf(su("e"))], ["Noten gespeichert, gesamt", nf(X.wahl && X.wahl.n)]]);
   /* Die KIs insgesamt */
   const KS = Array.isArray(s.kis) ? s.kis.filter(Boolean) : [];
-  const kiTab = KS.length ? `<div class="aufr-w"><table class="aufr tab"><thead><tr><th scope="col">KI</th><th scope="col">Heute</th><th scope="col">Diesen Monat</th><th scope="col">Gesamt</th><th scope="col">Tokens gesamt</th></tr></thead><tbody>${KS.map(k => `<tr><th scope="row"><i class="${KI_FARBE(k.id)} kpt" aria-hidden="true"></i>${esc(k.name)}<small>${z(k.t) ? "zuletzt gefragt " + vor(z(k.t)) : "noch nie gefragt"}</small></th><td>${nf(z(k.heute) + z(k.texte))}</td><td>${nf(k.monat)}</td><td>${nf(k.n)}</td><td>${nf(k.tok)}</td></tr>`).join("")}</tbody></table></div>`
-    + fuss(`Anfragen der Reserve-KIs für Fotos und Texte. Cloudflare heute: ${nf(H.cf)} ${ein(H.cf, "Foto", "Fotos")}${s.cf ? `, Messung aus ${nf(s.cf.fotoN)} Fotos in 14 Tagen` : ""}.`) : leer("Keine KIs eingetragen.");
+  const cfMon = (Array.isArray(s.verlauf) ? s.verlauf : []).filter(v => v && String(v.d).slice(0, 7) === new Date(jetzt).toISOString().slice(0, 7)).reduce((a, v) => a + z(v.cf), 0) + z(H.cf);
+  const cfZeile = `<tr><th scope="row"><i class="${KI_FARBE("cf")} kpt" aria-hidden="true"></i>Cloudflare Workers AI<small>Jury, misst in Neuronen statt Tokens</small></th><td>${nf(H.cf)}</td><td>${nf(cfMon)}</td><td>–</td><td>–</td></tr>`;
+  const kiTab = KS.length ? `<div class="aufr-w"><table class="aufr tab"><thead><tr><th scope="col">KI</th><th scope="col">Heute</th><th scope="col">Diesen Monat</th><th scope="col">Gesamt</th><th scope="col">Tokens gesamt</th></tr></thead><tbody>${cfZeile}${KS.map(k => `<tr><th scope="row"><i class="${KI_FARBE(k.id)} kpt" aria-hidden="true"></i>${esc(k.name)}<small>${z(k.t) ? "zuletzt gefragt " + vor(z(k.t)) : "noch nie gefragt"}</small></th><td>${nf(z(k.heute) + z(k.texte))}</td><td>${nf(k.monat)}</td><td>${nf(k.n)}</td><td>${nf(k.tok)}</td></tr>`).join("")}</tbody></table></div>`
+    + fuss(`Anfragen für Fotos und Texte. Bei Cloudflare zählen nur die Fotos der letzten 14 Tage${s.cf ? ` (Messung aus ${nf(s.cf.fotoN)} Fotos)` : ""}.`) : leer("Keine KIs eingetragen.");
   /* Seitenaufrufe im Detail */
   const A30 = [...(Array.isArray(AUF.tage) ? AUF.tage : []), ...(AUF.heute ? [{ ...AUF.heute, heute: true }] : [])].slice(-30).filter(Boolean);
   const aS = k => A30.reduce((a, t) => a + z(t[k]), 0), aTot = AUF.total || {}, aGes = z(aTot.josua) + z(aTot.nuria);
@@ -1806,7 +1820,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <article class="karte"><h3>Warteschlange im Detail</h3><p class="k-u">${nf(osum)} ${ein(osum, "Foto wartet", "Fotos warten")} auf eine freie KI.</p>${warteK}</article>
 <article class="karte"><h3>Pflanzen-Fortschritt</h3><p class="k-u">${pz(nach, total)} % der Pflanzen sind schon nachgeschlagen.</p>${pflK}</article>
 <article class="karte"><h3>14 Tage in Zahlen</h3><p class="k-u">Alles zusammengezählt, heute mit dabei.</p>${vierzehn}</article>
-<article class="karte breit"><h3>Die KIs insgesamt</h3><p class="k-u">Wie oft jede Reserve-KI schon gefragt wurde und wie viele Tokens sie gebraucht hat.</p>${kiTab}</article>
+<article class="karte breit"><h3>Die KIs insgesamt</h3><p class="k-u">Wie oft jede KI schon gefragt wurde und wie viele Tokens sie gebraucht hat.</p>${kiTab}</article>
 <article class="karte"><h3>Seitenaufrufe im Detail</h3><p class="k-u">Josua und Nuria, die letzten ${nf(A30.length)} ${ein(A30.length, "Tag", "Tage")}.</p>${aufrK}</article>
 <article class="karte"><h3>Wo Fehler passieren</h3><p class="k-u">Nach Bereich, aus den letzten gespeicherten Fehlern.</p>${fehlerK}</article>`;
   const dash = `<section class="dash" id="live" data-live aria-labelledby="live-h">
@@ -1856,14 +1870,14 @@ ${mehrKarten}
 <title>KI-Übersicht</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/ki.webmanifest"><link rel="apple-touch-icon" href="/ki-apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="KI-Übersicht"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
-<p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Alles ist gratis.</p>
+<p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Fast alles ist gratis, nur Gemini braucht ein wenig Guthaben.</p>
 ${zutun}${dash}
 <section class="unten" aria-labelledby="unten-h"><div class="dash-kopf"><h2 id="unten-h">Alles im Detail</h2></div><div class="karten">
 <article class="karte breit k-held"><div id="held" data-live>${held}${streifen}</div></article>
 <article class="karte"><h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Nur die bezahlte KI darf allein entscheiden, und nur, wenn sonst keine frei ist. Zahlen von heute.</p>
 <ol class="zus">
 <li><b>Cloudflare-Jury</b><span>Drei KIs von Cloudflare schauen jedes Foto an und entscheiden gemeinsam (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen als dritte Stimme).</span><em>${nf(z(H.cf))}</em></li>
-<li><b>Reserve, wenn Cloudflare am Limit ist</b><span>Die anderen KIs werden der Reihe nach gefragt: ${RESERVE_NAMEN}. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
+<li><b>Reserve, wenn Cloudflare am Limit ist</b><span>Alle anderen KIs arbeiten als Team: ${RESERVE_NAMEN}. Mehrere Fotos laufen gleichzeitig, jedes beginnt bei einer anderen KI. Ist eine KI gerade besetzt, wird kurz gewartet. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
 <li><b>Uneinig: eine dritte KI entscheidet</b><span>Sagen die ersten zwei etwas anderes, zählt die Mehrheit.</span><em>${nf(z(H.rDritte))}</em></li>
 <li><b>Zu unklar: aussortiert</b><span>Sagen drei KIs drei verschiedene Dinge, kommt das Foto nicht auf die Lernseite.</span><em>${nf(z(H.rUneinig))}</em></li>
 <li><b>Nur eine KI frei: Foto wartet</b><span>Ihre Stimme wird gemerkt. Beim nächsten Mal braucht es nur noch eine zweite KI, die dasselbe sagt.</span><em>${nf(z(H.rWartet))}</em></li>
@@ -1880,7 +1894,7 @@ ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
 <article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach springt die KI von selbst ein, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p>${Array.isArray(s.fremd) && s.fremd.length ? `<p class="klein"><b>Achtung:</b> In Cloudflare ${s.fremd.length === 1 ? "steht ein Secret" : `stehen ${s.fremd.length} Secrets`}, das keiner KI gehört (beginnt mit ${s.fremd.map(x => `«${esc(x)}…»`).join(", ")}). Wahrscheinlich ist der Name falsch geschrieben: genau so eintragen, wie unten steht.</p>` : ""}${Array.isArray(s.alt) && s.alt.length ? `<p class="klein">Nicht mehr gebraucht, darf in Cloudflare gelöscht werden: ${s.alt.map(x => `<code>${esc(x)}</code>`).join(", ")}.</p>` : ""}<div class="schl">${schl}</div></article>
-<article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Alle 5 Minuten werden wartende Fotos geprüft, sobald eine KI frei ist.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
+<article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Jede Minute werden bis zu 8 wartende Fotos gleichzeitig geprüft, verteilt auf alle freien KIs.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
 <article class="karte breit k-sys">${systemSeite(s, nf)}</article>
 </div></section>

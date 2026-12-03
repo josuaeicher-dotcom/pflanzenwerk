@@ -47,13 +47,13 @@ ok(offen(d) === 6 && st.pflanzen.fertig === 1 && aiCalls === 0, 'Tag-Takt: 6 Fot
 ok(ua.length && ua.every(x => x && /Pflanzenkenntnisse-Lernseite/.test(x)), 'Server-Anfragen mit User-Agent');
 ok(d.sql.exec('SELECT MIN(prio) AS p FROM offen').one().p === 1, 'neue Pflanze: Priorität 1');
 
-// 2) Nacht-Takt prüft höchstens 4
+// 2) Nacht-Takt prüft höchstens 8 gleichzeitig
 await W.default.scheduled(TAG, envOf(d), { waitUntil() {} });
 const vor = offen(d); aiCalls = 0;
 a = await d.arbeit(true); ok(a.art === 'pruefen', 'Nacht mit ≥ 8 offenen: prüfen');
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
-ok(aiCalls > 0 && aiCalls <= 4 && offen(d) === vor - 4, 'Nacht-Takt: 4 Fotos geprüft (' + aiCalls + ' KI-Aufrufe)');
-ok((await d.stand()).heute.nacht === 4, 'Zähler Nacht');
+const soll = Math.min(8, vor); ok(aiCalls > 0 && aiCalls <= soll && offen(d) === vor - soll, 'Nacht-Takt: ' + soll + ' Fotos geprüft (' + aiCalls + ' KI-Aufrufe)');
+ok((await d.stand()).heute.nacht === soll, 'Zähler Nacht');
 
 // 3) kaputtes Bild: nach 3 Versuchen «unklar», nicht mehr offen
 d = neu(); kaputt = new Set(['kaputt']);

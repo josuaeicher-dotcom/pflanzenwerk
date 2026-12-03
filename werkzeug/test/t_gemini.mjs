@@ -59,5 +59,20 @@ const neu = (env = {}) => { const d = new W.FotoGedaechtnis(neuesCtx(), env); d.
   const r = await d.tagschicht();
   ok(r && r.art === 'ruhe', 'keine wartenden Fotos: Tagschicht ruht');
 }
+{ /* 7. Team: ein Foto mit start=1 beginnt bei der zweiten Gratis-KI */
+  const d = neu(), gefragt = [];
+  d.kiZu = ki => !['groq', 'zai'].includes(ki.id);
+  d.kiRuf = async ki => { gefragt.push(ki.id); return { text: 'LEAF' }; };
+  await d.urteil('A', 'Baum', 'IMG', null, 1);
+  ok(gefragt.join() === 'zai,groq', 'start=1: Z.ai zuerst, dann Groq');
+}
+{ /* 8. Mehrere Fotos gleichzeitig: besetzte Gratis-KI → warten, nicht die bezahlte fragen */
+  const d = neu({ GROQ_API_KEY: 'g', ZAI_API_KEY: 'z', GEMINI_API_KEY: 'x' }), gefragt = []; let lauf = {}, max = {};
+  d.kiRuf = async ki => { gefragt.push(ki.id); lauf[ki.id] = (lauf[ki.id] || 0) + 1; max[ki.id] = Math.max(max[ki.id] || 0, lauf[ki.id]); await new Promise(r => setTimeout(r, 20)); lauf[ki.id]--; return { text: 'LEAF' }; };
+  const rs = await Promise.all([0, 1, 2].map(i => d.urteil('A', 'Baum', 'IMG', null, i)));
+  ok(rs.every(r => r && r.k === 'blatt' && /groq/.test(r.von) && /zai/.test(r.von)), 'drei Fotos gleichzeitig: alle von Groq und Z.ai bestätigt');
+  ok(!gefragt.includes('gemini'), 'Gemini nicht gefragt, solange Gratis-KIs nur besetzt sind');
+  ok(max.groq <= 3 && max.zai === 1, 'Grenzen eingehalten: Groq höchstens 3, Z.ai höchstens 1 gleichzeitig');
+}
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);
