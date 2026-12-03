@@ -696,7 +696,12 @@ const KI_LISTE = [
     gleich: 2, tokFoto: 1000, link: "https://moondream.ai/", limits: "Gratis-Plan: 5 $ Guthaben pro Monat (erneuert sich jeden Monat), 2 Anfragen pro Sekunde, ohne Kreditkarte" },
   /* CheapLLM: dauerhafte Gratis-Stufe pro Stunde, klein aber gratis */
   { id: "cheapllm", name: "CheapLLM", secret: "CHEAPLLM_API_KEY", url: "https://cheapllm.shop/v1/chat/completions", bild: "deepseek-v4.1-flash-1017", text: "deepseek-v4.1-flash-1017",
-    maxBild: 200, gleich: 1, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", limits: "Gratis-Stufe: 5000 Eingabe- und 1000 Ausgabe-Tokens pro Stunde (ca. 3 Fotos pro Stunde), ohne Kreditkarte" }
+    maxBild: 200, gleich: 1, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", limits: "Gratis-Stufe: 5000 Eingabe- und 1000 Ausgabe-Tokens pro Stunde (ca. 3 Fotos pro Stunde), ohne Kreditkarte" },
+  /* Gemini Flash-Lite: bezahlt mit Prepaid-Guthaben, sehr günstig und zuverlässig. Kommt zuletzt dran und entscheidet allein,
+     damit nie ein Foto auf eine zweite KI warten muss. Höchstens tagMax Anfragen pro Tag, damit nie mehr ausgegeben wird als geplant. */
+  { id: "gemini", name: "Gemini (bezahlt)", secret: "GEMINI_API_KEY", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", bild: "gemini-2.5-flash-lite", text: "gemini-2.5-flash-lite", ersatz: "gemini-flash-lite-latest",
+    allein: true, bezahlt: { inUSD: 0.10, outUSD: 0.40, guthaben: 10 }, tagMax: 1500, gleich: 4, tokFoto: 420, link: "https://aistudio.google.com/app/apikey",
+    limits: "bezahlt mit Guthaben: ca. 0.10 $ pro 1 Mio. Eingabe-Tokens, ein Foto ca. 0.00005 $ (10 $ reichen für ca. 200'000 Fotos); höchstens 1500 Anfragen pro Tag" }
 ];
 /* Rate-Limit-Header (x-ratelimit-*, ratelimit*) einer Antwort, gekürzt */
 function kiHeader(h) { const o = {}; if (h && h.forEach) h.forEach((v, k) => { if (/ratelimit/i.test(k) && Object.keys(o).length < 12) o[k.toLowerCase()] = String(v).slice(0, 40); }); return o; }
@@ -731,6 +736,8 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
   let r;
   try {
     r = await send(body);
+    /* Modell umbenannt (z. B. neue Gemini-Version): einmal mit dem Ersatz-Namen versuchen */
+    if (r.status === 404 && ki.ersatz && body.model !== ki.ersatz) { body.model = ki.ersatz; r = await send(body); }
     if (r.status === 400 && Object.keys(extra).length) {
       const t = await r.text();
       if (!/reason|think|template|kwargs|unknown|unrecogn|extra|not (permitted|supported)|invalid/i.test(t)) throw kiFehler(ki.name + " 400 " + t.slice(0, 100), 60e3, "Fehler 400 (Foto abgelehnt)");
@@ -779,10 +786,13 @@ const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FO
 const RESERVE_NAMEN = KI_LISTE.map(k => k.name.replace(/ \(.*\)/, "")).join(" → ");
 /* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
 const FOTOS_TAG_MAX = 1000;
+/* Cron der Tagschicht (wrangler.jsonc): alle 5 Minuten, versetzt zum Nachschlagen */
+const TAG_PRUEFEN = "2-59/5 4-20 * * *";
 const TEST_MAX = 20, TEST_ABSTAND = 15e3, RESERVE_TEXT_MAX = 100;
 const TEST_TEXT = "Wie heisst die Pflanze «Acer campestre» auf Deutsch? Antworte nur mit dem deutschen Namen.";
 /* Zahlen der KI-Übersicht: für jede KI Status, heute genutzt, übrig und «reicht noch für ca. X Fotos».
    Grundlage: gemessene Durchschnitte (Einheiten bzw. Tokens pro Foto), sonst die Schätzung in KI_LISTE. Gesamt = Summe der KIs, die heute noch können. */
+const nf0 = n => Math.max(0, Math.floor(+n || 0)).toLocaleString("de-CH");
 function kiRechnung(s, jetzt) {
   s = s || {};
   const z = x => Number.isFinite(+x) ? Math.max(0, +x) : 0, H = s.heute || {}, cf = s.cf || {}, out = [];
@@ -807,7 +817,12 @@ function kiRechnung(s, jetzt) {
       /* Gratis-Plan aus (402) oder Schlüssel abgelehnt: bleibt so, bis eine Anfrage wieder klappt (nicht «bereit», nur weil die Pause vorbei ist) */
       const hart = /402|Schlüssel ungültig/.test(k.grund || "");
       if (hart) Object.assign(r, { status: k.grund, stufe: "aus" });
-      if (ki.tag && ki.tag.tokens) {
+      if (ki.bezahlt) {
+        /* bezahlt: Guthaben minus geschätzte Kosten; pro Tag höchstens tagMax */
+        const G = z(k.guthaben) || ki.bezahlt.guthaben, usd = z(k.usd), rest = Math.max(0, G - usd), pf = (avg * ki.bezahlt.inUSD + 2 * ki.bezahlt.outUSD) / 1e6, vorrat = Math.floor(rest / pf);
+        Object.assign(r, { fotos: Math.max(0, Math.min(vorrat, (ki.tagMax || FOTOS_TAG_MAX) - genutzt)), vorrat, usd, uebrig: rest, limit: G, einheit: "$ Guthaben", allein: true, geschaetzt: true,
+          basis: `ein Foto ca. ${(pf * 1000).toFixed(3)} $ pro 1000 Fotos; höchstens ${nf0(ki.tagMax || FOTOS_TAG_MAX)} pro Tag` });
+      } else if (ki.tag && ki.tag.tokens) {
         let req = frisch ? rest(/request/) : null; if (req == null) req = ki.tag.anfragen - genutzt;
         const tok = ki.tag.tokens - z(k.tokHeute);
         Object.assign(r, { fotos: Math.max(0, Math.min(req, Math.floor(tok / avg))), uebrig: Math.max(0, tok), limit: ki.tag.tokens, reset: frisch && h["x-ratelimit-reset-requests"] ? z(k.ht) + dauerMs(h["x-ratelimit-reset-requests"]) : tagEnde, basis: "aus Anfragen und Tokens pro Tag" });
@@ -840,7 +855,8 @@ function kiRechnung(s, jetzt) {
   }
   const fertig = z(s.pflanzen && s.pflanzen.fertig), alle = z(s.fotos) + z(s.unklar), proPflanze = fertig >= 5 && alle >= fertig ? alle / fertig : FOTOS_PRO_PFLANZE;
   /* Reserve zählt halb: dort müssen immer zwei KIs dasselbe sagen, ein Foto braucht also zwei Anfragen */
-  const fotos = Math.max(0, out[0].fotos || 0) + Math.floor(out.slice(1).reduce((a, r) => a + (r.fotos > 0 ? r.fotos : 0), 0) / 2);
+  /* bezahlte KI entscheidet allein: zählt ganz */
+  const fotos = Math.max(0, out[0].fotos || 0) + Math.floor(out.slice(1).reduce((a, r) => a + (r.fotos > 0 && !r.allein ? r.fotos : 0), 0) / 2) + out.slice(1).reduce((a, r) => a + (r.fotos > 0 && r.allein ? r.fotos : 0), 0);
   out.push({ id: "gesamt", fotos, pflanzen: Math.floor(fotos / proPflanze), proPflanze: Math.round(proPflanze * 10) / 10, angaben: out.reduce((a, r) => a + (r.angaben > 0 ? r.angaben : 0), 0), angabenCf: out[0].angaben,
     unbekannt: out.filter(r => r.fotos == null).map(r => r.name), geschaetzt: true });
   return out;
@@ -855,6 +871,8 @@ export class FotoGedaechtnis extends DurableObject {
       "CREATE TABLE IF NOT EXISTS pflanze(la TEXT PRIMARY KEY, n INTEGER DEFAULT 0, fertig INTEGER DEFAULT 0, t INTEGER, vt INTEGER)",
       "CREATE TABLE IF NOT EXISTS wahl(k TEXT, u TEXT, s REAL, t INTEGER, PRIMARY KEY(k, u))",
       "CREATE TABLE IF NOT EXISTS stand(name TEXT PRIMARY KEY, wert TEXT)"]) this.sql.exec(q);
+    /* neu: gemerkte Stimmen pro wartendem Foto */
+    if (this.wert("offen_st") !== "1") { try { this.sql.exec("ALTER TABLE offen ADD COLUMN st TEXT"); } catch (e) {} this.setze("offen_st", "1"); }
     /* einmalig: falsche Pausen von früher löschen (z. B. OVH bis Ende Dezember wegen Zeitpunkt im Header) */
     if (this.wert("pausen_v2") !== "1") { for (const k of KI_LISTE) { this.setze(k.id + "_pause", "0"); this.setze(k.id + "_t_pause", "0"); } this.setze("pausen_v2", "1"); }
   }
@@ -910,6 +928,7 @@ export class FotoGedaechtnis extends DurableObject {
     if (ki.eingestellt || !ki.url || (ki.secret && !geheim(this.env, ki)) || (text && ki.nurBild) || (this.busy[ki.id] || 0) >= (ki.gleich || 1)) return true;
     /* Text- und Bildmodell haben eigene Grenzen: ein Text-Limit pausiert nur die Texte */
     if (this.kiPause(ki.id) > this.jetzt() || (text && this.kiPause(ki.id + "_t") > this.jetzt())) return true;
+    if (ki.tagMax) { const z = this.zaehler(); if ((+z[ki.id] || 0) + (+z[ki.id + "_t"] || 0) >= ki.tagMax) return true; }
     if (!text && this.sub != null && this.sub < 3) return true;
     if (ki.monat) { const s = this.kiStand(ki.id); if (s.m === this.heute().slice(0, 7) && (s.mn || 0) >= ki.monat.anfragen) return true; }
     return false;
@@ -927,6 +946,8 @@ export class FotoGedaechtnis extends DurableObject {
       if (this.kiPause(ki.id) > now) this.setze(ki.id + "_pause", 0); /* klappt wieder (z. B. Gratis-Plan eingeschaltet): Pause sofort aufheben */
       if (Object.keys(a.hdr).length) { s.hdr = a.hdr; s.ht = now; }
       if (img) { s.n = (s.n || 0) + 1; s.tok = (s.tok || 0) + a.tok; }
+      /* bezahlte KI: Kosten mitzählen (Tokens × Preis), damit die Übersicht das Guthaben schätzen kann */
+      if (ki.bezahlt) s.usd = Math.round(((s.usd || 0) + ((a.tok || ki.tokFoto) * ki.bezahlt.inUSD + 2 * ki.bezahlt.outUSD) / 1e6) * 1e7) / 1e7;
       this.setze("ki_" + ki.id, JSON.stringify(s));
       this.zaehleViele({ [ki.id + (img ? "" : "_t")]: 1, [ki.id + (img ? "_tok" : "_ttok")]: a.tok });
       return a;
@@ -974,12 +995,20 @@ export class FotoGedaechtnis extends DurableObject {
     const weg = this.sql.exec("DELETE FROM offen WHERE u=? RETURNING u", u).toArray().length;
     if (weg && this.nOffen != null) this.nOffen -= weg;
   }
+  /* Stimmen merken: hat erst eine KI ein wartendes Foto beurteilt, zählt ihre Stimme beim nächsten Mal mit.
+     Dann braucht es nur noch eine zweite KI, statt dass alles von vorne beginnt (spart Kontingent). */
+  stimmenLesen(u) {
+    try { const r = this.sql.exec("SELECT st FROM offen WHERE u=?", u).toArray(); const v = r.length && r[0].st ? JSON.parse(r[0].st) : this.stNeu && this.stNeu.u === u ? this.stNeu.st : [];
+      return Array.isArray(v) ? v.filter(x => x && x.k && x.id && KI_LISTE.some(k => k.id === x.id)).slice(0, 2) : []; } catch (e) { return []; }
+  }
+  stimmenMerken(u, st) { const j = JSON.stringify(st.slice(0, 2).map(x => ({ k: x.k, id: x.id }))); this.stNeu = { u, st: JSON.parse(j) }; try { this.sql.exec("UPDATE offen SET st=? WHERE u=?", j, u); } catch (e) {} }
   vormerken(u, la, typ, prio) {
     const da = this.sql.exec("SELECT prio FROM offen WHERE u=?", u).toArray();
     if (da.length) { if (prio < da[0].prio) this.sql.exec("UPDATE offen SET prio=?, la=?, typ=? WHERE u=?", prio, la, typ, u); return true; }
     if (this.anzahlOffen() >= this.MAX_OFFEN) return false;
     if (prio === 0) { if (this.zaehler().neuOffen >= this.MAX_NEU_TAG) return false; this.zaehle("neuOffen"); }
-    this.sql.exec("INSERT INTO offen(u, la, typ, prio, n, t) VALUES(?, ?, ?, ?, 0, ?)", u, la, typ, prio, this.jetzt());
+    const st = this.stNeu && this.stNeu.u === u ? JSON.stringify(this.stNeu.st) : null;
+    this.sql.exec("INSERT INTO offen(u, la, typ, prio, n, t, st) VALUES(?, ?, ?, ?, 0, ?, ?)", u, la, typ, prio, this.jetzt(), st);
     this.nOffen++;
     return true;
   }
@@ -995,19 +1024,21 @@ export class FotoGedaechtnis extends DurableObject {
     }
     /* Reserve-KIs arbeiten zusammen: ein Foto gilt erst, wenn zwei dasselbe sagen. Sind sich die ersten zwei uneinig,
        entscheidet eine dritte (Mehrheit); sagen drei etwas anderes, ist das Foto zu unklar und wird aussortiert.
-       Ist nur eine KI frei, entscheidet sie nicht allein: das Foto wartet. */
-    const stimmen = [];
+       Ist nur eine KI frei, entscheidet sie nicht allein: das Foto wartet, ihre Stimme wird gemerkt und zählt beim nächsten Mal mit.
+       Ausnahme: die bezahlte KI (allein: true) kommt zuletzt und entscheidet, damit kein Foto stundenlang wartet. */
+    const alt = u ? this.stimmenLesen(u) : [], stimmen = [...alt];
     for (const ki of KI_LISTE) {
-      if (this.kiZu(ki)) continue;
+      if (stimmen.some(x => x.id === ki.id) || this.kiZu(ki)) continue;
       const a = await this.kiRuf(ki, ki.bildFrage ? ki.bildFrage(la, typ) : qText(la, typ), img, ki.maxBild || 20);
       const k = a && wkWord(a.text);
       if (!k) { if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); } continue; }
       stimmen.push({ k, id: ki.id });
+      if (ki.allein) { const mit = stimmen.filter(x => x.k === k && x.id !== ki.id); this.zaehle(mit.length ? "rEinig" : "rAllein"); return { k: k === "x" ? null : k, q: null, von: [ki.id, ...mit.map(x => x.id)].join("+"), n: stimmen.length }; }
       const gleich = stimmen.filter(x => x.k === k);
       if (gleich.length >= 2) { this.zaehle(stimmen.length === 2 ? "rEinig" : "rDritte"); return { k: k === "x" ? null : k, q: null, von: gleich.map(x => x.id).join("+"), n: stimmen.length }; }
       if (stimmen.length >= 3) { this.zaehle("rUneinig"); return { k: null, q: null, von: "uneinig", n: stimmen.length }; }
     }
-    if (stimmen.length) this.zaehle("rWartet");
+    if (stimmen.length) { this.zaehle("rWartet"); if (u && stimmen.length > alt.length) this.stimmenMerken(u, stimmen); }
     return null;
   }
   /* gleiche URL gleichzeitig nur einmal prüfen */
@@ -1111,6 +1142,8 @@ export class FotoGedaechtnis extends DurableObject {
     this.sql.exec("INSERT INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?) ON CONFLICT(la) DO UPDATE SET n=0, fertig=1, t=excluded.t, vt=excluded.vt", la, now, now);
     return { neu };
   }
+  /* Tag: alle 5 Minuten wartende Fotos prüfen, wenn eine KI frei ist (die Gratis-Grenzen erneuern sich laufend, so bleibt nichts liegen) */
+  async tagschicht() { if (!this.anzahlOffen() || (this.cfZu() && !this.reserveFrei())) return { art: "ruhe" }; const r = await this.schicht(); this.zaehle("tagGeprueft", r.geprueft || 0); return { art: "pruefen", ...r }; }
   /* Nacht: bis 4 Fotos aus der Warteschlange prüfen; Bild 3-mal nicht ladbar oder Fehler → «unklar» */
   async schicht() {
     if (this.cfZu() && !this.reserveFrei()) return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true };
@@ -1229,7 +1262,7 @@ export class FotoGedaechtnis extends DurableObject {
     const z = s.heute, mo = this.heute().slice(0, 7), verlauf = this.json("verlauf", []), kal = this.cfKal();
     s.kis = KI_LISTE.map(ki => {
       const k = this.kiStand(ki.id);
-      return { id: ki.id, name: ki.name, eingestellt: ki.eingestellt || null, schluessel: ki.secret ? !!geheim(this.env, ki) : null, pause: this.kiPause(ki.id), grund: k.grund || "",
+      return { id: ki.id, name: ki.name, eingestellt: ki.eingestellt || null, schluessel: ki.secret ? !!geheim(this.env, ki) : null, pause: this.kiPause(ki.id), grund: k.grund || "", usd: k.usd || 0, guthaben: ki.bezahlt ? +this.env.GEMINI_GUTHABEN || ki.bezahlt.guthaben : 0,
         hdr: k.hdr || {}, ht: k.ht || 0, t: k.t || 0, heute: +z[ki.id] || 0, texte: +z[ki.id + "_t"] || 0, tokHeute: +z[ki.id + "_tok"] || 0, monat: k.m === mo ? k.mn || 0 : 0, n: k.n || 0, tok: k.tok || 0 };
     });
     const vv = verlauf.slice(-14);
@@ -1238,7 +1271,7 @@ export class FotoGedaechtnis extends DurableObject {
     s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
     s.extra = t.extra || null;
     /* Secrets, die keiner KI gehören (nur die ersten 3 Buchstaben): hilft, wenn ein Name falsch geschrieben ist */
-    const bek = new Set(["PW_GEHEIM", "ANTHROPIC_API_KEY", ...KI_LISTE.map(k => geheimName(this.env, k) || k.secret)]);
+    const bek = new Set(["PW_GEHEIM", "ANTHROPIC_API_KEY", "GEMINI_GUTHABEN", ...KI_LISTE.map(k => geheimName(this.env, k) || k.secret)]);
     const ALT = /^(GITHUB_MODELS_|MISTRAL_API_)|SIL+ICON|POL+I?NA/i, sec = Object.keys(this.env || {}).filter(n => typeof this.env[n] === "string" && !bek.has(n));
     s.fremd = sec.filter(n => !ALT.test(n)).map(n => n.slice(0, 3)).slice(0, 10); s.alt = sec.filter(n => ALT.test(n)).slice(0, 10);
     s.rechnung = kiRechnung(s, now);
@@ -1249,7 +1282,7 @@ export class FotoGedaechtnis extends DurableObject {
 const Q_NAME = h => /wikimedia/.test(h) ? "Wikimedia Commons" : /plantnet/.test(h) ? "Pl@ntNet" : /inaturalist/.test(h) ? "iNaturalist" : /openverse/.test(h) ? "Openverse" : /staticflickr/.test(h) ? "Flickr (über Openverse)" : /gbif/.test(h) ? "GBIF" : h;
 const kurzModell = m => String(m || "–").replace(/^@cf\/[^/]+\//, "");
 const MODELL_NAME = [[/gpt-oss-120b/i, "GPT-OSS 120B"], [/llama-3\.3-70b/i, "Llama 3.3 70B"], [/llama-4-scout/i, "Llama 4 Scout"], [/llama-3\.2-11b-vision/i, "Llama 3.2 Vision"],
-  [/qwen3\.8-27b/i, "Qwen 3.8 27B"], [/clef/i, "Clef"], [/mistral-small/i, "Mistral Small"], [/glm-4\.6v-flash/i, "GLM-4.6V Flash"], [/glm-4\.7-flash/i, "GLM-4.7 Flash"], [/command-a-vision/i, "Command A Vision"], [/moondream/i, "Moondream"], [/deepseek-v4\.1-flash/i, "DeepSeek V4.1 Flash"]];
+  [/qwen3\.8-27b/i, "Qwen 3.8 27B"], [/clef/i, "Clef"], [/mistral-small/i, "Mistral Small"], [/glm-4\.6v-flash/i, "GLM-4.6V Flash"], [/glm-4\.7-flash/i, "GLM-4.7 Flash"], [/command-a-vision/i, "Command A Vision"], [/moondream/i, "Moondream"], [/gemini-2\.5-flash-lite/i, "Gemini 2.5 Flash-Lite"], [/deepseek-v4\.1-flash/i, "DeepSeek V4.1 Flash"]];
 /* Steckbrief jeder KI, Technik hinter der Seite und Begriffe: zum Nachschauen, wie alles funktioniert */
 function mehrSystem(s, nf, e, mod) {
   s = s || {};
@@ -1263,7 +1296,7 @@ ${zeile("Gratis", `${nf(cfR.limit || 10000)} Neuronen pro Tag`)}${zeile("Pro Fot
 ${zeile("Heute", `${nf(H.cf)} ${z(H.cf) === 1 ? "Foto" : "Fotos"} geprüft`)}${zeile("Status", e(cfR.status || ""))}</dl></li>`;
   const grenze = k => k.tag ? [k.tag.anfragen && `${nf(k.tag.anfragen)} Anfragen`, k.tag.tokens && `${nf(k.tag.tokens)} Tokens`].filter(Boolean).join(" und ") + " pro Tag"
     : k.monat ? [k.monat.anfragen && `${nf(k.monat.anfragen)} Anfragen`, k.monat.tokens && `${nf(k.monat.tokens)} Tokens`].filter(Boolean).join(" und ") + " pro Monat"
-    : k.proMinute ? `${nf(k.proMinute)} Anfragen pro Minute` : "";
+    : k.proMinute ? `${nf(k.proMinute)} Anfragen pro Minute` : k.bezahlt ? `${nf(k.bezahlt.guthaben)} $ Guthaben, höchstens ${nf(k.tagMax)} pro Tag` : "";
   const ki = KI_LISTE.map((k, i) => { const r = R.find(x => x && x.id === k.id) || {}, st = KS.find(x => x && x.id === k.id) || {};
     return `<li class="sb"><div class="sb-k"><i class="${KI_FARBE(k.id)}" aria-hidden="true"></i><b>${e(k.name)}</b><span class="sb-r">${k.eingestellt ? "eingestellt" : `Reserve ${i + 1}`}</span></div><dl>
 ${zeile("Fotos", mod(k.bild))}${zeile("Texte", mod(k.text))}${zeile("Gratis", e(k.limits || ""))}${zeile("Gerechnet mit", grenze(k))}
@@ -1291,6 +1324,7 @@ ${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//
     ["Warteschlange", "Fotos, die noch geprüft werden müssen, weil gerade keine KI frei ist."],
     ["Kontingent", "wie viel eine KI pro Tag, Minute oder Monat gratis machen darf."],
     ["Tagschicht", "schlägt alle 15 Minuten eine Pflanze nach und sammelt Fotos, ganz ohne KI."],
+    ["Tagesprüfung", "prüft tagsüber alle 5 Minuten wartende Fotos, sobald irgendeine KI frei ist."],
     ["Nachtschicht", "prüft am späten Abend die gesammelten Fotos aus der Warteschlange."],
     ["Secret", "ein geheimer Schlüssel in Cloudflare. Nur der Worker kann ihn lesen, nie der Browser."],
     ["UTC", "die Weltzeit. In der Schweiz ist es im Winter 1 Stunde und im Sommer 2 Stunden später."]];
@@ -1336,10 +1370,10 @@ ${mehrSystem(s, nf, e, mod)}`;
    dann jede KI als Zeile, was im Hintergrund läuft, Verlauf, die Anzuchtplatte (ein Topf pro Pflanze), Selber testen, Schlüssel-Anleitung. */
 const STAND_CSS = `.aufr-w{overflow-x:auto}.aufr{border-collapse:collapse;width:100%;margin:6px 0 18px;font-variant-numeric:tabular-nums}.aufr th,.aufr td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.aufr th:first-child{text-align:left}.aufr thead th{font-weight:600;color:var(--mute);font-size:.88rem;white-space:nowrap}.aufr tbody th{font-weight:600}.aufr td{font-size:1.15rem}.aufr small{display:block;font-size:.78rem;color:var(--mute)}
 :root{--bg:#edf2ee;--paper:#f7faf7;--ink:#15271e;--mute:#4f5f57;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;
---k-cf:#2a6849;--k-groq:#5d9b74;--k-moondream:#b57a12;--k-zai:#5a6fa6;--k-cheapllm:#3f8c93;--k-cohere:#a5566c;--leer:#dfe7e1;
+--k-cf:#2a6849;--k-groq:#5d9b74;--k-moondream:#b57a12;--k-zai:#5a6fa6;--k-cheapllm:#3f8c93;--k-cohere:#a5566c;--k-gemini:#3f6fc4;--leer:#dfe7e1;
 --display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#111b15;--paper:#16231b;--ink:#e5eee7;--mute:#9db0a4;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f;
---k-cf:#7ccfa2;--k-groq:#4f9c70;--k-moondream:#e0a73c;--k-zai:#8fa2dc;--k-cheapllm:#6fc0c6;--k-cohere:#dc8ea3;--leer:#22342a}}
+--k-cf:#7ccfa2;--k-groq:#4f9c70;--k-moondream:#e0a73c;--k-zai:#8fa2dc;--k-cheapllm:#6fc0c6;--k-cohere:#dc8ea3;--k-gemini:#8fb0f0;--leer:#22342a}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--body)}
 main{max-width:44rem;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
@@ -1356,7 +1390,7 @@ h1{font:500 2.5rem/1.05 var(--display);margin:14px 0 10px;letter-spacing:-.01em}
 .anteile{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.92rem;color:var(--mute)}
 .anteile li{display:flex;align-items:center;gap:7px}.anteile i{width:12px;height:12px;border-radius:3px;flex:none}
 .anteile b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-moondream{background:var(--k-moondream)}.k-zai{background:var(--k-zai)}.k-cheapllm{background:var(--k-cheapllm)}.k-cohere{background:var(--k-cohere)}.k-github{background:var(--mute)}
+.k-cf{background:var(--k-cf)}.k-groq{background:var(--k-groq)}.k-moondream{background:var(--k-moondream)}.k-zai{background:var(--k-zai)}.k-cheapllm{background:var(--k-cheapllm)}.k-cohere{background:var(--k-cohere)}.k-gemini{background:var(--k-gemini)}.k-github{background:var(--mute)}
 h2{font:500 1.45rem/1.2 var(--display);margin:48px 0 6px}
 .h2-unter{color:var(--mute);margin:0 0 12px;font-size:.95rem}
 .zutun{border:2px solid var(--warn);border-radius:12px;padding:4px 16px 8px;margin:18px 0 26px}.zutun h2{margin:12px 0 4px}.zutun ul{margin:0;padding-left:1.1rem}.zutun li{margin:6px 0}
@@ -1467,7 +1501,7 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{fill:var(--mute);font:500 10px var(--body);font-variant-numeric:tabular-nums}.chart .ax-h{fill:var(--ink);font-weight:600}.chart .wz{fill:var(--ink);font-size:9px}
 .chart .hov{fill:transparent}.chart .tg:hover .hov{fill:var(--leer)}.chart .heute .hov{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
 .chart .hitl{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.65}.chart .hitp{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
-.chart .k-cf{fill:var(--k-cf)}.chart .k-groq{fill:var(--k-groq)}.chart .k-moondream{fill:var(--k-moondream)}.chart .k-zai{fill:var(--k-zai)}.chart .k-cheapllm{fill:var(--k-cheapllm)}.chart .k-cohere{fill:var(--k-cohere)}.chart .k-github{fill:var(--mute)}
+.chart .k-cf{fill:var(--k-cf)}.chart .k-groq{fill:var(--k-groq)}.chart .k-moondream{fill:var(--k-moondream)}.chart .k-zai{fill:var(--k-zai)}.chart .k-cheapllm{fill:var(--k-cheapllm)}.chart .k-cohere{fill:var(--k-cohere)}.chart .k-gemini{fill:var(--k-gemini)}.chart .k-github{fill:var(--mute)}
 .leg-hit{background:none!important;border:2px dashed var(--ink);opacity:.7}
 .kont{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .kk,.kz{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px}
@@ -1514,11 +1548,12 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 @media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-w{font-size:1.55rem}.kpi .ring{width:30px;height:30px}.dash{margin-bottom:30px}}`;
 const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'" };
-const KI_FARBE = id => "k-" + (/^(cf|groq|zai|cohere|moondream|cheapllm)$/.test(id) ? id : "github");
+const KI_FARBE = id => "k-" + (/^(cf|groq|zai|cohere|moondream|cheapllm|gemini)$/.test(id) ? id : "github");
 /* Anleitung zum Eintragen der Schlüssel: wo man ihn bekommt (Links), genauer Secret-Name */
 const KI_ANLEITUNG = {
   groq: ["Auf console.groq.com mit E-Mail anmelden (gratis, ohne Kreditkarte).", "Links «API Keys», dann «Create API Key», Namen eingeben, Schlüssel kopieren."],
   moondream: ["Auf moondream.ai mit E-Mail anmelden («Start free», gratis, ohne Kreditkarte).", "In der Cloud-Konsole «API Keys», dann neuen Schlüssel erstellen und kopieren."],
+  gemini: ["Auf aistudio.google.com mit dem Google-Konto anmelden. Unter «Billing» Prepaid-Guthaben laden (z. B. 10 $) und ein Ausgabenlimit setzen.", "Links «Get API key», dann «Create API key», Schlüssel kopieren."],
   cheapllm: ["Auf cheapllm.shop/signup mit E-Mail anmelden (gratis, ohne Kreditkarte).", "Im Dashboard einen neuen Schlüssel erstellen (beginnt mit sk-cheap-) und kopieren."],
   zai: ["Auf z.ai anmelden (gratis). Die Flash-Modelle kosten nichts.", "«API Keys», dann «Create API Key», Schlüssel kopieren."],
   cohere: ["Auf dashboard.cohere.com anmelden (gratis, ohne Kreditkarte).", "«API Keys»: dort ist schon ein «Trial key», diesen kopieren."]
@@ -1578,7 +1613,7 @@ function standSeite(s, jetzt, test) {
     } else if (r.stufe !== "weg" && r.stufe !== "leer") {
       if (z(r.limit) && r.uebrig != null && r.einheit !== "Anfragen pro Minute") bar = `<div class="mess"><div class="balken" role="img" aria-label="${nf(z(r.limit) - z(r.uebrig))} von ${nf(r.limit)} ${esc(r.einheit)} gebraucht"><span style="width:${Math.min(100, Math.round((z(r.limit) - z(r.uebrig)) / z(r.limit) * 100))}%"></span></div></div>`;
       zahlen = [genutzt + (z(r.tokHeute) ? `, ${nf(r.tokHeute)} Tokens` : ""),
-        r.uebrig != null ? `<b>${nf(r.uebrig)}</b> ${esc(r.einheit)} übrig${z(r.limit) ? ` von ${nf(r.limit)}` : ""}` : "",
+        r.usd != null ? `<b>${(+r.usd || 0).toFixed(2)} $</b> von ${nf(r.limit)} $ Guthaben gebraucht (geschätzt), reicht noch für ca. <b>${nf(r.vorrat)}</b> Fotos` : r.uebrig != null ? `<b>${nf(r.uebrig)}</b> ${esc(r.einheit)} übrig${z(r.limit) ? ` von ${nf(r.limit)}` : ""}` : "",
         `${r.geschaetzt ? "ca. " : ""}${nf(r.proFoto)} Tokens pro Foto (${r.geschaetzt ? "geschätzt" : "gemessen"}), ${esc(r.basis)}`,
         r.reset ? `neu ab ${wann(r.reset)}` : ""];
     } else zahlen = [r.stufe === "weg" ? "wird nicht mehr gefragt" : "wird übersprungen, bis der Schlüssel eingetragen ist"];
@@ -1683,7 +1718,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const QL = Object.entries(QM).sort((a, b) => b[1].n - a[1].n), qmax = Math.max(1, ...QL.map(x => x[1].n));
   const quellenBalken = QL.length ? `<ul class="qbars">${QL.map(([k, q]) => `<li><div class="kz"><span><b>${esc(k)}</b></span><span>${nf(q.b)} von ${nf(q.n)} brauchbar · ${pz(q.b, q.n)} %</span></div><div class="qb" role="img" aria-label="${nf(q.b)} von ${nf(q.n)} brauchbar"><i class="alle" style="width:${pz(q.n, qmax)}%"></i><i class="gut" style="width:${pz(q.b, qmax)}%"></i></div></li>`).join("")}</ul>` : `<p class="ruhig">Noch keine Fotos geprüft.</p>`;
   /* Heute im Detail */
-  const det = [["Neue Fotos vorgemerkt", H.neuOffen], ["Angaben ausgefüllt", H.angaben], ["«Stimmt etwas nicht?»", H.pruefen], ["Zwei KIs waren einig", H.rEinig], ["Dritte KI hat entschieden", H.rDritte], ["Aussortiert, zu unklar", H.rUneinig], ["Foto wartet auf zweite KI", H.rWartet], ["Nachtschicht geprüft", H.nacht], ["Fehler bei Anfragen", H.fehler], ["Selber getestet", H.tests]]
+  const det = [["Neue Fotos vorgemerkt", H.neuOffen], ["Angaben ausgefüllt", H.angaben], ["«Stimmt etwas nicht?»", H.pruefen], ["Zwei KIs waren einig", H.rEinig], ["Dritte KI hat entschieden", H.rDritte], ["Aussortiert, zu unklar", H.rUneinig], ["Foto wartet auf zweite KI", H.rWartet], ["Bezahlte KI hat allein entschieden", H.rAllein], ["Tagesprüfung", H.tagGeprueft], ["Nachtschicht geprüft", H.nacht], ["Fehler bei Anfragen", H.fehler], ["Selber getestet", H.tests]]
     .map(([k, v]) => `<div><dt>${k}</dt><dd>${nf(v)}</dd></div>`).join("");
   /* Aufrufe pro Tag */
   const AT = [...(Array.isArray(AUF.tage) ? AUF.tage : []), ...(AUF.heute ? [{ ...AUF.heute, heute: true }] : [])].slice(-14);
@@ -1825,13 +1860,14 @@ ${mehrKarten}
 ${zutun}${dash}
 <section class="unten" aria-labelledby="unten-h"><div class="dash-kopf"><h2 id="unten-h">Alles im Detail</h2></div><div class="karten">
 <article class="karte breit k-held"><div id="held" data-live>${held}${streifen}</div></article>
-<article class="karte"><h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Keine KI entscheidet allein. Zahlen von heute.</p>
+<article class="karte"><h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Nur die bezahlte KI darf allein entscheiden, und nur, wenn sonst keine frei ist. Zahlen von heute.</p>
 <ol class="zus">
 <li><b>Cloudflare-Jury</b><span>Drei KIs von Cloudflare schauen jedes Foto an und entscheiden gemeinsam (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen als dritte Stimme).</span><em>${nf(z(H.cf))}</em></li>
 <li><b>Reserve, wenn Cloudflare am Limit ist</b><span>Die anderen KIs werden der Reihe nach gefragt: ${RESERVE_NAMEN}. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
 <li><b>Uneinig: eine dritte KI entscheidet</b><span>Sagen die ersten zwei etwas anderes, zählt die Mehrheit.</span><em>${nf(z(H.rDritte))}</em></li>
 <li><b>Zu unklar: aussortiert</b><span>Sagen drei KIs drei verschiedene Dinge, kommt das Foto nicht auf die Lernseite.</span><em>${nf(z(H.rUneinig))}</em></li>
-<li><b>Nur eine KI frei: Foto wartet</b><span>Dann entscheidet niemand allein, das Foto kommt später nochmals dran.</span><em>${nf(z(H.rWartet))}</em></li>
+<li><b>Nur eine KI frei: Foto wartet</b><span>Ihre Stimme wird gemerkt. Beim nächsten Mal braucht es nur noch eine zweite KI, die dasselbe sagt.</span><em>${nf(z(H.rWartet))}</em></li>
+<li><b>Bezahlte KI entscheidet</b><span>Ist keine Gratis-KI mehr frei, entscheidet Gemini allein (zuverlässig, ein Foto kostet ca. 0.00005 $).</span><em>${nf(z(H.rAllein))}</em></li>
 </ol>
 <p class="klein">Angaben ausfüllen: Cloudflare, sonst die erste freie Reserve-KI (Texte lassen sich nicht so einfach vergleichen wie Fotos). Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p>
 </article>
@@ -1844,7 +1880,7 @@ ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
 <article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach springt die KI von selbst ein, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p>${Array.isArray(s.fremd) && s.fremd.length ? `<p class="klein"><b>Achtung:</b> In Cloudflare ${s.fremd.length === 1 ? "steht ein Secret" : `stehen ${s.fremd.length} Secrets`}, das keiner KI gehört (beginnt mit ${s.fremd.map(x => `«${esc(x)}…»`).join(", ")}). Wahrscheinlich ist der Name falsch geschrieben: genau so eintragen, wie unten steht.</p>` : ""}${Array.isArray(s.alt) && s.alt.length ? `<p class="klein">Nicht mehr gebraucht, darf in Cloudflare gelöscht werden: ${s.alt.map(x => `<code>${esc(x)}</code>`).join(", ")}.</p>` : ""}<div class="schl">${schl}</div></article>
-<article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
+<article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Alle 5 Minuten werden wartende Fotos geprüft, sobald eine KI frei ist.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
 <article class="karte breit k-sys">${systemSeite(s, nf)}</article>
 </div></section>
@@ -1870,6 +1906,7 @@ export default {
   async scheduled(controller, env, ctx) {
     if (!env.FOTOS || !LISTE.length) return;
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
+    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} return; }
     const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
       let c = null; try { c = await wkCands(a.la); } catch (e) {}

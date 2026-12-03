@@ -2,9 +2,9 @@
 
 Stand: 3. Dezember 2026
 
-Die Seite hat zwei neue KIs schon eingebaut, die Fotos anschauen können. Es fehlt nur noch der Schlüssel. Sobald er in Cloudflare steht, springt die KI von selbst ein. Am Code muss nichts mehr geändert werden.
+Die Seite hat drei neue KIs schon eingebaut, die Fotos anschauen können: zwei gratis und eine bezahlte. Es fehlt nur noch der Schlüssel. Sobald er in Cloudflare steht, springt die KI von selbst ein. Am Code muss nichts mehr geändert werden.
 
-## Schlüssel eintragen (für beide KIs gleich)
+## Schlüssel eintragen (für alle KIs gleich)
 
 1. [dash.cloudflare.com](https://dash.cloudflare.com) öffnen.
 2. Workers & Pages → **josua-eicher** → Settings → Variables and Secrets → «+ Add».
@@ -33,6 +33,27 @@ Danach auf der [KI-Übersicht](https://josua-eicher.pflanzenwerk.workers.dev/api
 - **Schlüssel:** Im [Dashboard](https://cheapllm.shop/dashboard) einen neuen Schlüssel erstellen. Er beginnt mit `sk-cheap-`.
 - **Secret-Name:** `CHEAPLLM_API_KEY`
 
+## 3. Gemini (bezahlt, mit Guthaben)
+
+- **Was sie kann:** Google Gemini 2.5 Flash-Lite. Versteht Fotos und Text zuverlässig. Sie ist die günstigste gute KI mit Guthaben.
+- **Kosten:** etwa 0.10 $ pro 1 Million Eingabe-Tokens. Ein Foto braucht etwa 260 bis 420 Tokens, also etwa 0.00005 $ pro Foto. **10 $ reichen für etwa 200'000 Fotos.** Das ist eine Schätzung. Quelle: [ai.google.dev/pricing](https://ai.google.dev/gemini-api/docs/pricing)
+- **Wie sie eingesetzt wird:** Gemini kommt immer zuletzt. Zuerst prüfen die Gratis-KIs. Nur wenn keine Gratis-KI mehr frei ist, entscheidet Gemini allein. So wartet kein Foto stundenlang, und das Guthaben wird kaum gebraucht. Höchstens 1500 Fotos pro Tag.
+- **Anmelden und Guthaben laden:**
+  1. [aistudio.google.com](https://aistudio.google.com/) mit einem Google-Konto öffnen.
+  2. Links «Get API key» → «Create API key». Den Schlüssel kopieren.
+  3. Bei «Billing» die Abrechnung einrichten und Guthaben laden (zum Beispiel 10 $, wenn Vorauszahlung angeboten wird).
+  4. In der [Google Cloud Console](https://console.cloud.google.com/billing) unter «Budgets & alerts» ein Budget von 10 $ setzen. So merkst du sofort, wenn mehr gebraucht wird.
+- **Secret-Name:** `GEMINI_API_KEY`
+- **Freiwillig:** Ein zweites Secret `GEMINI_GUTHABEN` mit dem geladenen Betrag in Dollar (zum Beispiel `10`). Die KI-Übersicht rechnet damit aus, wie viele Fotos das Guthaben noch reicht. Ohne dieses Secret rechnet sie mit 10 $.
+
+## So arbeiten die KIs zusammen
+
+- Ein Foto gilt erst, wenn zwei KIs dasselbe sagen. Sind sie uneinig, entscheidet eine dritte.
+- Ist nur eine KI frei, wird ihre Stimme beim Foto gespeichert. Beim nächsten Versuch reicht dann eine zweite KI, die dasselbe sagt. So geht keine Antwort verloren.
+- Die **Tagesprüfung** schaut tagsüber alle 5 Minuten, ob Fotos warten, und prüft sie, sobald irgendeine KI wieder frei ist. Eine KI wie CheapLLM, die nur 3 Fotos pro Stunde kann, wird so voll ausgenutzt.
+- Die **Nachtschicht** prüft nachts weiter.
+- Gemini springt nur ein, wenn sonst keine KI frei ist.
+
 ## Getestet und wieder rausgenommen
 
 - **SiliconFlow:** 3 von 3 Tests sind fehlgeschlagen. Die Antwort war jedes Mal «503 – System is really busy», bei Fotos und auch bei reinem Text. Laut Preisliste gibt es kein Gratis-Modell für Fotos, nur einmal 1 $ Startguthaben. Das Secret darf in Cloudflare gelöscht werden.
@@ -45,7 +66,7 @@ Für jede KI galten diese Regeln: Sie muss Fotos lesen können, dauerhaft gratis
 
 | Anbieter | Warum nicht |
 |---|---|
-| Google Gemini | Gratis-Version in der Schweiz nicht erlaubt |
+| Google Gemini gratis | Gratis-Version in der Schweiz nicht erlaubt (darum bezahlt, siehe oben) |
 | OpenRouter, Hugging Face | von dir ausgeschlossen |
 | GitHub Models | eingestellt (30.7.2026) |
 | Cerebras, SambaNova, NVIDIA NIM | nur Startguthaben, kein Gratis-Bildmodell oder nur zum Ausprobieren |
