@@ -1144,10 +1144,10 @@ function systemSeite(s, nf) {
     .concat(KI_LISTE.map(k => ki(k.name, k.allein ? "im Team, bezahlt" : "im Team", mod(k.bild), mod(k.text)))).join("");
   return `<h2>Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht, und wer es prüft.</p>
 <ol class="fluss" aria-label="Weg eines Fotos">
-<li><b>1 Suchen</b><span>Dein Browser holt freie Fotos mit Lizenz: Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist, Openverse.</span></li>
-<li><b>2 Prüfen</b><span>Die KIs schauen jedes Foto an: ganze Pflanze, Blatt, Blüte – oder raus. Keine entscheidet allein.</span></li>
-<li><b>3 Merken</b><span>Das Urteil wird gespeichert und gilt für Josuas und Nurias Seite. Nach 30 Tagen wird neu geprüft.</span></li>
-<li><b>4 Lernen</b><span>Nur brauchbare Fotos erscheinen im Steckbrief. Fehlt eines, kannst du ein eigenes hinzufügen.</span></li>
+<li><b>Suchen</b><span>Dein Browser holt freie Fotos mit Lizenz: Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist, Openverse.</span></li>
+<li><b>Prüfen</b><span>Die KIs schauen jedes Foto an: ganze Pflanze, Blatt, Blüte – oder raus. Keine entscheidet allein.</span></li>
+<li><b>Merken</b><span>Das Urteil wird gespeichert und gilt für Josuas und Nurias Seite. Nach 30 Tagen wird neu geprüft.</span></li>
+<li><b>Lernen</b><span>Nur brauchbare Fotos erscheinen im Steckbrief. Fehlt eines, kannst du ein eigenes hinzufügen.</span></li>
 </ol>
 <h3 class="sys-h">Woher die Fotos kommen</h3>
 <p class="klein">${nf(alle)} Fotos geprüft, ${nf(gut)} davon brauchbar (${pz(gut, alle)} %). Aussortiert werden Fotos, die nicht klar eine ganze Pflanze, ein Blatt oder eine Blüte zeigen – zum Beispiel Herbarbögen, Zeichnungen oder unscharfe Bilder.</p>
@@ -1344,7 +1344,24 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .hbar{display:flex;gap:2px;height:14px;margin:4px 0 12px;border-radius:7px;overflow:hidden;background:var(--leer)}.hbar i{display:block;min-width:3px}
 .hbar .f1,.dliste i.f1{background:var(--accent)}.hbar .f2,.dliste i.f2{background:color-mix(in srgb,var(--accent) 55%,var(--paper))}.hbar .f3,.dliste i.f3{background:var(--part)}.hbar .f4,.dliste i.f4{background:var(--warn)}.hbar .f0{background:var(--leer)}
 .tab td{font-size:1rem}.tab tbody th small{font-weight:400}.kpt{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
-@media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-w{font-size:1.55rem}.kpi .ring{width:30px;height:30px}.dash{margin-bottom:30px}}`;
+@media (max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-w{font-size:1.55rem}.kpi .ring{width:30px;height:30px}.dash{margin-bottom:30px}}
+/* Ruhiger Stil: eine Schrift, kaum Rahmen und Linien, kleine Ecken, keine Pillen, keine Nummern */
+:root{--display:var(--body)}
+h1,h2,.held,.satz,.kpi-w,.reicht b,.zus em,.fluss b,.unten>.dash-kopf h2,.k-sys>h2{font-family:var(--body);font-weight:600;letter-spacing:0}
+.kpi-w,.reicht b{font-weight:600}
+.dash-zw{letter-spacing:0}
+.tag{border-radius:4px;padding:1px 6px}
+.wahl span,button{border-radius:6px}
+.sb-r{border:0;padding:0;font-weight:400}
+.kpi,.karte,.sb,.test,.modelle li,.fluss li,.karte .ki,.zutun{border-radius:8px}
+.kpi,.karte,.sb,.modelle li,.fluss li,.karte .ki,.test{border-color:transparent}
+.kpi.neu{border-color:var(--accent)}
+.zus li{grid-template-columns:1fr auto}.zus li::before{display:none}.zus b,.zus span{grid-column:1}.zus em{grid-column:2}
+.werte div,.det div,.herkunft div,.fehler li,.zus li,.kis,.ki{border-top:0;border-bottom:0}
+code{border:0;font-weight:500}
+.chart .hitl{opacity:1;stroke:var(--mute)}.leg-hit{opacity:1;border-color:var(--mute)}.balken span{opacity:1;background:var(--mute)}.anteile .aus{opacity:1;color:var(--mute)}
+.kpi .ring,.kpi-b,.chart .hitl,.chart .hitp,li:has(>.leg-hit),.donut{display:none}.kpi:has(.ring) .kpi-l{padding-right:0}
+.puls{animation:none!important;box-shadow:none}.schale,.schale b{box-shadow:none}`;
 const STAND_KOPF = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "accept", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'" };
 const KI_FARBE = id => "k-" + (/^(cf|groq|zai|cohere|moondream|cheapllm|gemini)$/.test(id) ? id : "github");
@@ -1463,14 +1480,10 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const tiles = [
     kpi("moeglich", "Heute noch möglich", `ca. ${nf(G.fotos)}`, `${ein(G.fotos, "Foto", "Fotos")}, etwa ${nf(G.pflanzen)} ${ein(G.pflanzen, "Pflanze", "Pflanzen")}`),
     kpi("geprueft", "Heute neu geprüft", nf(fotoHeute), `${ein(fotoHeute, "Foto", "Fotos")} von den KIs`),
-    kpi("gedaechtnis", "Aus dem Gedächtnis", nf(hit), `${pz(hit, hit + fotoHeute)} % der Fotos heute ohne KI-Anfrage`, mini(pz(hit, hit + fotoHeute))),
-    kpi("brauchbar", "Brauchbare Fotos", nf(s.fotos), `${pz(s.fotos, geprueftAlle)} % von ${nf(geprueftAlle)} geprüften`, mini(pz(s.fotos, geprueftAlle))),
-    kpi("noch", "Noch zu prüfen", `ca. ${nf(nochAlle)}`, nochSuche ? `${nf(s.offen)} in der Warteschlange + ca. ${nf(nochSuche)} bei ${nf(nochPfl)} ${ein(nochPfl, "Pflanze", "Pflanzen")}, die noch nicht nachgeschlagen ${ein(nochPfl, "ist", "sind")}` : `${ein(nochAlle, "Foto", "Fotos")}, alle schon in der Warteschlange`),
-    kpi("pflanzen", "Pflanzen fertig", `${pz(fertig, total)} %`, `${nf(fertig)} von ${nf(total)} ganz geprüft${wartend ? `, bei ${nf(wartend)} warten noch Fotos` : ""}`, ring(pz(fertig, total))),
-    kpi("kis", "KIs bereit", `${bereit.length} von ${KIS.length}`, pausiert.length ? `Pause: ${esc(pausiert.map(r => r.name).join(", "))}` : "alle bereit", "", !bereit.length),
-    kpi("tokens", "Tokens heute", nf(tokHeute), "über alle KIs ausser Cloudflare"),
-    kpi("aufrufe", "Aufrufe heute", nf(aufHeute), `${nf(besHeute)} ${ein(besHeute, "Besucher", "Besucher")} auf beiden Seiten`),
-    kpi("fehler", "Fehler in 24 Std.", nf(fehler24.length), fehler24.length ? `zuletzt um ${uhr(z(fehler24[fehler24.length - 1].t))}${U}` : "alles ruhig", "", fehler24.length > 10)
+    kpi("brauchbar", "Brauchbare Fotos", nf(s.fotos), `${pz(s.fotos, geprueftAlle)} % von ${nf(geprueftAlle)} geprüften`),
+    kpi("noch", "Noch zu prüfen", `ca. ${nf(nochAlle)}`, nochSuche ? `${nf(s.offen)} warten, ca. ${nf(nochSuche)} kommen noch dazu` : `${ein(nochAlle, "Foto", "Fotos")}, alle schon in der Warteschlange`),
+    kpi("pflanzen", "Pflanzen fertig", `${pz(fertig, total)} %`, `${nf(fertig)} von ${nf(total)} ganz geprüft`),
+    kpi("kis", "KIs bereit", `${bereit.length} von ${KIS.length}`, pausiert.length ? `Pause: ${esc(pausiert.map(r => r.name).join(", "))}` : "alle bereit", "", !bereit.length)
   ].join("");
   /* Diagramm: geprüfte Fotos pro Tag, gestapelt nach KI, dazu die Linie «aus dem Gedächtnis» */
   const KIF = ["cf", ...KIS.filter(r => r.id !== "cf").map(r => r.id)];
@@ -1545,18 +1558,14 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   /* (steht nach «prognose») Alle Fotos geprüft: beim Tempo der letzten Tage (oder heute, wenn schneller); nicht vor dem Nachschlagen der letzten Pflanze */
   const tempo = Math.max(schnitt, fotoHeute), tageFoto = tempo ? Math.ceil(nochAlle / tempo) : null, tagePfl = restPfl && proTag > 0 ? Math.ceil(restPfl / proTag) : 0;
   const fotoFertig = !nochAlle ? ["geschafft", "alle gefundenen Fotos sind geprüft"] : tageFoto == null ? ["offen", "noch keine Fotos geprüft"]
-    : [`ca. ${datumT(jetzt + Math.max(tageFoto, tagePfl) * T1)}`, `noch ca. ${nf(nochAlle)} Fotos, zurzeit ca. ${nf(tempo)} pro Tag${tagePfl > tageFoto ? ", zuerst müssen die Pflanzen nachgeschlagen sein" : ""}${restPfl ? `. Alle Pflanzen nachgeschlagen: ${prognose[0]}` : ""}`];
+    : [`ca. ${datumT(jetzt + Math.max(tageFoto, tagePfl) * T1)}`, `bei ca. ${nf(tempo)} Fotos pro Tag`];
   /* Zeitplan (UTC wie die Cron-Läufe): Tagschicht alle 15 Minuten von 05:00 bis 19:45, Nachtschicht ab 21:00 */
   const mi = new Date(jetzt).getUTCMinutes(), tagAn = h >= 5 && (h < 19 || (h === 19 && mi < 45));
   const tagT = tagAn ? jetzt - jetzt % 9e5 + 9e5 : d0 + (h >= 5 ? 29 : 5) * D, nachtT = d0 + 21 * D, nachtLaeuft = h >= 21;
   const trendTiles = [
     kpi("schnitt", "Ø pro Tag", nf(schnitt), `geprüfte Fotos, letzte ${nf(alteTage.length)} ${ein(alteTage.length, "Tag", "Tage")}`),
-    kpi("rekord", "Rekordtag", nf(rekord.f), rekord.f ? `Fotos ${rekord.heute ? "heute" : "am " + tagK(rekord.d)}` : "noch kein Rekord"),
     kpi("woche", "Letzte 7 Tage", nf(w1), trend == null ? `${ein(w1, "Foto", "Fotos")} geprüft` : `${trend > 0 ? "+" : ""}${trend} % zur Woche davor`),
-    kpi("quote", "Gedächtnis-Quote", `${hitQ} %`, `${nf(su("h"))} Anfragen in 14 Tagen gespart`, mini(hitQ)),
     kpi("fotofertig", "Alle Fotos geprüft", fotoFertig[0], fotoFertig[1]),
-    kpi("propfl", "Fotos pro Pflanze", nach ? komma(z(s.fotos) / nach) : "–", "brauchbare Fotos im Schnitt"),
-    kpi("naechst", "Nächste Pflanze", wann(tagT), `Tagschicht, <span data-bis="${z(tagT)}">${wann(tagT)}</span>`),
     kpi("nacht", "Nachtschicht", nachtLaeuft ? "läuft" : wann(nachtT), nachtLaeuft ? `bis ${uhr(d0 + 24 * D)}${U}, heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")}` : `beginnt <span data-bis="${z(nachtT)}">${wann(nachtT)}</span>`)
   ].join("");
   const balkenListe = (L, sum) => `<ul class="qbars">${L.map(([name, n, cls]) => `<li><div class="kz"><span><b>${esc(name)}</b></span><span>${nf(n)} · ${pz(n, sum)} %</span></div><div class="qb" role="img" aria-label="${esc(name)}: ${pz(n, sum)} Prozent"><i class="${cls || "gut"}" style="width:${Math.max(n ? 1 : 0, pz(n, sum))}%"></i></div></li>`).join("")}</ul>`;
@@ -1662,9 +1671,9 @@ ${mehrKarten}
   return `<!doctype html><html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#edf2ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111b15" media="(prefers-color-scheme: dark)"><meta name="robots" content="noindex">
 <title>KI-Übersicht</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/ki.webmanifest"><link rel="apple-touch-icon" href="/ki-apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="KI-Übersicht"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:wght@500&display=swap"><style>${STAND_CSS}</style></head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap"><style>${STAND_CSS}</style></head>
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
-<p class="intro">Hier siehst du alles, was im Hintergrund läuft: welche KI die Fotos aus dem Internet prüft und die Angaben ausfüllt, wie viel heute schon gebraucht wurde und wie viel noch übrig ist. Fast alles ist gratis, nur Gemini braucht ein wenig Guthaben.</p>
+<p class="intro">Welche KI die Fotos prüft und wie viel heute noch geht. Nur Gemini kostet etwas.</p>
 ${zutun}${dash}
 <section class="unten" aria-labelledby="unten-h"><div class="dash-kopf"><h2 id="unten-h">Alles im Detail</h2></div><div class="karten">
 <article class="karte breit k-held"><div id="held" data-live>${held}${streifen}</div></article>

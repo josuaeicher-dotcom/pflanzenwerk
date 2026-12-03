@@ -65,7 +65,7 @@ h1,h2,h3{text-wrap:balance}
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link id="gfont" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Newsreader:ital,wght@0,500;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");l.addEventListener("load",()=>{l.media="all"})})()</script>
+<link id="gfont" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,600;1,400;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");l.addEventListener("load",()=>{l.media="all"})})()</script>
 <style>
 /* Layout: eine Spalte mit Suchleiste oben, danach Pflanzenschilder wie Gärtnerei-Etiketten. Latein gross und kursiv, Blütezeit als Monatsleiste. */
 :root{
@@ -512,6 +512,44 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #kontoBtn.in{background:var(--accent);color:var(--accent-ink)}
 @media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}
 @media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero h1{padding-right:104px}}
+/* Ruhiger Stil: eine Schrift, kaum Rahmen und Linien, kleine Ecken, keine Pillen.
+   Kursiv nur für lateinische Pflanzennamen (so schreibt man sie in der Botanik). */
+:root{--display:var(--body)}
+html h1{font-weight:600;letter-spacing:0}
+html :is(.card h2,.ft,.fst,.lsh,.qbox>b,.lbox>b,.li b,.pdt-h>b,.bk h2,#kontoCard .bk h3,.letter,.famlist .fbuch,.hans,.grade,.lzh,#pwBox h2,.pw-kt b,.pw-pfl h3,.pw-doku h2,.pw-doku h3,.aussehen h2,#rgBox h2){font-family:var(--body);font-weight:600;letter-spacing:0}
+html :is(.la,.qname,.pdt-la){font-weight:500}
+html .famlist .fl{font-style:normal;font-family:var(--body);font-weight:600}
+html .pw-wi{font-family:var(--body)}
+html .mask{font-family:var(--body);letter-spacing:.2em}
+html[data-titel] .hero h1,html #list .la{letter-spacing:0}
+/* keine Pillen: Knöpfe, Filter und Marken mit kleinen Ecken */
+html :is(.chip,.seg,.pw-pf,.wahl span){border-radius:6px}
+html :is(.pill,.lbl){border-radius:4px;padding:1px 6px}
+html .famlist .fz{border-radius:4px;background:none;color:var(--accent);padding:0}
+html .mband h2 span{background:none!important;color:var(--mute);padding:0;font:400 .95rem/1.2 var(--body)}
+html :is(.prog,.prog>i,.offbar){border-radius:3px}
+/* kleine Ecken statt runder Kästen */
+html :is(.p,.card,.fbox,.fsec,.pdt,.bdg,.li,.lbox,.qbox,.pk,.pickrow,.rq,.mini,.kkpick,.kkf,.famlist details,.opt,.resume,.planbar,.wkbox,.shbox,.menu-p,.bk,.tips li,.fbk,.merk,.sp,.mld-res,.mld-list li,.toast,.mband,.pw-k,.pw-form,.pw-leer,.pw-pfl,.pw-wahl,.pw-steck-in,.pw-ref,.aussehen .aw-k,.aussehen .aw-o,.aussehen .aw-vor,.aussehen .aw-r li,#rgBox .rg-blase){border-radius:8px}
+html .mband{border-radius:8px 8px 0 0}
+html :is(.btn,.search,select,.fld input[type=text],.fld textarea,.qf input[type=text],.pdt-f input,.lnew input,.shcode,.qimg,.thumb,.gal img,.wk img,.wkimg,.eigen img,.wkstage,.qbox input[type=date]){border-radius:6px}
+/* Kästen ohne Rahmen: die Fläche hebt sich vom Hintergrund ab */
+html :is(.p,.fbox,.fsec,.pdt,.bdg,.li,.lbox,.qbox,.pk,.pickrow,.rq,.mini,.kkpick,.famlist details,.bk,.card,.pw-k,.pw-form,.pw-wahl,.aussehen .aw-k,.aussehen .aw-o,.aussehen .aw-vor,.aussehen .aw-r li){border-color:transparent}
+html .p.open,html .famlist details[open],html .bdg.on,html .pk:has(input:checked),html .pw-k:hover{border-color:var(--accent)}
+html .opt{border-color:transparent;background:var(--bg)}
+html button.opt:hover,html .opt.ok,html .opt.bad{border-color:currentColor}
+html .opt.ok{border-color:var(--accent)}html .opt.bad{border-color:var(--warn)}
+html .kkf{border:0;padding:6px 0 10px}
+html .merk{border-left:0}
+/* weniger Trennlinien */
+html :is(.letter,.ls,.lzh,.wkform,.wkfix,.det,.kkl,.rq-d,.pw-wahl-liste,#kontoCard .bk){border-top:0;border-bottom:0}
+html .letter{padding-bottom:0}
+html :is(.hist li,.famlist .fp li,.pw-uz){border-bottom:0}
+html .pw-wz{border-bottom-color:transparent}
+/* keine durchsichtigen Farben für Text */
+html .chip .n{opacity:1;color:var(--mute)}
+html .chip[aria-pressed="true"] .n{color:inherit}
+html .chip.zero:not([aria-pressed="true"]){opacity:1;color:var(--mute);border-style:dashed}
+html .menu-p{box-shadow:0 4px 12px rgba(0,0,0,.12)}
 </style>
 <main>
 <header class="hero">
@@ -2265,7 +2303,7 @@ function pwSzenen(){if(PWT)return Promise.resolve(PWT);if(!PWTp)PWTp=fetch("/pfl
 function pwTitelSvg(k,g,titel){
   const z=PWT&&PWT.szenen[k],f=PWT&&PWT.gruende[g];if(!z||!f)return "";
   const S='stroke="#24382c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="${esc(titel||z.name)}"><defs><filter id="k" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect width="800" height="500" fill="${f[0]}"/><circle cx="640" cy="120" r="70" fill="#fbfaf4" opacity=".55"/><rect y="392" width="800" height="108" fill="${f[1]}"/><line x1="0" y1="392" x2="800" y2="392" ${S}/>${z.motiv}<rect width="800" height="500" fill="${f[0]}" filter="url(#k)"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="${esc(titel||z.name)}"><defs><filter id="k" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect width="800" height="500" fill="${f[0]}"/><circle cx="640" cy="120" r="70" fill="#fbfaf4" opacity=".55"/><rect y="392" width="800" height="108" fill="${f[1]}"/><line x1="0" y1="392" x2="800" y2="392" ${S}/>${z.motiv}</svg>`;
 }
 const pwSvgUrl=svg=>svg?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg):"";
 /* eigenes Titelbild: verkleinert als JPEG im Gerätespeicher und im Konto (nicht im Sync-Speicher, der ist zu klein) */
