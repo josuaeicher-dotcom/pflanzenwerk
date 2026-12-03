@@ -59,12 +59,12 @@ const neu = (env = {}) => { const d = new W.FotoGedaechtnis(neuesCtx(), env); d.
   const r = await d.tagschicht();
   ok(r && r.art === 'ruhe', 'keine wartenden Fotos: Tagschicht ruht');
 }
-{ /* 7. Team: ein Foto mit start=1 beginnt bei der zweiten Gratis-KI */
+{ /* 7. Team: Reihe = Cloudflare, Groq, Z.ai, …; start=2 beginnt bei Z.ai */
   const d = neu(), gefragt = [];
   d.kiZu = ki => !['groq', 'zai'].includes(ki.id);
   d.kiRuf = async ki => { gefragt.push(ki.id); return { text: 'LEAF' }; };
-  await d.urteil('A', 'Baum', 'IMG', null, 1);
-  ok(gefragt.join() === 'zai,groq', 'start=1: Z.ai zuerst, dann Groq');
+  await d.urteil('A', 'Baum', 'IMG', null, 2);
+  ok(gefragt.join() === 'zai,groq', 'start=2: Z.ai zuerst, dann Groq');
 }
 { /* 8. Mehrere Fotos gleichzeitig: besetzte Gratis-KI → warten, nicht die bezahlte fragen */
   const d = neu({ GROQ_API_KEY: 'g', ZAI_API_KEY: 'z', GEMINI_API_KEY: 'x' }), gefragt = []; let lauf = {}, max = {};
@@ -73,6 +73,21 @@ const neu = (env = {}) => { const d = new W.FotoGedaechtnis(neuesCtx(), env); d.
   ok(rs.every(r => r && r.k === 'blatt' && /groq/.test(r.von) && /zai/.test(r.von)), 'drei Fotos gleichzeitig: alle von Groq und Z.ai bestätigt');
   ok(!gefragt.includes('gemini'), 'Gemini nicht gefragt, solange Gratis-KIs nur besetzt sind');
   ok(max.groq <= 3 && max.zai === 1, 'Grenzen eingehalten: Groq höchstens 3, Z.ai höchstens 1 gleichzeitig');
+}
+{ /* 9. Cloudflare ist kein Chef: die Jury ist eine Stimme, ein Foto braucht eine zweite KI */
+  const AI = { run: async () => ({ answers: { organ: { choice: 'blatt', confidence: 0.9 }, quality: { score: 3 } } }) };
+  let d = new W.FotoGedaechtnis(neuesCtx(), { AI, GROQ_API_KEY: 'g' }); const gefragt = [];
+  d.kiRuf = async ki => { gefragt.push(ki.id); return { text: 'LEAF' }; };
+  let r = await d.urteil('Acer campestre', 'Baum', 'IMG');
+  ok(r && r.k === 'blatt' && r.von === 'cf+groq' && gefragt.join() === 'groq', 'Cloudflare + Groq einig: Foto zählt erst mit zwei Stimmen');
+  ok(r && r.q != null, 'Bildqualität von Cloudflare wird mitgespeichert');
+  gefragt.length = 0; r = await d.urteil('Acer campestre', 'Baum', 'IMG', null, 1);
+  ok(r && r.von === 'groq+cf' && gefragt[0] === 'groq', 'start=1: Groq zuerst, dann Cloudflare');
+  d = new W.FotoGedaechtnis(neuesCtx(), { AI });
+  r = await d.urteil('Acer campestre', 'Baum', 'IMG');
+  ok(r && r.k === 'blatt' && r.von === 'cf', 'keine andere KI mit Schlüssel: Cloudflare entscheidet allein');
+  d = new W.FotoGedaechtnis(neuesCtx(), { AI, GROQ_API_KEY: 'g' }); d.kiZu = () => true;
+  ok((await d.urteil('A', 'Baum', 'IMG')) === null, 'nur Cloudflare frei, andere KI am Limit: Foto wartet (Stimme gemerkt)');
 }
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);
