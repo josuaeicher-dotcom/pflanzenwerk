@@ -466,12 +466,12 @@ const KI_LISTE = [
   /* CheapLLM: dauerhafte Gratis-Stufe pro Stunde, klein aber gratis */
   { id: "cheapllm", name: "CheapLLM", secret: "CHEAPLLM_API_KEY", url: "https://cheapllm.shop/v1/chat/completions", bild: "deepseek-v4.1-flash-1017", text: "deepseek-v4.1-flash-1017",
     maxBild: 200, gleich: 1, tag: { anfragen: 72, tokens: 144000 }, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", limits: "Gratis-Stufe: 5000 Eingabe- und 1000 Ausgabe-Tokens pro Stunde (ca. 3 Fotos pro Stunde, also ca. 72 pro Tag), ohne Kreditkarte" },
-  /* Gemini Flash-Lite: bezahlt mit Prepaid-Guthaben, sehr günstig und zuverlässig. Arbeitet ganz normal im Team mit.
-     Ist sonst keine KI frei, entscheidet Gemini allein (allein: true), damit kein Foto stundenlang wartet.
-     Höchstens tagMax Anfragen pro Tag, damit nie mehr ausgegeben wird als geplant. */
+  /* Gemini Flash-Lite: bezahlt mit Prepaid-Guthaben, sehr günstig und zuverlässig. Sparsam eingesetzt:
+     kommt erst nach den Gratis-KIs dran (bestätigt eine Stimme oder entscheidet allein, wenn sonst keine frei ist),
+     macht nach jeder Anfrage abstand ms Pause und höchstens tagMax Anfragen pro Tag (ca. 0.10 $, 10 $ reichen ca. 3 Monate). */
   { id: "gemini", name: "Gemini (bezahlt)", secret: "GEMINI_API_KEY", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", bild: "gemini-2.5-flash-lite", text: "gemini-2.5-flash-lite", ersatz: "gemini-flash-lite-latest",
-    allein: true, bezahlt: { inUSD: 0.10, outUSD: 0.40, guthaben: 10 }, tagMax: 3000, gleich: 4, tokFoto: 420, link: "https://aistudio.google.com/app/apikey",
-    limits: "bezahlt mit Guthaben: ca. 0.10 $ pro 1 Mio. Eingabe-Tokens, ein Foto ca. 0.00005 $ (10 $ reichen für ca. 200'000 Fotos); höchstens 3000 Anfragen pro Tag (ca. 0.15 $)" }
+    allein: true, bezahlt: { inUSD: 0.10, outUSD: 0.40, guthaben: 10 }, tagMax: 700, abstand: 15e3, gleich: 1, tokFoto: 1400, link: "https://aistudio.google.com/app/apikey",
+    limits: "bezahlt mit Guthaben: ca. 0.10 $ pro 1 Mio. Eingabe-Tokens, ein Foto ca. 0.00014 $; höchstens 700 Anfragen pro Tag (ca. 0.10 $) und 15 Sekunden Pause zwischen zwei Anfragen, 10 $ reichen ca. 3 Monate" }
 ];
 /* Rate-Limit-Header (x-ratelimit-*, ratelimit*) einer Antwort, gekürzt */
 function kiHeader(h) { const o = {}; if (h && h.forEach) h.forEach((v, k) => { if (/ratelimit/i.test(k) && Object.keys(o).length < 12) o[k.toLowerCase()] = String(v).slice(0, 40); }); return o; }
@@ -578,7 +578,7 @@ function kiRechnung(s, jetzt) {
     const ki = KI_LISTE.find(x => x.id === k.id) || {}, avg = z(k.n) >= 3 && z(k.tok) > 0 ? z(k.tok) / z(k.n) : (ki.tokFoto || 2000);
     const h = k.hdr || {}, frisch = z(k.ht) >= tag0, rest = re => { for (const [n, v] of Object.entries(h)) if (/remaining/.test(n) && re.test(n)) { const x = parseFloat(v); if (Number.isFinite(x)) return Math.max(0, x); } return null; };
     const genutzt = z(k.heute) + z(k.texte), pause = z(k.pause) > jetzt ? z(k.pause) : 0;
-    const r = { id: k.id, name: k.name, rolle: ki.allein ? "im Team (bezahlt)" : "im Team", heute: z(k.heute), texte: z(k.texte), tokHeute: z(k.tokHeute), monat: z(k.monat), proFoto: Math.round(avg), einheit: "Tokens",
+    const r = { id: k.id, name: k.name, rolle: ki.allein ? "bezahlt, kommt zuletzt" : "im Team", heute: z(k.heute), texte: z(k.texte), tokHeute: z(k.tokHeute), monat: z(k.monat), proFoto: Math.round(avg), einheit: "Tokens",
       geschaetzt: !(z(k.n) >= 3), fotos: null, uebrig: null, limit: null, reset: null, basis: "", grund: k.grund || "", pause };
     if (k.eingestellt) Object.assign(r, { status: "eingestellt seit " + k.eingestellt, stufe: "weg", fotos: 0 });
     else if (k.schluessel === false) Object.assign(r, { status: "kein Schlüssel eingetragen", stufe: "leer", fotos: 0 });
@@ -704,6 +704,8 @@ export class FotoGedaechtnis extends DurableObject {
     /* Text- und Bildmodell haben eigene Grenzen: ein Text-Limit pausiert nur die Texte */
     if (this.kiPause(ki.id) > this.jetzt() || (text && this.kiPause(ki.id + "_t") > this.jetzt())) return true;
     if (ki.tagMax) { const z = this.zaehler(); if ((+z[ki.id] || 0) + (+z[ki.id + "_t"] || 0) >= ki.tagMax) return true; }
+    /* bezahlte KI: kurze Pause zwischen zwei Anfragen, damit das Guthaben nicht in wenigen Tagen weg ist */
+    if (ki.abstand && this.jetzt() - (+this.wert(ki.id + "_letzt") || 0) < ki.abstand) return true;
     if (!text && this.sub != null && this.sub < 3) return true;
     if (ki.monat) { const s = this.kiStand(ki.id); if (s.m === this.heute().slice(0, 7) && (s.mn || 0) >= ki.monat.anfragen) return true; }
     return false;
@@ -719,6 +721,7 @@ export class FotoGedaechtnis extends DurableObject {
     this.busy[ki.id] = (this.busy[ki.id] || 0) + 1;
     if (this.sub != null) this.sub -= 2; // höchstens 2 Teilanfragen pro Aufruf (mit Wiederholung bei 400)
     const now = this.jetzt(), mo = this.heute().slice(0, 7);
+    if (ki.abstand) this.setze(ki.id + "_letzt", now);
     try {
       const a = await kiFrage(this.env, ki, frage, img, maxTok), s = this.kiStand(ki.id);
       if (s.m !== mo) { s.m = mo; s.mn = 0; }
@@ -803,10 +806,10 @@ export class FotoGedaechtnis extends DurableObject {
        Ist nur eine KI frei, entscheidet sie nicht allein: das Foto wartet, ihre Stimme wird gemerkt und zählt beim nächsten Mal mit.
        Ausnahme: hat die bezahlte KI (allein: true) abgestimmt und ist keine andere mehr frei, entscheidet sie, damit kein Foto stundenlang wartet. */
     const alt = u ? this.stimmenLesen(u) : [], stimmen = [...alt];
-    /* Team statt Rangliste: werden mehrere Fotos gleichzeitig geprüft, beginnt jedes bei einer anderen KI (start).
-       So arbeiten alle freien KIs parallel, auch die bezahlte. */
-    const gr = [CF_TEAM, ...KI_LISTE], o = ((Math.floor(start) % gr.length) + gr.length) % gr.length;
-    const reihe = [...gr.slice(o), ...gr.slice(0, o)];
+    /* Team statt Rangliste: werden mehrere Fotos gleichzeitig geprüft, beginnt jedes bei einer anderen Gratis-KI (start).
+       So arbeiten alle freien KIs parallel. Die bezahlte KI kommt zuletzt, damit das Guthaben lange reicht. */
+    const gr = [CF_TEAM, ...KI_LISTE.filter(k => !k.allein)], o = ((Math.floor(start) % gr.length) + gr.length) % gr.length;
+    const reihe = [...gr.slice(o), ...gr.slice(0, o), ...KI_LISTE.filter(k => k.allein)];
     let q = null;
     for (const ki of reihe) {
       if (stimmen.some(x => x.id === ki.id)) continue;
@@ -1097,7 +1100,7 @@ ${zeile("Heute", `${nf(H.cf)} ${z(H.cf) === 1 ? "Foto" : "Fotos"} geprüft`)}${z
     : k.monat ? [k.monat.anfragen && `${nf(k.monat.anfragen)} Anfragen`, k.monat.tokens && `${nf(k.monat.tokens)} Tokens`].filter(Boolean).join(" und ") + " pro Monat"
     : k.proMinute ? `${nf(k.proMinute)} Anfragen pro Minute` : k.bezahlt ? `${nf(k.bezahlt.guthaben)} $ Guthaben, höchstens ${nf(k.tagMax)} pro Tag` : "";
   const ki = KI_LISTE.map((k, i) => { const r = R.find(x => x && x.id === k.id) || {}, st = KS.find(x => x && x.id === k.id) || {};
-    return `<li class="sb"><div class="sb-k"><i class="${KI_FARBE(k.id)}" aria-hidden="true"></i><b>${e(k.name)}</b><span class="sb-r">${k.eingestellt ? "eingestellt" : k.allein ? "im Team, bezahlt" : "im Team"}</span></div><dl>
+    return `<li class="sb"><div class="sb-k"><i class="${KI_FARBE(k.id)}" aria-hidden="true"></i><b>${e(k.name)}</b><span class="sb-r">${k.eingestellt ? "eingestellt" : k.allein ? "bezahlt, zuletzt" : "im Team"}</span></div><dl>
 ${zeile("Fotos", mod(k.bild))}${zeile("Texte", mod(k.text))}${zeile("Gratis", e(k.limits || ""))}${zeile("Gerechnet mit", grenze(k))}
 ${zeile("Pro Foto", k.tokFoto ? `ca. ${nf(k.tokFoto)} Tokens` : "")}${zeile("Gleichzeitig", k.gleich ? `${nf(k.gleich)} ${k.gleich === 1 ? "Anfrage" : "Anfragen"}` : "")}
 ${zeile("Schlüssel", k.secret ? (st.schluessel ? "eingetragen" : "fehlt noch") : "keiner nötig")}${zeile("Bisher", `${nf(st.n)} Anfragen, ${nf(st.tok)} Tokens`)}${zeile("Status", e(r.status || ""))}</dl>
@@ -1141,7 +1144,7 @@ function systemSeite(s, nf) {
     || `<li class="klein">Noch keine Fotos geprüft.</li>`;
   const ki = (name, rolle, bild, text) => `<li><div class="m-kopf"><b>${e(name)}</b><small>${rolle}</small></div><dl><div><dt>Fotos</dt><dd>${bild}</dd></div><div><dt>Texte</dt><dd>${text}</dd></div></dl></li>`;
   const mz = [ki("Cloudflare Workers AI", "im Team", `Jury aus ${["@cf/cloudflare/clef", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/qwen/qwen3.8-27b"].map(mod).join(", ")}`, FREE_MODELS.map(mod).join(" → "))]
-    .concat(KI_LISTE.map(k => ki(k.name, k.allein ? "im Team, bezahlt" : "im Team", mod(k.bild), mod(k.text)))).join("");
+    .concat(KI_LISTE.map(k => ki(k.name, k.allein ? "bezahlt, zuletzt" : "im Team", mod(k.bild), mod(k.text)))).join("");
   return `<h2>Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht, und wer es prüft.</p>
 <ol class="fluss" aria-label="Weg eines Fotos">
 <li><b>Suchen</b><span>Dein Browser holt freie Fotos mit Lizenz: Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist, Openverse.</span></li>

@@ -37,7 +37,7 @@ Danach auf der [KI-Übersicht](https://josua-eicher.pflanzenwerk.workers.dev/api
 
 - **Was sie kann:** Google Gemini 2.5 Flash-Lite. Versteht Fotos und Text zuverlässig. Sie ist die günstigste gute KI mit Guthaben.
 - **Kosten:** etwa 0.10 $ pro 1 Million Eingabe-Tokens. Ein Foto braucht etwa 260 bis 420 Tokens, also etwa 0.00005 $ pro Foto. **10 $ reichen für etwa 200'000 Fotos.** Das ist eine Schätzung. Quelle: [ai.google.dev/pricing](https://ai.google.dev/gemini-api/docs/pricing)
-- **Wie sie eingesetzt wird:** Gemini arbeitet ganz normal im Team mit, wie die Gratis-KIs. Auch bei Gemini müssen zwei KIs dasselbe sagen. Nur wenn keine andere KI mehr frei ist, entscheidet Gemini allein. So wartet kein Foto stundenlang. Höchstens 3000 Fotos pro Tag (ca. 0.15 $).
+- **Wie sie eingesetzt wird:** Gemini kommt erst nach den Gratis-KIs dran. Gemini bestätigt eine Stimme oder entscheidet allein, wenn sonst keine KI frei ist. Nach jeder Anfrage macht Gemini 15 Sekunden Pause, und höchstens 700 Fotos pro Tag (ca. 0.10 $). So reichen 10 $ ungefähr 3 Monate.
 - **Anmelden und Guthaben laden:**
   1. [aistudio.google.com](https://aistudio.google.com/) mit einem Google-Konto öffnen.
   2. Links «Get API key» → «Create API key». Den Schlüssel kopieren.
