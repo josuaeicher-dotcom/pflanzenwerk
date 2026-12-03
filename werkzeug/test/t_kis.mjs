@@ -1,4 +1,4 @@
-// Test: Reserve-Kette (Groq → Z.ai → Cohere → Moondream → CheapLLM → SiliconFlow → Pollinations), Pausen, Header, Zähler, Zahlen der KI-Übersicht.
+// Test: Reserve-Kette (Groq → Z.ai → Cohere → Moondream → CheapLLM), Pausen, Header, Zähler, Zahlen der KI-Übersicht.
 // Aufruf im Josua-Repo nach dem Bauen: node werkzeug/test/t_kis.mjs
 import { ladeWorker } from './lade_worker.mjs';
 import { neuesCtx } from './do_shim.mjs';
@@ -6,14 +6,11 @@ const W = await ladeWorker();
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 
 const URL_ = { groq: 'https://api.groq.com/openai/v1/chat/completions', zai: 'https://api.z.ai/api/paas/v4/chat/completions', cohere: 'https://api.cohere.com/v2/chat',
-  moondream: 'https://api.moondream.ai/v1/query', cheapllm: 'https://cheapllm.shop/v1/chat/completions', siliconflow: 'https://api.siliconflow.com/v1/chat/completions',
-  siliconflowCn: 'https://api.siliconflow.cn/v1/chat/completions', pollinations: 'https://gen.pollinations.ai/v1/chat/completions' };
-let listen = {};
+  moondream: 'https://api.moondream.ai/v1/query', cheapllm: 'https://cheapllm.shop/v1/chat/completions' };
 let antw = {}, req = [];
 globalThis.fetch = async (u, o) => {
   u = String(u.url || u);
   if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
-  if (/\/v1\/models/.test(u)) { const f = listen[u]; listen.gefragt = (listen.gefragt || []).concat(u); return f ? f(o) : new Response('nein', { status: 404 }); }
   const id = Object.keys(URL_).find(k => URL_[k] === u);
   if (!id) throw new Error('unerwartet ' + u);
   if (/github/.test(u)) throw new Error('GitHub darf nie gefragt werden');
@@ -204,23 +201,9 @@ ok(s.rechnung.find(k => k.id === 'cohere').status === 'kein Schlüssel eingetrag
   Date.now = echt;
 }
 
-// 12) SiliconFlow und Pollinations: Schlüssel unter ähnlichem Namen, Bildmodell aus der Modell-Liste, kein Bildmodell → lange Pause
+// 12) Moondream kann nur Fotos
 {
   cfFehler = new Error('4006 daily neurons');
-  d = neu({ SILLICONFLOW_KEY: 'sf', POLLINATIONS: 'pk' });
-  listen = { 'https://api.siliconflow.com/v1/models?sub_type=chat': () => new Response('x', { status: 401 }),
-    'https://api.siliconflow.cn/v1/models?sub_type=chat': o => Response.json({ data: [{ id: 'Qwen/Qwen3-8B' }, { id: 'PaddlePaddle/PaddleOCR-VL-1.5' }, { id: 'Qwen/Qwen2.5-VL-7B-Instruct' }] }) };
-  antw = { siliconflowCn: oai('LEAF'), pollinations: oai('LEAF') }; req = [];
-  j = await d.pruefen(P(img()));
-  ok(j.k[0] === 'blatt' && req.map(r => r.id).join() === 'siliconflowCn,pollinations', 'SiliconFlow (.cn, weil .com den Schlüssel ablehnt) und Pollinations einig (' + req.map(r => r.id) + ')');
-  ok(req[0].b.model === 'Qwen/Qwen2.5-VL-7B-Instruct' && req[0].h.authorization === 'Bearer sf', 'SiliconFlow: Bildmodell aus der Liste (nicht OCR), Schlüssel aus SILLICONFLOW_KEY');
-  ok(req[1].b.model === 'openai/gpt-6-luna' && req[1].h.authorization === 'Bearer pk', 'Pollinations: Modell, Schlüssel aus POLLINATIONS');
-  listen.gefragt = []; req = []; await d.pruefen(P(img()));
-  ok(listen.gefragt.length === 0, 'Modell gemerkt: Liste nicht jedes Mal neu geholt');
-  d = neu({ SILICONFLOW_API_KEY: 'sf' }); listen = { 'https://api.siliconflow.com/v1/models?sub_type=chat': () => Response.json({ data: [{ id: 'Qwen/Qwen3-8B' }] }) }; req = [];
-  await d.pruefen(P(img())); s = await d.stand();
-  const ks = s.kis.find(k => k.id === 'siliconflow');
-  ok(req.length === 0 && /kein Bildmodell/.test(ks.grund) && ks.pause >= T + 5 * 36e5, 'nur Textmodelle: «kein Bildmodell gefunden», 6 Stunden Pause');
   d = neu({ MOONDREAM_API_KEY: 'md' }); d.setze('test_t', 0);
   const t = await d.test({ ki: 'moondream', art: 'text' });
   ok(/nur Fotos/.test(t.fehler || ''), 'Moondream kann keine Texte: klare Meldung beim Testen');
