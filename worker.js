@@ -692,7 +692,7 @@ const KI_LISTE = [
   { id: "cohere", name: "Cohere", secret: "COHERE_API_KEY", url: "https://api.cohere.com/v2/chat", art: "cohere", bild: "command-a-vision-07-2025", text: "command-a-vision-07-2025",
     gleich: 2, monat: { anfragen: 1000 }, tokFoto: 1600, link: "https://dashboard.cohere.com/api-keys", limits: "Trial-Schlüssel: 1000 Anfragen pro Monat, 20 pro Minute" },
   /* Moondream: eigenes Format (Frage + Bild), kann nur Fotos anschauen. Gratis-Plan: 5 $ Guthaben, jeden Monat neu */
-  { id: "moondream", name: "Moondream", secret: "MOONDREAM_API_KEY", art: "moondream", nurBild: true, url: "https://api.moondream.ai/v1/query", bild: "moondream (Standard-Modell)", text: "–",
+  { id: "moondream", name: "Moondream", secret: "MOONDREAM_API_KEY", art: "moondream", nurBild: true, bildFrage: la => `Photo of the plant ${la}. What does the photo mainly show: a close-up of FLOWER(s), a close-up of LEAF or leaves, the whole PLANT (shrub, tree or whole growth habit), or OTHER (drawing, herbarium sheet, text, no real plant)? Answer with exactly one word: FLOWER, LEAF, PLANT or OTHER.`, url: "https://api.moondream.ai/v1/query", bild: "moondream (Standard-Modell)", text: "–",
     gleich: 2, tokFoto: 1000, link: "https://moondream.ai/", limits: "Gratis-Plan: 5 $ Guthaben pro Monat (erneuert sich jeden Monat), 2 Anfragen pro Sekunde, ohne Kreditkarte" },
   /* CheapLLM: dauerhafte Gratis-Stufe pro Stunde, klein aber gratis */
   { id: "cheapllm", name: "CheapLLM", secret: "CHEAPLLM_API_KEY", url: "https://cheapllm.shop/v1/chat/completions", bild: "deepseek-v4.1-flash-1017", text: "deepseek-v4.1-flash-1017",
@@ -999,7 +999,7 @@ export class FotoGedaechtnis extends DurableObject {
     const stimmen = [];
     for (const ki of KI_LISTE) {
       if (this.kiZu(ki)) continue;
-      const a = await this.kiRuf(ki, qText(la, typ), img, ki.maxBild || 20);
+      const a = await this.kiRuf(ki, ki.bildFrage ? ki.bildFrage(la, typ) : qText(la, typ), img, ki.maxBild || 20);
       const k = a && wkWord(a.text);
       if (!k) { if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); } continue; }
       stimmen.push({ k, id: ki.id });
@@ -1182,7 +1182,7 @@ export class FotoGedaechtnis extends DurableObject {
       if (!img) return { ...aus, fehler: "Das Testfoto liess sich nicht laden.", ms: Date.now() - t0 };
       let k = null;
       if (!ki) { const r = await judge(this.env, probe.la, probe.typ, img); k = r.k; this.zaehleViele({ cfE: r.n >= 3 ? 3.5 : r.n }); }
-      else { const a = await this.kiRuf(ki, qText(probe.la, probe.typ), img, ki.maxBild || 20); if (!a) return { ...aus, fehler: `${name}: ${this.kiStand(id).grund || "keine Antwort"}`, ms: Date.now() - t0 }; k = wkWord(a.text); }
+      else { const a = await this.kiRuf(ki, ki.bildFrage ? ki.bildFrage(probe.la, probe.typ) : qText(probe.la, probe.typ), img, ki.maxBild || 20); if (!a) return { ...aus, fehler: `${name}: ${this.kiStand(id).grund || "keine Antwort"}`, ms: Date.now() - t0 }; k = wkWord(a.text); aus.roh = String(a.text || "").replace(/\s+/g, " ").trim().slice(0, 120); }
       return { ...aus, la: probe.la, u: probe.u, antwort: k || "unklar", erwartet: probe.k, richtig: k === probe.k, ms: Date.now() - t0 };
     } catch (e) {
       if (!ki) this.cfFehler(e);
@@ -1799,7 +1799,7 @@ ${mehrKarten}
     if (test.fehler) erg = `<div class="ergebnis nein" role="status"><p>${esc(test.fehler)}</p>${test.ms ? `<p>nach ${nf(test.ms)} ms</p>` : ""}</div>`;
     else if (test.art === "text") erg = `<div class="ergebnis${test.richtig ? "" : " nein"}" role="status"><p>${esc(test.name)} antwortet: «${esc(test.antwort)}». ${test.richtig ? "Richtig." : "Erwartet war «Feldahorn»."}</p><p>Dauer ${nf(test.ms)} ms</p></div>`;
     else { const W = { pflanze: "ganze Pflanze", blatt: "Blatt", bluete: "Blüte", x: "anderes", unklar: "unklar" };
-      erg = `<div class="ergebnis${test.richtig ? "" : " nein"}" role="status"><p>${esc(test.name)} sieht auf dem Foto von <i>${esc(test.la)}</i>: ${esc(W[test.antwort] || test.antwort)}. ${test.richtig ? "Gleich wie die Jury." : `Die Jury sagte: ${esc(W[test.erwartet] || test.erwartet)}.`}</p><p>Dauer ${nf(test.ms)} ms. <a href="${esc(test.u)}">Testfoto ansehen</a></p></div>`; }
+      erg = `<div class="ergebnis${test.richtig ? "" : " nein"}" role="status"><p>${esc(test.name)} sieht auf dem Foto von <i>${esc(test.la)}</i>: ${esc(W[test.antwort] || test.antwort)}. ${test.richtig ? "Gleich wie die Jury." : `Die Jury sagte: ${esc(W[test.erwartet] || test.erwartet)}.`}</p>${test.roh ? `<p class="klein">Antwort im Wortlaut: «${esc(test.roh)}»</p>` : ""}<p>Dauer ${nf(test.ms)} ms. <a href="${esc(test.u)}">Testfoto ansehen</a></p></div>`; }
   }
   const sel = test && test.ki || "cf", artSel = test && test.art || "foto";
   const testForm = `<form class="test" method="post" action="/api/fotos-stand">
