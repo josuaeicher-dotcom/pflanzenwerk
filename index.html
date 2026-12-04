@@ -2150,6 +2150,14 @@ const KMAILS="pkk:mails";
 const kMails=()=>{try{const a=JSON.parse(localStorage.getItem(KMAILS)||"[]");return Array.isArray(a)?a.filter(x=>typeof x==="string").slice(0,5):[]}catch(e){return []}};
 function kRemember(m){m=String(m||"").trim().toLowerCase();if(!m)return;try{localStorage.setItem(KMAILS,JSON.stringify([m].concat(kMails().filter(x=>x!==m)).slice(0,5)))}catch(e){}}
 function kForget(m){try{localStorage.setItem(KMAILS,JSON.stringify(kMails().filter(x=>x!==m)))}catch(e){}}
+/* Konto löschen: Firebase schickt einen Link per E-Mail. Öffnet man ihn, steht er hier (kDelLink) und bestätigt das Löschen. */
+var kDelLink="";
+function kDelPruefen(u){
+  const h=location.href;if(kDelLink||!/konto-loeschen=1/.test(h)||!FB.isSignInWithEmailLink(FB.auth,h))return;
+  try{history.replaceState(null,"",location.pathname)}catch(e){}
+  if(!u){setTimeout(()=>toast("Melde dich zuerst an. Tippe danach nochmals auf den Link in der E-Mail."),500);return}
+  kDelLink=h;setTimeout(()=>{kontoOpen();const g=document.querySelector('[data-k="delgo"]');if(g)g.focus()},300);
+}
 function kontoOpen(){
   if(!fbUser&&!authDa&&kIn()){kWarte=true;toast("Anmeldung wird geladen …");return}
   const d=$("konto"),c=$("kontoDyn");
@@ -2162,11 +2170,13 @@ function kontoOpen(){
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
 <p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>
-<p class="qhint"><button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
-<div id="kDel" hidden><h3>Konto endgültig löschen</h3>
+<p class="qhint"><button type="button" class="linkbtn" data-k="pwmail">Passwort ändern …</button> · <button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
+<div id="kDel"${kDelLink?"":" hidden"}><h3>Konto endgültig löschen</h3>
 <p class="qhint">Das löscht dein Konto mit allem darin: Lernstand, Listen, Änderungen und deine Fotos. Auch dieses Gerät wird geleert. Das lässt sich nicht rückgängig machen.</p>
-<div class="fld"><label for="kDelPw">Zur Sicherheit: dein Passwort</label><input type="password" id="kDelPw" autocomplete="current-password"></div>
-<div class="qrow"><button type="button" class="btn danger" data-k="delgo">Endgültig löschen</button><button type="button" class="btn" data-k="delno">Abbrechen</button></div></div>`
+${kDelLink?`<p class="qhint"><b>E-Mail bestätigt.</b> Tippe auf «Endgültig löschen», um dein Konto jetzt zu löschen.</p>
+<div class="qrow"><button type="button" class="btn danger" data-k="delgo">Endgültig löschen</button><button type="button" class="btn" data-k="delno">Abbrechen</button></div>`
+:`<p class="qhint">Zur Sicherheit bekommst du eine E-Mail an <b>${esc(fbUser.email)}</b>. Erst wenn du dort auf den Link tippst, kannst du das Konto löschen.</p>
+<div class="qrow"><button type="button" class="btn danger" data-k="delmail">Bestätigungs-E-Mail schicken</button><button type="button" class="btn" data-k="delno">Abbrechen</button></div>`}</div>`
   :`<h2 id="kontoTitle">Konto und Daten</h2>
 <p class="qhint">Mit einem Konto ist alles auf Handy und Laptop gleich und geht nicht verloren, auch wenn du Browserdaten löschst.</p>
 ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button type="button" class="linkbtn" data-k="pick" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
@@ -2189,8 +2199,8 @@ async function kontoClick(e){
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
-  if(a==="del"){const k=$("kDel");if(k){k.hidden=false;$("kDelPw").focus()}return}
-  if(a==="delno"){const k=$("kDel");if(k)k.hidden=true;return}
+  if(a==="del"){const k=$("kDel");if(k){k.hidden=false;const g=k.querySelector("[data-k=delmail],[data-k=delgo]");if(g)g.focus()}return}
+  if(a==="delno"){kDelLink="";const k=$("kDel");if(k)k.hidden=true;return}
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
@@ -2207,10 +2217,12 @@ async function kontoClick(e){
       location.reload();
     }
     else if(a==="delgo"){
-      const dpw=($("kDelPw")||{}).value||"";if(!dpw){say("Bitte zuerst dein Passwort eingeben.");return}
+      if(!kDelLink){say("Bitte zuerst die Bestätigungs-E-Mail anfordern und dort auf den Link tippen.");return}
       const u=FB.auth.currentUser||fbUser,em=String(u.email||"");
       say("Wird geprüft …");
-      await FB.reauthenticateWithCredential(u,FB.EmailAuthProvider.credential(em,dpw));
+      try{await FB.reauthenticateWithCredential(u,FB.EmailAuthProvider.credentialWithLink(em,kDelLink))}
+      catch(err){kDelLink="";say("Der Link ist abgelaufen oder schon gebraucht. Schick dir eine neue E-Mail.");return}
+      kDelLink="";
       say("Konto wird gelöscht …");clearTimeout(syncTimer);syncDirty=false;
       const uid=u.uid,fs=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"fotos"));
       for(const d of fs.docs)await FB.deleteDoc(d.ref);
@@ -2227,6 +2239,15 @@ async function kontoClick(e){
       try{sessionStorage.setItem("pkk:gone","1")}catch(e){}
       location.reload();
     }
+    else if(a==="delmail"||a==="pwmail"){
+      const em=String(fbUser.email||"");say("E-Mail wird geschickt …");
+      try{
+        if(a==="delmail")await FB.sendSignInLinkToEmail(FB.auth,em,{url:location.origin+"/?konto-loeschen=1",handleCodeInApp:true});
+        else await FB.sendPasswordResetEmail(FB.auth,em);
+      }catch(err){
+        if(err&&err.code==="auth/operation-not-allowed"){say("Löschen per E-Mail ist in Firebase noch nicht eingeschaltet: Firebase-Konsole → Authentication → Anmeldemethode → E-Mail-Adresse/Passwort → «E-Mail-Link (Anmeldung ohne Passwort)» aktivieren.");return}
+        throw err}
+      say("E-Mail ist unterwegs an "+em+". "+(a==="delmail"?"Tippe dort auf den Link, am besten auf diesem Gerät. Danach kannst du das Konto löschen.":"Dort kannst du ein neues Passwort setzen.")+" Schau auch im Spam-Ordner nach.")}
     else if(a==="reset"){if(!mail.trim()){say("Gib oben deine E-Mail ein, dann tipp nochmals auf «Passwort vergessen?».");return}await FB.sendPasswordResetEmail(FB.auth,mail.trim());say("E-Mail zum Zurücksetzen ist unterwegs. Schau auch im Spam-Ordner nach.")}
     else if(a==="out"){
       if(!armBk2(b))return;
@@ -2246,12 +2267,12 @@ async function kontoStart(){
     const app=A.initializeApp(FB_CONFIG);
     FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,collection:S.collection,getDocs:S.getDocs,
       reauthenticateWithCredential:U.reauthenticateWithCredential,EmailAuthProvider:U.EmailAuthProvider,deleteUser:U.deleteUser,
-      signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
+      signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut,sendSignInLinkToEmail:U.sendSignInLinkToEmail,isSignInWithEmailLink:U.isSignInWithEmailLink};
     fbReady=true;
     let first=true;
     U.onAuthStateChanged(FB.auth,u=>{const warIn=kIn();fbUser=u||null;authDa=true;kInSet(u);
       if(!u&&warIn&&!kAbmelden)setTimeout(()=>toast("Du bist nicht mehr angemeldet. Bitte melde dich nochmals an, deine Daten sind im Konto."),600);
-      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
+      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;authDa=true;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
