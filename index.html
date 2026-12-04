@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
 <script>window.PW_LISTE="/pflanzenwerk/liste.json";</script><script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
-</head><body>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin></head><body>
 <style>button,a,summary,label,select,input{touch-action:manipulation}
 .p{content-visibility:auto;contain-intrinsic-size:auto 86px}
 h1,h2,h3{text-wrap:balance}
@@ -554,7 +554,7 @@ html .menu-p{box-shadow:0 4px 12px rgba(0,0,0,.12)}
 <main>
 <header class="hero">
   <div>
-    <h1>Pflanzenkenntnisse</h1>
+    <h1>Pflanzen&shy;kenntnisse</h1>
     <p class="sub" id="sub">Josua-Emanuel Eicher · Gärtner EFZ</p>
   </div>
   <div class="row">
@@ -700,7 +700,7 @@ const KIND_ID=KINDS.map(k=>k[0]);
 const KIND_L=Object.fromEntries(KINDS);
 const MAXIMG=30;
 /* Angaben auf den Karten: jede lässt sich für alle Pflanzen ausblenden (Namen sind immer da). «bluete» gilt auch für Monatsleiste und Farbpunkte, «st» und «grp» auch für die Zeile unter dem Namen, «bes» für die Marke «giftig», «fotos» auch für das Vorschaubild. «merk» (eigene Merkhilfe) gilt auch im Lernen und im Ergebnis des Lerntests. */
-const SHOW=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["merk","Merkhilfe"],["fotos","Fotos"]];
+const SHOW=[["syn","Weitere Namen"],["lsyn","Synonyme"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["merk","Merkhilfe"],["fotos","Fotos"]];
 const SHOW_ID=SHOW.map(s=>s[0]);
 /* Höhe: Pflanze zählt zu einer Stufe, wenn ihr Bereich (von–bis) die Stufe berührt. Werte in cm. */
 const HOE=[["1",0,30],["2",30,100],["3",100,300],["4",300,1e9]];
@@ -885,7 +885,7 @@ const unsure=(p,vis)=>/\?/.test([["fam",p.fam],["hoehe",p.hoehe],["laub",p.laub]
 function visible(p,skip){
   if(S.trash!==p.deleted)return false;
   if(window.PW_FILTER&&!window.PW_FILTER.ids.has(p.id))return false;
-  if(S.q){const t=fold(p.la+" "+p.de+" "+p.syn.join(" "));for(const w of S.q.split(/\s+/)){if(w&&!t.includes(w))return false}}
+  if(S.q){const t=fold(p.la+" "+p.de+" "+p.syn.join(" ")+" "+lsynNamen(p).join(" "));for(const w of S.q.split(/\s+/)){if(w&&!t.includes(w))return false}}
   if(skip!=="typ"&&S.typ.size&&!p.typs.some(t=>S.typ.has(t)))return false;
   if(skip!=="flor"&&S.flor.size&&!(p.flor.length&&(S.flor.has("Wechselflor")||p.flor.some(t=>S.flor.has(t)))))return false;
   if(skip!=="vw"&&S.vw.size&&!p.vw.some(t=>S.vw.has(t)))return false;
@@ -952,7 +952,8 @@ function lsynTxt(p){const L=lsynOf(p);if(!L)return "";const s=(L.s||[]).join(", 
 function rowsOf(p,vis){
   const rows=[];
   /* «Auch bekannt als» ohne die lateinischen Namen, die unten bei «Synonyme» stehen */
-  if(vis("syn")){const ls=new Set(lsynNamen(p).map(fold)),a=p.syn.filter(x=>!ls.has(fold(x)));if(a.length)rows.push(["Auch bekannt als",a.join(", ")]);const t=lsynTxt(p);if(t)rows.push(["Synonyme",t])}
+  if(vis("syn")){const ls=new Set(lsynNamen(p).map(fold)),a=p.syn.filter(x=>!ls.has(fold(x)));if(a.length)rows.push(["Auch bekannt als",a.join(", ")]);}
+  if(vis("lsyn")){const t=lsynTxt(p);if(t)rows.push(["Synonyme",t])}
   if(vis("grp"))rows.push(["Gruppe",groupsOf(p).join(", ")]);
   if(vis("fam"))rows.push(["Familie",p.fam]);
   if(vis("hoehe"))rows.push(["Wuchs",p.hoehe]);
@@ -1242,6 +1243,9 @@ function openForm(id){
   $("f_laub").value=v.laub;FS.clear();[...v.st].forEach(c=>FS.add(c));syncChips($("f_st"),FS);
   $("f_boden").value=v.boden;$("f_verw").value=v.verw;$("f_bes").value=v.bes;$("f_merk").value=v.merk||"";
   fm("");$("sheet").hidden=false;$("f_la").focus();
+  $("f_la").oninput=()=>{if(cur)return;const q=fold($("f_la").value.trim());if(q.length<5){fm("");return}
+    const d=ALL.find(x=>!x.deleted&&(fold(x.la)===q||lsynNamen(x).some(n=>fold(n)===q)));
+    fm(d?(fold(d.la)===q?"Diese Pflanze gibt es schon: ":"Das ist ein Synonym von ")+d.la+(d.de?" ("+d.de+")":"")+". Du kannst sie trotzdem speichern.":"")};
   wkForm(p);
 }
 function closeForm(){$("sheet").hidden=true;cur=null}
@@ -1950,7 +1954,7 @@ function shPickOpen(){
 <div class="qrow"><button type="button" class="btn primary" id="shNext">Weiter</button><button type="button" class="btn" id="shClose">Schliessen</button></div>`;
   const list=$("shPick");
   const draw=()=>{const f=fold(q).trim();
-    const vis=all.filter(p=>(!onlyOwn||isOwn(p))&&(!f||fold(p.la+" "+(p.de||"")+" "+p.syn.join(" ")).includes(f)));
+    const vis=all.filter(p=>(!onlyOwn||isOwn(p))&&(!f||fold(p.la+" "+(p.de||"")+" "+p.syn.join(" ")+" "+lsynNamen(p).join(" ")).includes(f)));
     list.innerHTML=vis.length?vis.map(p=>`<label class="pk"><input type="checkbox" data-shp="${esc(p.id)}"${sel.has(p.id)?" checked":""}><span><i>${esc(p.la)}</i><small>${esc(p.de||"")}${isOwn(p)?" · selbst hinzugefügt":""}</small></span></label>`).join(""):`<p class="qhint">Keine Pflanze gefunden.</p>`;
     list.querySelectorAll("[data-shp]").forEach(cb=>cb.onchange=()=>{cb.checked?sel.add(cb.dataset.shp):sel.delete(cb.dataset.shp);count()});count()};
   const count=()=>{$("shNext").textContent=sel.size?`Weiter (${sel.size} ${sel.size===1?"Pflanze":"Pflanzen"})`:"Weiter"};
@@ -2082,18 +2086,40 @@ var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
 /* jede Änderung im Speicher startet (verzögert) das Hochladen */
 {const _set=store.set.bind(store),_del=store.del.bind(store);
- store.set=(k,v)=>{_set(k,v);if(fbUser&&String(k).startsWith("pk:")&&!NOSYNC.has(k))syncSoon()};
- store.del=k=>{_del(k);if(fbUser&&String(k).startsWith("pk:")&&!NOSYNC.has(k))syncSoon()};}
+ store.set=(k,v)=>{_set(k,v);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){dAdd(k);if(fbUser)syncSoon()}};
+ store.del=k=>{_del(k);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){dAdd(k);if(fbUser)syncSoon()}};}
+/* Noch nicht hochgeladene Änderungen (Schlüssel) stehen in pkk:dirty. So gehen sie nicht verloren, wenn die Seite zu früh
+   geschlossen wird, die Anmeldung noch lädt oder ein anderes Gerät inzwischen gespeichert hat. */
+const DK="pkk:dirty";
+function dGet(){try{const a=JSON.parse(localStorage.getItem(DK)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}}
+function dAdd(k){if(!fbUser&&!localStorage.getItem("pk:uid"))return;const a=dGet();if(!a.includes(k)){a.push(k);try{localStorage.setItem(DK,JSON.stringify(a))}catch(e){}}}
+function dClear(){try{localStorage.removeItem(DK)}catch(e){}}
+/* Stand aus dem Konto übernehmen; eigene, noch nicht hochgeladene Änderungen bleiben */
+function mischen(r){const keep={};dGet().forEach(k=>{keep[k]=localStorage.getItem(k)});
+  syncKeys().forEach(k=>localStorage.removeItem(k));
+  Object.keys(r.data||{}).forEach(k=>{if(k.startsWith("pk:")&&!NOSYNC.has(k)&&typeof r.data[k]==="string")localStorage.setItem(k,r.data[k])});
+  Object.keys(keep).forEach(k=>{if(keep[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,keep[k])});
+  localStorage.setItem("pk:uid",fbUser.uid);localStorage.setItem("pk:syncT",String(+r.t||0))}
+/* Angemeldet? Merkt sich das Gerät, damit beim Laden nicht kurz «nicht angemeldet» erscheint */
+const kIn=()=>{try{return localStorage.getItem("pkk:in")||""}catch(e){return ""}};
+function kInSet(u){try{u?localStorage.setItem("pkk:in",u.email||"1"):localStorage.removeItem("pkk:in")}catch(e){}}
+var authDa=false,kWarte=false,kAbmelden=false;
 function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
 async function syncUp(){
   if(!fbUser||!FB||syncBusy)return;
   syncBusy=true;syncDirty=false;
-  const data={};syncKeys().forEach(k=>{data[k]=localStorage.getItem(k)});
-  const t=Date.now();
-  try{await FB.setDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"daten","josua"),{data,t});localStorage.setItem("pk:syncT",String(t))}
-  catch(e){syncDirty=true}
+  const ref=FB.doc(FB.db,"nutzer",fbUser.uid,"daten","josua");let neu=false;
+  try{
+    const snap=await FB.getDoc(ref),r=snap.exists()?(snap.data()||{}):null;
+    if(r&&(+r.t||0)>(+localStorage.getItem("pk:syncT")||0)){mischen(r);neu=true}
+    const data={};syncKeys().forEach(k=>{data[k]=localStorage.getItem(k)});
+    const t=Date.now();
+    await FB.setDoc(ref,{data,t});localStorage.setItem("pk:syncT",String(t));localStorage.setItem("pk:uid",fbUser.uid);
+    if(!syncDirty)dClear();
+  }catch(e){syncDirty=true}
   syncBusy=false;kontoInfo();
   if(syncDirty){clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,5000)}
+  else if(neu&&!(lzOpen||qzOpen||!$("sheet").hidden))location.reload();
 }
 /* Stand aus dem Konto holen. Ist er neuer als der auf diesem Gerät, ersetzt er ihn (Seite lädt neu). */
 async function syncDown(first){
@@ -2105,20 +2131,17 @@ async function syncDown(first){
     localStorage.setItem("pk:uid",fbUser.uid);await syncUp();return;
   }
   const r=snap.data()||{},rt=+r.t||0,lt=+localStorage.getItem("pk:syncT")||0;
-  if(mine&&rt<=lt){if(syncDirty)syncSoon();return}
+  if(!mine)dClear();   /* Änderungen ohne Konto oder aus einem anderen Konto gehören nicht in dieses Konto */
+  if(mine&&rt<=lt){if(syncDirty||dGet().length)syncSoon();return}
   if(lzOpen||qzOpen||!$("sheet").hidden){if(!first)return}   /* nicht mitten im Lernen neu laden */
-  try{
-    syncKeys().forEach(k=>localStorage.removeItem(k));
-    Object.keys(r.data||{}).forEach(k=>{if(k.startsWith("pk:")&&!NOSYNC.has(k)&&typeof r.data[k]==="string")localStorage.setItem(k,r.data[k])});
-    localStorage.setItem("pk:uid",fbUser.uid);localStorage.setItem("pk:syncT",String(rt));
-  }catch(e){return}
+  try{mischen(r)}catch(e){return}
   location.reload();
 }
 function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
-  b.textContent=fbUser?"Konto ✓":"Konto";b.classList.toggle("in",!!fbUser);
+  const warte=!fbUser&&!authDa&&!!kIn();b.textContent=fbUser?"Konto ✓":warte?"Konto …":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
-  if(i)i.textContent=msg||(fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
+  if(i)i.textContent=msg||(warte?"Anmeldung wird geladen …":fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
 const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/requires-recent-login":"Bitte melde dich kurz ab und wieder an, dann nochmals löschen.","auth/network-request-failed":"Keine Internetverbindung.","auth/configuration-not-found":"Die Anmeldung ist in Firebase noch nicht eingeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/operation-not-allowed":"Anmelden mit E-Mail ist in Firebase ausgeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/unauthorized-domain":"Diese Seite ist in Firebase nicht erlaubt: In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains diese Adresse hinzufügen."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
@@ -2128,6 +2151,7 @@ const kMails=()=>{try{const a=JSON.parse(localStorage.getItem(KMAILS)||"[]");ret
 function kRemember(m){m=String(m||"").trim().toLowerCase();if(!m)return;try{localStorage.setItem(KMAILS,JSON.stringify([m].concat(kMails().filter(x=>x!==m)).slice(0,5)))}catch(e){}}
 function kForget(m){try{localStorage.setItem(KMAILS,JSON.stringify(kMails().filter(x=>x!==m)))}catch(e){}}
 function kontoOpen(){
+  if(!fbUser&&!authDa&&kIn()){kWarte=true;toast("Anmeldung wird geladen …");return}
   const d=$("konto"),c=$("kontoDyn");
   const others=kMails().filter(m=>!fbUser||m!==String(fbUser.email||"").toLowerCase());
   let pre="";try{pre=(sessionStorage.getItem("pkk:switch")||"").trim();sessionStorage.removeItem("pkk:switch")}catch(e){}
@@ -2177,8 +2201,8 @@ async function kontoClick(e){
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
       if(syncDirty){say("Das Speichern im Konto hat nicht geklappt. Bist du online? Versuch es gleich nochmals.");return}
       kRemember(fbUser&&fbUser.email);
-      await FB.signOut(FB.auth);pwZugangWeg();
-      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:undo");
+      kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
+      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");dClear();localStorage.removeItem("pk:undo");
       try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
       location.reload();
     }
@@ -2197,7 +2221,7 @@ async function kontoClick(e){
         await FB.deleteDoc(d.ref)}
       try{indexedDB.deleteDatabase("pw")}catch(e){}
       await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten","josua"));
-      await FB.deleteUser(u);
+      kAbmelden=true;await FB.deleteUser(u);
       kForget(em.toLowerCase());
       syncKeys().forEach(k=>localStorage.removeItem(k));["pk:uid","pk:syncT","pk:undo"].forEach(k=>localStorage.removeItem(k));
       try{sessionStorage.setItem("pkk:gone","1")}catch(e){}
@@ -2207,14 +2231,15 @@ async function kontoClick(e){
     else if(a==="out"){
       if(!armBk2(b))return;
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
-      await FB.signOut(FB.auth);pwZugangWeg();
-      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");
+      kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
+      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");dClear();
       location.reload();
     }
   }catch(err){say(authMsg(err))}
 }
 function armBk2(b){if(b.dataset.arm==="1")return true;b.dataset.arm="1";b.textContent="Wirklich abmelden?";setTimeout(()=>{b.dataset.arm="";b.textContent="Abmelden"},5000);return false}
 async function kontoStart(){
+  setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
   try{
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
     const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
@@ -2224,9 +2249,11 @@ async function kontoStart(){
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut};
     fbReady=true;
     let first=true;
-    U.onAuthStateChanged(FB.auth,u=>{fbUser=u||null;kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
-    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&syncDirty){clearTimeout(syncTimer);syncUp()}});
-  }catch(e){fbReady=false;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
+    U.onAuthStateChanged(FB.auth,u=>{const warIn=kIn();fbUser=u||null;authDa=true;kInSet(u);
+      if(!u&&warIn&&!kAbmelden)setTimeout(()=>toast("Du bist nicht mehr angemeldet. Bitte melde dich nochmals an, deine Daten sind im Konto."),600);
+      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
+  }catch(e){fbReady=false;authDa=true;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
 $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
@@ -2815,7 +2842,7 @@ function pwPflZeigen(ohneListe){
 function pwSuche(){
   const el=$("pwWahlListe");if(!el||!PWC||$("pwWahl").hidden)return;
   const q=fold($("pwWahlSuche").value).trim(),typ=$("pwWahlTyp").value,nur=$("pwWahlNur").checked,drin=new Set(pwLoad().p[PWC.id]||[]);
-  const L=ALL.filter(p=>!p.deleted&&(!typ||(p.typs||[p.typ]).includes(typ))&&(!nur||drin.has(p.id))&&(!q||q.split(/\s+/).every(w=>fold(p.la+" "+p.de+" "+(p.syn||[]).join(" ")).includes(w)))).sort((a,b)=>a.la.localeCompare(b.la));
+  const L=ALL.filter(p=>!p.deleted&&(!typ||(p.typs||[p.typ]).includes(typ))&&(!nur||drin.has(p.id))&&(!q||q.split(/\s+/).every(w=>fold(p.la+" "+p.de+" "+(p.syn||[]).join(" ")+" "+lsynNamen(p).join(" ")).includes(w)))).sort((a,b)=>a.la.localeCompare(b.la));
   el.innerHTML=L.length?L.map(p=>`<div class="pw-wz${drin.has(p.id)?" an":""}"><label><input type="checkbox" data-pw-wahl="${esc(p.id)}"${drin.has(p.id)?" checked":""}><span class="pw-wn"><i>${esc(p.la)}</i><span>${esc(p.de||"")}</span></span><small>${esc(p.typ||"")}</small></label><button type="button" class="pw-wi" data-pw-zeig="${esc(p.id)}" aria-label="Steckbrief von ${esc(p.la)}" title="Steckbrief">i</button></div>`).join(""):`<p class="pw-msg">Keine Pflanze gefunden.</p>`;
   pwWahlZahl();
 }
@@ -2841,7 +2868,7 @@ async function pwUeber(){
 function pwUeberListe(){
   const el=$("pwUeberListe");if(!el||!PWU)return;const o=pwLoad(),q=fold($("pwUeberSuche").value).trim(),dk=$("pwUeberDoku").value;
   const zu=new Map();for(const x of PWU.docs)for(const p of pwPflanzen(o,x.id)){if(!zu.has(p.id))zu.set(p.id,[]);zu.get(p.id).push(x)}
-  const L=[...zu.entries()].map(([id,ds])=>[ALL.find(p=>p.id===id),ds]).filter(([p,ds])=>p&&(!dk||ds.some(x=>x.id===dk))&&(!q||fold(p.la+" "+p.de).includes(q))).sort((a,b)=>a[0].la.localeCompare(b[0].la));
+  const L=[...zu.entries()].map(([id,ds])=>[ALL.find(p=>p.id===id),ds]).filter(([p,ds])=>p&&(!dk||ds.some(x=>x.id===dk))&&(!q||fold(p.la+" "+p.de+" "+lsynNamen(p).join(" ")).includes(q))).sort((a,b)=>a[0].la.localeCompare(b[0].la));
   el.innerHTML=L.length?`<p class="pw-msg">${L.length} ${L.length===1?"Pflanze":"Pflanzen"}</p>`+L.map(([p,ds])=>`<div class="pw-uz"><button type="button" class="pw-zg" data-pw-zeig="${esc(p.id)}"><i>${esc(p.la)}</i> <span>${esc(p.de||"")}</span></button><span class="pw-ud">${ds.map(x=>`<button type="button" class="chip" data-pw="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</span></div>`).join(""):`<p class="pw-msg">Noch keine Pflanzen in deinen Lerndokus${q||dk?" für diese Suche":""}.</p>`;
 }
 function pwSteckZu(){const w=$("pwSteck");if(w&&!w.hidden){w.hidden=true;w.innerHTML="";return true}return false}
@@ -3421,6 +3448,9 @@ function aUi(){
   zeige(aTab,false);aAnwenden();
 }
 const aCss=document.createElement("style");aCss.textContent=`
+html:root body .search.search{border-radius:999px;padding-left:18px;padding-right:18px}
+@media (max-width:699px){html:is([data-titel="mitte"],[data-nav="mitte"]) .hero .row{align-self:stretch;width:100%}html:root .hero h1{-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word;max-width:100%;box-sizing:border-box;align-self:stretch}html:root[data-titel="gross"] .hero h1{font-size:clamp(1.9rem,9vw,2.6rem)}}
+@media (max-width:600px){html:root[data-nav="dock"] .hero .row{flex-wrap:wrap!important;justify-content:center;overflow-x:visible!important;width:calc(100vw - 24px);box-sizing:border-box}html:root[data-nav="dock"] body{padding-bottom:150px}html[data-nav="insel"] .hero .row{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}}
 #hgEbene{position:fixed;inset:0;z-index:-1;background:center/cover no-repeat;display:none;pointer-events:none}
 html[data-hg] #hgEbene{display:block}
 html[data-hg] body{background:transparent}
@@ -3817,10 +3847,10 @@ function itemsScore(ref,typed){
 }
 /* Weitere Namen (Synonyme): Einträge, die nur der eigene lateinische oder deutsche Name in anderer Schreibweise sind, zählen nicht (z. B. «Rotbuche» bei «Rot-Buche» oder nur die Gattung). */
 function quizSyn(p){
-  const la=latTok(p.la).join(" "),g=latTok(p.la)[0]||"",de=qn(p.de).replace(/ /g,"");
+  const la=latTok(p.la).join(" "),g=latTok(p.la)[0]||"",de=qn(p.de).replace(/ /g,""),ls=new Set(lsynNamen(p).map(s=>latTok(s).join(" ")));
   return (p.syn||[]).filter(s=>{
     const q=qn(s).replace(/ /g,""),l=latTok(s).join(" ");
-    return q&&q!==de&&l!==la&&l!==g;
+    return q&&q!==de&&l!==la&&l!==g&&!ls.has(l);
   });
 }
 const looksLat=s=>/^[A-Z][a-z]+\s+(?:[×x]\s+)?[a-z][a-z-]+/.test(String(s||"").trim());
@@ -3837,9 +3867,18 @@ function synScore(typed,p){
   for(const [x,i,j] of pairs){if(ui.has(i)||uj.has(j))continue;ui.add(i);uj.add(j);hit+=x}
   return half(Math.min(1,hit/Math.min(3,Math.max(1,Math.round(its.length*0.5)))));
 }
+/* Botanische Synonyme: jedes richtige zählt; volle Punkte bei etwa der Hälfte (höchstens 2 nötig). Der heute gültige Name zählt mit. */
+function lsynScore(typed,p){
+  const its=lsynNamen(p);if(!its.length)return null;
+  const cands=String(typed||"").split(/[;,\n]+|\s+oder\s+|\s\/\s/).map(x=>x.trim()).filter(x=>qn(x));if(!cands.length)return 0;
+  const ui=new Set(),uj=new Set(),pairs=[];its.forEach((it,i)=>cands.forEach((c,j)=>{const x=latScore(c,it,[]);if(x>=1)pairs.push([i,j])}));
+  let hit=0;for(const [i,j] of pairs){if(ui.has(i)||uj.has(j))continue;ui.add(i);uj.add(j);hit++}
+  return half(Math.min(1,hit/Math.min(2,Math.max(1,Math.round(its.length*0.5)))));
+}
 /* Angaben, die abgefragt werden können (Reihenfolge wie im Beispiel) */
 const QF=[
   {k:"syn",l:"Weitere Namen",ph:"mehrere mit Komma trennen",on:1,ask:p=>quizSyn(p).length>0,ref:p=>quizSyn(p).join(", "),sc:(a,p)=>synScore(a,p)},
+  {k:"lsyn",l:"Synonyme",ph:"lateinisch, mehrere mit Komma trennen",on:0,ask:p=>lsynNamen(p).length>0,ref:p=>lsynNamen(p).join(", "),sc:(a,p)=>lsynScore(a,p)},
   {k:"hoehe",l:"Wuchs",ph:"Höhe × Breite",on:1,ask:p=>parseRanges(p.hoehe,"cm").length>0,ref:p=>p.hoehe,sc:(a,p)=>wuchsScore(a,p.hoehe)},
   {k:"bluete",l:"Blüte",ph:"Farbe, Zeit",on:1,ask:()=>true,ref:p=>(p.farben.length?colText(p)+", ":"")+monthText(p),sc:blueteScore},
   {k:"laub",l:"Laub",ph:"",on:1,ask:p=>splitItems(p.laub).length>0,ref:p=>p.laub,sc:(a,p)=>itemsScore(p.laub,a)},
@@ -3963,7 +4002,7 @@ function qBuild(cfg){
 function qSpec(it,cfg){
   const p=plantOf(it.id);if(!p)return null;
   const sp=[];
-  const latRow=()=>{const same=it.mode==="de"?sameDe(p):[p];return {k:"la",l:"Lateinischer Name",type:"text",ph:"Gattung und Art",ref:same.map(x=>x.la).join(" / "),sc:a=>Math.max(...same.map(x=>latScore(a,x.la,x.syn)))}};
+  const latRow=()=>{const same=it.mode==="de"?sameDe(p):[p];return {k:"la",l:"Lateinischer Name",type:"text",ph:"Gattung und Art",ref:same.map(x=>x.la).join(" / "),sc:a=>Math.max(...same.map(x=>latScore(a,x.la,x.syn.concat(lsynNamen(x)))))}};
   const deRow=()=>({k:"de",l:"Deutscher Name",type:"text",ph:"",ref:p.de,sc:a=>deScore(a,[p])});
   if(it.mode==="de")sp.push(latRow());
   else if(it.mode==="foto"){sp.push(latRow());if(p.de)sp.push(deRow())}
@@ -4563,7 +4602,7 @@ const PICKQ={lz:"",qz:""};
 let LEDIT="";
 function pickHtml(px){
   const at="data-"+px,l=LEDIT?listOf(LEDIT):null;
-  const rows=ALL.filter(p=>!p.deleted).sort((a,b)=>fold(a.la).localeCompare(fold(b.la))).map(p=>`<label class="pk" data-s="${esc(fold(p.la+" "+(p.de||"")+" "+p.syn.join(" ")))}"><input type="checkbox" data-pick="${esc(p.id)}"${PICK.has(p.id)?" checked":""}><span><i>${esc(p.la)}</i><small>${esc(p.de||"kein deutscher Name")}</small></span></label>`).join("");
+  const rows=ALL.filter(p=>!p.deleted).sort((a,b)=>fold(a.la).localeCompare(fold(b.la))).map(p=>`<label class="pk" data-s="${esc(fold(p.la+" "+(p.de||"")+" "+p.syn.join(" ")+" "+lsynNamen(p).join(" ")))}"><input type="checkbox" data-pick="${esc(p.id)}"${PICK.has(p.id)?" checked":""}><span><i>${esc(p.la)}</i><small>${esc(p.de||"kein deutscher Name")}</small></span></label>`).join("");
   return `<h2 id="${px}Title">${l?"Liste bearbeiten":"Neue Liste"}</h2>
 <div class="fld lname"><label for="${px}ListName">Name der Liste</label><input type="text" id="${px}ListName" maxlength="60" placeholder="zum Beispiel Bäume oder Woche 3" autocomplete="off" value="${esc(l?l.name:"")}"></div>
 <div class="pkbar"><input class="search" id="${px}PickQ" type="search" placeholder="Pflanze suchen (Latein oder Deutsch)" aria-label="Pflanze suchen" autocomplete="off" value="${esc(PICKQ[px])}">
@@ -4941,7 +4980,7 @@ function spDe(typed,refs){
   return {exact:false,html:esc(best.ref),hints:spHints(best.al,t,best.r,new Set())};
 }
 function spRefs(k,p,mode){
-  if(k==="la")return (mode==="de"?sameDe(p):[p]).flatMap(x=>[x.la].concat((x.syn||[]).filter(looksLat)));
+  if(k==="la")return (mode==="de"?sameDe(p):[p]).flatMap(x=>[x.la].concat((x.syn||[]).filter(looksLat),lsynNamen(x)));
   return [deMain(p),p.de].concat((p.syn||[]).filter(s=>!looksLat(s)),String(p.de||"").split(/\s*(?:\/|,| oder )\s*/)).filter(Boolean);
 }
 const spExact=(typed,refs)=>{const r=spLat(typed,refs);return !!(r&&r.exact)};
@@ -5096,10 +5135,10 @@ function pdtRender(focus){
     const r=o.res;
     body=`<p class="pdt-r ${r.ok?"ok":"bad"}"><span class="mk ${r.ok?"ok":"bad"}" aria-hidden="true">${r.ok?"✓":"✗"}</span><b>${r.ok?"Gewusst!":r.typed?"Noch nicht ganz":"Noch nicht gewusst"}</b></p>
 <p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p>
-${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${merkBox(p)}${pdtSteck(p,rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn"))}
+${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r.typed,spRefs("la",p,"de"))}`:""}${merkBox(p)}${pdtSteck(p,rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn"&&k!=="lsyn"))}
 <p class="qhint">Morgen kommt eine neue Pflanze.</p>`;
   }else{
-    const t=new Date(pdtUnlock(o)),facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn");
+    const t=new Date(pdtUnlock(o)),facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="syn"&&k!=="lsyn");
     const th=thumbOf(p);
     body=`<div class="pdt-n"><div><p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p></div></div>
 ${merkBox(p)}${pdtSteck(p,facts)}
@@ -5112,7 +5151,7 @@ function pdtCheck(skip){
   const o=pdtLoad(),p=o&&plantOf(o.id);if(!p||o.res)return;
   const typed=skip?"":String(($("pdtIn")||{}).value||"").trim();
   if(!skip&&!typed){const m=$("pdtMsg");if(m)m.textContent="Schreib den lateinischen Namen oder tipp auf «Weiss ich nicht».";const f=$("pdtIn");if(f)f.focus();return}
-  const ok=!!typed&&Math.max(...sameDe(p).map(x=>latScore(typed,x.la,x.syn)))>=1;
+  const ok=!!typed&&Math.max(...sameDe(p).map(x=>latScore(typed,x.la,x.syn.concat(lsynNamen(x)))))>=1;
   o.res={ok,typed:typed.slice(0,200),t:Date.now()};pdtSave(o);
   statPut(p.id,ok,false);
   const A=achLoad();if(ok)A.pdtOk++;
@@ -5453,10 +5492,10 @@ body{margin:0 auto;max-width:190mm;font:8.5pt/1.3 system-ui,"Segoe UI",sans-seri
 }
 let KK=null;
 /* Welche Angaben auf die Rückseite kommen: selber wählen, wird gemerkt (mit Konto auf allen Geräten) */
-const KK_F=[["syn","Weitere Namen"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["merk","Merkhilfe"],["nh","Name erklärt"]];
+const KK_F=[["syn","Weitere Namen"],["lsyn","Synonyme"],["grp","Gruppe"],["fam","Familie"],["hoehe","Wuchs"],["bluete","Blüte"],["laub","Laub"],["st","Standort"],["boden","Boden"],["verw","Verwendung"],["bes","Besonderes"],["merk","Merkhilfe"],["nh","Name erklärt"]];
 function kkFields(){let a=null;try{a=JSON.parse(store.get("pk:kkf")||"null")}catch(e){a=null}
   if(Array.isArray(a))return new Set(a.filter(k=>KK_F.some(f=>f[0]===k)));
-  const d=new Set(KK_F.map(f=>f[0]).filter(k=>k!=="syn"&&(k==="nh"?S.show.has("merk"):S.show.has(k))));return d}
+  const d=new Set(KK_F.map(f=>f[0]).filter(k=>k!=="syn"&&k!=="lsyn"&&(k==="nh"?S.show.has("merk"):S.show.has(k))));return d}
 function kkOpen(){
   const all=sorted().filter(p=>!p.deleted),d=shBox();
   d.innerHTML=`<h2 id="shTitle">Karteikarten drucken</h2>
