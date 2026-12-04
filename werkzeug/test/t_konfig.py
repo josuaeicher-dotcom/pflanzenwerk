@@ -11,7 +11,7 @@ cn = json.load(open(os.path.join(N, "wrangler.jsonc"), encoding="utf-8"))
 ok(cj["name"] == "josua-eicher" and cn["name"] == "nuria-willi", "Namen")
 ok(cj.get("durable_objects") == {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}]}, "Josua: Gedächtnis-Klasse")
 ok(cj.get("migrations") == [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}], "Josua: SQLite-Migration v1")
-ok(cj.get("triggers") == {"crons": ["* 21-23 * * *", "*/15 5-19 * * *"]}, "Josua: Crons Nacht + Tag")
+ok(cj.get("triggers") == {"crons": ["* 21-23 * * *", "*/15 5-19 * * *", "* 4-20 * * *"]}, "Josua: Crons Nacht + Tag")
 ok(cn.get("durable_objects") == {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": "josua-eicher"}]}, "Nuria: nutzt Josuas Gedächtnis")
 ok("migrations" not in cn and "triggers" not in cn, "Nuria: keine eigene Migration, kein Cron")
 for c, n in ((cj, "Josua"), (cn, "Nuria")):

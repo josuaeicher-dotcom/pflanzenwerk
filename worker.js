@@ -790,7 +790,7 @@ const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FO
 const RESERVE_NAMEN = KI_LISTE.map(k => k.name.replace(/ \(.*\)/, "")).join(" → ");
 /* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
 const FOTOS_TAG_MAX = 1000;
-/* Cron der Tagschicht (wrangler.jsonc): alle 5 Minuten, versetzt zum Nachschlagen */
+/* Cron der Tagesprüfung (wrangler.jsonc): jede Minute, 05 bis 21 Uhr Schweizer Zeit */
 const TAG_PRUEFEN = "* 4-20 * * *";
 const TEST_MAX = 20, TEST_ABSTAND = 15e3, RESERVE_TEXT_MAX = 100;
 const TEST_TEXT = "Wie heisst die Pflanze «Acer campestre» auf Deutsch? Antworte nur mit dem deutschen Namen.";
@@ -825,7 +825,7 @@ function kiRechnung(s, jetzt) {
         /* bezahlt: Guthaben minus geschätzte Kosten; pro Tag höchstens tagMax */
         const G = z(k.guthaben) || ki.bezahlt.guthaben, usd = z(k.usd), rest = Math.max(0, G - usd), pf = (avg * ki.bezahlt.inUSD + 2 * ki.bezahlt.outUSD) / 1e6, vorrat = Math.floor(rest / pf);
         Object.assign(r, { fotos: Math.max(0, Math.min(vorrat, (ki.tagMax || FOTOS_TAG_MAX) - genutzt)), vorrat, usd, uebrig: rest, limit: G, einheit: "$ Guthaben", allein: true, geschaetzt: true,
-          basis: `ein Foto ca. ${(pf * 1000).toFixed(3)} $ pro 1000 Fotos; höchstens ${nf0(ki.tagMax || FOTOS_TAG_MAX)} pro Tag` });
+          basis: `ca. ${(pf * 1000).toFixed(3)} $ pro 1000 Fotos; höchstens ${nf0(ki.tagMax || FOTOS_TAG_MAX)} pro Tag` });
       } else if (ki.tag && ki.tag.tokens) {
         let req = frisch ? rest(/request/) : null; if (req == null) req = ki.tag.anfragen - genutzt;
         const tok = ki.tag.tokens - z(k.tokHeute);
@@ -1002,10 +1002,12 @@ export class FotoGedaechtnis extends DurableObject {
     const m = new Map();
     for (let i = 0; i < urls.length; i += 90) {
       const part = urls.slice(i, i + 90);
-      if (part.length) for (const r of this.sql.exec(`SELECT u, k, q, von FROM foto WHERE u IN (${part.map(() => "?").join(",")})`, ...part)) m.set(r.u, r);
+      if (part.length) for (const r of this.sql.exec(`SELECT u, k, q, von, t FROM foto WHERE u IN (${part.map(() => "?").join(",")})`, ...part)) m.set(r.u, r);
     }
     return m;
   }
+  /* «Foto liess sich nicht laden» kommt oft nur von einem überlasteten Bildserver: nach einem Tag nochmals versuchen */
+  liesNeu(urls) { const m = this.lies(urls), alt = this.jetzt() - 864e5; for (const [u, r] of m) if (r.von === "unklar" && !(r.t > alt)) m.delete(u); return m; }
   merke(u, r) {
     this.sql.exec("INSERT INTO foto(u, k, q, von, v, t) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(u) DO UPDATE SET k=excluded.k, q=excluded.q, von=excluded.von, v=excluded.v, t=excluded.t",
       u, r.k || null, r.q == null ? null : r.q, r.von, URTEIL_V, this.jetzt());
@@ -1082,7 +1084,7 @@ export class FotoGedaechtnis extends DurableObject {
     if (this.laufend.has(u)) return this.laufend.get(u);
     const p = (async () => {
       let img = null; try { img = await getImg(u); } catch (e) {}
-      if (!img) return { fehlt: true };
+      if (!img) { this.sql.exec("UPDATE foto SET t=? WHERE u=? AND von=?", this.jetzt(), u, "unklar"); return { fehlt: true }; }
       let r; try { r = await this.urteil(la, typ, img, u, start); } catch (e) { this.fehler("Foto-Prüfung", e && e.message || e); return { fehler: true }; }
       if (!r) return { offen: this.vormerken(u, la, typ, prio) };
       this.merke(u, r); return r;
@@ -1095,7 +1097,7 @@ export class FotoGedaechtnis extends DurableObject {
     const list = Array.isArray(b && b.u) ? b.u.slice(0, 12).map(String) : [];
     const k = new Array(list.length).fill(null), q = new Array(list.length).fill(null);
     if (la.length < 3 || !list.length) return { k, q, n2: 0, hit: 0, offen: 0 };
-    const gut = [...new Set(list.filter(u => IMG_HOSTS.test(u)))], mem = this.lies(gut), res = new Map();
+    const gut = [...new Set(list.filter(u => IMG_HOSTS.test(u)))], mem = this.liesNeu(gut), res = new Map();
     /* Gratis-Grenze: 50 Teilanfragen pro Aufruf. Bilder laden + Reserve-KIs dürfen zusammen höchstens 45 brauchen. */
     this.sub = 45 - gut.filter(u => !mem.has(u)).length;
     let hit = 0, n2 = 0, offen = 0;
@@ -1171,7 +1173,7 @@ export class FotoGedaechtnis extends DurableObject {
   async vormerkenPflanze(la, typ, cand, wieder) {
     la = String(la || "").slice(0, 80); typ = String(typ || "").slice(0, 40);
     const us = [...new Set((Array.isArray(cand) ? cand : []).map(x => String(x && x.u || "")).filter(u => IMG_HOSTS.test(u)))];
-    const mem = wieder ? new Map() : this.lies(us);
+    const mem = wieder ? new Map() : this.liesNeu(us);
     let neu = 0;
     for (const u of us) if (!mem.has(u) && this.vormerken(u, la, typ, wieder ? 2 : 1)) neu++;
     const now = this.jetzt();
@@ -1365,7 +1367,7 @@ ${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//
     ["Secret", "ein geheimer Schlüssel in Cloudflare. Nur der Worker kann ihn lesen, nie der Browser."],
     ["UTC", "die Weltzeit. In der Schweiz ist es im Winter 1 Stunde und im Sommer 2 Stunden später."]];
   const liste = L => L.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-  return `<h3 class="sys-h">Steckbrief jeder KI</h3><p class="klein">Welches Modell, wie viel gratis und was schon gebraucht wurde. Die Reihenfolge ist die, in der sie einspringen.</p><ul class="steckb">${cf}${ki}</ul>
+  return `<h3 class="sys-h">Steckbrief jeder KI</h3><p class="klein">Welches Modell, wie viel gratis und was schon gebraucht wurde. Die Gratis-KIs wechseln sich ab, die bezahlte kommt zuletzt.</p><ul class="steckb">${cf}${ki}</ul>
 <h3 class="sys-h">Technik hinter der Seite</h3><dl class="herkunft">${liste(tech)}</dl>
 <h3 class="sys-h">Begriffe kurz erklärt</h3><dl class="herkunft">${liste(begriffe)}</dl>`;
 }
@@ -1868,7 +1870,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <div class="kpis">${tiles}</div>
 <h3 class="dash-zw">Trends, Rekorde und Zeitplan</h3><div class="kpis">${trendTiles}</div>
 <div class="karten">
-<article class="karte breit"><h3>Geprüfte Fotos pro Tag</h3><p class="k-u">Farbig nach KI. Die gestrichelte Linie zeigt Fotos aus dem Gedächtnis (ohne neue Anfrage). Zeig auf einen Tag für alle Zahlen.</p>${svgVerlauf}<ul class="anteile">${legende}</ul></article>
+<article class="karte breit"><h3>Geprüfte Fotos pro Tag</h3><p class="k-u">Farbig nach KI. Zeig auf einen Tag für alle Zahlen.</p>${svgVerlauf}<ul class="anteile">${legende}</ul></article>
 <article class="karte"><h3>Kontingent der KIs</h3><p class="k-u">Wie viel jede KI heute schon gebraucht hat und wann sie wieder frei ist.</p><ul class="kont">${kont}</ul></article>
 <article class="karte"><h3>Was mit den Fotos passiert</h3><p class="k-u">Alle Fotos, die die Seite je gefunden hat.</p><div class="donut-w">${donut}<ul class="dliste">${dliste}</ul></div></article>
 <article class="karte"><h3>Woher die Fotos kommen</h3><p class="k-u">Heller Balken: gefunden, dunkler Balken: brauchbar.</p>${quellenBalken}</article>
@@ -1917,7 +1919,7 @@ ${zutun}${dash}
 <article class="karte"><h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Nur die bezahlte KI darf allein entscheiden, und nur, wenn sonst keine frei ist. Zahlen von heute.</p>
 <ol class="zus">
 <li><b>Cloudflare im Team</b><span>Drei Modelle von Cloudflare (Clef, bei Unsicherheit Llama 4 Scout, bei Streit Qwen) geben zusammen eine Stimme ab, genau wie jede andere KI.</span><em>${nf(z(H.cf))}</em></li>
-<li><b>Zwei KIs müssen einig sein</b><span>Alle KIs arbeiten gleichberechtigt: Cloudflare → ${RESERVE_NAMEN}. Mehrere Fotos laufen gleichzeitig, jedes beginnt bei einer anderen KI. Ist eine KI gerade besetzt, wird kurz gewartet. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
+<li><b>Zwei KIs müssen einig sein</b><span>Die Gratis-KIs arbeiten gleichberechtigt, die bezahlte kommt zuletzt: Cloudflare → ${RESERVE_NAMEN}. Mehrere Fotos laufen gleichzeitig, jedes beginnt bei einer anderen KI. Ist eine KI gerade besetzt, wird kurz gewartet. Ein Foto gilt erst, wenn zwei dasselbe sagen.</span><em>${nf(z(H.rEinig))}</em></li>
 <li><b>Uneinig: eine dritte KI entscheidet</b><span>Sagen die ersten zwei etwas anderes, zählt die Mehrheit.</span><em>${nf(z(H.rDritte))}</em></li>
 <li><b>Zu unklar: aussortiert</b><span>Sagen drei KIs drei verschiedene Dinge, kommt das Foto nicht auf die Lernseite.</span><em>${nf(z(H.rUneinig))}</em></li>
 <li><b>Nur eine KI frei: Foto wartet</b><span>Ihre Stimme wird gemerkt. Beim nächsten Mal braucht es nur noch eine zweite KI, die dasselbe sagt.</span><em>${nf(z(H.rWartet))}</em></li>
@@ -1933,7 +1935,7 @@ ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe,
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
-<article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach springt die KI von selbst ein, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p>${Array.isArray(s.fremd) && s.fremd.length ? `<p class="klein"><b>Achtung:</b> In Cloudflare ${s.fremd.length === 1 ? "steht ein Secret" : `stehen ${s.fremd.length} Secrets`}, das keiner KI gehört (beginnt mit ${s.fremd.map(x => `«${esc(x)}…»`).join(", ")}). Wahrscheinlich ist der Name falsch geschrieben: genau so eintragen, wie unten steht.</p>` : ""}${Array.isArray(s.alt) && s.alt.length ? `<p class="klein">Nicht mehr gebraucht, darf in Cloudflare gelöscht werden: ${s.alt.map(x => `<code>${esc(x)}</code>`).join(", ")}.</p>` : ""}<div class="schl">${schl}</div></article>
+<article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach arbeitet die KI von selbst mit, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p>${Array.isArray(s.fremd) && s.fremd.length ? `<p class="klein"><b>Achtung:</b> In Cloudflare ${s.fremd.length === 1 ? "steht ein Secret" : `stehen ${s.fremd.length} Secrets`}, das keiner KI gehört (beginnt mit ${s.fremd.map(x => `«${esc(x)}…»`).join(", ")}). Wahrscheinlich ist der Name falsch geschrieben: genau so eintragen, wie unten steht.</p>` : ""}${Array.isArray(s.alt) && s.alt.length ? `<p class="klein">Nicht mehr gebraucht, darf in Cloudflare gelöscht werden: ${s.alt.map(x => `<code>${esc(x)}</code>`).join(", ")}.</p>` : ""}<div class="schl">${schl}</div></article>
 <article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Jede Minute werden bis zu 8 wartende Fotos gleichzeitig geprüft, verteilt auf alle freien KIs.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
 <article class="karte breit k-sys">${systemSeite(s, nf)}</article>

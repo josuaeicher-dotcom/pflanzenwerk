@@ -76,7 +76,7 @@ const neu = (env = {}) => { const d = new W.FotoGedaechtnis(neuesCtx(), env); d.
 }
 { /* 8a. Sparsam: nach einer Gemini-Anfrage 15 Sekunden Pause, höchstens 700 pro Tag */
   const d = neu({ GEMINI_API_KEY: 'x' }), gem = GEM; let t = Date.UTC(2026, 11, 3, 10);
-  d.jetzt = () => t;
+  d.jetzt = () => t; d.setze('cf_leer', d.heute());
   ok(gem && gem.tagMax === 700 && gem.abstand === 15000 && gem.gleich === 1, 'Gemini: 700 pro Tag, 15 s Pause, 1 gleichzeitig');
   d.kiRuf = async ki => { d.setze(ki.id + '_letzt', t); return { text: 'LEAF' }; };
   ok(!d.kiZu(gem), 'vor der ersten Anfrage frei');
