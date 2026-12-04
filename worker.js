@@ -246,7 +246,12 @@ async function wkCommons(la,k){
   return cmItems(j,la.split(" ")[0]).filter(x=>wkKindOf(x.t.replace(/^File:/,""))===k);
 }
 /* Kandidaten je Reihe sammeln (ohne KI) – auch der Worker braucht das für die Nachtschicht */
+/* Name für die Fotosuche: Sortengruppen («Gazania Cultivars», «Begonia Semperflorens-Gruppe») → Gattung, Handelsnamen → gültiger Name */
+const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma"};
+const wkSuchName=la=>{la=String(la||"").replace(/\s+'[^']*'/g,"").replace(/\s+x\s+/g," × ").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
+  const m=la.match(/^([A-Z][a-z]+)\s+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
 async function wkCands(la){
+  la=wkSuchName(la);
   const E={blatt:[],bluete:[],pflanze:[]};
   const wd=await wkData(la).catch(()=>({}));
   const cat=wd.cat||la;

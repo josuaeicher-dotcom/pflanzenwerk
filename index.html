@@ -1600,6 +1600,9 @@ syncAi();
 const WK_KEY="pkc:wiki9",WK_DAYS=60,WK_N=3,WK_POOL=18,WK_CHECK=10;
 const WK_KINDS=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"]];
 let WK={};try{WK=JSON.parse(localStorage.getItem(WK_KEY)||"{}")||{}}catch(e){WK={}}
+/* leeres Ergebnis («Kein passendes freies Foto») nicht 60 Tage behalten: nach einem Tag nochmals suchen */
+const wkLeer=o=>!o||!["pflanze","blatt","bluete"].some(r=>(o[r]||[]).length);
+for(const k in WK)if(wkLeer(WK[k])&&!(Date.now()-WK[k].t<864e5))delete WK[k];
 function wkSave(){try{localStorage.setItem(WK_KEY,JSON.stringify(WK))}catch(e){try{WK={};localStorage.removeItem(WK_KEY)}catch(_){}}}
 let WKO={};try{WKO=JSON.parse(store.get("pk:wkov")||"{}")||{}}catch(e){WKO={}}
 function wkoSave(){store.set("pk:wkov",JSON.stringify(WKO))}
@@ -1692,7 +1695,12 @@ async function wkCommons(la,k){
   return cmItems(j,la.split(" ")[0]).filter(x=>wkKindOf(x.t.replace(/^File:/,""))===k);
 }
 /* Kandidaten je Reihe sammeln (ohne KI) – auch der Worker braucht das für die Nachtschicht */
+/* Name für die Fotosuche: Sortengruppen («Gazania Cultivars», «Begonia Semperflorens-Gruppe») → Gattung, Handelsnamen → gültiger Name */
+const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma"};
+const wkSuchName=la=>{la=String(la||"").replace(/\s+'[^']*'/g,"").replace(/\s+x\s+/g," × ").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
+  const m=la.match(/^([A-Z][a-z]+)\s+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
 async function wkCands(la){
+  la=wkSuchName(la);
   const E={blatt:[],bluete:[],pflanze:[]};
   const wd=await wkData(la).catch(()=>({}));
   const cat=wd.cat||la;
@@ -1736,6 +1744,7 @@ async function wkLookup(la,typ){
   if(teil)cand.forEach((x,i)=>{if(ver[i]==null&&x.z&&out[x.k].length<WK_N)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve (sichere Quellen) nur, wenn gar keine KI-Prüfung möglich war: lieber weniger, dafür richtige Fotos */
   if(!ver)for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
+  if(wkLeer(out))out.t=Math.min(out.t,Date.now()-(WK_DAYS-1)*864e5);
   return out;
 }
 /* Prüfen, was ein Foto zeigt: über das Foto-Gedächtnis der öffentlichen Seite (/api/fotos-pruefen). Claude-Seiten zeigen keine Internet-Fotos. */
