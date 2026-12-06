@@ -456,6 +456,7 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .pdt-r.ok b{color:var(--accent)}
 .pdt-r.bad b{color:var(--warn)}
 /* Abzeichen */
+.lzfoto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}.lzfoto figure{margin:0}.lzfoto img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--off)}.lzfb{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}.lzfb:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.lzfoto figcaption{font-size:.72rem;color:var(--mute);text-align:center;margin-top:3px}.lzfoto .qhint{grid-column:1/-1;margin:0}
 .fhero{margin:14px 0 4px}.fbig{display:flex;align-items:baseline;gap:10px}.fbig b{font-size:3rem;line-height:1;color:var(--accent)}.fbig span{color:var(--mute)}
 .fbar{display:block;height:10px;border-radius:99px;background:var(--off);overflow:hidden}.fbar.big{height:14px;margin:10px 0 6px}.fbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .fnums{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fnums li{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--surface)}.fnums b{display:block;font-size:1.4rem}.fnums span{font-size:.75rem;color:var(--mute)}
@@ -1635,7 +1636,19 @@ function wkoSave(){store.set("pk:wkov",JSON.stringify(WKO))}
 function wkoUndo(id,before,label){const p=plantOf(id);UNDO.push({id,k:"wk",w:before,l:(p?p.la:"Pflanze")+": "+label,t:Date.now()});if(UNDO.length>30)UNDO=UNDO.slice(-30);undoSave();syncUndo()}
 function wkoChange(id,label,fn){const before=WKO[id]?JSON.parse(JSON.stringify(WKO[id])):null;fn();wkoSave();wkoUndo(id,before,label)}
 const wkStrip=h=>{const d=document.createElement("div");d.innerHTML=String(h||"");return (d.textContent||"").replace(/\s+/g," ").trim().slice(0,80)};
-async function wkJson(u){const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()}
+/* Wikimedia & Co. drosseln bei zu vielen Anfragen (429): höchstens 3 gleichzeitig, dann warten und nochmals versuchen */
+const WKQ={n:0,q:[]};
+const wkSlot=()=>new Promise(r=>{if(WKQ.n<3){WKQ.n++;r()}else WKQ.q.push(r)});
+const wkFree=()=>{const nx=WKQ.q.shift();if(nx)nx();else WKQ.n--};
+async function wkJson(u){
+  for(let i=0;i<4;i++){
+    await wkSlot();let r;try{r=await fetch(u)}finally{wkFree()}
+    if(r.ok)return r.json();
+    if(r.status!==429&&r.status<500)throw new Error(r.status);
+    await new Promise(z=>setTimeout(z,Math.min(20,+r.headers.get("retry-after")||2*(i+1))*1000));
+  }
+  throw new Error(429);
+}
 /*WK-LOOKUP*/
 const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
 const wkOkLic=l=>!!l&&!/fair use|non-free|all rights/i.test(l);
@@ -1725,6 +1738,11 @@ const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma"};
 const wkSuchName=la=>{la=String(la||"").replace(/\s+'[^']*'/g,"").replace(/\s+x\s+/g," × ").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
   const m=la.match(/^([A-Z][a-z]+)\s+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
 async function wkCands(la){
+  const r=await wkCands0(la);if(r.cand.length)return r;
+  const g=wkSuchName(la).split(" ")[0];if(!g||g===wkSuchName(la))return r;
+  const r2=await wkCands0(g).catch(()=>null);return r2&&r2.cand.length?r2:r;
+}
+async function wkCands0(la){
   la=wkSuchName(la);
   const E={blatt:[],bluete:[],pflanze:[]};
   const wd=await wkData(la).catch(()=>({}));
@@ -1769,7 +1787,7 @@ async function wkLookup(la,typ){
   if(teil)cand.forEach((x,i)=>{if(ver[i]==null&&x.z&&out[x.k].length<WK_N)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve (sichere Quellen) nur, wenn gar keine KI-Prüfung möglich war: lieber weniger, dafür richtige Fotos */
   if(!ver)for(const [k] of WK_KINDS)for(const x of pool[k].slice(WK_CHECK))if(x.z&&out[k].length<WK_POOL)out[k].push(clean(x));
-  if(wkLeer(out))out.t=Math.min(out.t,Date.now()-(WK_DAYS-1)*864e5);
+  if(wkLeer(out)){out.t=Math.min(out.t,Date.now()-(WK_DAYS-1)*864e5);out.e=Date.now()}
   return out;
 }
 /* Prüfen, was ein Foto zeigt: über das Foto-Gedächtnis der öffentlichen Seite (/api/fotos-pruefen). Claude-Seiten zeigen keine Internet-Fotos. */
@@ -1836,7 +1854,7 @@ function wkShow(list,i,p){const d=wkBox(),x=list[i];d._list=list;d._i=i;d._p=p;
   d.querySelectorAll('[data-wb="mv"]').forEach(b=>b.hidden=b.dataset.k===x.k);
   if(!d.open)d.showModal()}
 const wkOff=id=>!!(WKO[id]&&WKO[id].off);
-function wkRepaint(p){const o=WK[p.id+"|"+p.la];document.querySelectorAll(`[data-wiki="${CSS.escape(p.id)}"]`).forEach(x=>{if(o||wkOff(p.id))wkPaint(x,p,o);else{x.hidden=false;delete x.dataset.done;wkFill(x)}})}
+function wkRepaint(p){const o0=WK[p.id+"|"+p.la],o=wkFrisch(o0)||o0&&o0.e?o0:null;document.querySelectorAll(`[data-wiki="${CSS.escape(p.id)}"]`).forEach(x=>{if(o||wkOff(p.id))wkPaint(x,p,o);else{x.hidden=false;delete x.dataset.done;wkFill(x)}})}
 /* Eigene Fotos (öffentliche Seite): wenn das Internet kein passendes Foto hat, kann man selbst eines hinzufügen.
    Gespeichert nur auf diesem Gerät (IndexedDB), verkleinert auf höchstens 1200 px. */
 const EF={db:null,c:{},u:new Map()};
@@ -1879,7 +1897,9 @@ function wkPaint(sec,p,o){
 }
 const WK_BUSY=new Set(),WK_PROM=new Map();
 /* eine Suche pro Pflanze gleichzeitig, auch wenn Karte und «Bearbeiten» zugleich fragen */
-function wkGet(p){const key=p.id+"|"+p.la;if(WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5)return Promise.resolve(WK[key]);
+/* gemerktes Ergebnis noch gültig? Leere nur 10 Minuten (sonst bleibt «kein Foto» nach einer Störung hängen) */
+const wkFrisch=o=>!!o&&Date.now()-o.t<WK_DAYS*864e5&&!(wkLeer(o)&&Date.now()-(o.e||0)>6e5);
+function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key]))return Promise.resolve(WK[key]);
   if(!WK_PROM.has(key))WK_PROM.set(key,wkLookup((p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim()),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
   return WK_PROM.get(key)}
 async function wkFill(sec){
@@ -1887,11 +1907,11 @@ async function wkFill(sec){
   const p=plantOf(sec.dataset.wiki);if(!p)return;
   if(wkOff(p.id)){sec.hidden=true;sec.innerHTML="";return}
   const key=p.id+"|"+p.la;
-  if(WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5){wkPaint(sec,p,WK[key]);return}
+  if(wkFrisch(WK[key])){wkPaint(sec,p,WK[key]);return}
   try{await wkGet(p);wkRepaint(p)}
   catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden (keine Verbindung?).</p>`}
 }
-function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done]), #pdt [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
+function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done]), #pdt [data-wiki]:not([data-done]), #lzCard [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
 new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
 /* ---- Teilen und Übernehmen: Pflanzen und Listen per Code (z. B. über WhatsApp) weitergeben ----
    Der Code enthält nur Pflanzen-Angaben und Listen, keine Konto-Daten, keine eigenen Fotos. */
@@ -4399,12 +4419,12 @@ const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und s
 const LMODE_L=Object.fromEntries(LMODES.map(m=>[m[0],m[1]]));
 const LNS=[5,10,20,30,50,"all"];
 const L_SPEC={fields:[]};   /* nur die Namen abfragen */
-let LC={mode:"la",n:20,scope:"all",prio:"rand",ans:"type",hearPause:5,hearSlow:false,hearSpell:false};
+let LC={mode:"la",n:20,scope:"all",prio:"rand",ans:"type",hearPause:5,hearSlow:false,hearSpell:false,foto:true};
 let Lr=null;          /* laufende Lernrunde */
 let lzOpen=false,lzView="setup",lzFocusBack=null,lTimer=0;
 
 /* ---- Einstellungen und Speicher (nur Bequemlichkeit auf diesem Gerät) ---- */
-function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans,hearPause:LC.hearPause,hearSlow:LC.hearSlow,hearSpell:LC.hearSpell}))}
+function lcSave(){store.set("pk:lcfg",JSON.stringify({mode:LC.mode,n:LC.n,scope:LC.scope,prio:LC.prio,ans:LC.ans,hearPause:LC.hearPause,hearSlow:LC.hearSlow,hearSpell:LC.hearSpell,foto:LC.foto}))}
 function pickSave(){store.set(PICK_KEY,JSON.stringify([...PICK]))}
 /* Eigene Listen: benannte Auswahlen, auf diesem Gerät gespeichert. LACT: die zuletzt geladene Liste */
 const LIST_KEY="pk:lists";
@@ -4430,6 +4450,7 @@ function lcLoad(){
     if(o.scope==="filter"||o.scope==="pick")LC.scope=o.scope;
     if(o.prio==="weak")LC.prio="weak";
     if(o.ans==="tap"||o.ans==="hear")LC.ans=o.ans;
+    if(o.foto===false)LC.foto=false;
     if([3,5,8].includes(o.hearPause))LC.hearPause=o.hearPause;
     LC.hearSlow=o.hearSlow===true;LC.hearSpell=o.hearSpell===true;
   }catch(e){}
@@ -4610,6 +4631,7 @@ ${res}
 ${seg("lzMode",LMODES.map(m=>[m[0],m[1]]),c.mode)}<p class="qhint">${esc(modeD)}</p>
 <div class="lsub"><b id="lzAL">Wie antwortest du?</b>${ansSeg}<p class="qhint">${esc(ansD)}</p></div>
 ${c.ans==="hear"?hearSet():""}
+<div class="lsub"><label class="tick"><input type="checkbox" name="lzFoto"${c.foto?" checked":""}> Fotos zur Frage zeigen</label><p class="qhint">Bei «Latein → Deutsch» und «Deutsch → Latein» siehst du Fotos von Pflanze, Blatt und Blüte. So lernst du die Pflanze auch zu erkennen.</p></div>
 <div class="lsub"><label class="tick"><input type="checkbox" name="lzMerk"${S.show.has("merk")?" checked":""}> Merkhilfen nach der Antwort zeigen</label><p class="qhint">${esc(merkD)}</p></div></section>
 <section class="ls" aria-labelledby="lsB"><h3 class="lsh" id="lsB">Schnell starten</h3>${lzQuick()}</section>
 <section class="ls" aria-labelledby="lsC"><h3 class="lsh" id="lsC">Eigene Runde</h3>
@@ -4736,7 +4758,27 @@ function lLevels(c,s){
   const lv=hintLevels(s.p,c.item.mode,new Set(s.sp.map(f=>f.k)));
   return Lr&&Lr.cfg.ans==="tap"?lv.filter(l=>l.k!=="b1"&&l.k!=="b2"):lv;
 }
-function lQuestion(c,p,tap){
+/* Fotos zur Lernfrage: je Art (ganze Pflanze, Blatt, Blüte) ein Foto, eigene zuerst, sonst aus dem Internet */
+function lFotos(p){
+  const out=[],key=p.id+"|"+p.la,net=typeof wkNet==="function"&&wkNet();
+  for(const [k,lab] of WK_KINDS){
+    const own=(p.imgs||[]).find(i=>i.k===k);
+    if(own){out.push({u:blobSrc(own.id),own:1,alt:lab});continue}
+    const o=WK[key];
+    if(o&&net&&!wkOff(p.id)){const x=wkList(p,o,k)[0];if(x)out.push(Object.assign({},x,{k,cap:p.la+" – "+lab,alt:lab}))}
+  }
+  if(!out.length&&net&&!WK[key]&&!wkOff(p.id)){
+    const id=p.id,put=h=>{const el=document.getElementById("lzFoto");if(el&&el.dataset.id===id)el.outerHTML=h};
+    wkGet(p).then(()=>put(lFotos(p))).catch(()=>put(""));
+    return `<div class="lzfoto" id="lzFoto" data-id="${esc(id)}"><p class="qhint">Fotos werden geladen …</p></div>`}
+  if(!out.length)return "";
+  const big=out.filter(x=>!x.own);LZF={L:big,p};
+  return `<div class="lzfoto" id="lzFoto" data-id="${esc(p.id)}">${out.map(x=>{const src=/^(https:|\/|blob:|data:)/.test(x.u)?esc(x.u):"#",img=`<img src="${src}" alt="${x.own?"Eigenes Foto: ":""}${esc(x.alt)}" referrerpolicy="no-referrer">`;
+    return `<figure>${x.own?img:`<button type="button" class="lzfb" data-lz="fbig" data-v="${big.indexOf(x)}" aria-label="${esc(x.alt)} gross anzeigen">${img.replace(/alt="[^"]*"/,'alt=""')}</button>`}<figcaption>${esc(x.alt)}</figcaption></figure>`}).join("")}</div>`;
+}
+let LZF=null;
+function lQuestion(c,p,tap){return lQuestion0(c,p,tap)+(c.item.mode!=="foto"&&LC.foto&&!c.item.img?lFotos(p):"")}
+function lQuestion0(c,p,tap){
   const it=c.item;
   if(it.mode==="la")return `<p class="qname">${esc(p.la)}</p><p class="qkind">${tap?"Welcher deutsche Name passt?":"Schreibe den deutschen Namen."}</p>`;
   if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">${tap?"Welcher lateinische Name passt?":"Schreibe den lateinischen Namen."}</p>`;
@@ -4760,7 +4802,7 @@ function lzFeedback(){
   const st=g.state,anyOv=g.rows.some(r=>r.ov),wrongAny=g.rows.some(r=>r.score<1);
   const last=!Lr.queue.length&&!Lr.wrong.length&&st==="ok";
   const facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk");
-  const mini=facts.length?`<details class="mini"><summary>Steckbrief</summary><dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl></details>`:"";
+  const ph=pdtPhotos(p),mini=facts.length||ph?`<details class="mini"><summary>Steckbrief</summary>${facts.length?`<dl>${facts.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("")}</dl>`:""}${ph}</details>`:"";
   const again=st!=="ok"?`<p class="qhint">Diese Pflanze kommt in dieser Lernrunde noch einmal dran.</p>`:"";
   const nav=`<div class="qnav"><button class="btn primary" data-lz="next">${last?"Abschliessen":"Weiter"}</button></div>`;
   if(g.tap){
@@ -4848,6 +4890,7 @@ function lzClick(e){
   if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
   if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
   if(a==="fort"){lzShow("fort","#fortT");return}
+  if(a==="fbig"){if(LZF&&LZF.L[+el.dataset.v])wkShow(LZF.L,+el.dataset.v,LZF.p);return}
   if(a==="fortlern"){lzShow("setup","#lzStart");return}
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
@@ -4908,6 +4951,7 @@ function lzChange(e){
   if(t.name==="lzAns"){LC.ans=t.value==="tap"||(t.value==="hear"&&HEAR_OK)?t.value:"type";lcSave();lzRender("input[name=lzAns]:checked");return}
   if(t.name==="lzHSpell"){LC.hearSpell=t.checked;lcSave();return}
   if(t.id==="lzVoice"){t.value?store.set(HV_KEY,t.value):store.del(HV_KEY);return}
+  if(t.name==="lzFoto"){LC.foto=t.checked;lcSave();return}
   if(t.name==="lzMerk"){t.checked?S.show.add("merk"):S.show.delete("merk");S.peek.clear();saveShow();render();return}
 }
 function lzInput(e){
@@ -4918,7 +4962,7 @@ function lzInput(e){
 function lzBackFromPick(){LEDIT="";if(lzFrom==="lists"){lzFrom="setup";lzShow("lists",'[data-lz="lnew"]')}else{LC.scope="pick";lcSave();lzShow("setup","#lzStart")}}
 function lzKey(e){
   if(e.key==="Enter"&&e.target.id==="lzListName"){e.preventDefault();const q=$("lzPickQ");if(q)q.focus();return}
-  if(e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose();return}
+  if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose();return}
   /* Antippen: die Tasten 1 bis 4 wählen eine Antwort */
   if(/^[1-9]$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked&&Lr.cfg.ans==="tap"){
     const b=$("lzCard").querySelectorAll('[data-lz="pick"]')[+e.key-1];if(b){e.preventDefault();b.click()}return;
@@ -4945,7 +4989,7 @@ function setupLern(){
     const s=document.createElement("p");s.className="qkind nofoto";s.textContent="Das Foto lässt sich nicht laden. Schreibe die Namen, wenn du sie weisst, sonst tippe auf «Weiss ich nicht».";t.replaceWith(s);
   },true);
   $("lern").addEventListener("keydown",lzKey);
-  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose()}},true);
+  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"&&!document.querySelector("dialog[open]")){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose()}},true);
 }
 setupLern();
 /* ==== Rechtschreib-Hilfe, Pflanze des Tages, Abzeichen und Hör-Modus ==== */
@@ -5118,7 +5162,7 @@ function fortHtml(){
 <section class="ls" aria-labelledby="fsH"><h3 class="lsh" id="fsH">Die 10 schwierigsten</h3>${hard}</section>
 ${badgeHtml()}
 <details class="mini lzstat"><summary>Lernstand zurücksetzen</summary><p class="qhint lz-reset"><button type="button" class="btn small danger" data-lz="resetstat">Lernstand zurücksetzen</button> Danach gelten alle Pflanzen wieder als neu. Verlauf und Kalender bleiben.</p></details>
-<div class="qnav"><button class="btn primary" data-lz="fortlern">Lernen</button><button class="btn" data-lz="close">Schliessen</button></div>`;
+<div class="qnav"><button class="btn" data-lz="close">Schliessen</button></div>`;
 }
 function fortOpen(){lzOpenDialog();lzShow("fort","#fortT")}
 

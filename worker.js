@@ -160,7 +160,7 @@ const WK_KINDS=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"
 
 /* Nachschlagen auf dem Server (Nachtschicht): gleicher Code wie auf der Seite, nur Anfragen mit User-Agent und Text ohne DOM */
 const UA = "Pflanzenkenntnisse-Lernseite/1.0 (https://josua-eicher.pflanzenwerk.workers.dev)";
-async function wkJson(u) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function wkJson(u) { for (let i = 0; i < 3; i++) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (r.ok) return r.json(); if (r.status !== 429 && r.status < 500) throw new Error(r.status); await new Promise(z => setTimeout(z, 1500 * (i + 1))); } throw new Error(429); }
 const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
 /*WK-LOOKUP*/
 const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
@@ -251,6 +251,11 @@ const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma"};
 const wkSuchName=la=>{la=String(la||"").replace(/\s+'[^']*'/g,"").replace(/\s+x\s+/g," × ").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
   const m=la.match(/^([A-Z][a-z]+)\s+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
 async function wkCands(la){
+  const r=await wkCands0(la);if(r.cand.length)return r;
+  const g=wkSuchName(la).split(" ")[0];if(!g||g===wkSuchName(la))return r;
+  const r2=await wkCands0(g).catch(()=>null);return r2&&r2.cand.length?r2:r;
+}
+async function wkCands0(la){
   la=wkSuchName(la);
   const E={blatt:[],bluete:[],pflanze:[]};
   const wd=await wkData(la).catch(()=>({}));
