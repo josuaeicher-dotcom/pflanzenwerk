@@ -1822,7 +1822,7 @@ async function wkLookup(la,typ){
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
   /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */
   const teil=!!(ver&&ver.offen>0);
-  const out={w:wd.wiki||"",t:ver&&!teil?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,pflanze:[],blatt:[],bluete:[]};
+  const out={w:wd.wiki||"",t:ver&&!teil?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,s2:1,pflanze:[],blatt:[],bluete:[]};
   const clean=({t,z,k,...x})=>x;
   cand.forEach((x,i)=>{const v=ver&&ver[i];
     if(v==="x")return;
@@ -1946,7 +1946,9 @@ function wkPaint(sec,p,o){
 const WK_BUSY=new Set(),WK_PROM=new Map();
 /* eine Suche pro Pflanze gleichzeitig, auch wenn Karte und «Bearbeiten» zugleich fragen */
 /* gemerktes Ergebnis noch gültig? Leere nur 10 Minuten (sonst bleibt «kein Foto» nach einer Störung hängen) */
-const wkFrisch=o=>!!o&&Date.now()-o.t<WK_DAYS*864e5&&!(wkLeer(o)&&Date.now()-(o.e||0)>6e5);
+const wkAnz=o=>WK_KINDS.reduce((n,[k])=>n+((o&&o[k])||[]).length,0);
+/* Ergebnisse mit wenigen Fotos aus der alten Suche (ohne Synonyme) einmal neu suchen */
+const wkFrisch=o=>!!o&&Date.now()-o.t<WK_DAYS*864e5&&!(wkLeer(o)&&Date.now()-(o.e||0)>6e5)&&!(wkAnz(o)<6&&!o.s2);
 function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key]))return Promise.resolve(WK[key]);
   if(!WK_PROM.has(key))WK_PROM.set(key,wkLookup((p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim()),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
   return WK_PROM.get(key)}
