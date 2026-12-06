@@ -2144,8 +2144,8 @@ function backupLoad(file){
     let o;try{o=JSON.parse(r.result)}catch(e){toast("Diese Datei ist keine Sicherung.");return}
     if(!o||o.app!=="pflanzenkenntnisse"||!o.data||typeof o.data!=="object"){toast("Diese Datei ist keine Sicherung dieser Seite.");return}
     const keys=Object.keys(o.data).filter(k=>k.startsWith("pk:")&&typeof o.data[k]==="string");
-    try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));keys.forEach(k=>localStorage.setItem(k,o.data[k]))}catch(e){toast("Laden hat nicht geklappt.");return}
-    location.reload();
+    const d={};keys.forEach(k=>d[k]=o.data[k]);
+    pkAllesErsetzen(d,"import").catch(()=>toast("Laden hat nicht geklappt."));
   };
   r.readAsText(file);
 }
@@ -2159,66 +2159,210 @@ $("bkLoad").onclick=()=>{if(!armBk($("bkLoad")))return;$("bkFile").click()};
 $("bkFile").onchange=e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f)backupLoad(f)};
 function armBk(b){if(b.dataset.arm==="1"){b.dataset.arm="";b.textContent="Sicherung laden";return true}b.dataset.arm="1";b.textContent="Ersetzt alles auf diesem Gerät. Nochmals tippen";setTimeout(()=>{if(b.dataset.arm==="1"){b.dataset.arm="";b.textContent="Sicherung laden"}},5000);return false}
 syncBackup();
+/* ---- Abgleich zwischen Geräten und Versionen (ältere Stände)
+   pkMerge führt drei Stände zusammen wie Git: L = dieses Gerät, B = Grundstand (zuletzt gemeinsam), R = Konto.
+   Was nur eine Seite geändert hat, wird übernommen. Haben beide dieselbe Angabe geändert, gewinnt die neuere Änderung.
+   JSON-Inhalte werden bis in die einzelnen Angaben zusammengeführt (z. B. Lernstand pro Pflanze, Listen nach id).
+   Ältere Stände: auf dem Gerät (IndexedDB «pksync») und im Konto (nutzer/{uid}/daten/v-<Zeit>). ---- */
+const PK_ZEIT="pk:zeiten";               /* nur auf dem Gerät: wann jeder Eintrag hier zuletzt geändert wurde */
+function pkJson(s){if(typeof s!=="string")return undefined;const c=s.trim()[0];if(c!=="{"&&c!=="[")return undefined;try{return JSON.parse(s)}catch(e){return undefined}}
+const pkIstObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
+const pkGleich=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+function pkMergeWert(l,b,r,lokalNeuer,tiefe){
+  if(pkGleich(l,r))return l;
+  if(pkGleich(l,b))return r;
+  if(pkGleich(r,b))return l;
+  if(tiefe<6&&pkIstObj(l)&&pkIstObj(r)&&(b===undefined||pkIstObj(b))){
+    const bb=b||{},o={},keys=new Set([...Object.keys(l),...Object.keys(r),...Object.keys(bb)]);
+    for(const k of keys){const v=pkMergeWert(l[k],bb[k],r[k],lokalNeuer,tiefe+1);if(v!==undefined)o[k]=v}
+    return o;
+  }
+  if(tiefe<6&&Array.isArray(l)&&Array.isArray(r)&&(b===undefined||Array.isArray(b))){
+    const bb=b||[],prim=x=>x===null||typeof x!=="object";
+    if([...l,...r,...bb].every(prim)){
+      const weg=new Set([...bb.filter(x=>!l.includes(x)),...bb.filter(x=>!r.includes(x))]),out=[];
+      for(const x of [...l,...r])if(!weg.has(x)&&!out.includes(x))out.push(x);
+      return out;
+    }
+    const mitId=a=>a.every(x=>pkIstObj(x)&&typeof x.id==="string");
+    if(mitId(l)&&mitId(r)&&mitId(bb)){
+      const m=a=>new Map(a.map(x=>[x.id,x])),L=m(l),R=m(r),Bm=m(bb),ids=[];
+      for(const x of [...l,...r])if(!ids.includes(x.id))ids.push(x.id);
+      return ids.map(id=>pkMergeWert(L.get(id),Bm.get(id),R.get(id),lokalNeuer,tiefe+1)).filter(x=>x!==undefined);
+    }
+  }
+  return lokalNeuer?l:r;
+}
+/* L, B, R: {Schlüssel: Text}; lt, rt: {Schlüssel: Zeit}. Ergebnis: data, kt (Zeiten), lokalNeu (Schlüssel, die dieses Gerät neu bekommt), kontoNeu */
+function pkMerge(L,B,R,lt,rt){
+  L=L||{};R=R||{};lt=lt||{};rt=rt||{};const ohneB=!B;B=B||{};
+  const data={},kt={},lokalNeu=[];let kontoNeu=false;
+  for(const k of new Set([...Object.keys(L),...Object.keys(R),...Object.keys(B)])){
+    const l=L[k],r=R[k],b=ohneB?undefined:B[k],tl=+lt[k]||0,tr=+rt[k]||0;
+    let v;
+    if(l===r)v=l;
+    else if(!ohneB&&l===b)v=r;
+    else if(!ohneB&&r===b)v=l;
+    else{
+      const jl=pkJson(l),jr=pkJson(r),jb=ohneB?undefined:pkJson(b);
+      if(jl!==undefined&&jr!==undefined&&(b===undefined||ohneB||jb!==undefined)){const m=pkMergeWert(jl,jb,jr,tl>=tr,0);v=m===undefined?undefined:JSON.stringify(m)}
+      else if(l===undefined||r===undefined)v=ohneB?(l===undefined?r:l):(tl>=tr?l:r);
+      else v=tl>=tr?l:r;
+    }
+    if(v!==undefined){data[k]=v;kt[k]=v===l&&v!==r?tl||tr:v===r&&v!==l?tr||tl:Math.max(tl,tr)}
+    if(v!==l)lokalNeu.push(k);
+    if(v!==r)kontoNeu=true;
+  }
+  return {data,kt,lokalNeu,kontoNeu};
+}
+/* Zeiten der Einträge auf diesem Gerät */
+function pkZeiten(){try{const o=JSON.parse(localStorage.getItem(PK_ZEIT)||"{}");return pkIstObj(o)?o:{}}catch(e){return {}}}
+function pkZeitSetzen(k,t){try{const o=pkZeiten();o[k]=t||Date.now();localStorage.setItem(PK_ZEIT,JSON.stringify(o))}catch(e){}}
+/* Gerätespeicher für Grundstand, ältere Stände und Lerndoku-Versionen */
+function pkIdb(){return new Promise((res,rej)=>{let q;try{q=indexedDB.open("pksync",1)}catch(e){rej(e);return}
+  q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore("basis",{keyPath:"uid"});d.createObjectStore("staende",{keyPath:"t"});const s=d.createObjectStore("doku",{keyPath:"k"});s.createIndex("id","id")};
+  q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function pkIdbRun(store,mode,fn){const db=await pkIdb();return new Promise((res,rej)=>{const tx=db.transaction(store,mode),q=fn(tx.objectStore(store));tx.oncomplete=()=>{res(q&&q.result);db.close()};tx.onerror=tx.onabort=()=>{rej(tx.error);db.close()}})}
+const pkBasisHol=uid=>pkIdbRun("basis","readonly",s=>s.get(uid)).then(x=>x&&pkIstObj(x.data)?x.data:null).catch(()=>null);
+const pkBasisSetz=(uid,data)=>pkIdbRun("basis","readwrite",s=>s.put({uid,data})).catch(()=>{});
+const PK_STAENDE=30,PK_DOKU=15;
+/* Stand dieses Geräts als älteren Stand ablegen (grund: auto, sync, wieder, import) */
+async function pkStandMerken(grund,data){
+  try{
+    if(!data){data={};syncKeysAlle().forEach(k=>{const v=localStorage.getItem(k);if(v!=null)data[k]=v})}
+    if(!Object.keys(data).length)return null;
+    const alle=await pkIdbRun("staende","readonly",s=>s.getAll())||[];
+    const letzter=alle.sort((a,b)=>b.t-a.t)[0];
+    if(letzter&&JSON.stringify(letzter.data)===JSON.stringify(data))return letzter.t;   /* nichts verändert */
+    const t=Date.now();await pkIdbRun("staende","readwrite",s=>s.put({t,grund,data}));
+    for(const x of alle.slice(PK_STAENDE-1))await pkIdbRun("staende","readwrite",s=>s.delete(x.t)).catch(()=>{});
+    return t;
+  }catch(e){return null}
+}
+const pkStaendeGeraet=()=>pkIdbRun("staende","readonly",s=>s.getAll()).then(a=>(a||[]).sort((x,y)=>y.t-x.t)).catch(()=>[]);
+function syncKeysAlle(){const NO=new Set(["pk:lastbackup","pk:uid","pk:syncT","pk:undo",PK_ZEIT]);const a=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("pk:")&&!NO.has(k))a.push(k)}return a}
+/* Lerndoku-Versionen auf dem Gerät */
+async function pkDokuMerken(o){
+  try{
+    if(!o||!o.id||typeof o.html!=="string")return;
+    const alle=(await pkIdbRun("doku","readonly",s=>s.index("id").getAll(o.id))||[]).sort((a,b)=>b.t-a.t);
+    if(alle[0]&&alle[0].html===o.html)return;
+    await pkIdbRun("doku","readwrite",s=>s.put({k:o.id+"@"+o.t,id:o.id,t:+o.t||Date.now(),name:String(o.name||""),html:o.html,text:String(o.text||"").slice(0,400)}));
+    for(const x of alle.slice(PK_DOKU-1))await pkIdbRun("doku","readwrite",s=>s.delete(x.k)).catch(()=>{});
+  }catch(e){}
+}
+const pkDokuVersionen=id=>pkIdbRun("doku","readonly",s=>s.index("id").getAll(id)).then(a=>(a||[]).sort((x,y)=>y.t-x.t)).catch(()=>[]);
+const pkDokuWeg=id=>pkDokuVersionen(id).then(a=>Promise.all(a.map(x=>pkIdbRun("doku","readwrite",s=>s.delete(x.k)).catch(()=>{})))).catch(()=>{});
+/* Alles auf diesem Gerät durch einen Stand ersetzen (Sicherung laden, älteren Stand wiederherstellen).
+   Vorher wird der jetzige Stand aufgehoben; die neuen Einträge gelten als neueste Änderung, damit der Abgleich sie nicht zurückdreht. */
+async function pkAllesErsetzen(data,grund){
+  await pkStandMerken(grund||"vorWieder");
+  const alt=syncKeysAlle(),neu=Object.keys(data).filter(k=>k.startsWith("pk:")&&typeof data[k]==="string"&&!["pk:uid","pk:syncT","pk:zeiten","pk:undo"].includes(k));
+  const t=Date.now(),z=pkZeiten();
+  alt.forEach(k=>{localStorage.removeItem(k);z[k]=t});
+  neu.forEach(k=>{localStorage.setItem(k,data[k]);z[k]=t});
+  localStorage.setItem(PK_ZEIT,JSON.stringify(z));
+  if(typeof fbUser!=="undefined"&&fbUser&&typeof abgleich==="function"){syncDirty=true;try{await abgleich("up")}catch(e){}}
+  location.reload();
+}
+/* einmal beim Laden: höchstens alle 6 Stunden den Stand dieses Geräts aufheben */
+setTimeout(()=>{pkStaendeGeraet().then(a=>{if(!a[0]||Date.now()-a[0].t>6*3600e3)pkStandMerken("auto")})},4000);
 /* ---- Konto (Firebase): Anmelden mit E-Mail und Passwort, alles wird online im Konto gespeichert und auf allen Geräten gleich gehalten.
    Gespeichert wird ein Dokument nutzer/{uid}/daten/pflanzen mit allen Einträgen «pk:…» dieses Browsers.
    Ohne Internet oder ohne Anmeldung läuft die Seite wie bisher nur auf dem Gerät. ---- */
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
-const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT","pk:undo"]);
+const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT","pk:undo","pk:zeiten"]);
+const KONTO_DOK="josua";   /* Name des Dokuments im Konto; beim Bauen pro Seite gesetzt */
 var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
-/* jede Änderung im Speicher startet (verzögert) das Hochladen */
+/* jede Änderung im Speicher merkt sich ihre Zeit und startet (verzögert) den Abgleich */
 {const _set=store.set.bind(store),_del=store.del.bind(store);
- store.set=(k,v)=>{_set(k,v);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){dAdd(k);if(fbUser)syncSoon()}};
- store.del=k=>{_del(k);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){dAdd(k);if(fbUser)syncSoon()}};}
-/* Noch nicht hochgeladene Änderungen (Schlüssel) stehen in pkk:dirty. So gehen sie nicht verloren, wenn die Seite zu früh
-   geschlossen wird, die Anmeldung noch lädt oder ein anderes Gerät inzwischen gespeichert hat. */
+ store.set=(k,v)=>{_set(k,v);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){pkZeitSetzen(k);dAdd(k);if(fbUser)syncSoon()}};
+ store.del=k=>{_del(k);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){pkZeitSetzen(k);dAdd(k);if(fbUser)syncSoon()}};}
+/* Noch nicht hochgeladene Änderungen (Schlüssel) stehen in pkk:dirty, damit sie auch nach dem Schliessen der Seite hochgeladen werden */
 const DK="pkk:dirty";
 function dGet(){try{const a=JSON.parse(localStorage.getItem(DK)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}}
 function dAdd(k){if(!fbUser&&!localStorage.getItem("pk:uid"))return;const a=dGet();if(!a.includes(k)){a.push(k);try{localStorage.setItem(DK,JSON.stringify(a))}catch(e){}}}
 function dClear(){try{localStorage.removeItem(DK)}catch(e){}}
-/* Stand aus dem Konto übernehmen; eigene, noch nicht hochgeladene Änderungen bleiben */
-function mischen(r){const keep={};dGet().forEach(k=>{keep[k]=localStorage.getItem(k)});
-  syncKeys().forEach(k=>localStorage.removeItem(k));
-  Object.keys(r.data||{}).forEach(k=>{if(k.startsWith("pk:")&&!NOSYNC.has(k)&&typeof r.data[k]==="string")localStorage.setItem(k,r.data[k])});
-  Object.keys(keep).forEach(k=>{if(keep[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,keep[k])});
-  localStorage.setItem("pk:uid",fbUser.uid);localStorage.setItem("pk:syncT",String(+r.t||0))}
 /* Angemeldet? Merkt sich das Gerät, damit beim Laden nicht kurz «nicht angemeldet» erscheint */
 const kIn=()=>{try{return localStorage.getItem("pkk:in")||""}catch(e){return ""}};
 function kInSet(u){try{u?localStorage.setItem("pkk:in",u.email||"1"):localStorage.removeItem("pkk:in")}catch(e){}}
 var authDa=false,kWarte=false,kAbmelden=false;
 function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
-async function syncUp(){
+const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.getItem(k);if(v!=null)d[k]=v});return d};
+const beschaeftigt=()=>(typeof lzOpen!=="undefined"&&lzOpen)||(typeof qzOpen!=="undefined"&&qzOpen)||!$("sheet").hidden;
+const kontoRef=()=>FB.doc(FB.db,"nutzer",fbUser.uid,"daten",KONTO_DOK);
+/* Stand im Konto lesen und schreiben, wenn möglich als Transaktion: zwei Geräte gleichzeitig überschreiben sich nicht */
+async function kontoTx(fn){
+  const ref=kontoRef();
+  if(FB.runTransaction)return FB.runTransaction(FB.db,async tx=>{const s=await tx.get(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)tx.set(ref,o.doc);return o});
+  const s=await FB.getDoc(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)await FB.setDoc(ref,o.doc);return o;
+}
+/* Abgleich: Gerät und Konto zusammenführen (pkMerge, wie Git). art: "up" nach einer Änderung, "down" wenn die Seite sichtbar wird, "first" nach dem Laden */
+async function abgleich(art){
   if(!fbUser||!FB||syncBusy)return;
-  syncBusy=true;syncDirty=false;
-  const ref=FB.doc(FB.db,"nutzer",fbUser.uid,"daten","josua");let neu=false;
+  syncBusy=true;const warDirty=syncDirty||dGet().length>0;syncDirty=false;
   try{
-    const snap=await FB.getDoc(ref),r=snap.exists()?(snap.data()||{}):null;
-    if(r&&(+r.t||0)>(+localStorage.getItem("pk:syncT")||0)){mischen(r);neu=true}
-    const data={};syncKeys().forEach(k=>{data[k]=localStorage.getItem(k)});
-    const t=Date.now();
-    await FB.setDoc(ref,{data,t});localStorage.setItem("pk:syncT",String(t));localStorage.setItem("pk:uid",fbUser.uid);
+    const uid=fbUser.uid,mine=localStorage.getItem("pk:uid")===uid,B=mine?await pkBasisHol(uid):null,L=lokalDaten(),LT=pkZeiten(),lt=+localStorage.getItem("pk:syncT")||0;
+    let pause=false,fremd=null;
+    const o=await kontoTx(r=>{
+      pause=false;fremd=null;
+      if(!r){const t=Date.now(),kt={};Object.keys(L).forEach(k=>kt[k]=+LT[k]||t);return {doc:{data:L,t,kt,v:2},data:L,t,kt,lokalNeu:[]}}
+      const R=r.data&&typeof r.data==="object"?r.data:{},rt=+r.t||0;
+      if(!mine){fremd={R,rt,kt:r.kt&&typeof r.kt==="object"?r.kt:{}};return null}
+      if(rt<=lt&&!warDirty)return null;
+      if(rt>lt&&art!=="first"&&beschaeftigt()){pause=true;return null}
+      const RT=r.kt&&typeof r.kt==="object"?r.kt:Object.fromEntries(Object.keys(R).map(k=>[k,rt]));
+      const m=pkMerge(L,B,R,LT,RT);
+      if(!m.kontoNeu)return {data:m.data,t:rt,kt:m.kt,lokalNeu:m.lokalNeu};
+      const t=Math.max(Date.now(),rt+1);
+      return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu};
+    });
+    if(fremd){
+      /* dieses Gerät gehörte noch keinem oder einem anderen Konto: den Stand hier aufheben, dann den Stand des Kontos übernehmen */
+      dClear();
+      if(Object.keys(L).length)await pkStandMerken("vorKonto",L);
+      syncKeys().forEach(k=>localStorage.removeItem(k));
+      Object.keys(fremd.R).forEach(k=>{if(k.startsWith("pk:")&&!NOSYNC.has(k)&&typeof fremd.R[k]==="string")localStorage.setItem(k,fremd.R[k])});
+      localStorage.setItem("pk:zeiten",JSON.stringify(fremd.kt));localStorage.setItem("pk:uid",uid);localStorage.setItem("pk:syncT",String(fremd.rt));
+      await pkBasisSetz(uid,fremd.R);syncBusy=false;location.reload();return;
+    }
+    if(pause){syncDirty=true;syncBusy=false;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,20000);kontoInfo();return}
+    if(!o){syncBusy=false;kontoInfo();return}
+    localStorage.setItem("pk:uid",uid);localStorage.setItem("pk:syncT",String(o.t));
     if(!syncDirty)dClear();
-  }catch(e){syncDirty=true}
+    await pkBasisSetz(uid,o.data);
+    if(o.doc)kontoVersion(o.data,o.t);
+    if(o.lokalNeu&&o.lokalNeu.length){
+      await pkStandMerken("sync",L);
+      const z=pkZeiten();
+      o.lokalNeu.forEach(k=>{if(k in o.data)localStorage.setItem(k,o.data[k]);else localStorage.removeItem(k);z[k]=(o.kt&&o.kt[k])||Date.now()});
+      localStorage.setItem("pk:zeiten",JSON.stringify(z));
+      syncBusy=false;try{sessionStorage.setItem("pkk:neu","1")}catch(e){}
+      location.reload();return;
+    }
+  }catch(e){syncDirty=true;if(art!=="up")kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.")}
   syncBusy=false;kontoInfo();
   if(syncDirty){clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,5000)}
-  else if(neu&&!(lzOpen||qzOpen||!$("sheet").hidden))location.reload();
 }
-/* Stand aus dem Konto holen. Ist er neuer als der auf diesem Gerät, ersetzt er ihn (Seite lädt neu). */
-async function syncDown(first){
-  if(!fbUser||!FB)return;
-  let snap;try{snap=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"daten","josua"))}catch(e){kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.");return}
-  const mine=localStorage.getItem("pk:uid")===fbUser.uid;
-  if(!snap.exists()){
-    /* neues Konto: was auf diesem Gerät ist, kommt ins Konto */
-    localStorage.setItem("pk:uid",fbUser.uid);await syncUp();return;
-  }
-  const r=snap.data()||{},rt=+r.t||0,lt=+localStorage.getItem("pk:syncT")||0;
-  if(!mine)dClear();   /* Änderungen ohne Konto oder aus einem anderen Konto gehören nicht in dieses Konto */
-  if(mine&&rt<=lt){if(syncDirty||dGet().length)syncSoon();return}
-  if(lzOpen||qzOpen||!$("sheet").hidden){if(!first)return}   /* nicht mitten im Lernen neu laden */
-  try{mischen(r)}catch(e){return}
-  location.reload();
+const syncUp=()=>abgleich("up");
+const syncDown=first=>abgleich(first?"first":"down");
+/* ältere Stände im Konto: höchstens alle 3 Stunden einer, die letzten 20 bleiben */
+const vDok=t=>FB.doc(FB.db,"nutzer",fbUser.uid,"daten",KONTO_DOK+"-v-"+t),vIndex=()=>FB.doc(FB.db,"nutzer",fbUser.uid,"daten",KONTO_DOK+"-versionen");
+async function kontoVersion(data,t){
+  try{
+    const s=await FB.getDoc(vIndex()),liste=s.exists()&&Array.isArray((s.data()||{}).liste)?s.data().liste.filter(x=>x&&+x.t):[];
+    if(liste[0]&&t-liste[0].t<3*3600e3)return;
+    await FB.setDoc(vDok(t),{data,t});
+    const neu=[{t,n:Object.keys(data).length}].concat(liste);
+    for(const x of neu.slice(20))await FB.deleteDoc(vDok(x.t)).catch(()=>{});
+    await FB.setDoc(vIndex(),{liste:neu.slice(0,20)});
+  }catch(e){}
+}
+async function kontoVersionen(){
+  if(!fbUser||!FB)return [];
+  try{const s=await FB.getDoc(vIndex());return s.exists()&&Array.isArray((s.data()||{}).liste)?s.data().liste.filter(x=>x&&+x.t):[]}catch(e){return []}
 }
 function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
@@ -2253,6 +2397,7 @@ function kontoOpen(){
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
 <p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>
+<p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="pwmail">Passwort ändern …</button> · <button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
 <div id="kDel"${kDelLink?"":" hidden"}><h3>Konto endgültig löschen</h3>
 <p class="qhint">Das löscht dein Konto mit allem darin: Lernstand, Listen, Änderungen und deine Fotos. Auch dieses Gerät wird geleert. Das lässt sich nicht rückgängig machen.</p>
@@ -2268,7 +2413,7 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
 <div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
-<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>`;
+<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form><p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
   d.hidden=false;qzInert(true);
   const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
@@ -2284,6 +2429,19 @@ async function kontoClick(e){
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
   if(a==="del"){const k=$("kDel");if(k){k.hidden=false;const g=k.querySelector("[data-k=delmail],[data-k=delgo]");if(g)g.focus()}return}
   if(a==="delno"){kDelLink="";const k=$("kDel");if(k)k.hidden=true;return}
+  if(a==="staende"){const k=$("kStaende");if(!k)return;const auf=k.hidden;k.hidden=!auf;b.setAttribute("aria-expanded",String(auf));if(auf)staendeZeigen();return}
+  if(a==="stand"){
+    if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich? Nochmals tippen";setTimeout(()=>{if(b.isConnected&&!b.disabled){b.dataset.arm="";b.textContent="Wiederherstellen"}},5000);return}
+    b.disabled=true;b.textContent="Wird wiederhergestellt …";
+    try{
+      let data=null;const t=+b.dataset.t;
+      if(b.dataset.q==="g"){const x=(await pkStaendeGeraet()).find(x=>x.t===t);data=x&&x.data}
+      else if(fbUser&&FB){const d=await FB.getDoc(vDok(t));data=d.exists()?(d.data()||{}).data:null}
+      if(!data||typeof data!=="object"){say("Dieser Stand ist nicht mehr da.");b.disabled=false;b.dataset.arm="";b.textContent="Wiederherstellen";return}
+      try{sessionStorage.setItem("pkk:wieder",String(t))}catch(e){}
+      await pkAllesErsetzen(data,"vorWieder");
+    }catch(err){say("Das Wiederherstellen hat nicht geklappt.");b.disabled=false;b.dataset.arm="";b.textContent="Wiederherstellen"}
+    return}
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
@@ -2295,7 +2453,7 @@ async function kontoClick(e){
       if(syncDirty){say("Das Speichern im Konto hat nicht geklappt. Bist du online? Versuch es gleich nochmals.");return}
       kRemember(fbUser&&fbUser.email);
       kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
-      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");dClear();localStorage.removeItem("pk:undo");
+      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();localStorage.removeItem("pk:undo");
       try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
       location.reload();
     }
@@ -2315,7 +2473,10 @@ async function kontoClick(e){
         for(let i=0;i<Math.min(n,40);i++)await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs",did,"teile",String(i)));
         await FB.deleteDoc(d.ref)}
       try{indexedDB.deleteDatabase("pw")}catch(e){}
-      await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten","josua"));
+      for(const x of await kontoVersionen())await FB.deleteDoc(vDok(x.t)).catch(()=>{});
+      await FB.deleteDoc(vIndex()).catch(()=>{});
+      try{indexedDB.deleteDatabase("pksync")}catch(e){}
+      await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten",KONTO_DOK));
       kAbmelden=true;await FB.deleteUser(u);
       kForget(em.toLowerCase());
       syncKeys().forEach(k=>localStorage.removeItem(k));["pk:uid","pk:syncT","pk:undo"].forEach(k=>localStorage.removeItem(k));
@@ -2336,11 +2497,21 @@ async function kontoClick(e){
       if(!armBk2(b))return;
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
       kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
-      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");dClear();
+      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();
       location.reload();
     }
   }catch(err){say(authMsg(err))}
 }
+const STAND_GRUND={auto:"Automatisch gesichert",sync:"Vor dem Übernehmen von einem anderen Gerät",vorWieder:"Vor einem Wiederherstellen",vorKonto:"Vor dem Anmelden",import:"Vor dem Laden einer Sicherung"};
+const standZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+async function staendeZeigen(){
+  const k=$("kStaende");if(!k)return;k.innerHTML=`<p class="qhint" role="status">Wird geladen …</p>`;
+  const [g,o]=await Promise.all([pkStaendeGeraet(),kontoVersionen()]);
+  const a=g.map(x=>({t:x.t,q:"g",grund:x.grund,n:Object.keys(x.data||{}).length})).concat(o.map(x=>({t:+x.t,q:"k",n:+x.n||0}))).sort((x,y)=>y.t-x.t).slice(0,40);
+  k.innerHTML=a.length?`<p class="qhint">Ältere Stände von Lernstand, Listen und Änderungen. Vor dem Wiederherstellen wird der jetzige Stand aufgehoben, du kannst also jederzeit zurück.</p><ul class="kst">${a.map(x=>`<li><span><b>${esc(standZeit(x.t))}</b><br><span class="qhint">${x.q==="k"?"Im Konto gesichert":esc(STAND_GRUND[x.grund]||"Gesichert")} · ${x.q==="k"?"im Konto":"auf diesem Gerät"} · ${x.n} Einträge</span></span><button type="button" class="btn small" data-k="stand" data-q="${x.q}" data-t="${x.t}">Wiederherstellen</button></li>`).join("")}</ul>`
+    :`<p class="qhint">Noch keine älteren Stände. Die Seite hebt automatisch alle paar Stunden einen auf${fbUser?", auch im Konto":""}.</p>`;
+}
+{const st=document.createElement("style");st.textContent=".kst{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.kst li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.kst .btn{flex:none;min-height:44px}";document.head.appendChild(st)}
 function armBk2(b){if(b.dataset.arm==="1")return true;b.dataset.arm="1";b.textContent="Wirklich abmelden?";setTimeout(()=>{b.dataset.arm="";b.textContent="Abmelden"},5000);return false}
 async function kontoStart(){
   setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
@@ -2348,7 +2519,7 @@ async function kontoStart(){
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
     const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
     const app=A.initializeApp(FB_CONFIG);
-    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,collection:S.collection,getDocs:S.getDocs,
+    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,collection:S.collection,getDocs:S.getDocs,runTransaction:S.runTransaction,
       reauthenticateWithCredential:U.reauthenticateWithCredential,EmailAuthProvider:U.EmailAuthProvider,deleteUser:U.deleteUser,
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut,sendSignInLinkToEmail:U.sendSignInLinkToEmail,isSignInWithEmailLink:U.isSignInWithEmailLink};
     fbReady=true;
@@ -2364,8 +2535,9 @@ $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
 kontoInfo();kontoStart();
 try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
+try{if(sessionStorage.getItem("pkk:neu")){sessionStorage.removeItem("pkk:neu");setTimeout(()=>toast("Änderungen von deinem anderen Gerät übernommen."),400)}}catch(e){}
+try{const w=sessionStorage.getItem("pkk:wieder");if(w){sessionStorage.removeItem("pkk:wieder");setTimeout(()=>toast("Stand vom "+standZeit(+w)+" wiederhergestellt. Der vorherige ist unter «Ältere Stände» aufgehoben."),400)}}catch(e){}
 try{if(sessionStorage.getItem("pkk:open")){sessionStorage.removeItem("pkk:open");setTimeout(kontoOpen,300)}}catch(e){}
-
 /* ---- Fotos im Konto: Firebase-Speicher (Storage) kostet etwas, darum liegen die Fotos stark verkleinert direkt in der Datenbank
    (nutzer/{uid}/fotos/{id}, je ein Dokument mit dem Bild als Text). Fotos gibt es nur mit Anmeldung. ---- */
 var IMGS=new Map(),IMG_WAIT=new Set(),IMG_BAD=new Set();
@@ -2589,8 +2761,52 @@ async function pwUmwandeln(file){
   return {html,text};
 }
 /* speichern: zuerst auf dem Gerät, dann im Konto (wenn angemeldet). Gibt einen Satz für die Meldung zurück. */
+/* ---- Versionen einer Lerndoku: vor jedem Speichern wird die bisherige aufgehoben (Gerät: 15, Konto: 8) ---- */
+async function pwVerKonto(id,alt){
+  const uid=pwFs();if(!uid)return;
+  try{
+    await pwFsPut("v~"+id+"~"+alt.t,{html:alt.html,text:String(alt.text||""),name:String(alt.name||""),t:alt.t});
+    const iref=FB.doc(FB.db,"nutzer",uid,"pwdocs","vi~"+id),s=await FB.getDoc(iref);
+    const ts=s.exists()&&Array.isArray((s.data()||{}).ts)?s.data().ts.filter(x=>+x):[],neu=[alt.t].concat(ts.filter(x=>x!==alt.t));
+    for(const x of neu.slice(8))await pwFsDel("v~"+id+"~"+x);
+    await FB.setDoc(iref,{ts:neu.slice(0,8)});
+  }catch(e){}
+}
+async function pwVerKontoListe(id){
+  const uid=pwFs();if(!uid)return [];
+  try{const s=await FB.getDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs","vi~"+id));return s.exists()&&Array.isArray((s.data()||{}).ts)?s.data().ts.filter(x=>+x):[]}catch(e){return []}
+}
+async function pwVerKontoWeg(id){const uid=pwFs();if(!uid)return;for(const x of await pwVerKontoListe(id))await pwFsDel("v~"+id+"~"+x);try{await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs","vi~"+id))}catch(e){}}
+async function pwVerAlle(id){
+  const [g,k]=await Promise.all([pkDokuVersionen(id),pwVerKontoListe(id)]);
+  const a=g.map(x=>({t:x.t,q:"g",text:x.text}));for(const t of k)if(!a.some(x=>x.t===t))a.push({t,q:"k",text:""});
+  return a.sort((x,y)=>y.t-x.t);
+}
+async function pwVerHtml(id,q,t){
+  if(q==="g"){const x=(await pkDokuVersionen(id)).find(x=>x.t===t);if(x)return x.html}
+  const f=await pwFsGet("v~"+id+"~"+t).catch(()=>null);return f?f.html:null;
+}
+const pwVerZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+async function pwVerZeigen(){
+  const el=$("pwVerl");if(!el)return;el.hidden=false;el.innerHTML=`<p class="pw-msg">Wird geladen …</p>`;
+  const a=await pwVerAlle(PWC.id);
+  el.innerHTML=`<h3 id="pwVerT">Ältere Versionen</h3>`+(a.length?`<p class="qhint">Jedes Mal, wenn du speicherst, wird die vorherige Version hier aufgehoben.</p><ul class="pw-verl">${a.map(x=>`<li><span><b>${esc(pwVerZeit(x.t))}</b>${x.text?`<br><span class="qhint">${esc(x.text.slice(0,90))}…</span>`:""}<br><span class="qhint">${x.q==="g"?"auf diesem Gerät":"im Konto"}</span></span><span class="pw-row"><button type="button" class="btn small" data-pw-vsee="${x.q}:${x.t}">Ansehen</button><button type="button" class="btn small" data-pw-vwie="${x.q}:${x.t}">Wiederherstellen</button></span></li>`).join("")}</ul>`
+    :`<p class="qhint">Noch keine älteren Versionen. Sobald du diese Lerndoku änderst und speicherst, wird die vorherige Version hier aufgehoben.</p>`);
+}
+async function pwVerWieder(b){
+  if(b.dataset.armed!=="1"){b.dataset.armed="1";b.dataset.orig=b.textContent;b.textContent="Wirklich? Nochmals tippen";setTimeout(()=>{if(b.isConnected){b.dataset.armed="";b.textContent=b.dataset.orig}},5000);return}
+  const [q,ts]=b.dataset.pwVwie.split(":"),t=+ts;b.disabled=true;
+  const html=await pwVerHtml(PWC.id,q,t);
+  if(!html){pwMsg("Diese Version ist nicht mehr da.",true);b.disabled=false;return}
+  const body=pwRein(html),text=body.textContent.replace(/\s+/g," ").trim();
+  try{const a=await pwAblegen(PWC.id,PWC.doc.name,{html:body.innerHTML,text}),x=pwLoad();x.d[PWC.id]={...(x.d[PWC.id]||{}),t:a.t};if(PWC.doc.own)Object.assign(x.d[PWC.id],{own:1,name:PWC.doc.name,herkunft:PWC.doc.herkunft});pwSave(x);
+    const i=PWC.id;await pwDoku(i);PWC.ansicht="gespeichert";await pwInhaltZeigen();pwMsg("Version vom "+pwVerZeit(t)+" wiederhergestellt. Die bisherige ist unter «Versionen» aufgehoben.")}
+  catch(err){pwMsg(err.message||"Wiederherstellen hat nicht geklappt.",true);b.disabled=false}
+}
 async function pwAblegen(id,name,res){
   const t=Date.now(),o={id,name,html:res.html,text:res.text.slice(0,60000),t};
+  try{let alt=await pwIdbGet(id);if(!alt&&pwFs())alt=await pwFsGet(id).catch(()=>null);
+    if(alt&&typeof alt.html==="string"&&alt.html&&alt.html!==o.html){alt={...alt,t:+alt.t||t-1,name:alt.name||name};await pkDokuMerken(alt);pwVerKonto(id,alt)}}catch(e){}
   let geraet=true;try{await pwIdbPut(o)}catch(e){geraet=false}
   let konto="";
   if(pwFs()){try{await pwFsPut(id,o);konto="ok"}catch(e){konto=e&&e.message==="gross"?"gross":"fehler"}}
@@ -2695,6 +2911,9 @@ function pwTextTreffer(text,schon){
 .pw-doku h2{font:500 1.4rem/1.2 var(--display);margin:28px 0 8px;scroll-margin-top:12px}
 .pw-fotow{display:grid;gap:10px;max-width:420px}.pw-fotow img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
 .pw-vh-in{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.pw-vh-in:focus-visible+*,.pw-fotow label.btn:focus-within{outline:2px solid currentColor}
+.pw-verlauf{margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}.pw-verlauf h3{margin:0 0 4px;font-size:1rem}
+.pw-verl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.pw-verl li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.pw-vinfo{border-left:4px solid var(--accent)}
 .pw-auto-l{list-style:none;padding:0;margin:0;columns:2 240px;column-gap:24px}.pw-auto-l li{break-inside:avoid;margin:0 0 4px}.pw-auto-l .pw-zg{background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.pw-auto-l .pw-zg:hover i{text-decoration:underline}
 .pw-doku h3{font:500 1.12rem/1.25 var(--display);margin:20px 0 6px}
 .pw-doku p{margin:0 0 10px}.pw-doku ul,.pw-doku ol{margin:0 0 12px;padding-left:1.3em}
@@ -2856,8 +3075,9 @@ async function pwDoku(id){
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
 <div class="pw-kopfz">${doc.bild||doc.wahl||doc.foto?`<img class="pw-kb" src="${esc(pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(doc)} alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber erstellt":""} · <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
 <div id="pwKopf" class="pw-form" hidden></div>
-<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwVerlauf" aria-expanded="false" aria-controls="pwVerl">Versionen</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
+<section class="pw-verlauf" id="pwVerl" hidden aria-labelledby="pwVerT"></section>
 <section class="pw-pfl" aria-labelledby="pwPflT"><h3 id="pwPflT">Pflanzen in dieser Lerndoku</h3>
 <div id="pwPfl"></div>
 <div class="pw-row"><button type="button" class="btn small primary" id="pwWahlKnopf" aria-expanded="false" aria-controls="pwWahl">Pflanzen auswählen</button><button type="button" class="btn small" id="pwText">Pflanzen im Text finden</button>${window.PK_API?`<button type="button" class="btn small" id="pwKi">KI-Vorschlag</button>`:""}<button type="button" class="btn small" id="pwLernen">Diese Pflanzen lernen</button><button type="button" class="btn small" id="pwFilter">In der Pflanzenliste zeigen</button></div>
@@ -3178,7 +3398,14 @@ async function pwKlick(e){
   if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
-  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);toast("Lerndoku gelöscht.");pwOpen();return}
+  if(id==="pwVerlauf"){const el=$("pwVerl");const auf=el.hidden;b.setAttribute("aria-expanded",String(auf));if(auf)pwVerZeigen();else el.hidden=true;return}
+  if(b.dataset.pwVwie){pwVerWieder(b);return}
+  if(b.dataset.pwVsee){const [q,ts]=b.dataset.pwVsee.split(":"),t=+ts,html=await pwVerHtml(PWC.id,q,t);if(!html){pwMsg("Diese Version ist nicht mehr da.",true);return}
+    const box=$("pwInhalt");pwEdit(false);const body=pwRein(html);box.replaceChildren(...body.childNodes);
+    box.insertAdjacentHTML("afterbegin",`<p class="pw-info pw-vinfo">Du siehst die ältere Version vom ${esc(pwVerZeit(t))}. <button type="button" class="pw-zur" data-pw-vwie="${q}:${t}">Diese wiederherstellen</button> · <button type="button" class="pw-zur" id="pwVzur">Zurück zur aktuellen</button></p>`);
+    const be=$("pwBearb");if(be)be.hidden=true;box.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
+  if(id==="pwVzur"){await pwInhaltZeigen();return}
+  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);pkDokuWeg(dId);pwVerKontoWeg(dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
     const u=pwOdLink($("pwOd").value);
     if(!u){pwMsg(/docs\.live\.net/i.test($("pwOd").value)?"Das ist der Speicherort der Datei, kein Freigabe-Link. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen und diesen Link hier einfügen.":"Das ist kein Freigabe-Link von OneDrive. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen.",true,"pwOdMsg");return}
@@ -3414,7 +3641,6 @@ window.PW_CARD=p=>{
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pw-open]");if(b){e.preventDefault();pwOpen(b.dataset.pwOpen)}});
 window.pwOpen=pwOpen;
 {const f=$("famBtn");if(f&&!$("pwBtn")){const b=document.createElement("button");b.type="button";b.className="btn";b.id="pwBtn";b.textContent="Pflanzenwerk";f.after(b);b.onclick=()=>pwOpen()}}
-
 /* Aussehen: 50 Hintergründe (je eine kleine SVG-Datei unter /hintergrund/, nur die gewählte wird geladen),
    30 fertige Aufbauten und «Selber anpassen» mit Live-Vorschau. Drei Reiter in einem Fenster.
    Gespeichert in pk:aussehen, synchronisiert mit dem Konto.

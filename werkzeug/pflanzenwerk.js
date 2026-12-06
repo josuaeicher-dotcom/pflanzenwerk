@@ -32,7 +32,7 @@ function pwSzenen(){if(PWT)return Promise.resolve(PWT);if(!PWTp)PWTp=fetch("/pfl
 function pwTitelSvg(k,g,titel){
   const z=PWT&&PWT.szenen[k],f=PWT&&PWT.gruende[g];if(!z||!f)return "";
   const S='stroke="#24382c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="${esc(titel||z.name)}"><defs><filter id="k" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect width="800" height="500" fill="${f[0]}"/><circle cx="640" cy="120" r="70" fill="#fbfaf4" opacity=".55"/><rect y="392" width="800" height="108" fill="${f[1]}"/><line x1="0" y1="392" x2="800" y2="392" ${S}/>${z.motiv}<rect width="800" height="500" fill="${f[0]}" filter="url(#k)"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="${esc(titel||z.name)}"><defs><filter id="k" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs><rect width="800" height="500" fill="${f[0]}"/><circle cx="640" cy="120" r="70" fill="#fbfaf4" opacity=".55"/><rect y="392" width="800" height="108" fill="${f[1]}"/><line x1="0" y1="392" x2="800" y2="392" ${S}/>${z.motiv}</svg>`;
 }
 const pwSvgUrl=svg=>svg?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg):"";
 /* eigenes Titelbild: verkleinert als JPEG im Gerätespeicher und im Konto (nicht im Sync-Speicher, der ist zu klein) */
@@ -165,8 +165,52 @@ async function pwUmwandeln(file){
   return {html,text};
 }
 /* speichern: zuerst auf dem Gerät, dann im Konto (wenn angemeldet). Gibt einen Satz für die Meldung zurück. */
+/* ---- Versionen einer Lerndoku: vor jedem Speichern wird die bisherige aufgehoben (Gerät: 15, Konto: 8) ---- */
+async function pwVerKonto(id,alt){
+  const uid=pwFs();if(!uid)return;
+  try{
+    await pwFsPut("v~"+id+"~"+alt.t,{html:alt.html,text:String(alt.text||""),name:String(alt.name||""),t:alt.t});
+    const iref=FB.doc(FB.db,"nutzer",uid,"pwdocs","vi~"+id),s=await FB.getDoc(iref);
+    const ts=s.exists()&&Array.isArray((s.data()||{}).ts)?s.data().ts.filter(x=>+x):[],neu=[alt.t].concat(ts.filter(x=>x!==alt.t));
+    for(const x of neu.slice(8))await pwFsDel("v~"+id+"~"+x);
+    await FB.setDoc(iref,{ts:neu.slice(0,8)});
+  }catch(e){}
+}
+async function pwVerKontoListe(id){
+  const uid=pwFs();if(!uid)return [];
+  try{const s=await FB.getDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs","vi~"+id));return s.exists()&&Array.isArray((s.data()||{}).ts)?s.data().ts.filter(x=>+x):[]}catch(e){return []}
+}
+async function pwVerKontoWeg(id){const uid=pwFs();if(!uid)return;for(const x of await pwVerKontoListe(id))await pwFsDel("v~"+id+"~"+x);try{await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs","vi~"+id))}catch(e){}}
+async function pwVerAlle(id){
+  const [g,k]=await Promise.all([pkDokuVersionen(id),pwVerKontoListe(id)]);
+  const a=g.map(x=>({t:x.t,q:"g",text:x.text}));for(const t of k)if(!a.some(x=>x.t===t))a.push({t,q:"k",text:""});
+  return a.sort((x,y)=>y.t-x.t);
+}
+async function pwVerHtml(id,q,t){
+  if(q==="g"){const x=(await pkDokuVersionen(id)).find(x=>x.t===t);if(x)return x.html}
+  const f=await pwFsGet("v~"+id+"~"+t).catch(()=>null);return f?f.html:null;
+}
+const pwVerZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+async function pwVerZeigen(){
+  const el=$("pwVerl");if(!el)return;el.hidden=false;el.innerHTML=`<p class="pw-msg">Wird geladen …</p>`;
+  const a=await pwVerAlle(PWC.id);
+  el.innerHTML=`<h3 id="pwVerT">Ältere Versionen</h3>`+(a.length?`<p class="qhint">Jedes Mal, wenn du speicherst, wird die vorherige Version hier aufgehoben.</p><ul class="pw-verl">${a.map(x=>`<li><span><b>${esc(pwVerZeit(x.t))}</b>${x.text?`<br><span class="qhint">${esc(x.text.slice(0,90))}…</span>`:""}<br><span class="qhint">${x.q==="g"?"auf diesem Gerät":"im Konto"}</span></span><span class="pw-row"><button type="button" class="btn small" data-pw-vsee="${x.q}:${x.t}">Ansehen</button><button type="button" class="btn small" data-pw-vwie="${x.q}:${x.t}">Wiederherstellen</button></span></li>`).join("")}</ul>`
+    :`<p class="qhint">Noch keine älteren Versionen. Sobald du diese Lerndoku änderst und speicherst, wird die vorherige Version hier aufgehoben.</p>`);
+}
+async function pwVerWieder(b){
+  if(b.dataset.armed!=="1"){b.dataset.armed="1";b.dataset.orig=b.textContent;b.textContent="Wirklich? Nochmals tippen";setTimeout(()=>{if(b.isConnected){b.dataset.armed="";b.textContent=b.dataset.orig}},5000);return}
+  const [q,ts]=b.dataset.pwVwie.split(":"),t=+ts;b.disabled=true;
+  const html=await pwVerHtml(PWC.id,q,t);
+  if(!html){pwMsg("Diese Version ist nicht mehr da.",true);b.disabled=false;return}
+  const body=pwRein(html),text=body.textContent.replace(/\s+/g," ").trim();
+  try{const a=await pwAblegen(PWC.id,PWC.doc.name,{html:body.innerHTML,text}),x=pwLoad();x.d[PWC.id]={...(x.d[PWC.id]||{}),t:a.t};if(PWC.doc.own)Object.assign(x.d[PWC.id],{own:1,name:PWC.doc.name,herkunft:PWC.doc.herkunft});pwSave(x);
+    const i=PWC.id;await pwDoku(i);PWC.ansicht="gespeichert";await pwInhaltZeigen();pwMsg("Version vom "+pwVerZeit(t)+" wiederhergestellt. Die bisherige ist unter «Versionen» aufgehoben.")}
+  catch(err){pwMsg(err.message||"Wiederherstellen hat nicht geklappt.",true);b.disabled=false}
+}
 async function pwAblegen(id,name,res){
   const t=Date.now(),o={id,name,html:res.html,text:res.text.slice(0,60000),t};
+  try{let alt=await pwIdbGet(id);if(!alt&&pwFs())alt=await pwFsGet(id).catch(()=>null);
+    if(alt&&typeof alt.html==="string"&&alt.html&&alt.html!==o.html){alt={...alt,t:+alt.t||t-1,name:alt.name||name};await pkDokuMerken(alt);pwVerKonto(id,alt)}}catch(e){}
   let geraet=true;try{await pwIdbPut(o)}catch(e){geraet=false}
   let konto="";
   if(pwFs()){try{await pwFsPut(id,o);konto="ok"}catch(e){konto=e&&e.message==="gross"?"gross":"fehler"}}
@@ -271,6 +315,9 @@ function pwTextTreffer(text,schon){
 .pw-doku h2{font:500 1.4rem/1.2 var(--display);margin:28px 0 8px;scroll-margin-top:12px}
 .pw-fotow{display:grid;gap:10px;max-width:420px}.pw-fotow img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
 .pw-vh-in{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}.pw-vh-in:focus-visible+*,.pw-fotow label.btn:focus-within{outline:2px solid currentColor}
+.pw-verlauf{margin:10px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}.pw-verlauf h3{margin:0 0 4px;font-size:1rem}
+.pw-verl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}.pw-verl li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.pw-vinfo{border-left:4px solid var(--accent)}
 .pw-auto-l{list-style:none;padding:0;margin:0;columns:2 240px;column-gap:24px}.pw-auto-l li{break-inside:avoid;margin:0 0 4px}.pw-auto-l .pw-zg{background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:32px}.pw-auto-l .pw-zg:hover i{text-decoration:underline}
 .pw-doku h3{font:500 1.12rem/1.25 var(--display);margin:20px 0 6px}
 .pw-doku p{margin:0 0 10px}.pw-doku ul,.pw-doku ol{margin:0 0 12px;padding-left:1.3em}
@@ -432,8 +479,9 @@ async function pwDoku(id){
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
 <div class="pw-kopfz">${doc.bild||doc.wahl||doc.foto?`<img class="pw-kb" src="${esc(pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(doc)} alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber erstellt":""} · <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
 <div id="pwKopf" class="pw-form" hidden></div>
-<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+<div class="pw-akt">${dl}<button type="button" class="btn small" id="pwBearb">Bearbeiten</button><button type="button" class="btn small" id="pwVerlauf" aria-expanded="false" aria-controls="pwVerl">Versionen</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion">Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
+<section class="pw-verlauf" id="pwVerl" hidden aria-labelledby="pwVerT"></section>
 <section class="pw-pfl" aria-labelledby="pwPflT"><h3 id="pwPflT">Pflanzen in dieser Lerndoku</h3>
 <div id="pwPfl"></div>
 <div class="pw-row"><button type="button" class="btn small primary" id="pwWahlKnopf" aria-expanded="false" aria-controls="pwWahl">Pflanzen auswählen</button><button type="button" class="btn small" id="pwText">Pflanzen im Text finden</button>${window.PK_API?`<button type="button" class="btn small" id="pwKi">KI-Vorschlag</button>`:""}<button type="button" class="btn small" id="pwLernen">Diese Pflanzen lernen</button><button type="button" class="btn small" id="pwFilter">In der Pflanzenliste zeigen</button></div>
@@ -522,7 +570,7 @@ function pwPflZeigen(ohneListe){
 function pwSuche(){
   const el=$("pwWahlListe");if(!el||!PWC||$("pwWahl").hidden)return;
   const q=fold($("pwWahlSuche").value).trim(),typ=$("pwWahlTyp").value,nur=$("pwWahlNur").checked,drin=new Set(pwLoad().p[PWC.id]||[]);
-  const L=ALL.filter(p=>!p.deleted&&(!typ||(p.typs||[p.typ]).includes(typ))&&(!nur||drin.has(p.id))&&(!q||q.split(/\s+/).every(w=>fold(p.la+" "+p.de+" "+(p.syn||[]).join(" ")).includes(w)))).sort((a,b)=>a.la.localeCompare(b.la));
+  const L=ALL.filter(p=>!p.deleted&&(!typ||(p.typs||[p.typ]).includes(typ))&&(!nur||drin.has(p.id))&&(!q||q.split(/\s+/).every(w=>fold(p.la+" "+p.de+" "+(p.syn||[]).join(" ")+" "+lsynNamen(p).join(" ")).includes(w)))).sort((a,b)=>a.la.localeCompare(b.la));
   el.innerHTML=L.length?L.map(p=>`<div class="pw-wz${drin.has(p.id)?" an":""}"><label><input type="checkbox" data-pw-wahl="${esc(p.id)}"${drin.has(p.id)?" checked":""}><span class="pw-wn"><i>${esc(p.la)}</i><span>${esc(p.de||"")}</span></span><small>${esc(p.typ||"")}</small></label><button type="button" class="pw-wi" data-pw-zeig="${esc(p.id)}" aria-label="Steckbrief von ${esc(p.la)}" title="Steckbrief">i</button></div>`).join(""):`<p class="pw-msg">Keine Pflanze gefunden.</p>`;
   pwWahlZahl();
 }
@@ -548,7 +596,7 @@ async function pwUeber(){
 function pwUeberListe(){
   const el=$("pwUeberListe");if(!el||!PWU)return;const o=pwLoad(),q=fold($("pwUeberSuche").value).trim(),dk=$("pwUeberDoku").value;
   const zu=new Map();for(const x of PWU.docs)for(const p of pwPflanzen(o,x.id)){if(!zu.has(p.id))zu.set(p.id,[]);zu.get(p.id).push(x)}
-  const L=[...zu.entries()].map(([id,ds])=>[ALL.find(p=>p.id===id),ds]).filter(([p,ds])=>p&&(!dk||ds.some(x=>x.id===dk))&&(!q||fold(p.la+" "+p.de).includes(q))).sort((a,b)=>a[0].la.localeCompare(b[0].la));
+  const L=[...zu.entries()].map(([id,ds])=>[ALL.find(p=>p.id===id),ds]).filter(([p,ds])=>p&&(!dk||ds.some(x=>x.id===dk))&&(!q||fold(p.la+" "+p.de+" "+lsynNamen(p).join(" ")).includes(q))).sort((a,b)=>a[0].la.localeCompare(b[0].la));
   el.innerHTML=L.length?`<p class="pw-msg">${L.length} ${L.length===1?"Pflanze":"Pflanzen"}</p>`+L.map(([p,ds])=>`<div class="pw-uz"><button type="button" class="pw-zg" data-pw-zeig="${esc(p.id)}"><i>${esc(p.la)}</i> <span>${esc(p.de||"")}</span></button><span class="pw-ud">${ds.map(x=>`<button type="button" class="chip" data-pw="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</span></div>`).join(""):`<p class="pw-msg">Noch keine Pflanzen in deinen Lerndokus${q||dk?" für diese Suche":""}.</p>`;
 }
 function pwSteckZu(){const w=$("pwSteck");if(w&&!w.hidden){w.hidden=true;w.innerHTML="";return true}return false}
@@ -754,7 +802,14 @@ async function pwKlick(e){
   if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
-  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);toast("Lerndoku gelöscht.");pwOpen();return}
+  if(id==="pwVerlauf"){const el=$("pwVerl");const auf=el.hidden;b.setAttribute("aria-expanded",String(auf));if(auf)pwVerZeigen();else el.hidden=true;return}
+  if(b.dataset.pwVwie){pwVerWieder(b);return}
+  if(b.dataset.pwVsee){const [q,ts]=b.dataset.pwVsee.split(":"),t=+ts,html=await pwVerHtml(PWC.id,q,t);if(!html){pwMsg("Diese Version ist nicht mehr da.",true);return}
+    const box=$("pwInhalt");pwEdit(false);const body=pwRein(html);box.replaceChildren(...body.childNodes);
+    box.insertAdjacentHTML("afterbegin",`<p class="pw-info pw-vinfo">Du siehst die ältere Version vom ${esc(pwVerZeit(t))}. <button type="button" class="pw-zur" data-pw-vwie="${q}:${t}">Diese wiederherstellen</button> · <button type="button" class="pw-zur" id="pwVzur">Zurück zur aktuellen</button></p>`);
+    const be=$("pwBearb");if(be)be.hidden=true;box.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
+  if(id==="pwVzur"){await pwInhaltZeigen();return}
+  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);pkDokuWeg(dId);pwVerKontoWeg(dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
     const u=pwOdLink($("pwOd").value);
     if(!u){pwMsg(/docs\.live\.net/i.test($("pwOd").value)?"Das ist der Speicherort der Datei, kein Freigabe-Link. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen und diesen Link hier einfügen.":"Das ist kein Freigabe-Link von OneDrive. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen.",true,"pwOdMsg");return}

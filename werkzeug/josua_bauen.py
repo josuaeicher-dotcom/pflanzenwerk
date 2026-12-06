@@ -61,8 +61,8 @@ function backupLoad(file){
     let o;try{o=JSON.parse(r.result)}catch(e){toast("Diese Datei ist keine Sicherung.");return}
     if(!o||o.app!=="pflanzenkenntnisse"||!o.data||typeof o.data!=="object"){toast("Diese Datei ist keine Sicherung dieser Seite.");return}
     const keys=Object.keys(o.data).filter(k=>k.startsWith("pk:")&&typeof o.data[k]==="string");
-    try{Object.keys(backupData()).forEach(k=>localStorage.removeItem(k));keys.forEach(k=>localStorage.setItem(k,o.data[k]))}catch(e){toast("Laden hat nicht geklappt.");return}
-    location.reload();
+    const d={};keys.forEach(k=>d[k]=o.data[k]);
+    pkAllesErsetzen(d,"import").catch(()=>toast("Laden hat nicht geklappt."));
   };
   r.readAsText(file);
 }
@@ -119,7 +119,7 @@ bk=s[a:e].replace('<h2 id="bkT">Meine Daten</h2>','<h3 id="bkT">Sicherung als Da
 rep3('<div class="sheet" id="sheet" hidden','<div class="sheet" id="konto" hidden role="dialog" aria-modal="true" aria-labelledby="kontoTitle"><div class="card qz" id="kontoCard"><div id="kontoDyn"></div>'+bk+'<div class="qnav"><button type="button" class="btn" data-k="close">Schliessen</button></div></div></div>\n<div class="sheet" id="sheet" hidden')
 rep3('Deine Änderungen, Listen und dein Lernstand werden nur hier auf diesem Gerät im Browser gespeichert. Sichere sie ab und zu als Datei. Mit «Sicherung laden» holst du sie zurück, auch auf ein anderes Gerät.','Ohne Anmeldung werden deine Änderungen, Listen und dein Lernstand nur hier auf diesem Gerät gespeichert. Mit «Anmelden» (oben) ist alles online im Konto und auf allen Geräten gleich. Eine Sicherung als Datei geht zusätzlich immer.')
 rep3('toast("Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).",1)','toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (ganz unten).",1)')
-rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"fotos.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"pflanzenwerk.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"aussehen.js"),encoding="utf-8").read()+"\n")
+rep3('syncBackup();\n',"syncBackup();\n"+open(os.path.join(HERE,"abgleich.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"konto.js"),encoding="utf-8").read().replace('const KONTO_DOK="pflanzen";','const KONTO_DOK="josua";')+"\n"+open(os.path.join(HERE,"fotos.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"pflanzenwerk.js"),encoding="utf-8").read()+"\n"+open(os.path.join(HERE,"aussehen.js"),encoding="utf-8").read()+"\n")
 s=s.replace('#kontoBtn{','#kontoBtnX{')
 s=s.replace('</style>\n<main>','#kontoCard .bk{margin-top:18px;padding:14px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}\n#kontoCard .bk h3{font:500 1.15rem/1.2 var(--display);margin:0 0 6px}\n#kontoDyn .qrow{margin-top:10px}\n.hero{position:relative}\n#kontoBtn{font-weight:600;border-color:var(--accent);color:var(--accent)}\n#kontoBtn.in{background:var(--accent);color:var(--accent-ink)}\n@media (min-width:700px){.hero>.row{align-self:flex-start;margin-top:4px}}\n@media (max-width:699px){#kontoBtn{position:absolute;top:22px;right:0;padding:6px 12px;font-size:.92rem}.hero h1{padding-right:104px}}\n</style>\n<main>',1)
 s=s.replace('(ganz unten)','(oben rechts bei «Konto»)')
