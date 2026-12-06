@@ -113,7 +113,7 @@ try:
             e_ = pg.evaluate("({au:document.documentElement.dataset.au,nav:document.documentElement.dataset.nav,li:document.documentElement.dataset.liste,ti:document.documentElement.dataset.titel})")
             ok(e_ == {"au": "eigen", "nav": "links", "li": "raster3", "ti": "gross"}, f"{name}: eigener Aufbau übernommen ({e_})")
             ok(pg.locator("#awPanel [data-e='nav'][data-v='links']").get_attribute("aria-pressed") == "true", f"{name}: Wahl beim Anpassen markiert")
-            klick(pg, "#awPanel [data-e='nav'][data-v='oben']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); pg.wait_for_timeout(200)
+            klick(pg, "#awPanel [data-e='nav'][data-v='oben']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); klick(pg, "#awPanel [data-r-hoch='famBtn']"); pg.wait_for_timeout(200)
             o_ = pg.evaluate("['lernBtn','quizBtn','listBtn','famBtn'].map(i=>Math.round(document.getElementById(i).getBoundingClientRect().left))")
             ok(o_[3] < o_[1] < o_[2] and o_[0] < o_[3], f"{name}: Knopf-Reihenfolge geändert, Familien vor Lerntest ({o_})")
             klick(pg, "#awPanel [data-e='konto'][data-v='menue']"); pg.wait_for_timeout(150)

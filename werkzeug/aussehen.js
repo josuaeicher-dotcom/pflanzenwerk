@@ -11,7 +11,7 @@ const AAU=[["klassisch","Klassisch","oben","liste","schmal","normal","normal"],[
 const AFE=[["nav","Menü",[["oben","Oben"],["mitte","Mittig"],["links","Links"],["rechts","Rechts"],["dock","Dock unten"],["insel","Insel oben"]]],["konto","Konto",[["oben","Oben rechts"],["menue","In der Menüreihe"]]],["titel","Titel",[["normal","Normal"],["gross","Gross"],["mitte","Mittig"],["klein","Klein"]]],["suche","Suche",[["normal","Normal"],["gross","Gross"],["unten","Unten"]]],["liste","Pflanzen",[["liste","Liste"],["kompakt","Kompakt"],["gross","Grosse Karten"],["raster2","2 Spalten"],["raster3","3 Spalten"],["galerie","Galerie"]]],["breite","Breite",[["schmal","Schmal"],["breit","Breit"],["voll","Ganz breit"]]]];
 /* Reihenfolge im Fenster «Selber anpassen» und kurze Erklärung je Feld */
 const AEI=[["nav","Wo stehen die Knöpfe?","Lernen, Lerntest, Meine Listen und so weiter."],["liste","Wie sehen die Pflanzen aus?","Als Liste, als Karten oder als Raster mit mehreren Spalten."],["konto","Wo ist der Konto-Knopf?",""],["suche","Wie ist die Suche?","«Unten» ist praktisch auf dem Handy, dort erreicht der Daumen sie gut."],["titel","Wie gross ist der Titel?",""],["breite","Wie breit ist die Seite?","Gilt nur auf grossen Bildschirmen."]];
-const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["listBtn","Meine Listen"],["famBtn","Familien"],["pwBtn","Pflanzenwerk"]];
+const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["fortBtn","Fortschritt"],["listBtn","Meine Listen"],["famBtn","Familien"],["pwBtn","Pflanzenwerk"]];
 const AFK=["nav","liste","breite","titel","suche"];
 const aLesen=()=>{let v={};try{v=JSON.parse(localStorage.getItem(AK)||"{}")||{}}catch(e){}
   const o={hg:AHG.some(x=>x[0]===v.hg)?v.hg:"",au:v.au==="eigen"||AAU.some(x=>x[0]===v.au)?v.au:"klassisch",k:v.k==="menue"?"menue":"oben"};
@@ -263,6 +263,7 @@ const SCHRITTE=[
     aus(s){const p=s._auf;if(p&&p.isConnected&&p.classList.contains("open")){const h=p.querySelector(".head");if(h)h.click()}s._auf=null}},
   {kap:"Lernen",ik:"lernen",kurz:1,el:()=>$i("lernBtn"),t:"Lernen",x:"Lernkarten mit Wiederholung: Was du noch nicht kannst, kommt öfter dran, was sitzt, seltener. So lernst du nur, was nötig ist."},
   {kap:"Lernen",ik:"test",kurz:1,el:()=>$i("quizBtn"),t:"Lerntest",x:"Ein Test wie an der Prüfung, mit Punkten und Note. Danach kannst du nur die Fehler nochmals üben."},
+  {kap:"Lernen",ik:"test",el:()=>$i("fortBtn"),t:"Fortschritt",x:"Wie viele Pflanzen du sicher kannst, dein Verlauf über die Wochen, der Lernkalender und bis wann du in deinem Tempo alle kannst."},
   {kap:"Lernen",ik:"liste",el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Lernen und Lerntest gehen dann nur mit dieser Liste.",tipp:"Listen kannst du auch mit anderen teilen."},
   {kap:"Lernen",ik:"familie",el:()=>$i("famBtn"),t:"Familien",x:"Alle Pflanzen nach Pflanzenfamilien geordnet. Gut, um Verwandtschaften zu verstehen."},
   {kap:"Lernen",ik:"werk",el:()=>$i("pwBtn"),t:"Pflanzenwerk",x:"Hier schreibst du deine Lerndokus und druckst eine Übersicht aller Pflanzen."},
