@@ -1738,8 +1738,15 @@ const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma"};
 const wkSuchName=la=>{la=String(la||"").replace(/\s+'[^']*'/g,"").replace(/\s+x\s+/g," × ").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
   const m=la.match(/^([A-Z][a-z]+)\s+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
 async function wkCands(la){
-  const r=await wkCands0(la);if(r.cand.length)return r;
-  const g=wkSuchName(la).split(" ")[0];if(!g||g===wkSuchName(la))return r;
+  let r=await wkCands0(la);if(r.cand.length>=3)return r;
+  const n=wkSuchName(la);
+  /* zu wenig: gültigen Namen bei GBIF nachschlagen (alte Namen, z. B. Sedum sieboldii → Hylotelephium sieboldii) */
+  try{const j=await fetch("https://api.gbif.org/v1/species/match?kingdom=Plantae&name="+encodeURIComponent(n.replace(" × "," x "))).then(x=>x.json());
+    const acc=j&&(j.status==="SYNONYM"||j.status==="ACCEPTED")&&j.matchType!=="HIGHERRANK"&&j.species;
+    if(acc&&acc!==n){const r2=await wkCands0(acc).catch(()=>null);if(r2&&r2.cand.length>r.cand.length)r=r2}}catch(e){}
+  if(r.cand.length)return r;
+  /* immer noch nichts (Name gibt es so nicht, z. B. «Alocasia platinum»): Gattung */
+  const g=n.split(" ")[0];if(!g||g===n)return r;
   const r2=await wkCands0(g).catch(()=>null);return r2&&r2.cand.length?r2:r;
 }
 async function wkCands0(la){
