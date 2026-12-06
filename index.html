@@ -1637,17 +1637,17 @@ function wkoUndo(id,before,label){const p=plantOf(id);UNDO.push({id,k:"wk",w:bef
 function wkoChange(id,label,fn){const before=WKO[id]?JSON.parse(JSON.stringify(WKO[id])):null;fn();wkoSave();wkoUndo(id,before,label)}
 const wkStrip=h=>{const d=document.createElement("div");d.innerHTML=String(h||"");return (d.textContent||"").replace(/\s+/g," ").trim().slice(0,80)};
 /* Wikimedia & Co. drosseln bei zu vielen Anfragen (429): höchstens 3 gleichzeitig, dann warten und nochmals versuchen */
-const WKQ={n:0,q:[]};
+const WKQ={n:0,q:[],err:0};
 const wkSlot=()=>new Promise(r=>{if(WKQ.n<3){WKQ.n++;r()}else WKQ.q.push(r)});
 const wkFree=()=>{const nx=WKQ.q.shift();if(nx)nx();else WKQ.n--};
 async function wkJson(u){
   for(let i=0;i<4;i++){
-    await wkSlot();let r;try{r=await fetch(u)}finally{wkFree()}
+    await wkSlot();let r;try{r=await fetch(u)}catch(e){WKQ.err++;throw e}finally{wkFree()}
     if(r.ok)return r.json();
     if(r.status!==429&&r.status<500)throw new Error(r.status);
     await new Promise(z=>setTimeout(z,Math.min(20,+r.headers.get("retry-after")||2*(i+1))*1000));
   }
-  throw new Error(429);
+  WKQ.err++;throw new Error(429);
 }
 /*WK-LOOKUP*/
 const wkWho=t=>wkStrip(t).replace(/^\(c\)\s*/i,"").replace(/\s*\((cc[^)]*|public domain)\)\s*$/i,"").replace(/,?\s*(some|no|all) rights reserved.*$/i,"").replace(/,?\s*uploaded by\s*/i," / ").trim()||"unbekannt";
@@ -1769,7 +1769,10 @@ async function wkCands0(la){
 }
 /*/WK-LOOKUP*/
 async function wkLookup(la,typ){
+  const e0=WKQ.err;
   const {wd,pool,cand}=await wkCands(la);
+  /* nichts gefunden, weil eine Quelle gerade blockiert war: nicht als «kein Foto» merken, sondern später nochmals */
+  if(!cand.length&&WKQ.err>e0)throw new Error("gestört");
   /* KI schaut jedes Foto an: Ganze Pflanze / Blatt / Blüte / anderes */
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
   /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */
@@ -1909,7 +1912,7 @@ async function wkFill(sec){
   const key=p.id+"|"+p.la;
   if(wkFrisch(WK[key])){wkPaint(sec,p,WK[key]);return}
   try{await wkGet(p);wkRepaint(p)}
-  catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden (keine Verbindung?).</p>`}
+  catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten gerade nicht geladen werden (zu viele Anfragen oder keine Verbindung). Schliess und öffne den Steckbrief in ein paar Minuten nochmals.</p>`}
 }
 function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done]), #pdt [data-wiki]:not([data-done]), #lzCard [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
 new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
