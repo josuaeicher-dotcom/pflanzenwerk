@@ -60,7 +60,7 @@ html:not([data-hg]) .bar{background:var(--bg)}
 .farbwahl>summary{border-radius:3px;font-family:var(--mono)}
 
 /* Pflanzen als Etiketten mit Klebeband */
-.letter{font:700 2rem/1 var(--display);color:var(--rot);border:0;margin:22px 0 10px}
+.letter{font:700 2rem/1 var(--display);color:var(--accent);border:0;margin:22px 0 10px}
 #list .p{--kf:var(--karte);position:relative;background:linear-gradient(var(--kf),var(--kf)) 0 12px/100% 100% no-repeat;border:0;border-radius:0;overflow:visible;margin-bottom:16px;
   clip-path:polygon(0 12px,calc(50% - 60px) 12px,calc(50% - 60px) 0,calc(50% + 60px) 0,calc(50% + 60px) 12px,calc(100% - 16px) 12px,100% calc(50% + 6px),calc(100% - 16px) 100%,0 100%);
   filter:drop-shadow(0 1px 2px rgba(0,0,0,.15));transition:translate .2s;contain-intrinsic-size:auto 112px}
@@ -78,7 +78,7 @@ html:not([data-hg]) .bar{background:var(--bg)}
 .de{font:600 1.55rem/1.1 var(--hand);color:var(--pen);margin-left:10px}
 .mo{gap:3px}
 .mo i{width:17px;height:21px;border-radius:2px;background:var(--off);font:700 9px/21px var(--mono);color:var(--mute)}
-.mo i.on{background:var(--rot);color:#fffdf5}
+.mo i.on{background:var(--accent);color:var(--accent-ink)}
 .tag{font-size:.8rem}
 dt{font-size:.78rem;font-weight:700;color:var(--mute)}
 dd{font-size:1.02rem}
@@ -134,3 +134,14 @@ html[data-hg] #list .p{background:linear-gradient(var(--kf),var(--kf)) 0 12px/10
 }
 /* Menü «Mehr» klappt nach rechts auf (die Knöpfe stehen jetzt links) */
 #mMehr .menu-p{left:0;right:auto}
+
+/* ruhiger: Knöpfe mit feinem Rand und normaler Schrift, Menü-Einträge ohne Rahmen */
+.btn{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);font-weight:400}
+.btn:hover{border-color:color-mix(in srgb,var(--ink) 55%,transparent)}
+.btn.primary,.btn[aria-pressed="true"],.btn[aria-expanded="true"]{border-color:transparent}
+.btn[aria-pressed="true"],.btn[aria-expanded="true"]{background:var(--off);color:var(--ink)}
+.btn.primary{font-weight:700}
+.menu-p{background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:4px!important;box-shadow:0 8px 24px rgba(0,0,0,.2)!important;padding:6px!important;gap:2px!important}
+.menu-p .btn{border:0;background:transparent;width:100%;justify-content:flex-start;font-weight:400}
+.menu-p .btn:hover{background:var(--off)}
+.chip{border-width:1px}
