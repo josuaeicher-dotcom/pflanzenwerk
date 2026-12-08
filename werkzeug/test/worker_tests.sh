@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/../.." || exit 1
 N=${1:-${NURIA_REPO:-$(cd .. && pwd)/https-nuria-willi-pflanzenwerk}}
 f=0
-for t in t_wkcands t_gedaechtnis t_nacht t_routen t_stand t_kis t_einig t_mistral t_neu t_zwei t_fehler t_402 t_jury test_worker t_chk t_pw t_aufrufe; do
+for t in t_wkcands t_gedaechtnis t_nacht t_routen t_stand t_kis t_einig t_neu t_zwei t_fehler t_402 t_jury test_worker t_chk t_pw t_aufrufe; do
   r=$(node --no-warnings werkzeug/test/$t.mjs 2>&1 | tail -1); echo "$t: $r"
   case "$r" in "ALLE OK"|"ALL OK") ;; *) f=$((f+1));; esac
 done

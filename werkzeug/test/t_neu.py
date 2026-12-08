@@ -4,6 +4,7 @@ import subprocess, time, json, sys, base64
 import pfade
 from playwright.sync_api import sync_playwright
 AXE = pfade.axe()
+ONLY = sys.argv[1:]
 procs, PAGES = pfade.seiten(8771)
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 time.sleep(1.2)

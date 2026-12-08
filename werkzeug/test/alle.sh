@@ -21,6 +21,7 @@ for R in "$J" "$N"; do
   (cd "$R" && python3 -m http.server 8841 --bind 127.0.0.1 >/dev/null 2>&1) & P=$!; sleep 1
   lauf "t_konto $(basename "$R")" node --no-warnings werkzeug/test/t_konto.js
   lauf "t_sync $(basename "$R")" node --no-warnings werkzeug/test/t_sync.js
+  lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js
   kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 echo "== Ganzer Ablauf im Browser (Handy und PC)"

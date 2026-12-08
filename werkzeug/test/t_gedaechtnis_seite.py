@@ -6,6 +6,9 @@ from playwright.sync_api import sync_playwright
 procs, PAGES = pfade.seiten(8791)
 PUB = {"Josua-Claude": "https://josua-eicher.pflanzenwerk.workers.dev/", "Nuria-Claude": "https://nuria-willi.pflanzenwerk.workers.dev/"}
 time.sleep(1.2); fails = 0
+# Antwort des Gedächtnisses: Urteil je Foto-Name; None = noch offen
+URTEIL = {"pflanze1": "pflanze", "pflanze2": None, "pflanze3": None, "blatt1": "blatt", "blatt2": "x", "blatt3": None, "bluete1": None}
+ZUSTAND = {"alle": False}  # im Abfänger nicht die Seite fragen (pg.evaluate dort blockiert)
 def ok(c, m):
     global fails
     print(("ok " if c else "FAIL ") + m)
@@ -30,7 +33,7 @@ try:
             u = r.request.url
             if u.startswith("http://127.0.0.1") and "/api/fotos-pruefen" in u:
                 body = json.loads(r.request.post_data or "{}"); names = [x.split("/")[-1].replace(".jpg", "") for x in body.get("u", [])]
-                alle = pg.evaluate("()=>!!window.__alleOffen")
+                alle = ZUSTAND["alle"]
                 k = [None if alle else URTEIL.get(n) for n in names]
                 return r.fulfill(status=200, content_type="application/json", body=json.dumps({"k": k, "q": [3 if v else None for v in k], "offen": sum(1 for v in k if v is None), "hit": 0, "n2": 0}))
             if u.startswith("http://127.0.0.1"): return r.continue_()
@@ -39,12 +42,12 @@ try:
         ctx.route("**/*", route)
         pg.goto(url); pg.wait_for_timeout(900)
         if not claude:
-            r = pg.evaluate(LOOK, False)
+            ZUSTAND["alle"] = False; r = pg.evaluate(LOOK, False)
             ok(r["alter"] == 59 and r["v"] == 1, name + ": Teil-Ergebnis nur 1 Tag gemerkt %r" % r)
             ok(r["pf"] == ["pflanze1", "pflanze2"], name + ": Ganze Pflanze: geprüft + offenes aus sicherer Quelle %r" % r["pf"])
             ok(r["bl"] == ["blatt1", "blatt3"], name + ": Blatt: «anderes» weg, offenes aufgefüllt %r" % r["bl"])
             ok(r["bu"] == ["bluete1"], name + ": Blüte: leere Reihe mit offenem Foto gefüllt %r" % r["bu"])
-            r = pg.evaluate(LOOK, True)
+            ZUSTAND["alle"] = True; r = pg.evaluate(LOOK, True)
             ok(r["alter"] == 59 and r["v"] == 0 and r["pf"] == ["pflanze1", "pflanze2", "pflanze3"], name + ": alles offen → wie bisher ungeprüft, 1 Tag %r" % r)
             r = pg.evaluate("""()=>{const p=ALL.find(x=>!x.deleted);S.open.add(p.id);render();const det=document.querySelector('#list .p[data-id="'+CSS.escape(p.id)+'"] .det');
               return {wiki:!!det.querySelector('[data-wiki]'),hinweis:!!det.querySelector('.wk-claude')}}""")

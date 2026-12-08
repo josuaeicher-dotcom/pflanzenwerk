@@ -22,7 +22,10 @@ function kInSet(u){try{u?localStorage.setItem("pkk:in",u.email||"1"):localStorag
 var authDa=false,kWarte=false,kAbmelden=false;
 function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
 const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.getItem(k);if(v!=null)d[k]=v});return d};
-const beschaeftigt=()=>(typeof lzOpen!=="undefined"&&lzOpen)||(typeof qzOpen!=="undefined"&&qzOpen)||!$("sheet").hidden;
+/* Mitten im Lernen, im Lerntest, beim Auswählen von Pflanzen oder in einem Steckbrief: dann die Seite nicht neu laden.
+   «Meine Listen», die Einstellungen davor und der Fortschritt zählen nicht: dort wird nach dem Neuladen dieselbe Ansicht wieder geöffnet. */
+const beschaeftigt=()=>(typeof lzOpen!=="undefined"&&lzOpen&&["run","hear","pick"].includes(lzView))||(typeof qzOpen!=="undefined"&&qzOpen&&qzView==="run")||!$("sheet").hidden;
+function ansichtMerken(){try{const v=typeof lzOpen!=="undefined"&&lzOpen?"lz:"+lzView:typeof qzOpen!=="undefined"&&qzOpen?"qz:"+qzView:"";v?sessionStorage.setItem("pkk:ansicht",v):sessionStorage.removeItem("pkk:ansicht")}catch(e){}}
 const kontoRef=()=>FB.doc(FB.db,"nutzer",fbUser.uid,"daten",KONTO_DOK);
 /* Stand im Konto lesen und schreiben, wenn möglich als Transaktion: zwei Geräte gleichzeitig überschreiben sich nicht */
 async function kontoTx(fn){
@@ -43,12 +46,15 @@ async function abgleich(art){
       const R=r.data&&typeof r.data==="object"?r.data:{},rt=+r.t||0;
       if(!mine){fremd={R,rt,kt:r.kt&&typeof r.kt==="object"?r.kt:{}};return null}
       if(rt<=lt&&!warDirty)return null;
-      if(rt>lt&&art!=="first"&&beschaeftigt()){pause=true;return null}
+      /* beschäftigt: eigene Änderungen trotzdem sofort hochladen, Neues vom anderen Gerät erst danach übernehmen (sonst bleibt z. B. eine neue Liste nur auf diesem Gerät) */
+      const halten=rt>lt&&art!=="first"&&beschaeftigt();
+      if(halten&&!warDirty){pause=true;return null}
       const RT=r.kt&&typeof r.kt==="object"?r.kt:Object.fromEntries(Object.keys(R).map(k=>[k,rt]));
       const m=pkMerge(L,B,R,LT,RT);
+      if(halten&&!m.kontoNeu){pause=true;return null}
       if(!m.kontoNeu)return {data:m.data,t:rt,kt:m.kt,lokalNeu:m.lokalNeu};
       const t=Math.max(Date.now(),rt+1);
-      return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu};
+      return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu,halten:halten&&m.lokalNeu.length>0};
     });
     if(fremd){
       /* dieses Gerät gehörte noch keinem oder einem anderen Konto: den Stand hier aufheben, dann den Stand des Kontos übernehmen */
@@ -61,6 +67,14 @@ async function abgleich(art){
     }
     if(pause){syncDirty=true;syncBusy=false;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,20000);kontoInfo();return}
     if(!o){syncBusy=false;kontoInfo();return}
+    if(o.halten){
+      /* hochgeladen, aber hier noch nicht übernommen: Basis für diese Einträge bleibt die alte, Abgleichzeit auch. So holt der nächste Abgleich sie nach. */
+      const basis=Object.assign({},o.data);
+      o.lokalNeu.forEach(k=>{if(B&&k in B)basis[k]=B[k];else delete basis[k]});
+      localStorage.setItem("pk:uid",uid);if(!syncDirty)dClear();
+      await pkBasisSetz(uid,basis);kontoVersion(o.data,o.t);
+      syncBusy=false;kontoInfo();clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,20000);return;
+    }
     localStorage.setItem("pk:uid",uid);localStorage.setItem("pk:syncT",String(o.t));
     if(!syncDirty)dClear();
     await pkBasisSetz(uid,o.data);
@@ -71,7 +85,7 @@ async function abgleich(art){
       o.lokalNeu.forEach(k=>{if(k in o.data)localStorage.setItem(k,o.data[k]);else localStorage.removeItem(k);z[k]=(o.kt&&o.kt[k])||Date.now()});
       localStorage.setItem("pk:zeiten",JSON.stringify(z));
       syncBusy=false;try{sessionStorage.setItem("pkk:neu","1")}catch(e){}
-      location.reload();return;
+      ansichtMerken();location.reload();return;
     }
   }catch(e){syncDirty=true;if(art!=="up")kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.")}
   syncBusy=false;kontoInfo();
@@ -266,6 +280,8 @@ $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
 kontoInfo();kontoStart();
 try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
+/* nach dem Neuladen wegen eines Abgleichs dieselbe Ansicht wieder öffnen */
+try{const a=sessionStorage.getItem("pkk:ansicht");if(a){sessionStorage.removeItem("pkk:ansicht");setTimeout(()=>{try{if(a==="lz:lists")lzOpenLists();else if(a==="lz:fort"){const b=$("fortBtn");if(b)b.click()}else if(a.startsWith("lz:")){const b=$("lernBtn");if(b)b.click()}else if(a.startsWith("qz:")){const b=$("quizBtn");if(b)b.click()}}catch(e){}},300)}}catch(e){}
 try{if(sessionStorage.getItem("pkk:neu")){sessionStorage.removeItem("pkk:neu");setTimeout(()=>toast("Änderungen von deinem anderen Gerät übernommen."),400)}}catch(e){}
 try{const w=sessionStorage.getItem("pkk:wieder");if(w){sessionStorage.removeItem("pkk:wieder");setTimeout(()=>toast("Stand vom "+standZeit(+w)+" wiederhergestellt. Der vorherige ist unter «Ältere Stände» aufgehoben."),400)}}catch(e){}
 try{if(sessionStorage.getItem("pkk:open")){sessionStorage.removeItem("pkk:open");setTimeout(kontoOpen,300)}}catch(e){}
