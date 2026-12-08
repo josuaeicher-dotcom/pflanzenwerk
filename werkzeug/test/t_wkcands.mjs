@@ -3,7 +3,7 @@
 import fs from 'fs';
 import { execSync } from 'child_process';
 
-const NEW = fs.readFileSync('werkzeug/quelle.html', 'utf8');
+const NEW = fs.readFileSync('index.html', 'utf8');   // die Seite, die online ist (quelle.html ist nicht mehr der neuste Stand)
 const OLD = execSync('git show d787711:werkzeug/quelle.html', { encoding: 'utf8', maxBuffer: 64e6 });
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 
@@ -46,7 +46,9 @@ function load(src, isNew) {
   if (isNew) {
     const a = src.indexOf('/*WK-LOOKUP*/'), b = src.indexOf('/*/WK-LOOKUP*/');
     if (a < 0 || b < 0) throw new Error('Block /*WK-LOOKUP*/ fehlt');
-    code = src.slice(a, b + 14) + '\n' + tail(src);
+    /* Hilfen, die der Block braucht, aber ausserhalb definiert sind (aus der Seite selbst holen, damit der Test nicht veraltet) */
+    const hilfe = ['const WKQ=', 'const wkLeer='].map(k => (src.match(new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '.*\\n')) || [''])[0]).join('');
+    code = hilfe + src.slice(a, b + 14) + '\n' + tail(src);
   } else {
     code = src.slice(src.indexOf('const wkWho='), src.indexOf('/* Prüfen, was ein Foto zeigt')).replace(/async function wkJson\(u\)\{[^\n]*\n/, '');
   }
@@ -80,7 +82,9 @@ for (const [name, ver] of [['mit Prüfung', verAgree], ['ohne Prüfung', () => n
   if (!N) break;
   const n2 = load(NEW, true)([], fixture, ver), o2 = load(OLD, false)([], fixture, ver);
   const a = strip(await o2.wkLookup('Acer campestre', 'Baum')), b = strip(await n2.wkLookup('Acer campestre', 'Baum'));
-  ok(JSON.stringify(a) === JSON.stringify(b), 'wkLookup gleich wie vorher ' + name);
+  /* s2 = Merkzeichen «mit der neuen Suche gesucht» (seit 6.12.: alte Ergebnisse mit wenigen Fotos werden einmal neu gesucht) */
+  ok(b.s2 === 1, 'neues Ergebnis trägt das Merkzeichen s2 ' + name); delete b.s2;
+  ok(JSON.stringify(a) === JSON.stringify(b), 'wkLookup findet dieselben Fotos wie vorher ' + name);
 }
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);

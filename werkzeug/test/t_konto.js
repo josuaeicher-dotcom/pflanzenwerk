@@ -10,8 +10,10 @@ export function getAuth(){return {get currentUser(){return cur()}}};export funct
 const setU=u=>{S.setItem("__u",JSON.stringify(u));cb&&cb(u)};
 export async function createUserWithEmailAndPassword(a,m,p){const A=acc();if(A[m])throw {code:"auth/email-already-in-use"};A[m]=p;S.setItem("__acc",JSON.stringify(A));const u={uid:"uid_"+m,email:m};setU(u);return {user:u}}
 export async function signInWithEmailAndPassword(a,m,p){if(acc()[m]!==p)throw {code:"auth/invalid-credential"};const u={uid:"uid_"+m,email:m};setU(u);return {user:u}}
-export const EmailAuthProvider={credential:(m,p)=>({m,p})};
-export async function reauthenticateWithCredential(u,c){if(!u||u.email!==c.m||acc()[c.m]!==c.p)throw {code:"auth/wrong-password"}}
+export const EmailAuthProvider={credential:(m,p)=>({m,p}),credentialWithLink:(m,l)=>({m,l})};
+export async function reauthenticateWithCredential(u,c){if(!u||u.email!==c.m)throw {code:"auth/wrong-password"};if(c.l!==undefined){if(!c.l.includes("oobCode="+encodeURIComponent(c.m))||S.getItem("__used")===c.l)throw {code:"auth/invalid-action-code"};S.setItem("__used",c.l);return}if(acc()[c.m]!==c.p)throw {code:"auth/wrong-password"}}
+export async function sendSignInLinkToEmail(a,m,s){S.setItem("__link",s.url+"&oobCode="+encodeURIComponent(m))}
+export function isSignInWithEmailLink(a,h){return /oobCode=/.test(h)}
 export async function deleteUser(u){const A=acc();delete A[u.email];S.setItem("__acc",JSON.stringify(A));setU(null)}
 export async function sendPasswordResetEmail(){}export async function signOut(){setU(null)}`,
   "firebase-firestore.js": `const S=sessionStorage,D=()=>JSON.parse(S.getItem("__db")||"{}");export function getFirestore(){return {}}export function doc(db,...p){return p.join("/")}
@@ -56,12 +58,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if
   await pg.evaluate(async () => { await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "fotos", "f1"), { d: "x", t: 1 }); await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "pwdocs", "e1", "teile", "0"), { h: "<p>x</p>" }); await FB.setDoc(FB.doc(FB.db, "nutzer", fbUser.uid, "pwdocs", "e1"), { n: 1, t: 1 }); });
   await konto();
   await pg.click('#kontoDyn [data-k="del"]');
-  ok(await pg.isVisible("#kDelPw"), "«Konto löschen» fragt nach dem Passwort");
-  await pg.fill("#kDelPw", "falsch99"); await pg.click('[data-k="delgo"]'); await pg.waitForTimeout(500);
-  ok(/stimmt nicht/.test(await pg.textContent("#kMsg")), "falsches Passwort: Konto bleibt, Meldung erscheint");
-  ok(/uid_a@test\.ch/.test(await pg.evaluate(() => sessionStorage.getItem("__db"))), "nach falschem Passwort sind A's Daten noch da");
-  await pg.fill("#kDelPw", "geheimA1");
-  await Promise.all([pg.waitForNavigation(), pg.click('[data-k="delgo"]')]); await pg.waitForTimeout(1200);
+  ok(await pg.isVisible('#kontoDyn [data-k="delmail"]') && !(await pg.isVisible('#kontoDyn [data-k="delgo"]')), "«Konto löschen» verlangt zuerst eine Bestätigungs-E-Mail");
+  await pg.click('#kontoDyn [data-k="delmail"]'); await pg.waitForTimeout(400);
+  ok(/unterwegs/.test(await pg.textContent("#kMsg")) && /konto-loeschen=1/.test(await pg.evaluate(() => sessionStorage.getItem("__link") || "")), "Bestätigungs-E-Mail mit Link wird geschickt");
+  /* falscher Link: nichts wird gelöscht */
+  await pg.goto(URL.replace(/[^/]*$/, "") + "?konto-loeschen=1&oobCode=falsch"); await pg.waitForTimeout(1500);
+  ok(await pg.isVisible('#kontoDyn [data-k="delgo"]'), "Link aus der E-Mail öffnet «Endgültig löschen»");
+  await pg.click('#kontoDyn [data-k="delgo"]'); await pg.waitForTimeout(500);
+  ok(/abgelaufen/.test(await pg.textContent("#kMsg")), "falscher oder alter Link: Konto bleibt, Meldung erscheint");
+  ok(/uid_a@test\.ch/.test(await pg.evaluate(() => sessionStorage.getItem("__db"))), "nach falschem Link sind A's Daten noch da");
+  /* richtiger Link */
+  await pg.goto(await pg.evaluate(() => sessionStorage.getItem("__link"))); await pg.waitForTimeout(1500);
+  await Promise.all([pg.waitForNavigation(), pg.click('#kontoDyn [data-k="delgo"]')]); await pg.waitForTimeout(1200);
   const db3 = await pg.evaluate(() => sessionStorage.getItem("__db") || "{}");
   ok(!/uid_a@test\.ch/.test(db3), "nach dem Löschen: keine Daten, Fotos und Lerndokus von A mehr im Konto");
   ok(/uid_b@test\.ch/.test(db3), "Konto B bleibt unberührt");

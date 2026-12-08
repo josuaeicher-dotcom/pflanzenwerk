@@ -1,11 +1,9 @@
 import subprocess, time, sys, base64
+import pfade
 from playwright.sync_api import sync_playwright
-AXE = open('/home/claude/audit2/node_modules/axe-core/axe.min.js').read()
+AXE = pfade.axe()
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
-SRV = [("/home/claude/pflanzenwerk", 8801), ("/home/claude/https-nuria-willi-pflanzenwerk", 8802), ("/home/claude/out", 8803)]
-PAGES = {"Josua": "http://127.0.0.1:8801/index.html", "Nuria": "http://127.0.0.1:8802/index.html",
-         "Josua-Claude": "http://127.0.0.1:8803/art/josua.html", "Nuria-Claude": "http://127.0.0.1:8803/art/nuria.html"}
-procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
+procs, PAGES = pfade.seiten(8801)
 time.sleep(1.2); ok = True
 try:
   with sync_playwright() as p:
@@ -37,7 +35,7 @@ try:
         pg.evaluate("()=>{const p=ALL.find(x=>!x.deleted&&!(x.imgs||[]).length);Lr=lBuild({mode:'la',n:1,scope:'all',prio:'rand',ans:'type'},[p]);lNext()}")
         pg.add_script_tag(content=AXE)
         v = pg.evaluate("async()=>{const r=await axe.run('#lzCard',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(x=>x.id)}")
-        pg.screenshot(path=f"/home/claude/work/test/lf_{name}.png")
+        pg.screenshot(path=f"{pfade.BILDER}/lf_{name}.png")
         if claude: good = r["set"] and r["n1"] == 0 and r["n0"] == 0 and fort == ["Schliessen"] and not v and not errs
         else: good = r["set"] and r["n1"] == 3 and r["n0"] == 0 and r["steck"] == 3 and big and fort == ["Schliessen"] and not v and not errs
         ok &= bool(good)

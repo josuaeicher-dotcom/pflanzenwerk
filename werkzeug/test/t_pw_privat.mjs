@@ -39,4 +39,4 @@ const fremd = await W.default.fetch(new Request(B + '/api/pw-zugang', { method: 
 ok(fremd.status === 403, 'fremde Webseite darf nicht fragen');
 const weg = await W.default.fetch(new Request(B + '/api/pw-zugang', { method: 'DELETE', headers: { origin: B } }), env, { waitUntil() {} });
 ok(weg.status === 204 && /Max-Age=0/.test(weg.headers.get('set-cookie') || ''), 'Abmelden löscht das Cookie');
-console.log(fehler ? 'FEHLER ' + fehler : 'alles ok'); process.exit(fehler ? 1 : 0);
+console.log(fehler ? 'FEHLER ' + fehler : 'ALLE OK'); process.exit(fehler ? 1 : 0);

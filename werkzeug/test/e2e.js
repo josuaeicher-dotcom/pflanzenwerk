@@ -2,14 +2,16 @@
    Varianten: jpub npub jcl ncl. Netz gesperrt (alles gemockt), Service Worker blockiert, Uhr fixiert. */
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
-const AXE = fs.readFileSync(__dirname + "/node_modules/axe-core/axe.min.js", "utf8");
-const V = { jpub: ["/home/claude/pflanzenwerk", "index.html"], npub: ["/home/claude/https-nuria-willi-pflanzenwerk", "index.html"],
-  jcl: ["/home/claude/work", "josua_claude.html"], ncl: ["/home/claude/https-nuria-willi-pflanzenwerk/werkzeug", "claude_index.html"] };
+const os = require("os");
+const REPO = path.resolve(__dirname, "../.."), NURIA = process.env.NURIA_REPO || path.resolve(REPO, "../https-nuria-willi-pflanzenwerk");
+const AXE = fs.readFileSync([__dirname + "/node_modules/axe-core/axe.min.js", os.homedir() + "/.cache/pk-axe/node_modules/axe-core/axe.min.js", "/home/claude/audit2/node_modules/axe-core/axe.min.js"].find(p => fs.existsSync(p)) || "axe.min.js fehlt: python3 -c 'import pfade;pfade.axe()'", "utf8");
+const V = { jpub: [REPO, "index.html"], npub: [NURIA, "index.html"],
+  jcl: [path.dirname(process.env.JOSUA_CLAUDE || path.resolve(REPO, "../josua_claude.html")), path.basename(process.env.JOSUA_CLAUDE || "josua_claude.html")], ncl: [NURIA + "/werkzeug", "claude_index.html"] };
 const [variant, widthS, dark] = process.argv.slice(2); const W = +widthS || 390;
 const [ROOT, FILE] = V[variant]; const ORIGIN = "https://pflanzen.test";
 const isClaude = variant.endsWith("cl");
 const results = []; const errors = []; let axeViol = [];
-const step = async (name, fn) => { try { await fn(); results.push(["ok", name]); } catch (e) { results.push(["FAIL", name, String(e && e.message || e).split("\n")[0].slice(0, 300)]); } };
+const step = async (name, fn) => { try { await fn(); results.push(["ok", name]); } catch (e) { results.push(["FAIL", name, String(e && e.message || e).split("\n")[0].slice(0, 300)]); try { for (let i = 0; i < 3; i++) await page.keyboard.press("Escape"); } catch (_) {} } };
 const assert = (c, m) => { if (!c) throw new Error(m || "assert"); };
 const FB_MOCK = {
   "firebase-app.js": "export function initializeApp(c){return {c}}",
@@ -132,12 +134,14 @@ export async function getDoc(k){return {exists:()=>k in D,data:()=>D[k]}}export 
   await closeSheets();
   await step("Pflanze des Tages", async () => { assert(await page.isVisible("#pdt"), "nicht sichtbar"); const t = await page.textContent("#pdt"); assert(t.length > 20, t); if (await page.locator("#pdtIn").count()) { await page.fill("#pdtIn", "test"); await page.click('[data-pdt="check"]').catch(() => {}); } });
   await step("Lernplan", async () => { await page.click("#lernBtn"); await page.waitForSelector("#lern:not([hidden])"); if (await page.locator("#lzDate").count()) { await page.fill("#lzDate", "2027-06-15"); await page.click('[data-lz="plansave"]'); await page.waitForTimeout(300); } await closeSheets(); assert(await page.isVisible("#planBar"), "Lernplan-Balken fehlt"); });
-  await step("Abzeichen sichtbar", async () => { await page.click("#lernBtn"); await page.waitForSelector("#lern:not([hidden])"); const n = await page.locator("#lzCard .bdg").count(); results.push(["info", "Abzeichen " + n]); assert(n >= 3, "Abzeichen " + n); await closeSheets(); });
-  await step("Meine Listen", async () => { await page.click("#listBtn"); await page.waitForTimeout(400); await axe("Listen"); const inp = page.locator("#lern input[type=text], #quiz input[type=text]").first(); if (await inp.count()) { await inp.fill("Testliste"); await page.keyboard.press("Enter"); } await page.waitForTimeout(300); await closeSheets(); });
+  await step("Abzeichen sichtbar (in «Mein Fortschritt»)", async () => { await page.click("#lernBtn"); await page.waitForSelector("#lern:not([hidden])"); await page.click('#lzCard [data-lz="fort"]'); await page.waitForSelector("#fortT"); const n = await page.locator("#lzCard .bdg").count(); results.push(["info", "Abzeichen " + n]); assert(n >= 3, "Abzeichen " + n); await closeSheets(); });
+  await step("Meine Listen", async () => { await closeSheets(); await page.click("#listBtn"); await page.waitForTimeout(400); await axe("Listen"); const inp = page.locator("#lern input[type=text], #quiz input[type=text]").first(); if (await inp.count()) { await inp.fill("Testliste"); await page.keyboard.press("Enter"); } await page.waitForTimeout(300); await closeSheets(); });
   const res = { variant, W, dark: !!dark, loadMs, results, errors, axeViol, apiCalls };
-  fs.writeFileSync(`/home/claude/work/res_${variant}_${W}${dark ? "_d" : ""}.json`, JSON.stringify(res, null, 1));
+  fs.writeFileSync(`${os.tmpdir()}/res_${variant}_${W}${dark ? "_d" : ""}.json`, JSON.stringify(res, null, 1));
   console.log(variant, W, dark ? "dunkel" : "hell", "Ladezeit", loadMs, "ms");
   results.forEach(r => console.log(" ", r.join(" | ")));
   console.log("  JS-Fehler:", errors.length, errors.slice(0, 8)); console.log("  axe:", axeViol.length, axeViol.slice(0, 10));
   await browser.close();
+  const nFail = results.filter(r => r[0] === "FAIL").length + errors.length + axeViol.length;
+  console.log(nFail ? nFail + " FEHLER" : "ALLE OK"); process.exit(nFail ? 1 : 0);
 })();

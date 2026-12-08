@@ -1,0 +1,33 @@
+#!/bin/bash
+# Alle Tests beider Seiten in einem Lauf. Aufruf im Josua-Repo: bash werkzeug/test/alle.sh
+# Prüft immer die echten Repos: Josua = dieses Repo, Nuria = daneben (oder NURIA_REPO=...).
+cd "$(dirname "$0")/../.." || exit 1
+J="$PWD"; N="${NURIA_REPO:-$(cd .. && pwd)/https-nuria-willi-pflanzenwerk}"; JC="${JOSUA_CLAUDE:-$(cd .. && pwd)/josua_claude.html}"
+export NURIA_REPO="$N" JOSUA_CLAUDE="$JC"
+f=0; liste=""
+lauf(){ # Name, Befehl …
+  local n="$1"; shift
+  local r; r=$("$@" 2>&1 | tail -1)
+  case "$r" in *"ALLE OK"*|"ALL OK"|"OK t_pw_bauen") echo "ok   $n";; *) echo "FEHL $n: ${r:0:160}"; f=$((f+1)); liste="$liste $n";; esac
+}
+echo "== Worker und Einzelteile"
+lauf worker_tests bash werkzeug/test/worker_tests.sh "$N"
+for t in t_abgleich t_hintergruende t_pw_privat t_wkcands t_gemini t_unklar wk_unit; do lauf "$t" node --no-warnings "werkzeug/test/$t.mjs"; done
+echo "== Seiten (Josua, Nuria und Claude-Versionen)"
+for t in t_aussehen t_eigen t_familien t_fortschritt t_gedaechtnis_seite t_lernfotos t_neu t_pdt t_pflanzenwerk t_pw_bauen t_sw; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
+[ -f "$JC" ] && lauf t_daten python3 werkzeug/test/t_daten.py "$J" "$N" "$JC"
+echo "== Konto und Abgleich zwischen Geräten (je Seite)"
+for R in "$J" "$N"; do
+  (cd "$R" && python3 -m http.server 8841 --bind 127.0.0.1 >/dev/null 2>&1) & P=$!; sleep 1
+  lauf "t_konto $(basename "$R")" node --no-warnings werkzeug/test/t_konto.js
+  lauf "t_sync $(basename "$R")" node --no-warnings werkzeug/test/t_sync.js
+  kill $P 2>/dev/null; wait $P 2>/dev/null
+done
+echo "== Ganzer Ablauf im Browser (Handy und PC)"
+for v in jpub npub jcl ncl; do
+  case $v in jcl) [ -f "$JC" ] || continue;; ncl) [ -f "$N/werkzeug/claude_index.html" ] || continue;; esac
+  for w in 390 1000; do lauf "e2e $v $w" timeout 300 node --no-warnings werkzeug/test/e2e.js $v $w; done
+done
+lauf "e2e jpub 390 dunkel" timeout 300 node --no-warnings werkzeug/test/e2e.js jpub 390 dunkel
+echo
+[ $f = 0 ] && echo "ALLE TESTS OK" || { echo "FEHLER in $f Tests:$liste"; exit 1; }

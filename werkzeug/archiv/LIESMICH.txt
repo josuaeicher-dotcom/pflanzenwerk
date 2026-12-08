@@ -1,0 +1,2 @@
+Alte Hilfsskripte früherer Sitzungen (keine Tests). Sie arbeiteten mit Zwischendateien (quelle2.html), die es nicht mehr gibt.
+Aufgehoben, falls man die Idee nochmals braucht. Die Tests liegen in werkzeug/test und laufen mit: bash werkzeug/test/alle.sh

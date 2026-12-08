@@ -1,10 +1,8 @@
 import subprocess, time, sys
+import pfade
 from playwright.sync_api import sync_playwright
-AXE = open('/home/claude/audit2/node_modules/axe-core/axe.min.js').read()
-SRV = [("/home/claude/pflanzenwerk", 8791), ("/home/claude/https-nuria-willi-pflanzenwerk", 8792), ("/home/claude/out", 8793)]
-PAGES = {"Josua": "http://127.0.0.1:8791/index.html", "Nuria": "http://127.0.0.1:8792/index.html",
-         "Josua-Claude": "http://127.0.0.1:8793/art/josua.html", "Nuria-Claude": "http://127.0.0.1:8793/art/nuria.html"}
-procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
+AXE = pfade.axe()
+procs, PAGES = pfade.seiten(8791)
 time.sleep(1.2); ok = True
 try:
   with sync_playwright() as p:
@@ -30,7 +28,7 @@ try:
           return {line:!!c.querySelector('.fchart .fc-line'),cal:c.querySelectorAll('.fcal .fk').length,prog:c.querySelector('.fprog').textContent,hard:c.querySelectorAll('.fhard li').length,grp:c.querySelectorAll('.fgrp li').length,focus:document.activeElement&&document.activeElement.id}}""")
         pg.add_script_tag(content=AXE)
         v = pg.evaluate("async()=>{const r=await axe.run('#lzCard',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return r.violations.map(x=>x.id+':'+x.nodes.length)}")
-        pg.screenshot(path=f"/home/claude/work/test/fort_{name}_{theme}.png", full_page=True)
+        pg.screenshot(path=f"{pfade.BILDER}/fort_{name}_{theme}.png", full_page=True)
         pg.click("[data-lz=hard]"); pg.wait_for_timeout(200)
         run = pg.evaluate("()=>lzView")
         good = leer["h"] and a1 == 1 and r["line"] and r["cal"] >= 100 and "Woche" in r["prog"] and r["hard"] == 10 and r["grp"] >= 1 and r["focus"] == "fortT" and run == "run" and not v and not errs

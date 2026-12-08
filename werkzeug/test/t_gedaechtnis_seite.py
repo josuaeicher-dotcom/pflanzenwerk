@@ -1,14 +1,10 @@
 """Test der Seite (alle 4): Teil-Ergebnisse aus dem Foto-Gedächtnis (öffentlich) und Hinweis statt leerer Internet-Fotos (Claude-Seiten).
 Aufruf nach dem Bauen: python3 werkzeug/test/t_gedaechtnis_seite.py"""
 import subprocess, time, json, sys
+import pfade
 from playwright.sync_api import sync_playwright
-SRV = [("/home/claude/repo", 8791), ("/home/claude/https-nuria-willi-pflanzenwerk", 8792), ("/home/claude/out", 8793)]
-PAGES = {"Josua": "http://127.0.0.1:8791/index.html", "Nuria": "http://127.0.0.1:8792/index.html",
-         "Josua-Claude": "http://127.0.0.1:8793/josua_claude.html", "Nuria-Claude": "http://127.0.0.1:8792/werkzeug/claude_index.html"}
+procs, PAGES = pfade.seiten(8791)
 PUB = {"Josua-Claude": "https://josua-eicher.pflanzenwerk.workers.dev/", "Nuria-Claude": "https://nuria-willi.pflanzenwerk.workers.dev/"}
-# Antwort des Gedächtnisses: Urteil je Foto-Name; None = noch offen
-URTEIL = {"pflanze1": "pflanze", "pflanze2": None, "pflanze3": None, "blatt1": "blatt", "blatt2": "x", "blatt3": None, "bluete1": None}
-procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
 time.sleep(1.2); fails = 0
 def ok(c, m):
     global fails

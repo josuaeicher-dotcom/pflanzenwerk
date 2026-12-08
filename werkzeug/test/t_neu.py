@@ -1,14 +1,11 @@
 """Test der neuen Funktionen auf allen 4 Seiten: Namen erklärt, Neophyten, Familien, Karteikarten, Fotos für unterwegs,
 «Stimmt etwas nicht?» mit KI, Prüfliste, Teilen per Link, Farbwahl; dazu axe in den neuen Fenstern."""
 import subprocess, time, json, sys, base64
+import pfade
 from playwright.sync_api import sync_playwright
-AXE = open('/home/claude/audit2/node_modules/axe-core/axe.min.js').read()
-SRV = [("/home/claude/repo", 8771), ("/home/claude/https-nuria-willi-pflanzenwerk", 8772), ("/home/claude/out", 8773)]
-PAGES = {"Josua": "http://127.0.0.1:8771/index.html", "Nuria": "http://127.0.0.1:8772/index.html",
-         "Josua-Claude": "http://127.0.0.1:8773/josua_claude.html", "Nuria-Claude": "http://127.0.0.1:8772/werkzeug/claude_index.html"}
-ONLY = sys.argv[1:]
+AXE = pfade.axe()
+procs, PAGES = pfade.seiten(8771)
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
-procs = [subprocess.Popen(["python3", "-m", "http.server", str(port), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, port in SRV]
 time.sleep(1.2)
 allbad = 0
 def axe(pg, what, bad):
@@ -86,7 +83,7 @@ try:
             if pub and not any("waehlen" in c for c in calls): bad.append("KI-Fotowahl nicht gefragt")
             if not pub and pg.evaluate("()=>window.__kkq||0"): bad.append("Claude-Fotowahl gefragt, obwohl keine Internet-Fotos")
             if W == 1100:
-                pop.pdf(path="/home/claude/work/test/%s_karten.pdf" % name, prefer_css_page_size=True, print_background=True)
+                pop.pdf(path=str(pfade.BILDER)+"/%s_karten.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close()
             # beidseitig, 9 Pflanzen ohne Fotos -> 2 Bogen = 4 Seiten
             pg.click("#kkAll"); pg.uncheck("#kkFoto"); pg.check('input[name="kkMode"][value="dup"]'); pg.uncheck('[data-kf="st"]'); pg.check('[data-kf="fam"]')
@@ -102,7 +99,7 @@ try:
             dts = pop.evaluate("()=>[...new Set([...document.querySelectorAll('dt')].map(x=>x.textContent))]")
             if "Standort" in dts or "Familie" not in dts: bad.append("Angaben-Wahl Rückseite: %r" % dts)
             if W == 1100:
-                pop.pdf(path="/home/claude/work/test/%s_dup.pdf" % name, prefer_css_page_size=True, print_background=True)
+                pop.pdf(path=str(pfade.BILDER)+"/%s_dup.pdf" % name, prefer_css_page_size=True, print_background=True)
             pop.close(); pg.click("#kkClose")
             pg.click("#mDruck summary"); pg.click("#kkBtn"); pg.wait_for_timeout(150)
             if pg.is_checked('[data-kf="st"]') or not pg.is_checked('[data-kf="fam"]'): bad.append("Wahl Rückseite nicht gemerkt")
@@ -193,7 +190,7 @@ try:
             pg.click('.farbwahl button[data-f=""]')
             pg.keyboard.press("Escape")
             if pg.evaluate("()=>document.getElementById('mMehr').open"): bad.append("Menü schliesst mit Esc nicht")
-            if W == 390: pg.screenshot(path="/home/claude/work/test/%s_390.png" % name, full_page=False)
+            if W == 390: pg.screenshot(path=str(pfade.BILDER)+"/%s_390.png" % name, full_page=False)
             if errs: bad.append("JS-Fehler: %r" % errs)
             print(name, W, "OK" if not bad else bad); allbad += len(bad)
             ctx.close()
