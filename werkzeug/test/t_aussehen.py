@@ -53,8 +53,8 @@ try:
             ok(len([x for x in hg if x]) == 50 and "" in hg, f"{name}: 50 Hintergründe plus «Keiner» ({len(hg)})")
             ok([x for x in hg if x][:5] == FAV, f"{name}: Lieblinge zuerst ({[x for x in hg if x][:5]})")
             au = pg.eval_on_selector_all("#awPanel [data-au]", "b=>b.map(x=>x.dataset.au)")
-            ok(len(au) == 30 and au[0] == "klassisch", f"{name}: 30 Aufbauten, zuerst «Klassisch» ({len(au)})")
-            ok(pg.locator("#awPanel [data-au] svg").count() == 30, f"{name}: jeder Aufbau hat ein Vorschaubild")
+            ok(len(au) == 31 and au[0] == "feldbuch", f"{name}: 31 Aufbauten, zuerst «Feldbuch» ({len(au)})")
+            ok(pg.locator("#awPanel [data-au] svg").count() == 31, f"{name}: jeder Aufbau hat ein Vorschaubild")
             ok(pg.locator("#awPanel").is_visible() and pg.evaluate("document.activeElement.closest('#awPanel')!==null"), f"{name}: Auswahlfenster offen, Fokus darin")
             # Hintergrund wählen
             klick(pg, "#awPanel [data-hg='nebelwald']"); pg.wait_for_timeout(300)
@@ -86,7 +86,7 @@ try:
             ok(w > 95, f"{name}: offene Karte geht über die ganze Breite ({w}%)")
             # gespeichert und nach Neuladen wieder da
             sv = json.loads(pg.evaluate("localStorage.getItem('pk:aussehen')"))
-            ok(sv == {"hg": "winter", "au": "dock-raster"}, f"{name}: Wahl gespeichert ({sv})")
+            ok(sv == {"fb": 1, "hg": "winter", "au": "dock-raster"}, f"{name}: Wahl gespeichert ({sv})")
             pg.reload(); pg.wait_for_timeout(600)
             ok(pg.evaluate("[document.documentElement.dataset.hg,document.documentElement.dataset.au]") == ["winter", "dock-raster"], f"{name}: nach Neuladen noch da")
             oeffnen(pg); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
@@ -94,7 +94,7 @@ try:
             # Konto überall oben rechts, Suchleiste sauber
             pg.click("#awZu") if pg.locator("#awPanel").is_visible() else None
             for a_ in ["klassisch", "seitenleiste", "dock", "insel", "galerie", "mitte", "rechts"]:
-                pg.evaluate(f"localStorage.setItem('pk:aussehen',JSON.stringify({{hg:'graeser',au:'{a_}'}}))"); pg.reload(); pg.wait_for_timeout(500)
+                pg.evaluate(f"localStorage.setItem('pk:aussehen',JSON.stringify({{fb:1,hg:'graeser',au:'{a_}'}}))"); pg.reload(); pg.wait_for_timeout(500)
                 k = pg.evaluate("(()=>{const k=document.getElementById('kontoBtn'),r=k.getBoundingClientRect(),m=document.querySelector('.hero').getBoundingClientRect();return {top:Math.round(r.top),right:Math.round(r.right),mr:Math.round(m.right),vw:innerWidth,inRow:!!k.closest('.hero .row'),first:k.parentElement.firstElementChild===k}})()")
                 if a_ == "rechts":
                     ok(k["inRow"] and k["first"] and k["right"] > k["vw"] - 60 and k["top"] < 120, f"{name}: Konto zuoberst in der rechten Leiste ({k})")
@@ -149,15 +149,15 @@ try:
             # Handy
             ctx = br.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, service_workers="block")
             pg, errs = seite(ctx, url)
-            pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({hg:'dschungel',au:'seitenleiste'}))"); pg.reload(); pg.wait_for_timeout(600)
+            pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({fb:1,hg:'dschungel',au:'seitenleiste'}))"); pg.reload(); pg.wait_for_timeout(600)
             m = pg.evaluate("(()=>{const r=document.querySelector('.hero .row');return {pos:getComputedStyle(r).position,sw:document.documentElement.scrollWidth}})()")
             ok(m["pos"] != "fixed" and m["sw"] <= 392, f"{name}: Seitenleiste wird auf dem Handy normale Knopfreihe, nichts ragt raus ({m})")
-            pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({hg:'dschungel',au:'dock'}))"); pg.reload(); pg.wait_for_timeout(600)
+            pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({fb:1,hg:'dschungel',au:'dock'}))"); pg.reload(); pg.wait_for_timeout(600)
             m = pg.evaluate("(()=>{const r=document.querySelector('.hero .row'),b=r.getBoundingClientRect();return {pos:getComputedStyle(r).position,l:b.left,r:b.right,bottom:b.bottom,sw:document.documentElement.scrollWidth}})()")
             ok(m["pos"] == "fixed" and m["l"] >= 0 and m["r"] <= 391 and 844 - m["bottom"] < 40 and m["sw"] <= 392, f"{name}: Dock auf dem Handy passt in den Bildschirm ({m})")
             k = pg.evaluate("(()=>{const k=document.getElementById('kontoBtn'),r=k.getBoundingClientRect();return {top:Math.round(r.top),right:Math.round(r.right),inRow:!!k.closest('.hero .row')}})()")
             ok(not k["inRow"] and k["right"] > 330 and k["top"] < 80, f"{name}: Konto auf dem Handy oben rechts, nicht im Dock ({k})")
-            pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({hg:'dschungel',au:'dock-raster'}))"); pg.reload(); pg.wait_for_timeout(600)
+            pg.evaluate("localStorage.setItem('pk:aussehen',JSON.stringify({fb:1,hg:'dschungel',au:'dock-raster'}))"); pg.reload(); pg.wait_for_timeout(600)
             g = pg.evaluate("getComputedStyle(document.getElementById('list')).gridTemplateColumns.split(' ').length")
             ok(g == 1, f"{name}: Raster auf dem Handy einspaltig ({g})")
             oeffnen(pg)

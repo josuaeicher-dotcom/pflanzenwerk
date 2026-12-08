@@ -1,0 +1,136 @@
+/* Feldbuch: Papier, Etiketten mit Klebeband, Handschrift für deutsche Namen (aus der Designausstellung, Version 19).
+   Alles läuft über die Farb-Variablen, darum passen Farbwahl, dunkles Design und Hintergründe weiter. */
+:root{
+  --bg:#ede4d3; --surface:#f8f3e6; --ink:#2d261e; --mute:#6a6255; --line:#ddd2b8;
+  --accent:#3e6b3a; --accent-ink:#fffdf5; --accent-soft:#e2ead6; --off:#e9e0cb; --sheet:rgba(45,38,30,.45);
+  --pen:#26446b; --rot:#a8382c; --tape:rgba(226,214,168,.85);
+  --display:"EB Garamond",Georgia,"Times New Roman",serif; --body:"EB Garamond",Georgia,"Times New Roman",serif;
+  --mono:"Courier Prime","Courier New",ui-monospace,monospace; --hand:"Caveat","Segoe Print","Bradley Hand",cursive;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1d1914; --surface:#2a241c; --ink:#efe6d3; --mute:#b3a891; --line:#433a2d;
+    --accent:#9cc48f; --accent-ink:#17140f; --accent-soft:#33402b; --off:#3a3226; --sheet:rgba(0,0,0,.55);
+    --pen:#a9c3e6; --rot:#e0806f; --tape:rgba(196,180,120,.55);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1d1914; --surface:#2a241c; --ink:#efe6d3; --mute:#b3a891; --line:#433a2d;
+  --accent:#9cc48f; --accent-ink:#17140f; --accent-soft:#33402b; --off:#3a3226; --sheet:rgba(0,0,0,.55);
+  --pen:#a9c3e6; --rot:#e0806f; --tape:rgba(196,180,120,.55);
+}
+:root{--karte:var(--surface); --karte2:color-mix(in srgb,var(--accent-soft) 55%,var(--surface))}
+
+/* Papier */
+html:not([data-hg]) body{background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body{font-family:var(--body);font-size:17px}
+html h1,html :is(.card h2,.ft,.fst){font-family:var(--display)}
+.hero h1{font:700 clamp(2.2rem,5vw,3.4rem)/1.05 var(--display);letter-spacing:-.01em}
+.sub,.count,.foot,.qhint,.fhint,.tag,dt,.pdt-s{font-family:var(--mono)}
+.sub{font-size:.85rem}.count{font-size:.82rem}
+
+/* Knöpfe wie Stempel auf Papier */
+.btn{border:1.5px solid var(--ink);background:var(--karte);color:var(--ink);border-radius:3px;font:700 .86rem/1.2 var(--mono);min-height:42px}
+.btn:hover{border-color:var(--ink);background:var(--off)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn[aria-pressed="true"],.btn[aria-expanded="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn.danger{border-color:var(--rot);color:var(--rot)}
+.btn.small{min-height:36px}
+.linkbtn{color:var(--pen);font-family:var(--mono);font-weight:400}
+.chip{border:1.5px solid var(--line);background:var(--karte);border-radius:3px;font-family:var(--mono);font-size:.82rem}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.chip.on{background:var(--karte2);border-color:var(--ink)}
+input,select,textarea{border-radius:3px}
+.search{border:0!important;border-bottom:2px solid var(--ink)!important;border-radius:0!important;background:transparent!important;font:1.35rem/1.2 var(--display)!important;padding:8px 2px!important}
+.search:focus-visible{outline:0;border-bottom-color:var(--accent)!important}
+html:not([data-hg]) .bar{background:var(--bg)}
+
+/* Kästen: Papierblätter */
+:is(.pdt,.planbar,.fsec,.card,.bk){border:0!important;border-radius:4px!important;background:var(--surface);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.planbar{border-left:4px solid var(--accent)!important}
+.pdt{padding:16px 20px}
+.pdt-h>b{font:700 1.5rem/1.2 var(--display)}
+.pdt-la{font:italic 500 clamp(1.5rem,3.4vw,2rem)/1.1 var(--display);margin:0}
+.pdt-de{font:600 1.65rem/1.1 var(--hand);color:var(--pen);margin:2px 0 0}
+.merk{border-radius:2px;background:var(--karte2)}
+.merk b{font-family:var(--mono)}
+.card h2{font:700 1.7rem/1.15 var(--display)}
+.toast{font-family:var(--mono);border-radius:4px}
+.fdone{background:var(--surface)}
+.farbwahl>summary{border-radius:3px;font-family:var(--mono)}
+
+/* Pflanzen als Etiketten mit Klebeband */
+.letter{font:700 2rem/1 var(--display);color:var(--rot);border:0;margin:22px 0 10px}
+#list .p{--kf:var(--karte);position:relative;background:linear-gradient(var(--kf),var(--kf)) 0 12px/100% 100% no-repeat;border:0;border-radius:0;overflow:visible;margin-bottom:16px;
+  clip-path:polygon(0 12px,calc(50% - 60px) 12px,calc(50% - 60px) 0,calc(50% + 60px) 0,calc(50% + 60px) 12px,calc(100% - 16px) 12px,100% calc(50% + 6px),calc(100% - 16px) 100%,0 100%);
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.15));transition:translate .2s;contain-intrinsic-size:auto 112px}
+#list .p:nth-of-type(4n+2),#list .p:nth-of-type(4n+3){--kf:var(--karte2)}
+#list .p::before{content:"";position:absolute;left:12px;top:calc(50% + 2px);width:9px;height:9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35);pointer-events:none}
+#list .p::after{content:"";position:absolute;top:1px;left:50%;width:92px;height:21px;margin-left:-46px;background:var(--tape);transform:rotate(-3deg);pointer-events:none}
+#list .p:nth-of-type(3n+2)::after{transform:rotate(2deg);margin-left:-40px}
+#list .p:nth-of-type(3n)::after{transform:rotate(-1deg);margin-left:-52px}
+@media (hover:hover){#list .p:not(.open):hover{translate:3px 0}}
+#list .p .head{padding:24px 34px 13px 32px}
+#list .p.open{clip-path:polygon(0 12px,calc(50% - 60px) 12px,calc(50% - 60px) 0,calc(50% + 60px) 0,calc(50% + 60px) 12px,100% 12px,100% 100%,0 100%);--kf:var(--surface);filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
+#list .p.open::before{top:42px}
+#list .p .det{border-top:1px solid var(--line);padding:4px 24px 20px 32px}
+.la{font:italic 700 1.02rem/1.25 var(--mono)}
+.de{font:600 1.55rem/1.1 var(--hand);color:var(--pen);margin-left:10px}
+.mo{gap:3px}
+.mo i{width:17px;height:21px;border-radius:2px;background:var(--off);font:700 9px/21px var(--mono);color:var(--mute)}
+.mo i.on{background:var(--rot);color:#fffdf5}
+.tag{font-size:.8rem}
+dt{font-size:.78rem;font-weight:700;color:var(--mute)}
+dd{font-size:1.02rem}
+html[data-hg] #list .p{background:linear-gradient(var(--kf),var(--kf)) 0 12px/100% 100% no-repeat}
+@media (min-width:700px){html:is([data-liste="raster2"],[data-liste="raster3"],[data-liste="galerie"]) #list{gap:14px 22px}}
+@media (max-width:520px){.de{margin-left:0}}
+@media (prefers-reduced-motion:reduce){#list .p{transition:none}}
+
+/* Menü als Etiketten: in der Seitenleiste und auf dem Handy */
+@media (min-width:900px){
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.14);width:240px;gap:8px;padding:16px 0 16px 14px}
+  html:is([data-nav="rechts"],:not([data-au])) body{padding-right:280px}html[data-nav="links"] body{padding-left:280px}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn{position:relative;border:0;border-radius:0;min-height:50px;padding:12px 30px 12px 32px;background:var(--karte);color:var(--ink);font:500 1.15rem/1.2 var(--display);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn:nth-child(even){background:var(--karte2)}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn::before{content:"";position:absolute;left:11px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn:hover{translate:3px 0}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn.konto{background:var(--accent-soft);color:var(--accent);font-weight:700}
+}
+@media (max-width:699px){
+  .hero .row .btn{position:relative;border:0;border-radius:0;min-height:48px;padding:10px 22px 10px 26px;justify-content:flex-start!important;background:var(--karte);color:var(--ink);font:500 1.05rem/1.2 var(--display);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%);filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+  .hero .row .btn:nth-child(4n+2),.hero .row .btn:nth-child(4n+3){background:var(--karte2)}
+  .hero .row .btn::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+  .hero .row .btn.konto{background:var(--accent-soft);color:var(--accent);font-weight:700}
+}
+.btn.konto{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+
+@media (prefers-reduced-transparency:reduce){#list .p::after{background:#e2d6a8}}
+@media (forced-colors:active){#list .p,.hero .row .btn{clip-path:none!important;border:1px solid CanvasText!important}#list .p::after,#list .p::before{display:none}}
+
+/* Fenster «Aussehen» im Feldbuch-Stil */
+.aussehen{border-radius:6px}
+.aussehen .aw-tabs{border-radius:4px;background:var(--surface)}
+.aussehen .aw-tabs button{border-radius:3px;font-family:var(--mono);font-size:.85rem}
+.aussehen .aw-tabs button[aria-selected="true"]{background:var(--ink);color:var(--surface)}
+.aussehen :is(.aw-k,.aw-o,.aw-vor,.aw-r li){border-radius:4px}
+.aussehen :is(.aw-k img,.aw-k svg,.aw-leer,.aw-o svg,.aw-vor-bild svg){border-radius:2px}
+.aussehen .aw-fa{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.aussehen .aw-f{display:grid;justify-items:center;gap:6px;padding:10px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer;font:.8rem/1.2 var(--mono);min-height:44px}
+.aussehen .aw-f i{width:40px;height:40px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.aussehen .aw-f:first-child i{background:linear-gradient(135deg,#ede4d3 50%,#3e6b3a 50%)}
+.aussehen .aw-f[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+
+/* Seiten ohne Aussehen-Fenster (Claude-Versionen): gleich wie die Vorlage «Feldbuch» */
+@media (min-width:900px){
+  html:not([data-au]) .hero .row{position:fixed;top:16px;right:16px;bottom:auto;max-height:calc(100vh - 32px);display:flex!important;flex-direction:column;align-items:stretch;flex-wrap:nowrap;z-index:25;overflow-y:auto}
+  html:not([data-au]) .hero .row .btn{width:100%;justify-content:flex-start;margin:0!important}
+  html:not([data-au]) main{max-width:1480px}
+}
+@media (min-width:700px){
+  html:not([data-au]) #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;align-items:start}
+  html:not([data-au]) #list>:not(.p),html:not([data-au]) #list>.p.open{grid-column:1/-1}
+  html:not([data-au]) #list .p{margin:0}
+}
+/* Menü «Mehr» klappt nach rechts auf (die Knöpfe stehen jetzt links) */
+#mMehr .menu-p{left:0;right:auto}

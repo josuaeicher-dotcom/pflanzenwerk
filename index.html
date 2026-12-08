@@ -1,7 +1,7 @@
 <!doctype html><html lang="de-CH"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="alternate icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#6b3fa0">
+<meta name="theme-color" content="#ede4d3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
 <script>window.PW_LISTE="/pflanzenwerk/liste.json";</script><script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
@@ -65,7 +65,7 @@ h1,h2,h3{text-wrap:balance}
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link id="gfont" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,600;1,400;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");l.addEventListener("load",()=>{l.media="all"})})()</script>
+<link id="gfont" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400;1,500&display=swap" rel="stylesheet" media="print"><script>(()=>{const l=document.getElementById("gfont");if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else if(l.sheet)l.media="all";else l.addEventListener("load",()=>{l.media="all"})})()</script>
 <style>
 /* Layout: eine Spalte mit Suchleiste oben, danach Pflanzenschilder wie Gärtnerei-Etiketten. Latein gross und kursiv, Blütezeit als Monatsleiste. */
 :root{
@@ -3665,7 +3665,7 @@ window.pwOpen=pwOpen;
 const AK="pk:aussehen",root=document.documentElement;
 const AHG=[["blaetter", "Blätter bei Nacht", 1, "#0f1a16"], ["graeser", "Gräser im Abendlicht", 1, "#2a2a24"], ["bokeh", "Bokeh im Garten", 1, "#142019"], ["nebelwald", "Nebelwald", 1, "#2d4250"], ["dschungel", "Dschungel", 1, "#0a2416"], ["monstera", "Monstera", 1, "#0d2219"], ["farn", "Farn im Schatten", 1, "#101a12"], ["huegel", "Hügel am Morgen", 0, "#e9f0ea"], ["hoehenlinien", "Höhenlinien", 0, "#eef0e6"], ["bluetenblaetter", "Blütenblätter", 0, "#fbeef2"], ["glashaus", "Gewächshaus im Sonnenuntergang", 1, "#2b1a1f"], ["teich", "Seerosenteich", 1, "#0f2a33"], ["jahresringe", "Jahresringe", 0, "#f1e6d6"], ["wurzeln", "Erde und Wurzeln", 1, "#2a1d14"], ["lavendel", "Lavendelfeld", 1, "#2a2140"], ["herbstlaub", "Herbstlaub", 1, "#2a1810"], ["winter", "Winterruhe", 0, "#dde8f0"], ["moos", "Moospolster", 1, "#1c2a14"], ["zeichnung", "Botanische Zeichnung", 0, "#f6f3ea"], ["polarlicht", "Polarlicht", 1, "#071018"], ["sonnenblumen", "Sonnenblumen", 0, "#f6efcf"], ["kakteen", "Kakteen", 0, "#f4d9b0"], ["regen", "Regen auf Glas", 1, "#132228"], ["kirschbluete", "Kirschblüte", 0, "#fdf3f5"], ["fenster", "Gewächshaus-Fenster", 1, "#0f1f19"], ["pusteblume", "Pusteblume", 1, "#1b2430"], ["algen", "Algenwald", 1, "#08262a"], ["mosaik", "Mosaik", 1, "#10201a"], ["gluehwuermchen", "Glühwürmchen", 1, "#0d1710"], ["pressblumen", "Gepresste Blumen", 0, "#f3ead4"], ["bambus", "Bambushain", 1, "#0e1f14"], ["ginkgo", "Ginkgo im Herbst", 0, "#f7f0d8"], ["efeu", "Efeuwand", 1, "#102016"], ["mohn", "Mohnfeld", 0, "#f6efe4"], ["mondgarten", "Mondnacht im Garten", 1, "#0b1424"], ["blumenwiese", "Blumenwiese", 0, "#eef5e6"], ["pilze", "Pilze im Moos", 1, "#17140f"], ["eukalyptus", "Eukalyptus", 0, "#eef2ee"], ["tautropfen", "Tautropfen", 1, "#0d221d"], ["aquarell", "Aquarell-Blätter", 0, "#f8f6f1"], ["palmen", "Palmen im Abendrot", 1, "#2a1420"], ["gartenplan", "Gartenplan", 0, "#e9eef3"], ["hortensien", "Hortensien", 1, "#141a33"], ["samen", "Samen und Kerne", 0, "#f2ebe0"], ["eichenlaub", "Eichenlaub", 1, "#1d1a10"], ["weinberg", "Weinberg", 0, "#f3eedf"], ["sukkulenten", "Sukkulenten von oben", 1, "#0f2226"], ["birken", "Birkenwald", 0, "#eef0ec"], ["glockenblumen", "Glockenblumen", 1, "#16142a"], ["zitronen", "Zitronenzweig", 0, "#fbf6e4"]];
 /* Aufbau: [id, Name, Menü, Liste, Breite, Titel, Suche] */
-const AAU=[["klassisch","Klassisch","oben","liste","schmal","normal","normal"],["mitte","Alles mittig","mitte","liste","schmal","mitte","gross"],["seitenleiste","Seitenleiste","links","raster2","breit","normal","normal"],["dock","Dock unten","dock","liste","schmal","normal","normal"],["dock-raster","Dock und Raster","dock","raster3","breit","normal","normal"],["insel","Insel oben","insel","raster2","breit","mitte","normal"],["kompakt","Kompakte Liste","oben","kompakt","schmal","klein","normal"],["galerie","Galerie gross","oben","galerie","breit","gross","normal"],["rechts","Seitenleiste rechts","rechts","raster2","breit","normal","normal"],["suche-unten","Suche unten","oben","raster2","breit","normal","unten"],["spotlight","Spotlight","mitte","kompakt","schmal","gross","gross"],["grosse-schrift","Grosse Schrift","oben","gross","schmal","gross","normal"],["breit-links","Breit mit Seitenleiste","links","raster3","voll","klein","normal"],["dock-galerie","Dock und Galerie","dock","galerie","breit","gross","gross"],["noetigste","Nur das Nötigste","oben","raster3","voll","klein","gross"],["insel-liste","Insel und Liste","insel","liste","schmal","mitte","gross"],["links-kompakt","Seitenleiste kompakt","links","kompakt","breit","klein","normal"],["rechts-galerie","Rechts und Galerie","rechts","galerie","voll","normal","normal"],["mitte-raster","Mittig mit Raster","mitte","raster3","breit","mitte","gross"],["dock-kompakt","Dock und kompakt","dock","kompakt","schmal","klein","normal"],["insel-galerie","Insel und Galerie","insel","galerie","breit","gross","normal"],["zwei-spalten","Zwei Spalten","oben","raster2","breit","normal","normal"],["drei-spalten","Drei Spalten","oben","raster3","voll","normal","normal"],["daumen","Daumen-Suche","oben","liste","schmal","gross","unten"],["links-gross","Seitenleiste und grosse Karten","links","gross","breit","normal","normal"],["rechts-kompakt","Rechts kompakt","rechts","kompakt","schmal","klein","gross"],["dock-titel","Dock mit grossem Titel","dock","liste","schmal","gross","gross"],["insel-kompakt","Insel kompakt","insel","kompakt","breit","klein","normal"],["mitte-galerie","Mittig mit Galerie","mitte","galerie","breit","mitte","normal"],["links-unten","Seitenleiste und Suche unten","links","raster2","breit","klein","unten"]];
+const AAU=[["feldbuch","Feldbuch","rechts","raster2","voll","normal","normal"],["klassisch","Klassisch","oben","liste","schmal","normal","normal"],["mitte","Alles mittig","mitte","liste","schmal","mitte","gross"],["seitenleiste","Seitenleiste","links","raster2","breit","normal","normal"],["dock","Dock unten","dock","liste","schmal","normal","normal"],["dock-raster","Dock und Raster","dock","raster3","breit","normal","normal"],["insel","Insel oben","insel","raster2","breit","mitte","normal"],["kompakt","Kompakte Liste","oben","kompakt","schmal","klein","normal"],["galerie","Galerie gross","oben","galerie","breit","gross","normal"],["rechts","Seitenleiste rechts","rechts","raster2","breit","normal","normal"],["suche-unten","Suche unten","oben","raster2","breit","normal","unten"],["spotlight","Spotlight","mitte","kompakt","schmal","gross","gross"],["grosse-schrift","Grosse Schrift","oben","gross","schmal","gross","normal"],["breit-links","Breit mit Seitenleiste","links","raster3","voll","klein","normal"],["dock-galerie","Dock und Galerie","dock","galerie","breit","gross","gross"],["noetigste","Nur das Nötigste","oben","raster3","voll","klein","gross"],["insel-liste","Insel und Liste","insel","liste","schmal","mitte","gross"],["links-kompakt","Seitenleiste kompakt","links","kompakt","breit","klein","normal"],["rechts-galerie","Rechts und Galerie","rechts","galerie","voll","normal","normal"],["mitte-raster","Mittig mit Raster","mitte","raster3","breit","mitte","gross"],["dock-kompakt","Dock und kompakt","dock","kompakt","schmal","klein","normal"],["insel-galerie","Insel und Galerie","insel","galerie","breit","gross","normal"],["zwei-spalten","Zwei Spalten","oben","raster2","breit","normal","normal"],["drei-spalten","Drei Spalten","oben","raster3","voll","normal","normal"],["daumen","Daumen-Suche","oben","liste","schmal","gross","unten"],["links-gross","Seitenleiste und grosse Karten","links","gross","breit","normal","normal"],["rechts-kompakt","Rechts kompakt","rechts","kompakt","schmal","klein","gross"],["dock-titel","Dock mit grossem Titel","dock","liste","schmal","gross","gross"],["insel-kompakt","Insel kompakt","insel","kompakt","breit","klein","normal"],["mitte-galerie","Mittig mit Galerie","mitte","galerie","breit","mitte","normal"],["links-unten","Seitenleiste und Suche unten","links","raster2","breit","klein","unten"]];
 /* selber anpassen: Felder und ihre Werte */
 const AFE=[["nav","Menü",[["oben","Oben"],["mitte","Mittig"],["links","Links"],["rechts","Rechts"],["dock","Dock unten"],["insel","Insel oben"]]],["konto","Konto",[["oben","Oben rechts"],["menue","In der Menüreihe"]]],["titel","Titel",[["normal","Normal"],["gross","Gross"],["mitte","Mittig"],["klein","Klein"]]],["suche","Suche",[["normal","Normal"],["gross","Gross"],["unten","Unten"]]],["liste","Pflanzen",[["liste","Liste"],["kompakt","Kompakt"],["gross","Grosse Karten"],["raster2","2 Spalten"],["raster3","3 Spalten"],["galerie","Galerie"]]],["breite","Breite",[["schmal","Schmal"],["breit","Breit"],["voll","Ganz breit"]]]];
 /* Reihenfolge im Fenster «Selber anpassen» und kurze Erklärung je Feld */
@@ -3673,13 +3673,15 @@ const AEI=[["nav","Wo stehen die Knöpfe?","Lernen, Lerntest, Meine Listen und s
 const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["fortBtn","Fortschritt"],["listBtn","Meine Listen"],["famBtn","Familien"],["pwBtn","Pflanzenwerk"]];
 const AFK=["nav","liste","breite","titel","suche"];
 const aLesen=()=>{let v={};try{v=JSON.parse(localStorage.getItem(AK)||"{}")||{}}catch(e){}
-  const o={hg:AHG.some(x=>x[0]===v.hg)?v.hg:"",au:v.au==="eigen"||AAU.some(x=>x[0]===v.au)?v.au:"klassisch",k:v.k==="menue"?"menue":"oben"};
+  /* einmalig: auf das neue Feldbuch-Design umstellen (Knopf-Reihenfolge und Konto-Platz bleiben) */
+  if(!v.fb){v={fb:1,r:v.r,k:v.k};try{const t=JSON.stringify(v);(typeof store!=="undefined"&&store.set)?store.set(AK,t):localStorage.setItem(AK,t);localStorage.removeItem("pk:farbe")}catch(e){}}
+  const o={hg:AHG.some(x=>x[0]===v.hg)?v.hg:"",au:v.au==="eigen"||AAU.some(x=>x[0]===v.au)?v.au:"feldbuch",k:v.k==="menue"?"menue":"oben"};
   if(v.e&&typeof v.e==="object"){o.e={};AFE.forEach(([k,,w])=>{if(k!=="konto")o.e[k]=w.some(x=>x[0]===v.e[k])?v.e[k]:AAU[0][AFK.indexOf(k)+2]})}
   if(o.au==="eigen"&&!o.e)o.au="klassisch";
   if(Array.isArray(v.r)&&v.r.length)o.r=v.r.filter(x=>AKN.some(k=>k[0]===x));
   return o};
 const aWerte=v=>{if(v.au==="eigen")return AFK.map(k=>v.e[k]);const a=AAU.find(x=>x[0]===v.au)||AAU[0];return a.slice(2)};
-const aSchreiben=v=>{v=Object.assign({},v);if(v.k!=="menue")delete v.k;const t=JSON.stringify(v);try{(typeof store!=="undefined"&&store.set)?store.set(AK,t):localStorage.setItem(AK,t)}catch(e){}};
+const aSchreiben=v=>{v=Object.assign({fb:1},v);if(v.k!=="menue")delete v.k;const t=JSON.stringify(v);try{(typeof store!=="undefined"&&store.set)?store.set(AK,t):localStorage.setItem(AK,t)}catch(e){}};
 let aEbene=null,aTab="hg";
 const aBreit=matchMedia("(min-width:900px)");
 /* Nur «Konto» ist in der Knopfreihe farbig gefüllt. «Lernen» sieht aus wie die anderen Knöpfe. */
@@ -3697,13 +3699,16 @@ const aPfeil=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 function aReiheListe(r){const ids=r&&r.length?r:AKN.map(x=>x[0]);return ids.map((id,i)=>{const n=(AKN.find(x=>x[0]===id)||[,id])[1];return `<li><span class="aw-nr">${i+1}</span><span class="aw-rn">${n}</span><button type="button" class="aw-p" data-r-hoch="${id}" aria-label="${n} nach vorne"${i===0?" disabled":""}>${aPfeil(0)}</button><button type="button" class="aw-p" data-r-runter="${id}" aria-label="${n} nach hinten"${i===ids.length-1?" disabled":""}>${aPfeil(1)}</button></li>`}).join("")}
 /* aktuelle Werte als Skizzen-Zeile: [, , Menü, Liste, Breite, Titel, Suche, Konto] */
 const aJetzt=v=>["","",...aWerte(v),v.k];
+/* Reiter «Farbe»: Knöpfe aus der Farbwahl (Menü «Mehr») übernehmen; ein Klick wählt dort dieselbe Farbe */
+function aFarbenUi(){const fa=document.getElementById("awFarben");if(!fa)return;const src=[...document.querySelectorAll(".farbwahl .fw button")];
+  fa.innerHTML=src.map(b=>{const f=b.dataset.f||"";return `<button type="button" class="aw-f" data-fw="${f}" aria-pressed="${b.getAttribute("aria-pressed")==="true"}"><i style="${f?(b.getAttribute("style")||""):""}"></i><span>${f||"Standard"}</span></button>`}).join("")}
 function aAnwenden(){
   const v=aLesen(),h=AHG.find(x=>x[0]===v.hg);
   if(!aEbene){aEbene=document.getElementById("hgEbene")||document.createElement("div");aEbene.id="hgEbene";aEbene.setAttribute("aria-hidden","true");if(!aEbene.isConnected)document.body.prepend(aEbene)}
   if(h){root.dataset.hg=h[0];aEbene.style.backgroundColor=h[3];aEbene.style.backgroundImage=`url("/hintergrund/${h[0]}.svg")`;root.dataset.theme=h[2]?"dark":"light";root.dataset.hgTheme="1"}
   else{delete root.dataset.hg;aEbene.style.backgroundImage="";if(root.dataset.hgTheme){delete root.dataset.theme;delete root.dataset.hgTheme}}
   const w=aWerte(v);root.dataset.au=v.au;AFK.forEach((k,i)=>root.dataset[k]=w[i]);
-  aFarbe();aKonto(v.k,w[0]);aReihe(v.r);
+  aFarbe();aFarbenUi();aKonto(v.k,w[0]);aReihe(v.r);
   document.querySelectorAll(".aussehen [data-hg]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.hg===(h?h[0]:""))));
   document.querySelectorAll(".aussehen [data-au]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.au===v.au)));
   const eb=document.getElementById("awEiBody");if(eb)eb.innerHTML=aEigenHtml(v);
@@ -3750,11 +3755,12 @@ function aEigenHtml(v){
 function aUi(){
   if(document.getElementById("awPanel"))return;
   const p=document.createElement("div");p.id="awPanel";p.className="aussehen";p.hidden=true;p.setAttribute("role","dialog");p.setAttribute("aria-labelledby","awT");
-  const tabs=[["hg","Hintergrund"],["au","Vorlagen"],["ei","Selber anpassen"]];
+  const tabs=[["au","Vorlagen"],["fa","Farbe"],["hg","Hintergrund"],["ei","Selber anpassen"]];
   p.innerHTML=`<div class="aw-kopf"><h2 id="awT">Aussehen</h2><button type="button" class="btn primary" id="awZu">Fertig</button></div>
 <div class="aw-tabs" role="tablist" aria-label="Aussehen">${tabs.map(([id,t])=>`<button type="button" role="tab" id="awTab-${id}" data-tab="${id}" aria-controls="awSeite-${id}">${t}</button>`).join("")}</div>
 <div class="aw-seite" role="tabpanel" id="awSeite-hg" aria-labelledby="awTab-hg"><p class="aw-h">Die ersten fünf sind deine Lieblinge. Nur der gewählte Hintergrund wird geladen.</p><div class="aw-hg"><button type="button" class="aw-k" data-hg=""><span class="aw-leer">Keiner</span><span>Kein Hintergrund</span></button>${AHG.map(h=>`<button type="button" class="aw-k" data-hg="${h[0]}"><img src="/hintergrund/${h[0]}.svg" alt="" loading="lazy" width="120" height="80" style="background:${h[3]}"><span>${h[1]}</span></button>`).join("")}</div></div>
 <div class="aw-seite" role="tabpanel" id="awSeite-au" aria-labelledby="awTab-au"><p class="aw-h">Fertige Aufbauten mit einem Klick. Möchtest du nur einen Teil ändern? Dann geh zu «Selber anpassen».</p><div class="aw-au">${AAU.map(a=>`<button type="button" class="aw-k" data-au="${a[0]}">${aSkizze(a.concat("oben"))}<span>${a[1]}</span></button>`).join("")}</div></div>
+<div class="aw-seite" role="tabpanel" id="awSeite-fa" aria-labelledby="awTab-fa"><p class="aw-h">Die Farbe tönt das Papier, die Knöpfe und das Menü. «Standard» ist das Feldbuch.</p><div class="aw-fa" id="awFarben"></div></div>
 <div class="aw-seite" role="tabpanel" id="awSeite-ei" aria-labelledby="awTab-ei"><div class="aw-ei">
 <aside class="aw-vor" aria-label="Vorschau"><div class="aw-vor-bild" id="awVorBild"></div><div class="aw-vor-txt"><b>So sieht es aus</b><span id="awVorText"></span><span class="aw-ok" id="awEigen" hidden>Deine Änderungen sind schon gespeichert.</span><button type="button" class="btn small" data-a-zurueck>Alles zurücksetzen</button></div></aside>
 <div class="aw-ei-l"><div id="awEiBody"></div>
@@ -3768,6 +3774,7 @@ function aUi(){
   window.awOeffnen=tab=>{zurueck=document.activeElement;p.hidden=false;zeige(typeof tab==="string"?tab:aTab,false);aAnwenden();const a=p.querySelector(`#awSeite-${aTab} [aria-pressed="true"]`)||p.querySelector(`#awTab-${aTab}`);try{a.focus({preventScroll:true})}catch(e){}};
   p.addEventListener("click",e=>{if(e.target.closest("#awZu")){zu();return}
     const t=e.target.closest("[data-tab]");if(t){zeige(t.dataset.tab,false);return}
+    const fw=e.target.closest("[data-fw]");if(fw){const q=document.querySelector(`.farbwahl .fw button[data-f="${fw.dataset.fw}"]`);if(q)q.click();aFarbenUi();const n=p.querySelector(`[data-fw="${fw.dataset.fw}"]`);if(n)n.focus({preventScroll:true});return}
     const b=e.target.closest("button[data-hg],button[data-au],button[data-e],button[data-r-hoch],button[data-r-runter],button[data-r-zurueck],button[data-a-zurueck]");if(!b||b.disabled)return;let v=aLesen();
     if("hg" in b.dataset)v.hg=b.dataset.hg;
     if("au" in b.dataset){v.au=b.dataset.au;delete v.e}
@@ -3776,7 +3783,7 @@ function aUi(){
     const id=b.dataset.rHoch||b.dataset.rRunter;
     if(id){const ids=v.r&&v.r.length?v.r.slice():AKN.map(x=>x[0]);const i=ids.indexOf(id),j=i+(b.dataset.rHoch?-1:1);if(i>=0&&j>=0&&j<ids.length){[ids[i],ids[j]]=[ids[j],ids[i]];v.r=ids}}
     if("rZurueck" in b.dataset)delete v.r;
-    if("aZurueck" in b.dataset)v={hg:v.hg,au:"klassisch",k:"oben"};
+    if("aZurueck" in b.dataset)v={hg:v.hg,au:"feldbuch",k:"oben"};
     if(!v.r||!v.r.length)delete v.r;
     aSchreiben(v);aAnwenden();
     /* Fokus bleibt auf dem gewählten Knopf, auch wenn die Bilder neu gezeichnet werden */
@@ -6188,7 +6195,7 @@ const dark=()=>root.dataset.theme==="dark"||(root.dataset.theme!=="light"&&match
 const VARS=["--bg","--surface","--ink","--mute","--line","--accent","--accent-ink","--accent-soft","--off"];
 const pal=(h,br,d)=>{const s=br===undefined?1:br,c=(S,L)=>`hsl(${h} ${Math.round(S*s)}% ${L}%)`;
   return d?[c(30,9),c(28,14),c(50,94),c(18,72),c(25,25),c(65,78),c(50,12),c(30,26),c(22,22)]
-          :[c(40,96),"#ffffff",c(40,14),c(15,36),c(30,86),c(55,s<.5?34:h>=40&&h<=200?28:36),"#ffffff",c(55,91),c(30,88)]};
+          :[c(28,89),c(30,95),c(30,15),c(14,36),c(22,80),c(55,s<.5?34:h>=40&&h<=200?28:36),"#fffdf5",c(35,87),c(22,84)]};
 let ICON=null,ICON0=null;
 let OLD=null,MINE=null;
 const icon=col=>{if(OLD===null){OLD=[...document.querySelectorAll('link[rel~="icon"]')];const l=OLD.find(x=>/svg/.test(x.type||x.href));ICON0=l?l.href:""}
@@ -6216,4 +6223,142 @@ new MutationObserver(apply).observe(root,{attributes:true,attributeFilter:["data
 addEventListener("storage",e=>{if(e.key===K)apply()});
 })();
 </script>
+<style id="feldbuch">
+/* Feldbuch: Papier, Etiketten mit Klebeband, Handschrift für deutsche Namen (aus der Designausstellung, Version 19).
+   Alles läuft über die Farb-Variablen, darum passen Farbwahl, dunkles Design und Hintergründe weiter. */
+:root{
+  --bg:#ede4d3; --surface:#f8f3e6; --ink:#2d261e; --mute:#6a6255; --line:#ddd2b8;
+  --accent:#3e6b3a; --accent-ink:#fffdf5; --accent-soft:#e2ead6; --off:#e9e0cb; --sheet:rgba(45,38,30,.45);
+  --pen:#26446b; --rot:#a8382c; --tape:rgba(226,214,168,.85);
+  --display:"EB Garamond",Georgia,"Times New Roman",serif; --body:"EB Garamond",Georgia,"Times New Roman",serif;
+  --mono:"Courier Prime","Courier New",ui-monospace,monospace; --hand:"Caveat","Segoe Print","Bradley Hand",cursive;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1d1914; --surface:#2a241c; --ink:#efe6d3; --mute:#b3a891; --line:#433a2d;
+    --accent:#9cc48f; --accent-ink:#17140f; --accent-soft:#33402b; --off:#3a3226; --sheet:rgba(0,0,0,.55);
+    --pen:#a9c3e6; --rot:#e0806f; --tape:rgba(196,180,120,.55);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1d1914; --surface:#2a241c; --ink:#efe6d3; --mute:#b3a891; --line:#433a2d;
+  --accent:#9cc48f; --accent-ink:#17140f; --accent-soft:#33402b; --off:#3a3226; --sheet:rgba(0,0,0,.55);
+  --pen:#a9c3e6; --rot:#e0806f; --tape:rgba(196,180,120,.55);
+}
+:root{--karte:var(--surface); --karte2:color-mix(in srgb,var(--accent-soft) 55%,var(--surface))}
+
+/* Papier */
+html:not([data-hg]) body{background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body{font-family:var(--body);font-size:17px}
+html h1,html :is(.card h2,.ft,.fst){font-family:var(--display)}
+.hero h1{font:700 clamp(2.2rem,5vw,3.4rem)/1.05 var(--display);letter-spacing:-.01em}
+.sub,.count,.foot,.qhint,.fhint,.tag,dt,.pdt-s{font-family:var(--mono)}
+.sub{font-size:.85rem}.count{font-size:.82rem}
+
+/* Knöpfe wie Stempel auf Papier */
+.btn{border:1.5px solid var(--ink);background:var(--karte);color:var(--ink);border-radius:3px;font:700 .86rem/1.2 var(--mono);min-height:42px}
+.btn:hover{border-color:var(--ink);background:var(--off)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn[aria-pressed="true"],.btn[aria-expanded="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn.danger{border-color:var(--rot);color:var(--rot)}
+.btn.small{min-height:36px}
+.linkbtn{color:var(--pen);font-family:var(--mono);font-weight:400}
+.chip{border:1.5px solid var(--line);background:var(--karte);border-radius:3px;font-family:var(--mono);font-size:.82rem}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.chip.on{background:var(--karte2);border-color:var(--ink)}
+input,select,textarea{border-radius:3px}
+.search{border:0!important;border-bottom:2px solid var(--ink)!important;border-radius:0!important;background:transparent!important;font:1.35rem/1.2 var(--display)!important;padding:8px 2px!important}
+.search:focus-visible{outline:0;border-bottom-color:var(--accent)!important}
+html:not([data-hg]) .bar{background:var(--bg)}
+
+/* Kästen: Papierblätter */
+:is(.pdt,.planbar,.fsec,.card,.bk){border:0!important;border-radius:4px!important;background:var(--surface);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.planbar{border-left:4px solid var(--accent)!important}
+.pdt{padding:16px 20px}
+.pdt-h>b{font:700 1.5rem/1.2 var(--display)}
+.pdt-la{font:italic 500 clamp(1.5rem,3.4vw,2rem)/1.1 var(--display);margin:0}
+.pdt-de{font:600 1.65rem/1.1 var(--hand);color:var(--pen);margin:2px 0 0}
+.merk{border-radius:2px;background:var(--karte2)}
+.merk b{font-family:var(--mono)}
+.card h2{font:700 1.7rem/1.15 var(--display)}
+.toast{font-family:var(--mono);border-radius:4px}
+.fdone{background:var(--surface)}
+.farbwahl>summary{border-radius:3px;font-family:var(--mono)}
+
+/* Pflanzen als Etiketten mit Klebeband */
+.letter{font:700 2rem/1 var(--display);color:var(--rot);border:0;margin:22px 0 10px}
+#list .p{--kf:var(--karte);position:relative;background:linear-gradient(var(--kf),var(--kf)) 0 12px/100% 100% no-repeat;border:0;border-radius:0;overflow:visible;margin-bottom:16px;
+  clip-path:polygon(0 12px,calc(50% - 60px) 12px,calc(50% - 60px) 0,calc(50% + 60px) 0,calc(50% + 60px) 12px,calc(100% - 16px) 12px,100% calc(50% + 6px),calc(100% - 16px) 100%,0 100%);
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.15));transition:translate .2s;contain-intrinsic-size:auto 112px}
+#list .p:nth-of-type(4n+2),#list .p:nth-of-type(4n+3){--kf:var(--karte2)}
+#list .p::before{content:"";position:absolute;left:12px;top:calc(50% + 2px);width:9px;height:9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35);pointer-events:none}
+#list .p::after{content:"";position:absolute;top:1px;left:50%;width:92px;height:21px;margin-left:-46px;background:var(--tape);transform:rotate(-3deg);pointer-events:none}
+#list .p:nth-of-type(3n+2)::after{transform:rotate(2deg);margin-left:-40px}
+#list .p:nth-of-type(3n)::after{transform:rotate(-1deg);margin-left:-52px}
+@media (hover:hover){#list .p:not(.open):hover{translate:3px 0}}
+#list .p .head{padding:24px 34px 13px 32px}
+#list .p.open{clip-path:polygon(0 12px,calc(50% - 60px) 12px,calc(50% - 60px) 0,calc(50% + 60px) 0,calc(50% + 60px) 12px,100% 12px,100% 100%,0 100%);--kf:var(--surface);filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
+#list .p.open::before{top:42px}
+#list .p .det{border-top:1px solid var(--line);padding:4px 24px 20px 32px}
+.la{font:italic 700 1.02rem/1.25 var(--mono)}
+.de{font:600 1.55rem/1.1 var(--hand);color:var(--pen);margin-left:10px}
+.mo{gap:3px}
+.mo i{width:17px;height:21px;border-radius:2px;background:var(--off);font:700 9px/21px var(--mono);color:var(--mute)}
+.mo i.on{background:var(--rot);color:#fffdf5}
+.tag{font-size:.8rem}
+dt{font-size:.78rem;font-weight:700;color:var(--mute)}
+dd{font-size:1.02rem}
+html[data-hg] #list .p{background:linear-gradient(var(--kf),var(--kf)) 0 12px/100% 100% no-repeat}
+@media (min-width:700px){html:is([data-liste="raster2"],[data-liste="raster3"],[data-liste="galerie"]) #list{gap:14px 22px}}
+@media (max-width:520px){.de{margin-left:0}}
+@media (prefers-reduced-motion:reduce){#list .p{transition:none}}
+
+/* Menü als Etiketten: in der Seitenleiste und auf dem Handy */
+@media (min-width:900px){
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.14);width:240px;gap:8px;padding:16px 0 16px 14px}
+  html:is([data-nav="rechts"],:not([data-au])) body{padding-right:280px}html[data-nav="links"] body{padding-left:280px}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn{position:relative;border:0;border-radius:0;min-height:50px;padding:12px 30px 12px 32px;background:var(--karte);color:var(--ink);font:500 1.15rem/1.2 var(--display);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn:nth-child(even){background:var(--karte2)}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn::before{content:"";position:absolute;left:11px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn:hover{translate:3px 0}
+  html:is([data-nav="links"],[data-nav="rechts"],:not([data-au])) .hero .row .btn.konto{background:var(--accent-soft);color:var(--accent);font-weight:700}
+}
+@media (max-width:699px){
+  .hero .row .btn{position:relative;border:0;border-radius:0;min-height:48px;padding:10px 22px 10px 26px;justify-content:flex-start!important;background:var(--karte);color:var(--ink);font:500 1.05rem/1.2 var(--display);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%);filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+  .hero .row .btn:nth-child(4n+2),.hero .row .btn:nth-child(4n+3){background:var(--karte2)}
+  .hero .row .btn::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+  .hero .row .btn.konto{background:var(--accent-soft);color:var(--accent);font-weight:700}
+}
+.btn.konto{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+
+@media (prefers-reduced-transparency:reduce){#list .p::after{background:#e2d6a8}}
+@media (forced-colors:active){#list .p,.hero .row .btn{clip-path:none!important;border:1px solid CanvasText!important}#list .p::after,#list .p::before{display:none}}
+
+/* Fenster «Aussehen» im Feldbuch-Stil */
+.aussehen{border-radius:6px}
+.aussehen .aw-tabs{border-radius:4px;background:var(--surface)}
+.aussehen .aw-tabs button{border-radius:3px;font-family:var(--mono);font-size:.85rem}
+.aussehen .aw-tabs button[aria-selected="true"]{background:var(--ink);color:var(--surface)}
+.aussehen :is(.aw-k,.aw-o,.aw-vor,.aw-r li){border-radius:4px}
+.aussehen :is(.aw-k img,.aw-k svg,.aw-leer,.aw-o svg,.aw-vor-bild svg){border-radius:2px}
+.aussehen .aw-fa{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.aussehen .aw-f{display:grid;justify-items:center;gap:6px;padding:10px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer;font:.8rem/1.2 var(--mono);min-height:44px}
+.aussehen .aw-f i{width:40px;height:40px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.aussehen .aw-f:first-child i{background:linear-gradient(135deg,#ede4d3 50%,#3e6b3a 50%)}
+.aussehen .aw-f[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+
+/* Seiten ohne Aussehen-Fenster (Claude-Versionen): gleich wie die Vorlage «Feldbuch» */
+@media (min-width:900px){
+  html:not([data-au]) .hero .row{position:fixed;top:16px;right:16px;bottom:auto;max-height:calc(100vh - 32px);display:flex!important;flex-direction:column;align-items:stretch;flex-wrap:nowrap;z-index:25;overflow-y:auto}
+  html:not([data-au]) .hero .row .btn{width:100%;justify-content:flex-start;margin:0!important}
+  html:not([data-au]) main{max-width:1480px}
+}
+@media (min-width:700px){
+  html:not([data-au]) #list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;align-items:start}
+  html:not([data-au]) #list>:not(.p),html:not([data-au]) #list>.p.open{grid-column:1/-1}
+  html:not([data-au]) #list .p{margin:0}
+}
+/* Menü «Mehr» klappt nach rechts auf (die Knöpfe stehen jetzt links) */
+#mMehr .menu-p{left:0;right:auto}
+</style>
 </body></html>
