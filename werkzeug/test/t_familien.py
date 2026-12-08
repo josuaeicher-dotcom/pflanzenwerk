@@ -1,9 +1,10 @@
 """Test: Familien-Liste übersichtlich (Buchstaben, Anzahl als Zahl, Pflanzen als Liste, Sortieren, nur eine offen), alle 4 Seiten.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_familien.py"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pfade import JOSUA, NURIA, CLAUDE_J
 import subprocess, time
 from playwright.sync_api import sync_playwright
-SRV = [("/home/claude/repo", 8821), ("/home/claude/https-nuria-willi-pflanzenwerk", 8822), ("/home/claude", 8823)]
-PAGES = {"Josua": "http://127.0.0.1:8821/index.html", "Nuria": "http://127.0.0.1:8822/index.html", "Josua-Claude": "http://127.0.0.1:8823/josua_claude.html", "Nuria-Claude": "http://127.0.0.1:8822/werkzeug/claude_index.html"}
+SRV = [(str(JOSUA), 8821), (str(NURIA), 8822), (str(CLAUDE_J.parent), 8823)]
+PAGES = {"Josua": "http://127.0.0.1:8821/index.html", "Nuria": "http://127.0.0.1:8822/index.html", "Josua-Claude": "http://127.0.0.1:8823/"+CLAUDE_J.name+"", "Nuria-Claude": "http://127.0.0.1:8822/werkzeug/claude_index.html"}
 procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
 time.sleep(1.2); fails = 0
 def ok(c, m):

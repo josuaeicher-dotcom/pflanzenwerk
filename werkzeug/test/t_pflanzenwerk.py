@@ -1,12 +1,13 @@
 """Test: Pflanzenwerk (Lerndokus, Pflanzen zuordnen, Hochladen, OneDrive, Drucken) auf Josuas und Nurias öffentlicher Seite.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_pflanzenwerk.py"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pfade import JOSUA, NURIA, CLAUDE_J
 import base64, io, json, os, subprocess, tempfile, time
 import docx
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from playwright.sync_api import sync_playwright
 
-SRV = [("/home/claude/repo", 8831), ("/home/claude/https-nuria-willi-pflanzenwerk", 8832)]
+SRV = [(str(JOSUA), 8831), (str(NURIA), 8832)]
 PAGES = {"Josua": "http://127.0.0.1:8831/index.html", "Nuria": "http://127.0.0.1:8832/index.html"}
 procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
 time.sleep(1.2); fails = 0

@@ -4,7 +4,8 @@ import fs from 'fs';
 import { execSync } from 'child_process';
 
 const NEW = fs.readFileSync('index.html', 'utf8');   // die Seite, die online ist (quelle.html ist nicht mehr der neuste Stand)
-const OLD = execSync('git show d787711:werkzeug/quelle.html', { encoding: 'utf8', maxBuffer: 64e6 });
+/* alter Stand zum Vergleich: aus Git, sonst aus der gespeicherten Kopie (bei kurzer Git-Geschichte fehlt der Commit) */
+let OLD; try { OLD = execSync('git show d787711:werkzeug/quelle.html', { encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { OLD = fs.readFileSync(new URL('./alt_quelle_d787711.html', import.meta.url), 'utf8'); }
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 
 // ---- Testdaten (Antworten der Dienste) ----

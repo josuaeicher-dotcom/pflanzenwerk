@@ -156,3 +156,5 @@ html[data-hg] #list .p{background:linear-gradient(var(--kf),var(--kf)) 0 12px/10
 #awFarben>.fbk-h,#awFarben>.fbk{grid-column:1/-1}
 /* Akzent als Schrift: etwas zur Tinte hin gemischt, damit es auf jedem Papier gut lesbar bleibt */
 .btn.konto,.merk b{color:color-mix(in srgb,var(--accent) 70%,var(--ink))!important}
+/* Konto: immer gefüllt in der Akzentfarbe mit passender Schrift (gut lesbar in jeder Farbe) */
+html .btn.konto,html .hero .row .btn.konto{background:var(--accent)!important;color:var(--accent-ink)!important;border-color:var(--accent)!important}

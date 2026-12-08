@@ -1,9 +1,10 @@
 """Test: Hintergrund (50) und Aufbau (30) selber wählen, auf Josuas und Nurias Seite, PC und Handy.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_aussehen.py"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pfade import JOSUA, NURIA, CLAUDE_J
 import json, subprocess, time
 from playwright.sync_api import sync_playwright
 
-SRV = [("/home/claude/repo", 8851), ("/home/claude/https-nuria-willi-pflanzenwerk", 8852)]
+SRV = [(str(JOSUA), 8851), (str(NURIA), 8852)]
 PAGES = {"Josua": "http://127.0.0.1:8851/index.html", "Nuria": "http://127.0.0.1:8852/index.html"}
 procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
 time.sleep(1.2); fails = 0

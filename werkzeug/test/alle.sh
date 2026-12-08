@@ -18,7 +18,7 @@ for t in t_aussehen t_eigen t_familien t_fortschritt t_gedaechtnis_seite t_lernf
 [ -f "$JC" ] && lauf t_daten python3 werkzeug/test/t_daten.py "$J" "$N" "$JC"
 echo "== Konto und Abgleich zwischen Geräten (je Seite)"
 for R in "$J" "$N"; do
-  (cd "$R" && python3 -m http.server 8841 --bind 127.0.0.1 >/dev/null 2>&1) & P=$!; sleep 1
+  (cd "$R" && exec python3 -m http.server 8841 --bind 127.0.0.1 >/dev/null 2>&1) & P=$!; sleep 1
   lauf "t_konto $(basename "$R")" node --no-warnings werkzeug/test/t_konto.js
   lauf "t_sync $(basename "$R")" node --no-warnings werkzeug/test/t_sync.js
   lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js

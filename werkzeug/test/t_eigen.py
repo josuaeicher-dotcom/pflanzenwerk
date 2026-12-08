@@ -1,8 +1,12 @@
 """Test: eigene Fotos auf der öffentlichen Seite (auf dem Gerät gespeichert), Knopf in jeder Reihe der Internet-Fotos.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_eigen.py"""
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pfade import JOSUA, NURIA, CLAUDE_J
+import tempfile
+from PIL import Image as _Bild
+BLATT = os.path.join(tempfile.gettempdir(), "pk-test-blatt.jpg"); _Bild.new("RGB", (400, 300), (80, 140, 60)).save(BLATT)
 import subprocess, time, json
 from playwright.sync_api import sync_playwright
-SRV = [("/home/claude/repo", 8795), ("/home/claude/https-nuria-willi-pflanzenwerk", 8796)]
+SRV = [(str(JOSUA), 8795), (str(NURIA), 8796)]
 PAGES = {"Josua": "http://127.0.0.1:8795/index.html", "Nuria": "http://127.0.0.1:8796/index.html"}
 procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
 time.sleep(1.2); fails = 0
@@ -34,7 +38,7 @@ try:
         ok(btns.count() == 3, f"{name}: in jeder Reihe ein Knopf «Eigenes Foto»")
         ok(pg.locator("#testsec").inner_text().count("Kein passendes freies Foto gefunden") == 2, f"{name}: leere Reihen zeigen Hinweis und Knopf")
         with pg.expect_file_chooser() as fc: pg.locator("#testsec [data-efadd='blatt']").click()
-        fc.value.set_files("/tmp/blatt.jpg"); pg.wait_for_timeout(1500)
+        fc.value.set_files(BLATT); pg.wait_for_timeout(1500)
         own = pg.locator("#testsec figure.eigen img")
         ok(own.count() == 1, f"{name}: eigenes Foto erscheint in der Reihe Blatt")
         w = pg.evaluate("async()=>{const a=await efAlle(document.querySelector('#testsec').dataset.wiki);const bm=await createImageBitmap(a[0].b);return [a.length,a[0].k,bm.width,a[0].b.size]}")
