@@ -42,7 +42,7 @@ function aReiheListe(r){const ids=r&&r.length?r:AKN.map(x=>x[0]);return ids.map(
 const aJetzt=v=>["","",...aWerte(v),v.k];
 /* Reiter «Farbe»: Knöpfe aus der Farbwahl (Menü «Mehr») übernehmen; ein Klick wählt dort dieselbe Farbe */
 function aFarbenUi(){const fa=document.getElementById("awFarben");if(!fa)return;const src=[...document.querySelectorAll(".farbwahl .fw button")];
-  fa.innerHTML=src.map(b=>{const f=b.dataset.f||"";return `<button type="button" class="aw-f" data-fw="${f}" aria-pressed="${b.getAttribute("aria-pressed")==="true"}"><i style="${f?(b.getAttribute("style")||""):""}"></i><span>${f||"Standard"}</span></button>`}).join("")}
+  fa.innerHTML=src.map(b=>{const f=b.dataset.f||"";return `<button type="button" class="aw-f" data-fw="${f}" aria-pressed="${b.getAttribute("aria-pressed")==="true"}"><i style="${f?(b.getAttribute("style")||""):""}"></i><span>${f||"Standard"}</span></button>`}).join("")+(window.fbKombiHtml?window.fbKombiHtml():"")}
 function aAnwenden(){
   const v=aLesen(),h=AHG.find(x=>x[0]===v.hg);
   if(!aEbene){aEbene=document.getElementById("hgEbene")||document.createElement("div");aEbene.id="hgEbene";aEbene.setAttribute("aria-hidden","true");if(!aEbene.isConnected)document.body.prepend(aEbene)}

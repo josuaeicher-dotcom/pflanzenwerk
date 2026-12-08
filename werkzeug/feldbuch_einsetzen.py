@@ -55,11 +55,13 @@ def aussehen(s):
     a = 'function aAnwenden(){'
     if 'function aFarbenUi(' not in s:
         assert s.count(a) == 1, "aAnwenden"
-        s = s.replace(a, '/* Reiter «Farbe»: Knöpfe aus der Farbwahl (Menü «Mehr») übernehmen; ein Klick wählt dort dieselbe Farbe */\nfunction aFarbenUi(){const fa=document.getElementById("awFarben");if(!fa)return;const src=[...document.querySelectorAll(".farbwahl .fw button")];\n  fa.innerHTML=src.map(b=>{const f=b.dataset.f||"";return `<button type="button" class="aw-f" data-fw="${f}" aria-pressed="${b.getAttribute("aria-pressed")==="true"}"><i style="${f?(b.getAttribute("style")||""):""}"></i><span>${f||"Standard"}</span></button>`}).join("")}\n' + a)
+        s = s.replace(a, '/* Reiter «Farbe»: Knöpfe aus der Farbwahl (Menü «Mehr») übernehmen; ein Klick wählt dort dieselbe Farbe */\nfunction aFarbenUi(){const fa=document.getElementById("awFarben");if(!fa)return;const src=[...document.querySelectorAll(".farbwahl .fw button")];\n  fa.innerHTML=src.map(b=>{const f=b.dataset.f||"";return `<button type="button" class="aw-f" data-fw="${f}" aria-pressed="${b.getAttribute("aria-pressed")==="true"}"><i style="${f?(b.getAttribute("style")||""):""}"></i><span>${f||"Standard"}</span></button>`}).join("")+(window.fbKombiHtml?window.fbKombiHtml():"")}\n' + a)
         s = s.replace('aFarbe();aKonto(', 'aFarbe();aFarbenUi();aKonto(', 1)
     a = 'const t=e.target.closest("[data-tab]");if(t){zeige(t.dataset.tab,false);return}'
     if 'data-fw' not in s.split(a)[1][:300] if a in s else False:
         s = s.replace(a, a + '\n    const fw=e.target.closest("[data-fw]");if(fw){const q=document.querySelector(`.farbwahl .fw button[data-f="${fw.dataset.fw}"]`);if(q)q.click();aFarbenUi();const n=p.querySelector(`[data-fw="${fw.dataset.fw}"]`);if(n)n.focus({preventScroll:true});return}', 1)
+    a = '<span>${f||"Standard"}</span></button>`}).join("")}'
+    s = s.replace(a, '<span>${f||"Standard"}</span></button>`}).join("")+(window.fbKombiHtml?window.fbKombiHtml():"")}')
     return s
 
 s = open(pfad, encoding="utf-8").read()
@@ -69,9 +71,11 @@ assert n == 1, "gfont"
 s = s.replace('l.addEventListener("load",()=>{l.media="all"})})()', 'if(l.sheet)l.media="all";else l.addEventListener("load",()=>{l.media="all"})})()')
 # 2) Stil-Block
 s = re.sub(r'\n?<style id="feldbuch">.*?</style>\n?', "\n", s, flags=re.S)
+s = re.sub(r'\n?<script id="feldbuch-js">.*?</script>\n?', "\n", s, flags=re.S)
 i = s.rfind("</body>")
 assert i > 0
-s = s[:i] + '<style id="feldbuch">\n' + css.strip() + "\n</style>\n" + s[i:]
+js = open(os.path.join(W, "feldbuch.js"), encoding="utf-8").read()
+s = s[:i] + '<style id="feldbuch">\n' + css.strip() + "\n</style>\n" + '<script id="feldbuch-js">\n' + js.strip() + "\n</script>\n" + s[i:]
 s = re.sub(r'<meta name="theme-color" content="[^"]*">', '<meta name="theme-color" content="#ede4d3">', s, count=1)
 # 3) Aussehen
 s = aussehen(s)
