@@ -1,0 +1,24 @@
+// Test: Drosselung pro Gerät (KI_BREMSE). Zu viele KI-Anfragen → 429; Seite, Stand-Seite und Lesen bleiben frei;
+// ohne Bremse (lokal) läuft alles wie vorher. Aufruf im Josua-Repo: node werkzeug/test/t_bremse.mjs [worker.js]
+import { ladeWorker } from './lade_worker.mjs';
+const W = await ladeWorker(process.argv[2] || 'worker.js');
+let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
+const O = 'https://josua-eicher.pflanzenwerk.workers.dev';
+const zaehler = new Map();
+const KI_BREMSE = { limit: async ({ key }) => { const n = (zaehler.get(key) || 0) + 1; zaehler.set(key, n); return { success: n <= 3 } } };
+const env = { KI_BREMSE, ASSETS: { fetch: async () => new Response('asset') } };
+const call = (p, ip, m = 'POST', e = env) => W.default.fetch(new Request(O + p, m === 'GET' ? { headers: { accept: 'application/json' } } : { method: m, headers: { 'content-type': 'application/json', origin: O, 'cf-connecting-ip': ip }, body: '{"la":"x"}' }), e, { waitUntil() {} });
+const st = [];
+for (let i = 0; i < 5; i++) st.push((await call('/api/angaben', '1.1.1.1')).status);
+ok(st.slice(0, 3).every(s => s !== 429) && st[3] === 429 && st[4] === 429, 'ab der 4. Anfrage (Test-Grenze 3) gebremst ' + st);
+const r = await call('/api/angaben', '1.1.1.1');
+ok(r.headers.get('retry-after') === '60' && /warten/.test(await r.text()), 'Antwort sagt, wann es wieder geht');
+ok((await call('/api/angaben', '2.2.2.2')).status !== 429, 'anderes Gerät ist nicht betroffen');
+ok((await call('/index.html', '1.1.1.1', 'GET')).status !== 429, 'Seite selbst bleibt frei');
+ok((await call('/api/fotos-stand', '1.1.1.1', 'GET')).status !== 429, 'Stand-Seite (GET) bleibt frei');
+const ohne = { ASSETS: env.ASSETS };
+let alle = true; for (let i = 0; i < 6; i++) if ((await call('/api/angaben', '3.3.3.3', 'POST', ohne)).status === 429) alle = false;
+ok(alle, 'ohne Bremse (lokal) nie 429');
+const kaputt = { ...env, KI_BREMSE: { limit: async () => { throw new Error('weg') } } };
+ok((await call('/api/angaben', '4.4.4.4', 'POST', kaputt)).status !== 429, 'Bremse kaputt: Seite geht trotzdem');
+console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);

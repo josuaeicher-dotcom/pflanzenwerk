@@ -1750,6 +1750,12 @@ export default {
       const fs = req.headers.get("sec-fetch-site");
       /* «Origin: null» schicken manche Browser bei Formularen der eigenen Seite: nur mit sec-fetch-site same-origin erlaubt */
       if ((o && o !== url.origin && !(o === "null" && fs === "same-origin")) || fs === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
+      /* Drosselung pro Gerät (IP): ein Mensch auf der Seite kommt nie auf 60 KI-Anfragen pro Minute, ein Skript schon.
+         So kann niemand die Gratis-Kontingente leeren. Fehlt die Drosselung (z. B. lokal), läuft alles wie vorher. */
+      if (req.method !== "GET" && env.KI_BREMSE) {
+        try { const { success } = await env.KI_BREMSE.limit({ key: req.headers.get("cf-connecting-ip") || "?" });
+          if (!success) return new Response("Zu viele Anfragen. Bitte eine Minute warten.", { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } }); } catch (e) {}
+      }
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */
@@ -1796,8 +1802,10 @@ open("worker.js", "w", encoding="utf-8").write(worker)
 HUB = "josua-eicher"  # dieser Worker hält das Foto-Gedächtnis und macht die Nachtschicht
 cfg = {"name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
        "assets": {"directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*", "/", "/index.html"]},
-       "ai": {"binding": "AI"}}
+       "ai": {"binding": "AI"},
+       "ratelimits": [{"name": "KI_BREMSE", "namespace_id": "1001" if name == "josua-eicher" else "1002", "simple": {"limit": 60, "period": 60}}]}
 if name == HUB:
+    cfg["assets"]["run_worker_first"].append("/pflanzenwerk/*")  # private Lerndokus: nur über den Worker (Zugangsprüfung), nie direkt
     cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}]}
     cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}]
     cfg["triggers"] = {"crons": ["* 21-23 * * *", "*/15 5-19 * * *", "* 4-20 * * *"]}

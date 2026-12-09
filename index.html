@@ -899,7 +899,8 @@ const unsure=(p,vis)=>/\?/.test([["fam",p.fam],["hoehe",p.hoehe],["laub",p.laub]
 function visible(p,skip){
   if(S.trash!==p.deleted)return false;
   if(window.PW_FILTER&&!window.PW_FILTER.ids.has(p.id))return false;
-  if(S.q){const t=fold(p.la+" "+p.de+" "+p.syn.join(" ")+" "+lsynNamen(p).join(" "));for(const w of S.q.split(/\s+/)){if(w&&!t.includes(w))return false}}
+  if(S.q){const t=fold(p.la+" "+p.de+" "+p.syn.join(" ")+" "+lsynNamen(p).join(" ")),t2=t.replace(/[-\s'’‘"«»]/g,"");/* «Feldahorn» findet «Feld-Ahorn», «'Herbstfreude'» findet die Sorte */
+    for(const w0 of S.q.split(/\s+/)){const w=w0.replace(/['’‘"«»]/g,"");if(w&&!t.includes(w)&&!t2.includes(w.replace(/-/g,"")))return false}}
   if(skip!=="typ"&&S.typ.size&&!p.typs.some(t=>S.typ.has(t)))return false;
   if(skip!=="flor"&&S.flor.size&&!(p.flor.length&&(S.flor.has("Wechselflor")||p.flor.some(t=>S.flor.has(t)))))return false;
   if(skip!=="vw"&&S.vw.size&&!p.vw.some(t=>S.vw.has(t)))return false;
@@ -1589,7 +1590,7 @@ function chkNorm(o,f,p,facts){
 async function aiFetch(la){
   if(SAMPLE){const f=await aiFacts(la);if(f&&f.none)return {unbekannt:true};return aiNorm(await SAMPLE.json(AI_PROMPT(la,f),{modelTier:"default"}),la,f)}
   const r=await fetch(window.PK_API,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la})});
-  if(!r.ok)throw new Error(r.status===429?"Heute wurden zu viele Pflanzen abgefragt. Morgen geht es wieder.":"Der Dienst antwortet gerade nicht.");
+  if(!r.ok)throw new Error(r.status===429?(r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Heute wurden zu viele Pflanzen abgefragt. Morgen geht es wieder."):"Der Dienst antwortet gerade nicht.");
   return r.json();
 }
 async function aiFill(){
@@ -1859,7 +1860,7 @@ async function wkVerify(la,cand,typ){
     const parts=[];for(let i=0;i<cand.length;i+=12)parts.push(cand.slice(i,i+12));
     const res=await Promise.all(parts.map(async P=>{
       const r=await fetch("/api/fotos-pruefen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la,typ:typ||"",u:P.map(x=>x.u),k:P.map(x=>x.k),z:P.map(x=>x.z?1:0)})}).catch(()=>null);
-      if(!r)return null;if(r.status===429){WK_VLIM=Date.now()+36e5;return null}if(!r.ok)return null;
+      if(!r)return null;if(r.status===429){WK_VLIM=Date.now()+(r.headers.get("retry-after")==="60"?6e4:36e5);return null}if(!r.ok)return null;
       const j=await r.json().catch(()=>null);return j&&Array.isArray(j.k)&&j.k.length===P.length?j:null}));
     if(res.every(x=>!x))return null;
     /* offen = noch nicht geprüft (Kontingent leer → Nachtschicht) oder Anfrage fehlgeschlagen: dann nur 1 Tag merken */
@@ -1933,7 +1934,7 @@ function wkPaint(sec,p,o){
   const nb=sec.querySelector("[data-wkneu]");if(nb)nb.onclick=async()=>{nb.disabled=true;nb.textContent="Wird neu geprüft …";
     const us=[];for(const [kk] of WK_KINDS)for(const x of ((o&&o[kk])||[]))us.push(x.u);
     const r=await fetch("/api/fotos-neu",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,u:us.slice(0,60)})}).catch(()=>null);
-    if(!r||!r.ok){toast(r&&r.status===429?"Heute schon 10 Mal neu geprüft – morgen wieder":"Neu prüfen ging nicht (keine Verbindung?)");nb.disabled=false;nb.textContent="Fotos neu prüfen lassen";return}
+    if(!r||!r.ok){toast(r&&r.status===429?(r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Heute schon 10 Mal neu geprüft – morgen wieder"):"Neu prüfen ging nicht (keine Verbindung?)");nb.disabled=false;nb.textContent="Fotos neu prüfen lassen";return}
     delete WK[p.id+"|"+p.la];wkSave();toast("Die KIs prüfen die Fotos neu",1);
     try{await wkGet(p)}catch(e){}wkRepaint(p)};
   /* eigene Fotos: laden (einmal pro Pflanze), hinzufügen, löschen */
@@ -3273,7 +3274,7 @@ async function pwKi(){
   el.innerHTML=`<p class="pw-msg">Eine KI liest die Lerndoku und schaut im Internet nach, eine zweite prüft jede Pflanze … das dauert etwa eine Minute.</p>`;$("pwKi").disabled=true;
   try{
     const r=await fetch("/api/pw-vorschlag",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:doc.name,text,kand})});
-    if(r.status===429)throw new Error("Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals.");
+    if(r.status===429)throw new Error((r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals."));
     if(!r.ok)throw new Error("Die KI hat nicht geantwortet. Versuch es später nochmals.");
     const j=await r.json(),A=k=>new Set(Array.isArray(j[k])?j[k]:[]),ids=A("ids"),un=A("ungeprueft"),it=A("imText"),gr=j.gruende&&typeof j.gruende==="object"?j.gruende:{};
     const wahl=S2=>ALL.filter(p=>S2.has(p.id)&&!p.deleted&&!schon.has(p.id));
@@ -3674,7 +3675,7 @@ const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["fortBtn","Fortschritt"]
 const AFK=["nav","liste","breite","titel","suche"];
 const aLesen=()=>{let v={};try{v=JSON.parse(localStorage.getItem(AK)||"{}")||{}}catch(e){}
   /* einmalig: auf das neue Feldbuch-Design umstellen (Knopf-Reihenfolge und Konto-Platz bleiben) */
-  if(!v.fb){v={fb:1,r:v.r,k:v.k};try{const t=JSON.stringify(v);(typeof store!=="undefined"&&store.set)?store.set(AK,t):localStorage.setItem(AK,t);localStorage.removeItem("pk:farbe")}catch(e){}}
+  if(!v.fb){v={fb:1,r:v.r,k:v.k};try{const t=JSON.stringify(v);(typeof store!=="undefined"&&store.set)?store.set(AK,t):localStorage.setItem(AK,t);(typeof store!=="undefined"&&store.del?store.del("pk:farbe"):localStorage.removeItem("pk:farbe"))}catch(e){}}
   const o={hg:AHG.some(x=>x[0]===v.hg)?v.hg:"",au:v.au==="eigen"||AAU.some(x=>x[0]===v.au)?v.au:"feldbuch",k:v.k==="menue"?"menue":"oben"};
   if(v.e&&typeof v.e==="object"){o.e={};AFE.forEach(([k,,w])=>{if(k!=="konto")o.e[k]=w.some(x=>x[0]===v.e[k])?v.e[k]:AAU[0][AFK.indexOf(k)+2]})}
   if(o.au==="eigen"&&!o.e)o.au="klassisch";
@@ -3749,7 +3750,7 @@ const aHaken=`<svg class="aw-ha" width="18" height="18" viewBox="0 0 24 24" aria
 function aEigenHtml(v){
   const jetzt=aJetzt(v),idx={nav:2,liste:3,breite:4,titel:5,suche:6,konto:7};
   return AEI.map(([k,frage,hilfe])=>{const fe=AFE.find(x=>x[0]===k);const wert=jetzt[idx[k]];
-    return `<section class="aw-gr" aria-labelledby="awL${k}"><h4 id="awL${k}">${frage}</h4>${hilfe?`<p class="aw-h">${hilfe}</p>`:""}<div class="aw-opt" role="group" aria-labelledby="awL${k}">${fe[2].map(([val,t])=>{const a=jetzt.slice();a[idx[k]]=val;const an=wert===val;
+    return `<section class="aw-gr" aria-labelledby="awL${k}"><h3 id="awL${k}">${frage}</h3>${hilfe?`<p class="aw-h">${hilfe}</p>`:""}<div class="aw-opt" role="group" aria-labelledby="awL${k}">${fe[2].map(([val,t])=>{const a=jetzt.slice();a[idx[k]]=val;const an=wert===val;
       return `<button type="button" class="aw-o" data-e="${k}" data-v="${val}" aria-pressed="${an}">${aSkizze(a)}<span>${t}</span>${an?aHaken:""}</button>`}).join("")}</div></section>`}).join("");
 }
 function aUi(){
@@ -3833,7 +3834,7 @@ html[data-hg][data-theme="light"] :is(.hero h1,.hero .sub,#count,.letter){text-s
 .aussehen .aw-vor-txt{display:grid;gap:4px;font-size:.88rem;color:var(--mute)}.aussehen .aw-vor-txt b{color:var(--ink);font-size:.95rem}.aussehen .aw-vor-txt .btn{justify-self:start;margin-top:6px}
 .aussehen .aw-ok{color:var(--accent);font-weight:600}
 .aussehen .aw-gr{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid var(--line)}
-.aussehen .aw-gr h4{margin:0 0 2px;font-size:1rem}
+.aussehen .aw-gr h3{margin:0 0 2px;font-size:1rem}
 .aussehen .aw-opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;margin-top:8px}
 .aussehen .aw-o{position:relative;display:flex;flex-direction:column;gap:6px;align-items:stretch;border:1px solid var(--line);border-radius:14px;padding:6px 6px 8px;background:var(--bg);color:var(--ink);cursor:pointer;font-size:.84rem;font-weight:600;line-height:1.2;text-align:center;min-width:0}
 .aussehen .aw-o svg{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:9px}
@@ -5153,7 +5154,7 @@ function lzRender(focus){
   if((lzView==="run"&&!(Lr&&Lr.cur))||(lzView==="done"&&!Lr)||(lzView==="hear"&&!H))lzView="setup";
   if(lzView==="run"&&Lr&&Lr.cur&&Lr.cfg.ans==="tap"&&!(Lr.cur.opts&&Lr.cur.opts.length))Lr.cur.opts=tapOpts(Lr.cur.item);
   card.innerHTML=lzView==="hear"&&H?hView():lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="fort"?fortHtml():lzView==="done"?lzDone():lzView==="pick"?lzPick():lzView==="lists"?lzLists():lzSetup();
-  if(lzView==="setup")lzSync();
+  {/* Fenstername für Screenreader: die Überschrift, die gerade da ist (im Fortschritt heisst sie fortT) */const lt=document.getElementById("lzTitle")?"lzTitle":document.getElementById("fortT")?"fortT":"lzTitle";$("lern").setAttribute("aria-labelledby",lt)}if(lzView==="setup")lzSync();
   if(lzView==="pick")lzPickSync();
   /* Der Fokus bleibt immer im Dialog (sonst gehen Tastatur und Escape nach dem Neuzeichnen verloren) */
   let el=focus?card.querySelector(focus):null;
@@ -5901,7 +5902,7 @@ async function kkAsk(p,ask){
   if(window.PK_API){
     if(Date.now()<WK_VLIM)return null;
     let r=null;try{r=await fetch("/api/fotos-waehlen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,typ:p.typ||"",items:ask.map(it=>({k:it.k,u:it.u}))})})}catch(e){return null}
-    if(r.status===429){WK_VLIM=Date.now()+36e5;return null}if(!r.ok)return null;
+    if(r.status===429){WK_VLIM=Date.now()+(r.headers.get("retry-after")==="60"?6e4:36e5);return null}if(!r.ok)return null;
     const j=await r.json().catch(()=>null);return j&&Array.isArray(j.b)&&j.b.length===ask.length?j.b:null}
   return null}
 async function kkPhotos(list,job,step){
@@ -6065,7 +6066,7 @@ function chkVal(f,v){
 async function chkFetch(p,f,hint){
   if(SAMPLE){const facts=await aiFacts(p.la).catch(()=>null);return chkNorm(await SAMPLE.json(CHK_PROMPT(p,f,hint,facts),{modelTier:"default"}),f,p,facts)}
   const r=await fetch("/api/pruefen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la:p.la,feld:f,hinweis:hint,steck:chkSteck(p)})});
-  if(!r.ok)throw new Error(r.status===429?"Heute wurde die KI schon zu oft gefragt. Morgen geht es wieder.":"Der Dienst antwortet gerade nicht.");
+  if(!r.ok)throw new Error(r.status===429?(r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Heute wurde die KI schon zu oft gefragt. Morgen geht es wieder."):"Der Dienst antwortet gerade nicht.");
   return chkNorm(await r.json(),f,p,null)}
 function meldOpen(id){
   const p=plantOf(id);if(!p)return;const d=shBox(),ai=!!(SAMPLE||PUB);
@@ -6190,7 +6191,7 @@ async function shHash(){
 const F=[["Violett",270],["Flieder",285],["Pflaume",300],["Indigo",240],["Blau",215],["Schiefer",210,.3],["Petrol",185],["Türkis",170],["Mint",155],["Grün",140],["Waldgrün",120,.7],["Oliv",80],["Senf",45],["Orange",22],["Koralle",10],["Rot",355],["Himbeer",340],["Pink",325],["Braun",28,.45],["Sand",38,.3],["Grau",0,0]];
 const K="pk:farbe",root=document.documentElement;
 const get=()=>{try{return localStorage.getItem(K)||""}catch(e){return ""}};
-const set=v=>{try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch(e){}};
+const set=v=>{try{if(v===get())return;/* über store: so geht die Wahl mit dem Konto aufs andere Gerät */v?store.set(K,v):store.del(K)}catch(e){}};
 const dark=()=>root.dataset.theme==="dark"||(root.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
 const VARS=["--bg","--surface","--ink","--mute","--line","--accent","--accent-ink","--accent-soft","--off"];
 const pal=(h,br,d)=>{const s=br===undefined?1:br,c=(S,L)=>`hsl(${h} ${Math.round(S*s)}% ${L}%)`;
@@ -6328,6 +6329,9 @@ html[data-hg] #list .p{background:linear-gradient(var(--kf),var(--kf)) 0 12px/10
   .hero .row .btn:nth-child(4n+2),.hero .row .btn:nth-child(4n+3){background:var(--karte2)}
   .hero .row .btn::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
   .hero .row .btn.konto{background:var(--accent-soft);color:var(--accent);font-weight:700}
+  /* runde Menüs «Insel» und «Dock»: ohne Pfeilform und Punkt (der Punkt lag sonst auf dem ersten Buchstaben) */
+  html:is([data-nav="dock"],[data-nav="insel"]) .hero .row .btn{clip-path:none;filter:none;border-radius:999px;min-height:40px;justify-content:center!important}
+  html:is([data-nav="dock"],[data-nav="insel"]) .hero .row .btn::before{display:none}
 }
 .btn.konto{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 
@@ -6405,7 +6409,7 @@ const KO=[
  ["Wiese im Mai","#e8efcf","#357a1c","#c0388a","#f5d23a"],
  ["Sonnenblume und Himmel","#f6e9b8","#2a6fb0","#a8740a","#f5c518"]];
 const get=()=>{try{return localStorage.getItem(K)||""}catch(e){return ""}};
-const set=v=>{try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch(e){}};
+const set=v=>{try{if(v===get())return;/* über store: so geht die Wahl mit dem Konto aufs andere Gerät */v?store.set(K,v):store.del(K)}catch(e){}};
 const dark=()=>root.dataset.theme==="dark"||(root.dataset.theme!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);
 const VARS=["--bg","--surface","--ink","--mute","--line","--accent","--accent-ink","--accent-soft","--off","--pen","--tape","--karte","--karte2"];
 const mix=(a,p,b)=>`color-mix(in srgb,${a} ${p}%,${b})`;

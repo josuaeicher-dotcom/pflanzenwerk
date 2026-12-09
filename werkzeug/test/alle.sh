@@ -14,7 +14,7 @@ echo "== Worker und Einzelteile"
 lauf worker_tests bash werkzeug/test/worker_tests.sh "$N"
 for t in t_abgleich t_hintergruende t_pw_privat t_wkcands t_gemini t_unklar wk_unit; do lauf "$t" node --no-warnings "werkzeug/test/$t.mjs"; done
 echo "== Seiten (Josua, Nuria und Claude-Versionen)"
-for t in t_aussehen t_eigen t_familien t_fortschritt t_gedaechtnis_seite t_lernfotos t_neu t_pdt t_pflanzenwerk t_pw_bauen t_sw; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
+for t in t_aussehen t_aussehen_alle t_daten_tage t_direkt t_kaputt t_klickalles t_suche t_xss t_eigen t_familien t_fortschritt t_gedaechtnis_seite t_lernfotos t_neu t_pdt t_pflanzenwerk t_pw_bauen t_sw; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
 [ -f "$JC" ] && lauf t_daten python3 werkzeug/test/t_daten.py "$J" "$N" "$JC"
 echo "== Konto und Abgleich zwischen Geräten (je Seite)"
 for R in "$J" "$N"; do

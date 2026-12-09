@@ -2036,6 +2036,12 @@ export default {
       const fs = req.headers.get("sec-fetch-site");
       /* «Origin: null» schicken manche Browser bei Formularen der eigenen Seite: nur mit sec-fetch-site same-origin erlaubt */
       if ((o && o !== url.origin && !(o === "null" && fs === "same-origin")) || fs === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
+      /* Drosselung pro Gerät (IP): ein Mensch auf der Seite kommt nie auf 60 KI-Anfragen pro Minute, ein Skript schon.
+         So kann niemand die Gratis-Kontingente leeren. Fehlt die Drosselung (z. B. lokal), läuft alles wie vorher. */
+      if (req.method !== "GET" && env.KI_BREMSE) {
+        try { const { success } = await env.KI_BREMSE.limit({ key: req.headers.get("cf-connecting-ip") || "?" });
+          if (!success) return new Response("Zu viele Anfragen. Bitte eine Minute warten.", { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } }); } catch (e) {}
+      }
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */

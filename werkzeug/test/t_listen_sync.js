@@ -77,6 +77,13 @@ const listen = async pg => JSON.parse(await lies(pg, "pk:lists") || "[]").map(l 
   ok(/Beim Lernen/.test(JSON.stringify(DB[DOK()].data)) && /"r":2/.test(DB[DOK()].data["pk:teststats"] || ""), "Konto hat Liste vom Handy und Lernstand vom Laptop");
   await H.evaluate(() => { lzOpen = false; lzView = "setup"; $("lern").hidden = true }); await H.evaluate(async () => { clearTimeout(syncTimer); await abgleich("down") }).catch(() => {}); await warte(H, 3000);
   ok(/"r":2/.test(await lies(H, "pk:teststats") || "") && (await listen(H)).includes("Beim Lernen"), "nach dem Lernen holt das Handy den Laptop-Stand nach, ohne Verlust");
+  // Löschen: Handy löscht «Alt», Laptop hat sie noch und ändert etwas anderes. «Alt» darf nicht zurückkommen.
+  await H.evaluate(() => { LISTS = LISTS.filter(l => l.name !== "Alt"); listsSave() }); await warte(H, 2500);
+  await L.evaluate(() => { try { lzClose() } catch (e) {} }); await setze(L, "pk:teststats", JSON.stringify({ abies: { r: 3 } }));
+  await L.evaluate(async () => { clearTimeout(syncTimer); await syncUp() }); await warte(L, 3500);
+  ok(!(await listen(L)).includes("Alt"), "Laptop: auf dem Handy gelöschte Liste ist weg " + JSON.stringify(await listen(L)));
+  await H.evaluate(async () => { clearTimeout(syncTimer); await abgleich("down") }).catch(() => {}); await warte(H, 3500);
+  ok(!(await listen(H)).includes("Alt") && (await listen(H)).includes("Prüfung Mai"), "Handy: gelöschte Liste kommt nicht zurück, die anderen bleiben " + JSON.stringify(await listen(H)));
   ok(!H.errs.length && !L.errs.length, "keine JS-Fehler " + H.errs.concat(L.errs).slice(0, 3).join(" | "));
   await b.close();
   console.log(fails ? fails + " FEHLER" : "ALLE OK"); process.exit(fails ? 1 : 0);
