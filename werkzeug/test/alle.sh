@@ -24,6 +24,7 @@ for R in "$J" "$N"; do
   lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js
   kill $P 2>/dev/null; wait $P 2>/dev/null
 done
+lauf "t_freigabe_seite (Josua)" timeout 300 node --no-warnings werkzeug/test/t_freigabe_seite.mjs
 echo "== Ganzer Ablauf im Browser (Handy und PC)"
 for v in jpub npub jcl ncl; do
   case $v in jcl) [ -f "$JC" ] || continue;; ncl) [ -f "$N/werkzeug/claude_index.html" ] || continue;; esac

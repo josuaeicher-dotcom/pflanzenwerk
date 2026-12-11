@@ -4,7 +4,33 @@
 <meta name="theme-color" content="#ede4d3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pflanzen">
-<script>window.PW_LISTE="/pflanzenwerk/liste.json";</script><script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<script>/* Besucher-Ansicht mit Freigabe-Code (muss vor allem anderen laufen). Merker «pk:ansehen» in sessionStorage = nur dieser Tab.
+   Der Stand kommt vom Server und lebt nur im Arbeitsspeicher: localStorage wird für diese Seite ersetzt, nichts davon landet auf dem Gerät.
+   IndexedDB für Josuas Daten ist gesperrt. Schreiben geht nur in den Arbeitsspeicher und ist beim Schliessen weg. */
+(function(){var a=null;try{a=sessionStorage.getItem("pk:ansehen")}catch(e){}if(!a)return;
+var x=new XMLHttpRequest(),o=null;try{x.open("GET","/api/freigabe/daten",false);x.send();if(x.status===200)o=JSON.parse(x.responseText)}catch(e){}
+if(!o||!o.ok||!o.stand||typeof o.stand!=="object"){try{sessionStorage.removeItem("pk:ansehen");sessionStorage.setItem("pk:ansehenEnde",x.status===401?"abgelaufen":x.status===404?"leer":"fehler")}catch(e){}return}
+var M=new Map();for(var k in o.stand)if(Object.prototype.hasOwnProperty.call(o.stand,k)&&typeof o.stand[k]==="string")M.set(k,o.stand[k]);
+M.set("pk:rundgang","fertig");
+var LS=window.localStorage,P=Storage.prototype,g=P.getItem,s=P.setItem,r=P.removeItem,kk=P.key,c=P.clear,ld=Object.getOwnPropertyDescriptor(P,"length");
+P.getItem=function(n){return this===LS?(M.has(String(n))?M.get(String(n)):null):g.call(this,n)};
+P.setItem=function(n,v){if(this===LS){M.set(String(n),String(v));return}return s.call(this,n,v)};
+P.removeItem=function(n){if(this===LS){M.delete(String(n));return}return r.call(this,n)};
+P.key=function(i){if(this!==LS)return kk.call(this,i);var a=Array.from(M.keys());return i>=0&&i<a.length?a[i]:null};
+P.clear=function(){if(this===LS){M.clear();return}return c.call(this)};
+Object.defineProperty(P,"length",{configurable:true,enumerable:true,get:function(){return this===LS?M.size:ld.get.call(this)}});
+try{var io=indexedDB.open.bind(indexedDB);indexedDB.open=function(n){if(/^(pksync|pw|pk-eigene-fotos)$/.test(String(n)))throw new DOMException("Besucher-Ansicht: nichts speichern","SecurityError");return io.apply(null,arguments)}}catch(e){}
+window.PK_ANSICHT={t:+o.t||0,bis:+o.bis||0};document.documentElement.setAttribute("data-ansicht","1");
+})();</script><style>
+html[data-ansicht] #lernBtn,html[data-ansicht] #quizBtn,html[data-ansicht] #addBtn,html[data-ansicht] #aiBtn,html[data-ansicht] #kontoBtn,html[data-ansicht] #undoBtn,html[data-ansicht] #trashBtn,html[data-ansicht] #meldBtn,html[data-ansicht] #vnoteBtn,html[data-ansicht] #offBtn,html[data-ansicht] #rgBtn,
+html[data-ansicht] [data-act]:not([data-act="peek"]),html[data-ansicht] [data-pdt="check"],html[data-ansicht] [data-pdt="skip"],html[data-ansicht] #pdtIn,html[data-ansicht] label[for="pdtIn"],
+html[data-ansicht] [data-lz="lgo"],html[data-ansicht] [data-lz="ltest"],html[data-ansicht] [data-lz="ledit"],html[data-ansicht] [data-lz="lnew"],html[data-ansicht] [data-lz="limport"],html[data-ansicht] [data-lz="lshare"],html[data-ansicht] [data-lz="lshareown"],
+html[data-ansicht] [data-lz="start"],html[data-ansicht] [data-lz="resume"],html[data-ansicht] [data-lz="today"],html[data-ansicht] [data-lz="planedit"],html[data-ansicht] [data-lz="plansave"],html[data-ansicht] [data-lz="plandel"],html[data-ansicht] [data-lz="resetstat"],
+html[data-ansicht] #pwBearb,html[data-ansicht] #pwNeu,html[data-ansicht] #pwSchreiben,html[data-ansicht] #pwKi,html[data-ansicht] #pwWeg,html[data-ansicht] #pwKopfBearb,html[data-ansicht] #pwKopfFoto,html[data-ansicht] #pwLernen,html[data-ansicht] #pwWahlKnopf,html[data-ansicht] [data-pw-weg],html[data-ansicht] [data-pw-vwie],html[data-ansicht] [data-pw-foto]{display:none!important}
+#ansBand{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 16px;background:var(--accent,#2e5d3a);color:var(--accent-ink,#fff);font-size:.95rem;line-height:1.4}
+#ansBand b{font-weight:700}#ansBand button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;min-height:40px}
+#ansBand button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+</style><script>window.PW_LISTE="/pflanzenwerk/liste.json";</script><script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin></head><body>
 <style>button,a,summary,label,select,input{touch-action:manipulation}
 .p{content-visibility:auto;contain-intrinsic-size:auto 86px}
@@ -2290,7 +2316,7 @@ function dClear(){try{localStorage.removeItem(DK)}catch(e){}}
 const kIn=()=>{try{return localStorage.getItem("pkk:in")||""}catch(e){return ""}};
 function kInSet(u){try{u?localStorage.setItem("pkk:in",u.email||"1"):localStorage.removeItem("pkk:in")}catch(e){}}
 var authDa=false,kWarte=false,kAbmelden=false;
-function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo()}
+function syncSoon(){syncDirty=true;clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,1500);kontoInfo();fgBald()}
 const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.getItem(k);if(v!=null)d[k]=v});return d};
 /* Mitten im Lernen, im Lerntest, beim Auswählen von Pflanzen oder in einem Steckbrief: dann die Seite nicht neu laden.
    «Meine Listen», die Einstellungen davor und der Fortschritt zählen nicht: dort wird nach dem Neuladen dieselbe Ansicht wieder geöffnet. */
@@ -2412,6 +2438,7 @@ function kontoOpen(){
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
 <p class="qhint">Beim Wechseln oder Abmelden wird zuerst alles im Konto gespeichert, dann wird dieses Gerät geleert. Deine Daten bleiben sicher im Konto.</p>
+${FG_AN?`<h3 id="kFgT">Freigabe-Code</h3><div id="kFg">${fgHtml()}</div>`:""}
 <p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="pwmail">Passwort ändern …</button> · <button type="button" class="linkbtn" data-k="del">Konto löschen …</button></p>
 <div id="kDel"${kDelLink?"":" hidden"}><h3>Konto endgültig löschen</h3>
@@ -2428,8 +2455,8 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
 <div class="fld"><label for="kPw">Passwort (mindestens 6 Zeichen)</label><input type="password" id="kPw" autocomplete="current-password" required></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
 <div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
-<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form><p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
-  d.hidden=false;qzInert(true);
+<p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>${FG_AN?fgEingabeHtml():""}<p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
+  d.hidden=false;qzInert(true);if(fbUser&&FG_AN)fgInfo();
   const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
@@ -2441,6 +2468,7 @@ async function kontoClick(e){
   const b=e.target.closest("[data-k]");if(!b)return;
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
+  if(a.startsWith("fg"))return a==="fgans"?fgAnsehen(b):fgKlick(a,b);
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
   if(a==="del"){const k=$("kDel");if(k){k.hidden=false;const g=k.querySelector("[data-k=delmail],[data-k=delgo]");if(g)g.focus()}return}
   if(a==="delno"){kDelLink="";const k=$("kDel");if(k)k.hidden=true;return}
@@ -2528,6 +2556,112 @@ async function staendeZeigen(){
 }
 {const st=document.createElement("style");st.textContent=".kst{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:6px}.kst li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px}.kst .btn{flex:none;min-height:44px}";document.head.appendChild(st)}
 function armBk2(b){if(b.dataset.arm==="1")return true;b.dataset.arm="1";b.textContent="Wirklich abmelden?";setTimeout(()=>{b.dataset.arm="";b.textContent="Abmelden"},5000);return false}
+/* ---- Freigabe-Code (nur Josuas Seite): Josua macht einen 6-stelligen Code, 3 Tage gültig. Wer ihn eingibt, sieht seinen Stand, nur lesen.
+   Solange ein Code gilt, schickt diese Seite nach Änderungen den Stand, eigene Fotos und eigene Lerndokus an den Server (/api/freigabe…).
+   Besucher: siehe ganz oben im Kopf (Besucher-Ansicht, alles nur im Arbeitsspeicher). ---- */
+const FG_AN=KONTO_DOK==="josua";   /* den Freigabe-Code gibt es nur auf Josuas Seite (dort hat der Server die Freigabe) */
+const FG_KEY="pkc:freigabe",FG_DOK="pkc:fgdok";
+let FG={info:null,laeuft:false,nochmal:false,timer:0,fehler:""};
+const fgLokal=()=>{try{const o=JSON.parse(localStorage.getItem(FG_KEY)||"null");return o&&o.bis>Date.now()?o:null}catch(e){return null}};
+const fgLokalSetz=o=>{try{o?localStorage.setItem(FG_KEY,JSON.stringify(o)):(localStorage.removeItem(FG_KEY),localStorage.removeItem(FG_DOK))}catch(e){}};
+async function fgRuf(pfad,body){
+  if(!fbUser||!fbUser.getIdToken)throw new Error("anmelden");
+  const token=await fbUser.getIdToken();
+  const r=await fetch("/api/freigabe"+pfad,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...body,token})});
+  if(r.status===403)throw new Error("konto");
+  if(!r.ok)throw new Error("netz");
+  return r.json();
+}
+const fgZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+function fgStandDaten(){const o={};for(const k of syncKeys()){const v=localStorage.getItem(k);if(v!=null)o[k]=v}return o}
+/* alle Foto-ids (eigene Fotos im Konto) aus der Pflanzenliste */
+function fgFotoIds(){const s=new Set();try{for(const p of ALL)for(const im of (p.imgs||[]))if(im&&/^[0-9a-f]{32}$/.test(String(im.id||"")))s.add(String(im.id))}catch(e){}return [...s]}
+async function fgFotoHol(id){
+  if(IMGS.has(id)&&String(IMGS.get(id)).startsWith("data:"))return IMGS.get(id);
+  try{const s=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id));if(s.exists()&&typeof s.data().d==="string")return s.data().d}catch(e){}
+  return null;
+}
+/* Stand senden (gebündelt; läuft immer nur einmal gleichzeitig) */
+function fgBald(ms){if(!FG_AN||!fgLokal()||!fbUser||window.PK_ANSICHT)return;clearTimeout(FG.timer);FG.timer=setTimeout(()=>fgSenden().catch(()=>{}),ms==null?4000:ms)}
+async function fgSenden(){
+  if(!fgLokal()||!fbUser||window.PK_ANSICHT)return false;
+  if(FG.laeuft){FG.nochmal=true;return false}
+  FG.laeuft=true;FG.fehler="";
+  try{
+    const t=Date.now(),r=await fgRuf("/stand",{data:fgStandDaten(),t});
+    if(!r.ok){fgLokalSetz(null);FG.info=null;fgZeigen();return false}   /* Code gibt es nicht mehr (abgelaufen oder auf einem anderen Gerät gelöscht) */
+    FG.info={...(FG.info||fgLokal()),t};fgZeigen();
+    /* Fotos und eigene Lerndokus: nur was noch fehlt oder neuer ist */
+    const da=await fgRuf("/fotos",{});const hat=new Set(da.ids||[]);
+    for(const id of fgFotoIds()){if(hat.has(id))continue;const d=await fgFotoHol(id);if(d&&d.length<800000)await fgRuf("/foto",{id,d}).catch(()=>{})}
+    let gesendet={};try{gesendet=JSON.parse(localStorage.getItem(FG_DOK)||"{}")||{}}catch(e){}
+    const dokHat=new Set(da.dokus||[]);
+    for(const doc of (await pwDocs()).filter(x=>x.own&&x.t)){
+      if(dokHat.has(doc.id)&&gesendet[doc.id]===doc.t)continue;
+      const inh=await pwInhalt(doc).catch(()=>null);if(!inh||!inh.html)continue;
+      const r2=await fgRuf("/doku",{id:doc.id,html:JSON.stringify({html:inh.html,text:inh.text||"",t:doc.t})}).catch(()=>null);
+      if(r2&&r2.ok){gesendet[doc.id]=doc.t;try{localStorage.setItem(FG_DOK,JSON.stringify(gesendet))}catch(e){}}
+    }
+    return true;
+  }catch(e){FG.fehler=e.message==="konto"?"konto":"netz";fgZeigen();return false}
+  finally{FG.laeuft=false;if(FG.nochmal){FG.nochmal=false;fgBald(1500)}}
+}
+/* Teil im Konto-Fenster (angemeldet) */
+function fgHtml(){
+  const i=FG.info;
+  if(FG.fehler==="konto")return `<p class="qhint">Den Freigabe-Code gibt es nur für das Konto, dem diese Seite gehört.</p>`;
+  if(!i)return `<p class="qhint">Mit einem Code können andere (zum Beispiel im ÜK) alles anschauen, was du hier hast: Pflanzen, Listen, Lernstand, Fortschritt und Pflanzenwerk. Ändern können sie nichts. Der Code gilt 3 Tage.</p>
+<div class="qrow"><button type="button" class="btn primary" data-k="fgneu">Code erstellen</button></div>`;
+  const c=String(i.code||"").replace(/\D/g,"").slice(0,6),z=c.slice(0,3)+" "+c.slice(3);
+  return `<p class="fg-code" aria-label="Code ${c.split("").join(" ")}">${z}</p>
+<p class="qhint">Gültig bis ${esc(fgZeit(i.bis))}. Wer ihn auf dieser Seite unter «Konto» → «Mit Code ansehen» eingibt, sieht alles, kann aber nichts ändern.</p>
+<p class="qhint" role="status">${FG.laeuft?"Stand wird gesendet …":i.t?"Dein Stand von "+esc(fgZeit(i.t))+" ist freigegeben.":"Stand wird gleich gesendet …"}${FG.fehler==="netz"?" Senden ging gerade nicht (keine Verbindung?), es wird später nochmals versucht.":""}</p>
+<div class="qrow"><button type="button" class="btn" data-k="fgsenden">Stand jetzt senden</button><button type="button" class="btn" data-k="fgneu">Neuer Code</button><button type="button" class="btn danger" data-k="fgweg">Code löschen</button></div>`;
+}
+function fgZeigen(){const b=$("kFg");if(b)b.innerHTML=fgHtml()}
+async function fgInfo(){
+  if(!FG_AN||!fbUser||window.PK_ANSICHT)return;
+  try{const r=await fgRuf("",{});FG.fehler="";FG.info=r.info||null;fgLokalSetz(FG.info?{bis:FG.info.bis}:null)}
+  catch(e){FG.fehler=e.message==="konto"?"konto":"";if(!FG.fehler)FG.info=fgLokal()?{...fgLokal(),...(FG.info||{})}:null}
+  fgZeigen();
+  if(FG.info&&FG.info.code)fgBald(4000);   /* erst nach dem Abgleich senden, damit nie ein älterer Stand einen neueren ersetzt */
+}
+async function fgKlick(a,b){
+  const m=$("kMsg"),say=t=>{if(m)m.textContent=t};
+  try{
+    if(a==="fgneu"){
+      if(FG.info&&b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich neuer Code? Der alte geht dann nicht mehr";setTimeout(()=>{b.dataset.arm="";b.textContent="Neuer Code"},5000);return}
+      b.disabled=true;const r=await fgRuf("",{was:"neu"});FG.info={code:r.code,bis:r.bis,t:0};fgLokalSetz({bis:r.bis});
+      try{localStorage.removeItem(FG_DOK)}catch(e){}
+      fgZeigen();await fgSenden();say("");return;
+    }
+    if(a==="fgweg"){
+      if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Wirklich löschen?";setTimeout(()=>{b.dataset.arm="";b.textContent="Code löschen"},5000);return}
+      await fgRuf("",{was:"weg"});FG.info=null;fgLokalSetz(null);fgZeigen();toast("Code gelöscht. Niemand kann deinen Stand mehr ansehen.");return;
+    }
+    if(a==="fgsenden"){b.disabled=true;const ok=await fgSenden();b.disabled=false;if(ok)toast("Stand gesendet");return}
+  }catch(e){say(e.message==="konto"?"Den Freigabe-Code gibt es nur für das Konto, dem diese Seite gehört.":"Das ging gerade nicht. Bist du online?");b.disabled=false}
+}
+/* Besucher: Code eingeben (im Konto-Fenster, abgemeldet) */
+function fgEingabeHtml(){return `<h3 id="fgAnsT">Mit Code ansehen</h3>
+<p class="qhint">Hat dir jemand einen Code für diese Seite gegeben? Dann kannst du damit alles anschauen, ohne Konto.</p>
+<form id="fgForm" onsubmit="return false"><div class="fld"><label for="fgCode">6-stelliger Code</label><input id="fgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" placeholder="123 456" aria-describedby="fgMsg"></div>
+<p class="qmsg" id="fgMsg" role="alert"></p><div class="qrow"><button type="submit" class="btn primary" data-k="fgans">Ansehen</button></div></form>`}
+async function fgAnsehen(b){
+  const i=$("fgCode"),m=$("fgMsg"),say=t=>{if(m)m.textContent=t};
+  const code=String(i&&i.value||"").replace(/\D/g,"");
+  if(code.length!==6){say("Der Code hat 6 Ziffern.");if(i)i.focus();return}
+  b.disabled=true;say("");
+  try{
+    const r=await fetch("/api/freigabe/ansehen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){try{sessionStorage.setItem("pk:ansehen","1")}catch(e){}location.reload();return}
+    if(r.status===429)say(j.gesperrt?"Zu viele falsche Versuche. Warte 15 Minuten und versuche es dann nochmals.":"Zu viele Anfragen. Bitte eine Minute warten.");
+    else say("Dieser Code stimmt nicht oder gilt nicht mehr."+(Number.isInteger(j.rest)&&j.rest<=3?" Noch "+j.rest+" Versuche.":""));
+  }catch(e){say("Das ging gerade nicht. Bist du online?")}
+  b.disabled=false;if(i){i.focus();i.select()}
+}
+{const st=document.createElement("style");st.textContent=".fg-code{font-size:2.2rem;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums;margin:8px 0 4px;color:var(--accent)}#kFg{margin:4px 0 12px}";document.head.appendChild(st)}
 async function kontoStart(){
   setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
   try{
@@ -2541,14 +2675,27 @@ async function kontoStart(){
     let first=true;
     U.onAuthStateChanged(FB.auth,u=>{const warIn=kIn();fbUser=u||null;authDa=true;kInSet(u);
       if(!u&&warIn&&!kAbmelden)setTimeout(()=>toast("Du bist nicht mehr angemeldet. Bitte melde dich nochmals an, deine Daten sind im Konto."),600);
-      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser)}first=false});
-    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser)syncDown(false);if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
+      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser);if(first||!FG.info)fgInfo()}first=false});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser){syncDown(false);if(FG_AN)fgInfo()}if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;authDa=true;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
 $("kontoBtn").onclick=kontoOpen;
 $("kontoCard").addEventListener("click",kontoClick);
 $("konto").addEventListener("keydown",e=>{if(e.key==="Escape")kontoClose()});
-kontoInfo();kontoStart();
+/* Besucher-Ansicht (Freigabe-Code): kein Konto, kein Abgleich */
+if(!window.PK_ANSICHT){kontoInfo();kontoStart()}
+/* Besucher-Ansicht: Band oben mit «Ansicht beenden»; Meldung, wenn der Code nicht mehr gilt */
+(function(){
+  let ende="";try{ende=sessionStorage.getItem("pk:ansehenEnde")||"";sessionStorage.removeItem("pk:ansehenEnde")}catch(e){}
+  if(ende)setTimeout(()=>toast(ende==="abgelaufen"?"Der Code gilt nicht mehr (abgelaufen oder gelöscht). Du siehst wieder die normale Seite.":ende==="leer"?"Für diesen Code ist noch nichts freigegeben. Versuch es in einer Minute nochmals.":"Die freigegebene Ansicht konnte nicht geladen werden. Bist du online?"),500);
+  const A=window.PK_ANSICHT;if(!A)return;
+  const b=document.createElement("div");b.id="ansBand";b.setAttribute("role","region");b.setAttribute("aria-label","Freigabe-Ansicht");
+  b.innerHTML=`<span>Du schaust diese Seite mit einem <b>Freigabe-Code</b> an. Nur anschauen: hier wird nichts gespeichert.${A.t?" Stand vom "+esc(fgZeit(A.t))+".":""}</span><button type="button" id="ansEnde">Ansicht beenden</button>`;
+  document.body.prepend(b);
+  $("ansEnde").addEventListener("click",async()=>{try{sessionStorage.removeItem("pk:ansehen")}catch(e){}try{await fetch("/api/freigabe/ansehen",{method:"DELETE"})}catch(e){}location.reload()});
+  /* läuft der Code ab, während die Seite offen ist: zurück zur normalen Seite */
+  if(A.bis)setTimeout(()=>{try{sessionStorage.removeItem("pk:ansehen");sessionStorage.setItem("pk:ansehenEnde","abgelaufen")}catch(e){}location.reload()},Math.max(1000,Math.min(A.bis-Date.now(),2147483647)));
+})();
 try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
 /* nach dem Neuladen wegen eines Abgleichs dieselbe Ansicht wieder öffnen */
 try{const a=sessionStorage.getItem("pkk:ansicht");if(a){sessionStorage.removeItem("pkk:ansicht");setTimeout(()=>{try{if(a==="lz:lists")lzOpenLists();else if(a==="lz:fort"){const b=$("fortBtn");if(b)b.click()}else if(a.startsWith("lz:")){const b=$("lernBtn");if(b)b.click()}else if(a.startsWith("qz:")){const b=$("quizBtn");if(b)b.click()}}catch(e){}},300)}}catch(e){}
@@ -2566,6 +2713,7 @@ function blobSrc(id){
   id=String(id||"");
   if(IMGS.has(id))return IMGS.get(id);
   if(fbUser&&FB&&!IMG_WAIT.has(id)&&!IMG_BAD.has(id))imgLoad(id);
+  else if(window.PK_ANSICHT&&!IMG_WAIT.has(id)&&!IMG_BAD.has(id))imgLoadAns(id);
   return NOIMG;
 }
 async function imgLoad(id){
@@ -2574,6 +2722,13 @@ async function imgLoad(id){
     const snap=await FB.getDoc(FB.doc(FB.db,"nutzer",fbUser.uid,"fotos",id));
     if(snap.exists()&&typeof snap.data().d==="string"){IMGS.set(id,snap.data().d);imgRedrawSoon()}else IMG_BAD.add(id);
   }catch(e){}
+  IMG_WAIT.delete(id);
+}
+/* Besucher-Ansicht (Freigabe-Code): eigene Fotos kommen vom Server, nur mit gültigem Code */
+async function imgLoadAns(id){
+  IMG_WAIT.add(id);
+  try{const r=await fetch("/api/freigabe/foto?id="+encodeURIComponent(id));const j=r.ok?await r.json():null;
+    if(j&&typeof j.d==="string"&&/^data:image\//.test(j.d)){IMGS.set(id,j.d);imgRedrawSoon()}else IMG_BAD.add(id)}catch(e){}
   IMG_WAIT.delete(id);
 }
 /* Neu zeichnen, sobald Fotos da sind; geöffnete Lern-Fenster bekommen das Bild direkt */
@@ -2624,7 +2779,7 @@ function pwLoad(){try{const o=JSON.parse(store.get(PW_KEY)||"{}")||{};const ob=x
 /* Einmalige Ergänzungen: Pflanzen, die Josua einer Lerndoku zuordnen wollte (z. B. aus einer Lieferung). Jede wird pro Konto nur einmal
    eingetragen (Marke in pk:pw.v, geht mit dem Konto mit); wer danach eine Pflanze wieder entfernt, bekommt sie nicht zurück. */
 const PW_VORGABE=[{k:"wyss-2026-12",doc:"vegetative-vermehrung",ids:["fuchsia-hybriden","fuchsia-fulgens","scaevola-aemula","glechoma-hederacea","asteriscus-maritimus","lysimachia-nummularia","thunbergia-alata","lantana-camara","osteospermum-ecklonis","gaura-lindheimeri"]}];
-function pwVorgabe(){try{const o=pwLoad();let neu=false;
+function pwVorgabe(){try{if(typeof KONTO_DOK==="undefined"||KONTO_DOK!=="josua"||window.PK_ANSICHT)return;/* nur Josuas Seite */const o=pwLoad();let neu=false;
   for(const g of PW_VORGABE){if(o.v[g.k])continue;const da=new Set(Array.isArray(o.p[g.doc])?o.p[g.doc]:[]);
     g.ids.filter(id=>ALL.some(p=>p.id===id&&!p.deleted)).forEach(id=>da.add(id));o.p[g.doc]=[...da];o.v[g.k]=1;neu=true}
   if(neu)pwSave(o)}catch(e){}}
@@ -2839,7 +2994,10 @@ async function pwAblegen(id,name,res){
 }
 /* Inhalt einer Lerndoku holen: hochgeladene Version (Gerät, sonst Konto) oder die Version der Seite */
 async function pwInhalt(doc){
-  if(doc.t){
+  if(window.PK_ANSICHT&&doc.t){   /* Besucher-Ansicht: eigene Lerndokus kommen vom Server */
+    try{const r=await fetch("/api/freigabe/doku?id="+encodeURIComponent(doc.id));if(r.ok){const o=JSON.parse(await r.text());if(o&&o.html)return {html:String(o.html),text:String(o.text||""),eigen:true,t:+o.t||doc.t}}}catch(e){}
+    if(!doc.built)return {fehlt:true};
+  }else if(doc.t){
     let o=await pwIdbGet(doc.id);
     if((!o||(+o.t||0)<doc.t)&&pwFs()){try{const f=await pwFsGet(doc.id);if(f){o=f;pwIdbPut(f).catch(()=>{})}}catch(e){}}
     if(o&&o.html)return {html:o.html,text:String(o.text||""),eigen:true,t:+o.t||doc.t};
@@ -5605,7 +5763,7 @@ function pdtRender(focus){
   const o=pdtToday(),p=o&&plantOf(o.id);
   pdtLast=pdtKey();
   if(!o||!p||o.hid){el.hidden=true;el.innerHTML="";return}
-  const ph=pdtPhase(o),streak=dayStreak();
+  const ph=window.PK_ANSICHT&&pdtPhase(o)==="ask"?"late":pdtPhase(o),streak=dayStreak();   /* Besucher-Ansicht: nicht abfragen */
   const head=`<div class="pdt-h"><b id="pdtT">Pflanze des Tages</b>${streak>1?`<span class="pdt-s">${streak} Tage am Stück gelernt</span>`:""}<button type="button" class="linkbtn" data-pdt="hide">Heute ausblenden</button></div>`;
   let body;
   if(ph==="ask"){
@@ -5623,7 +5781,7 @@ ${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r
     const th=thumbOf(p);
     body=`<div class="pdt-n"><div><p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p></div></div>
 ${merkBox(p)}${pdtSteck(p,facts)}
-<p class="qhint">${ph==="late"?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Präg sie dir ein. Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite nach dem lateinischen Namen."}</p>`;
+<p class="qhint">${ph==="late"||window.PK_ANSICHT?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Präg sie dir ein. Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite nach dem lateinischen Namen."}</p>`;
   }
   el.hidden=false;el.innerHTML=head+body;
   if(focus){const f=el.querySelector(focus);if(f)try{f.focus()}catch(e){}}

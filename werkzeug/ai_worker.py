@@ -266,9 +266,10 @@ async function pwHmac(env, text) {
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 async function pwDarf(req, env) {
-  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("pkpw=")); if (!c) return false;
-  const [bis, sig] = c.slice(5).split("."); if (!(+bis > Date.now()) || !sig) return false;
-  const h = await pwHmac(env, "pw|" + bis); return !!h && h === sig;
+  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("pkpw="));
+  if (c) { const [bis, sig] = c.slice(5).split("."); if (+bis > Date.now() && sig) { const h = await pwHmac(env, "pw|" + bis); if (h && h === sig) return true; } }
+  /* Besucher mit gültigem Freigabe-Code dürfen die Lerndokus lesen */
+  return !!(await fgBesucher(req, env));
 }
 const PW_WEG = "pkpw=; Max-Age=0; Path=/pflanzenwerk/; HttpOnly; Secure; SameSite=Strict";
 async function pwZugang(req, env) {
@@ -639,6 +640,138 @@ function kiRechnung(s, jetzt) {
 }
 /* Cloudflare als Teammitglied in der Reihe der KIs (bis 4 Fotos gleichzeitig) */
 const CF_TEAM = { id: "cf", name: "Cloudflare", gleich: 4 };
+/* ---- Freigabe-Code: Josua erstellt einen 6-stelligen Code (3 Tage gültig). Wer ihn eingibt, sieht Josuas Stand, nur lesen.
+   Josuas Seite schickt den Stand (die abgeglichenen «pk:»-Einträge), eigene Fotos und eigene Lerndokus hierher; der Besucher
+   bekommt nur diese Kopie. Gespeichert im Durable Object «Freigabe» (eine Instanz für die Seite). Läuft der Code ab oder wird er
+   gelöscht, wird alles gelöscht. Falsche Codes werden gebremst (pro Gerät 8 in 15 Minuten, alle zusammen 60 pro Stunde). ---- */
+const FG_TAGE = 3, FG_STAND_MAX = 8e6, FG_TEIL = 900000, FG_FOTO_MAX = 800000, FG_DOKU_MAX = 12e6;
+const FG_WEG = "pkans=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict";
+const fgNo = { "cache-control": "no-store" };
+const fgDO = env => env.FREIGABE ? env.FREIGABE.get(env.FREIGABE.idFromName("freigabe")) : null;
+const fgTeile = s => { const a = []; for (let i = 0; i < s.length; i += FG_TEIL) a.push(s.slice(i, i + FG_TEIL)); return a.length ? a : [""]; };
+const fgId = x => /^[A-Za-z0-9_-]{1,64}$/.test(String(x || "")) ? String(x) : "";
+export class Freigabe extends DurableObject {
+  async fgCode() { const c = await this.ctx.storage.get("code"); if (c && c.bis > Date.now()) return c; if (c) await this.allesWeg(); return null; }
+  async allesWeg() { await this.ctx.storage.deleteAll(); try { await this.ctx.storage.deleteAlarm(); } catch (e) {} }
+  async alarm() { const c = await this.ctx.storage.get("code"); if (!c || c.bis <= Date.now()) await this.allesWeg(); else await this.ctx.storage.setAlarm(c.bis); }
+  async neu() {
+    const alt = await this.ctx.storage.get("code"), gen = ((alt && alt.gen) || 0) + 1;
+    const fehl = await this.ctx.storage.get("fehlAlle");
+    await this.allesWeg();
+    const z = new Uint32Array(1); let code = "";
+    do { crypto.getRandomValues(z); code = String(z[0] % 1e6).padStart(6, "0"); } while (/^(\d)\1{5}$/.test(code) || code === "123456");
+    const c = { code, bis: Date.now() + FG_TAGE * 864e5, gen, t0: Date.now() };
+    await this.ctx.storage.put("code", c); if (fehl) await this.ctx.storage.put("fehlAlle", fehl);
+    await this.ctx.storage.setAlarm(c.bis);
+    return { code, bis: c.bis };
+  }
+  async info() { const c = await this.fgCode(); if (!c) return null; const m = await this.ctx.storage.get("stand:meta"); return { code: c.code, bis: c.bis, t: m ? m.t : 0 }; }
+  async weg() { await this.allesWeg(); return true; }
+  async standSetzen(text, t) {
+    if (!(await this.fgCode())) return false;
+    const alt = await this.ctx.storage.get("stand:meta"), teile = fgTeile(text), o = {};
+    teile.forEach((x, i) => { o["stand:" + i] = x; });
+    o["stand:meta"] = { t: +t || Date.now(), n: teile.length };
+    await this.ctx.storage.put(o);
+    if (alt && alt.n > teile.length) for (let i = teile.length; i < alt.n; i++) await this.ctx.storage.delete("stand:" + i);
+    return true;
+  }
+  async standHol() { const m = await this.ctx.storage.get("stand:meta"); if (!m) return null; const k = []; for (let i = 0; i < m.n; i++) k.push("stand:" + i);
+    const v = await this.ctx.storage.get(k); return { t: m.t, text: k.map(x => v.get(x) || "").join("") }; }
+  async fotoSetzen(id, d) { if (!(await this.fgCode())) return false; await this.ctx.storage.put("foto:" + id, d); return true; }
+  async fotoIds() { const m = await this.ctx.storage.list({ prefix: "foto:" }); return [...m.keys()].map(k => k.slice(5)); }
+  async fotoHol(id) { return (await this.ctx.storage.get("foto:" + id)) || null; }
+  async dokuSetzen(id, html) {
+    if (!(await this.fgCode())) return false;
+    const alt = await this.ctx.storage.get("doku:" + id), teile = fgTeile(html), o = {};
+    teile.forEach((x, i) => { o["dokut:" + id + ":" + i] = x; }); o["doku:" + id] = { n: teile.length, t: Date.now() };
+    await this.ctx.storage.put(o);
+    if (alt && alt.n > teile.length) for (let i = teile.length; i < alt.n; i++) await this.ctx.storage.delete("dokut:" + id + ":" + i);
+    return true;
+  }
+  async dokuIds() { const m = await this.ctx.storage.list({ prefix: "doku:" }); return [...m.keys()].map(k => k.slice(5)); }
+  async dokuHol(id) { const m = await this.ctx.storage.get("doku:" + id); if (!m) return null; const k = []; for (let i = 0; i < m.n; i++) k.push("dokut:" + id + ":" + i);
+    const v = await this.ctx.storage.get(k); return k.map(x => v.get(x) || "").join(""); }
+  async gueltig(gen) { const c = await this.fgCode(); return !!c && c.gen === +gen ? c.bis : 0; }
+  async ansehen(code, wer) {
+    const jetzt = Date.now(), fk = "fehl:" + wer;
+    const f = (await this.ctx.storage.get(fk)) || { n: 0, t: jetzt }, fa = (await this.ctx.storage.get("fehlAlle")) || { n: 0, t: jetzt };
+    if (jetzt - f.t > 15 * 6e4) { f.n = 0; f.t = jetzt; } if (jetzt - fa.t > 36e5) { fa.n = 0; fa.t = jetzt; }
+    if (f.n >= 8 || fa.n >= 60) return { ok: false, gesperrt: true };
+    const c = await this.fgCode();
+    let gleich = !!c && typeof code === "string" && code.length === 6;
+    if (gleich) { let d = 0; for (let i = 0; i < 6; i++) d |= code.charCodeAt(i) ^ c.code.charCodeAt(i); gleich = d === 0; }
+    if (!gleich) { f.n++; fa.n++; await this.ctx.storage.put({ [fk]: f, fehlAlle: fa }); return { ok: false, rest: Math.max(0, 8 - f.n) }; }
+    await this.ctx.storage.delete(fk);
+    return { ok: true, bis: c.bis, gen: c.gen };
+  }
+}
+async function fgSig(env, bis, gen) { return pwHmac(env, "ans|" + bis + "|" + gen); }
+/* gültiges Besucher-Cookie? gibt «bis» zurück oder 0 */
+async function fgBesucher(req, env) {
+  const c = (req.headers.get("cookie") || "").split(/;\s*/).find(x => x.startsWith("pkans=")); if (!c) return 0;
+  const [bis, gen, sig] = c.slice(6).split("."); if (!(+bis > Date.now()) || !gen || !sig) return 0;
+  const h = await fgSig(env, bis, gen); if (!h || h !== sig) return 0;
+  const st = fgDO(env); if (!st) return 0;
+  try { return await st.gueltig(+gen); } catch (e) { return 0; }
+}
+async function freigabe(req, env, pfad) {
+  const st = fgDO(env); if (!st) return new Response("Nicht gefunden", { status: 404, headers: fgNo });
+  /* Besucher */
+  if (pfad === "ansehen") {
+    if (req.method === "DELETE") return new Response(null, { status: 204, headers: { "set-cookie": FG_WEG, ...fgNo } });
+    if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
+    let code = ""; try { code = String((await req.json()).code || "").replace(/\D/g, ""); } catch (e) {}
+    const ip = req.headers.get("cf-connecting-ip") || "?";
+    const wer = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("fg|" + ip)))].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
+    const r = await st.ansehen(code, wer);
+    if (!r.ok) return Response.json({ ok: false, gesperrt: !!r.gesperrt, rest: r.rest }, { status: r.gesperrt ? 429 : 403, headers: fgNo });
+    const sig = await fgSig(env, r.bis, r.gen); if (!sig) return Response.json({ ok: false }, { status: 503, headers: fgNo });
+    const alter = Math.max(1, Math.floor((r.bis - Date.now()) / 1000));
+    return Response.json({ ok: true, bis: r.bis }, { headers: { ...fgNo, "set-cookie": `pkans=${r.bis}.${r.gen}.${sig}; Max-Age=${alter}; Path=/; HttpOnly; Secure; SameSite=Strict` } });
+  }
+  if (pfad === "daten" || ((pfad === "foto" || pfad === "doku") && req.method === "GET")) {
+    if (req.method !== "GET") return new Response("Nur GET", { status: 405 });
+    const bis = await fgBesucher(req, env);
+    if (!bis) return Response.json({ ok: false, abgelaufen: true }, { status: 401, headers: { ...fgNo, "set-cookie": FG_WEG } });
+    const u = new URL(req.url);
+    if (pfad === "daten") { const s = await st.standHol(); if (!s) return Response.json({ ok: false, leer: true }, { status: 404, headers: fgNo });
+      return new Response(`{"ok":true,"bis":${bis},"t":${+s.t || 0},"stand":${s.text || "{}"}}`, { headers: { "content-type": "application/json; charset=utf-8", ...fgNo } }); }
+    const id = fgId(u.searchParams.get("id")); if (!id) return new Response("Fehlt", { status: 400, headers: fgNo });
+    if (pfad === "foto") { const d = await st.fotoHol(id); return d ? Response.json({ d }, { headers: fgNo }) : new Response("Nicht gefunden", { status: 404, headers: fgNo }); }
+    const h = await st.dokuHol(id); return h != null ? new Response(h, { headers: { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", ...fgNo, "content-security-policy": "default-src 'none'" } }) : new Response("Nicht gefunden", { status: 404, headers: fgNo });
+  }
+  /* Besitzer: nur Josuas Konto (geprüftes Firebase-Token) */
+  if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
+  if (+(req.headers.get("content-length") || 0) > 13e6) return new Response("Zu gross", { status: 413, headers: fgNo });
+  let b = null; try { b = await req.json(); } catch (e) {}
+  if (!b || typeof b !== "object") return Response.json({ ok: false }, { status: 400, headers: fgNo });
+  let uid = null; try { uid = await pwTokenPruefen(String(b.token || "")); } catch (e) {}
+  if (!uid || !PW_BESITZER.includes(uid)) return Response.json({ ok: false }, { status: 403, headers: fgNo });
+  if (pfad === "") {
+    if (b.was === "neu") return Response.json({ ok: true, ...(await st.neu()) }, { headers: fgNo });
+    if (b.was === "weg") { await st.weg(); return Response.json({ ok: true }, { headers: fgNo }); }
+    return Response.json({ ok: true, info: await st.info() }, { headers: fgNo });
+  }
+  if (pfad === "stand") {
+    const d = b.data; if (!d || typeof d !== "object" || Array.isArray(d)) return Response.json({ ok: false }, { status: 400, headers: fgNo });
+    const rein = {}; for (const [k, v] of Object.entries(d)) if (/^pk:[A-Za-z0-9_:.-]{1,60}$/.test(k) && typeof v === "string") rein[k] = v;
+    const text = JSON.stringify(rein); if (text.length > FG_STAND_MAX) return Response.json({ ok: false, gross: true }, { status: 413, headers: fgNo });
+    return Response.json({ ok: await st.standSetzen(text, +b.t || Date.now()) }, { headers: fgNo });
+  }
+  if (pfad === "fotos") return Response.json({ ok: true, ids: await st.fotoIds(), dokus: await st.dokuIds() }, { headers: fgNo });
+  if (pfad === "foto") {
+    const id = fgId(b.id), d = String(b.d || "");
+    if (!id || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d) || d.length > FG_FOTO_MAX) return Response.json({ ok: false }, { status: 400, headers: fgNo });
+    return Response.json({ ok: await st.fotoSetzen(id, d) }, { headers: fgNo });
+  }
+  if (pfad === "doku") {
+    const id = fgId(b.id), h = String(b.html || "");
+    if (!id || h.length > FG_DOKU_MAX) return Response.json({ ok: false }, { status: 400, headers: fgNo });
+    return Response.json({ ok: await st.dokuSetzen(id, h) }, { headers: fgNo });
+  }
+  return new Response("Nicht gefunden", { status: 404, headers: fgNo });
+}
 export class FotoGedaechtnis extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -1767,6 +1900,7 @@ export default {
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);
     if (url.pathname === "/api/fotos-neu" && req.method === "POST") return fotosApi(env, "neu", req);
+    if (url.pathname === "/api/freigabe" || url.pathname.startsWith("/api/freigabe/")) return freigabe(req, env, url.pathname.slice(13).replace(/^\//, ""));
     if (url.pathname === "/api/pw-zugang" && (req.method === "POST" || req.method === "DELETE")) return pwZugang(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
@@ -1806,8 +1940,8 @@ cfg = {"name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
        "ratelimits": [{"name": "KI_BREMSE", "namespace_id": "1001" if name == "josua-eicher" else "1002", "simple": {"limit": 60, "period": 60}}]}
 if name == HUB:
     cfg["assets"]["run_worker_first"].append("/pflanzenwerk/*")  # private Lerndokus: nur über den Worker (Zugangsprüfung), nie direkt
-    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}]}
-    cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}]
+    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}, {"name": "FREIGABE", "class_name": "Freigabe"}]}
+    cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}, {"tag": "v2", "new_sqlite_classes": ["Freigabe"]}]
     cfg["triggers"] = {"crons": ["* 21-23 * * *", "*/15 5-19 * * *", "* 4-20 * * *"]}
 else:
     cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": HUB}]}

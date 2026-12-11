@@ -30,6 +30,10 @@
       {
         "name": "FOTOS",
         "class_name": "FotoGedaechtnis"
+      },
+      {
+        "name": "FREIGABE",
+        "class_name": "Freigabe"
       }
     ]
   },
@@ -38,6 +42,12 @@
       "tag": "v1",
       "new_sqlite_classes": [
         "FotoGedaechtnis"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Freigabe"
       ]
     }
   ],

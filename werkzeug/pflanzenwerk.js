@@ -7,7 +7,14 @@ const PW_FARBEN=[["std","Normal",""],["rot","Rot","#c62828"],["orange","Orange",
 const PW_GR={s:["2",18],l:["5",28],xl:["6",34]};
 const PW_KEY="pk:pw",PW_MAX=20*1024*1024,PW_TEIL=700000,PW_HTML_MAX=10e6;
 let PWL=null,PWLp=null,PWC=null,PWodT=0;
-function pwLoad(){try{const o=JSON.parse(store.get(PW_KEY)||"{}")||{};const ob=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};return {p:ob(o.p),d:ob(o.d)}}catch(e){return {p:{},d:{}}}}
+function pwLoad(){try{const o=JSON.parse(store.get(PW_KEY)||"{}")||{};const ob=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{};return {p:ob(o.p),d:ob(o.d),v:ob(o.v)}}catch(e){return {p:{},d:{},v:{}}}}
+/* Einmalige Ergänzungen: Pflanzen, die Josua einer Lerndoku zuordnen wollte (z. B. aus einer Lieferung). Jede wird pro Konto nur einmal
+   eingetragen (Marke in pk:pw.v, geht mit dem Konto mit); wer danach eine Pflanze wieder entfernt, bekommt sie nicht zurück. */
+const PW_VORGABE=[{k:"wyss-2026-12",doc:"vegetative-vermehrung",ids:["fuchsia-hybriden","fuchsia-fulgens","scaevola-aemula","glechoma-hederacea","asteriscus-maritimus","lysimachia-nummularia","thunbergia-alata","lantana-camara","osteospermum-ecklonis","gaura-lindheimeri"]}];
+function pwVorgabe(){try{if(typeof KONTO_DOK==="undefined"||KONTO_DOK!=="josua"||window.PK_ANSICHT)return;/* nur Josuas Seite */const o=pwLoad();let neu=false;
+  for(const g of PW_VORGABE){if(o.v[g.k])continue;const da=new Set(Array.isArray(o.p[g.doc])?o.p[g.doc]:[]);
+    g.ids.filter(id=>ALL.some(p=>p.id===id&&!p.deleted)).forEach(id=>da.add(id));o.p[g.doc]=[...da];o.v[g.k]=1;neu=true}
+  if(neu)pwSave(o)}catch(e){}}
 function pwSave(o){store.set(PW_KEY,JSON.stringify(o))}
 const pwAnz=n=>n+(n===1?" Pflanze":" Pflanzen");
 const pwPflanzen=(o,id)=>(Array.isArray(o.p[id])?o.p[id]:[]).map(x=>ALL.find(p=>p.id===x)).filter(p=>p&&!p.deleted);
@@ -219,7 +226,10 @@ async function pwAblegen(id,name,res){
 }
 /* Inhalt einer Lerndoku holen: hochgeladene Version (Gerät, sonst Konto) oder die Version der Seite */
 async function pwInhalt(doc){
-  if(doc.t){
+  if(window.PK_ANSICHT&&doc.t){   /* Besucher-Ansicht: eigene Lerndokus kommen vom Server */
+    try{const r=await fetch("/api/freigabe/doku?id="+encodeURIComponent(doc.id));if(r.ok){const o=JSON.parse(await r.text());if(o&&o.html)return {html:String(o.html),text:String(o.text||""),eigen:true,t:+o.t||doc.t}}}catch(e){}
+    if(!doc.built)return {fehlt:true};
+  }else if(doc.t){
     let o=await pwIdbGet(doc.id);
     if((!o||(+o.t||0)<doc.t)&&pwFs()){try{const f=await pwFsGet(doc.id);if(f){o=f;pwIdbPut(f).catch(()=>{})}}catch(e){}}
     if(o&&o.html)return {html:o.html,text:String(o.text||""),eigen:true,t:+o.t||doc.t};
@@ -442,7 +452,7 @@ function pwBox(){let d=$("pwBox");if(d)return d;
   /* Escape oder Klick daneben: nicht schliessen, solange Änderungen nicht gespeichert sind */
   d.addEventListener("cancel",e=>{if(pwSteckZu()){e.preventDefault();return}if(PWC&&PWC.edit){e.preventDefault();if(PWC.dirty)pwMsg("Du hast noch nicht gespeichert. Tippe auf «Speichern» oder «Abbrechen».",true);else{pwEdit(false)}}});
   document.body.appendChild(d);return d}
-async function pwOpen(id){
+async function pwOpen(id){pwVorgabe();
   const d=pwBox();if(!d.open)d.showModal();
   if(id){await pwDoku(id);return}
   PWC=null;clearTimeout(PWodT);
@@ -661,7 +671,7 @@ async function pwKi(){
   el.innerHTML=`<p class="pw-msg">Eine KI liest die Lerndoku und schaut im Internet nach, eine zweite prüft jede Pflanze … das dauert etwa eine Minute.</p>`;$("pwKi").disabled=true;
   try{
     const r=await fetch("/api/pw-vorschlag",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:doc.name,text,kand})});
-    if(r.status===429)throw new Error("Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals.");
+    if(r.status===429)throw new Error((r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals."));
     if(!r.ok)throw new Error("Die KI hat nicht geantwortet. Versuch es später nochmals.");
     const j=await r.json(),A=k=>new Set(Array.isArray(j[k])?j[k]:[]),ids=A("ids"),un=A("ungeprueft"),it=A("imText"),gr=j.gruende&&typeof j.gruende==="object"?j.gruende:{};
     const wahl=S2=>ALL.filter(p=>S2.has(p.id)&&!p.deleted&&!schon.has(p.id));
