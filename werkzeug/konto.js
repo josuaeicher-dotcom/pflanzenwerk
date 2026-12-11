@@ -109,7 +109,39 @@ async function kontoVersionen(){
   if(!fbUser||!FB)return [];
   try{const s=await FB.getDoc(vIndex());return s.exists()&&Array.isArray((s.data()||{}).liste)?s.data().liste.filter(x=>x&&+x.t):[]}catch(e){return []}
 }
+/* ---- Angemeldet bleiben. Der Browser kann den Anmelde-Speicher leeren (Platz knapp, Safari nach 7 Tagen ohne Besuch,
+   Seite aus einer anderen App geöffnet). Dann: 1) mit dem im Browser gespeicherten Passwort still wieder anmelden (Chrome),
+   2) sonst oben deutlich zeigen «nicht angemeldet» mit Anmelden-Knopf, damit Änderungen nicht nur auf diesem Gerät bleiben. ---- */
+const kBekannt=()=>{try{return !!(kMails().length||localStorage.getItem("pk:uid")||kIn())}catch(e){return false}};
+const kInApp=()=>/FBAN|FBAV|Instagram|Line\/|; wv\)|TikTok|Snapchat|GSA\//.test(navigator.userAgent||"");
+let kBandZu=false,kAutoVersucht=false,kAutoFertig=false;
+function kMerkPw(mail,pw){
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+  try{if(window.PasswordCredential&&navigator.credentials&&mail&&pw)navigator.credentials.store(new PasswordCredential({id:mail,password:pw,name:mail})).catch(()=>{})}catch(e){}
+}
+async function kAutoAnmelden(){
+  if(kAutoVersucht||fbUser||!fbReady||window.PK_ANSICHT||!kBekannt()){kAutoFertig=true;kontoInfo();return false}kAutoVersucht=true;
+  try{
+    if(!window.PasswordCredential||!navigator.credentials)return false;
+    const c=await navigator.credentials.get({password:true,mediation:"silent"});
+    if(!c||!c.id||!c.password||fbUser)return false;
+    await FB.signInWithEmailAndPassword(FB.auth,c.id,c.password);kRemember(c.id);toast("Du bist wieder angemeldet.");return true;
+  }catch(e){return false}
+  finally{kAutoFertig=true;kontoInfo()}
+}
+function kBand(){
+  let b=$("anmeldBand");
+  const zeigen=authDa&&!fbUser&&!window.PK_ANSICHT&&!kBandZu&&(kBekannt()||kInApp())&&(kAutoFertig||!fbReady||!window.PasswordCredential);   /* erst nach dem Versuch, still anzumelden */
+  if(!zeigen){if(b)b.hidden=true;return}
+  if(!b){b=document.createElement("div");b.id="anmeldBand";b.setAttribute("role","region");b.setAttribute("aria-label","Nicht angemeldet");
+    b.addEventListener("click",e=>{const x=e.target.closest("[data-ab]");if(!x)return;if(x.dataset.ab==="zu"){kBandZu=true;b.hidden=true;return}kontoOpen()});
+    const y=scrollY;document.body.prepend(b);if(y<5)requestAnimationFrame(()=>scrollTo(0,0))}   /* der Browser würde sonst um die Höhe des Bandes weiterscrollen */
+  b.innerHTML=`<span><b>Du bist nicht angemeldet.</b> ${kInApp()?"Du hast die Seite in einer anderen App geöffnet. Öffne sie im Browser (Chrome), dort bist du angemeldet. Sonst bleibt":"Was du jetzt änderst, bleibt"} nur auf diesem Gerät, bis du dich anmeldest.</span><span class="ab-k"><button type="button" data-ab="an">Anmelden</button><button type="button" data-ab="zu" aria-label="Hinweis für jetzt ausblenden">Später</button></span>`;
+  b.hidden=false;
+}
+{const st=document.createElement("style");st.textContent="#anmeldBand{position:relative;z-index:59;overflow-anchor:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 16px;background:#7a4b00;color:#fff;font-size:.95rem;line-height:1.4}#anmeldBand[hidden]{display:none}#anmeldBand .ab-k{display:flex;gap:8px}#anmeldBand button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;min-height:40px}#anmeldBand button[data-ab=an]{background:#fff;color:#5a3700;font-weight:700}#anmeldBand button:focus-visible{outline:3px solid #fff;outline-offset:2px}";document.head.appendChild(st)}
 function kontoInfo(msg){
+  kBand();
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
   const warte=!fbUser&&!authDa&&!!kIn();b.textContent=fbUser?"Konto ✓":warte?"Konto …":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
@@ -161,7 +193,8 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
 <div class="qrow"><button type="submit" class="btn primary" data-k="in">Anmelden</button><button type="button" class="btn" data-k="new">Neues Konto erstellen</button></div>
 <p class="qhint"><button type="button" class="linkbtn" data-k="reset">Passwort vergessen?</button></p></form>${FG_AN?fgEingabeHtml():""}<p class="qhint"><button type="button" class="linkbtn" data-k="staende" aria-expanded="false" aria-controls="kStaende">Ältere Stände ansehen und wiederherstellen …</button></p><div id="kStaende" hidden></div>`;
   d.hidden=false;qzInert(true);if(fbUser&&FG_AN)fgInfo();
-  const mi=$("kMail");if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
+  const mi=$("kMail");if(mi&&!pre&&!fbUser&&others[0])pre=others[0];   /* zuletzt hier benutzte E-Mail schon eintragen */
+  if(mi&&pre){mi.value=pre;const pw=$("kPw");if(pw){pw.focus();$("konto").scrollTop=0;return}}
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 /* Lerndokus sind privat: nach der Anmeldung den Zugang holen (Cookie), danach die Liste neu laden */
@@ -192,8 +225,8 @@ async function kontoClick(e){
   if(!FB){say("Die Anmeldung ist gerade nicht erreichbar. Bist du online?");return}
   const mail=($("kMail")||{}).value||"",pw=($("kPw")||{}).value||"";
   try{
-    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Angemeldet.")}
-    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
+    if(a==="in"){say("Wird angemeldet …");await FB.signInWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Angemeldet.")}
+    else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
     else if(a==="switch"){
       say("Wird gespeichert und gewechselt …");
       if(syncDirty){clearTimeout(syncTimer);await syncUp()}
@@ -379,7 +412,7 @@ async function kontoStart(){
     let first=true;
     U.onAuthStateChanged(FB.auth,u=>{const warIn=kIn();fbUser=u||null;authDa=true;kInSet(u);
       if(!u&&warIn&&!kAbmelden)setTimeout(()=>toast("Du bist nicht mehr angemeldet. Bitte melde dich nochmals an, deine Daten sind im Konto."),600);
-      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser);if(first||!FG.info)fgInfo()}first=false});
+      if(kWarte){kWarte=false;setTimeout(kontoOpen,0)}kontoInfo();kDelPruefen(u);if(typeof fotoGate==="function")fotoGate();if(fbUser){syncDown(first);pwZugangHolen(fbUser);if(first||!FG.info)fgInfo();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}}else if(first)kAutoAnmelden();first=false});
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&fbUser){syncDown(false);if(FG_AN)fgInfo()}if(document.visibilityState==="hidden"&&fbUser&&(syncDirty||dGet().length)){clearTimeout(syncTimer);syncUp()}});
   }catch(e){fbReady=false;authDa=true;kontoInfo(navigator.onLine===false?"Offline: Anmelden geht wieder, sobald du Internet hast.":"")}
 }
@@ -395,7 +428,7 @@ if(!window.PK_ANSICHT){kontoInfo();kontoStart()}
   const A=window.PK_ANSICHT;if(!A)return;
   const b=document.createElement("div");b.id="ansBand";b.setAttribute("role","region");b.setAttribute("aria-label","Freigabe-Ansicht");
   b.innerHTML=`<span>Du schaust diese Seite mit einem <b>Freigabe-Code</b> an. Nur anschauen: hier wird nichts gespeichert.${A.t?" Stand vom "+esc(fgZeit(A.t))+".":""}</span><button type="button" id="ansEnde">Ansicht beenden</button>`;
-  document.body.prepend(b);
+  const y=scrollY;document.body.prepend(b);if(y<5)requestAnimationFrame(()=>scrollTo(0,0));
   $("ansEnde").addEventListener("click",async()=>{try{sessionStorage.removeItem("pk:ansehen")}catch(e){}try{await fetch("/api/freigabe/ansehen",{method:"DELETE"})}catch(e){}location.reload()});
   /* läuft der Code ab, während die Seite offen ist: zurück zur normalen Seite */
   if(A.bis)setTimeout(()=>{try{sessionStorage.removeItem("pk:ansehen");sessionStorage.setItem("pk:ansehenEnde","abgelaufen")}catch(e){}location.reload()},Math.max(1000,Math.min(A.bis-Date.now(),2147483647)));

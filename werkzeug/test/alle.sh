@@ -22,6 +22,7 @@ for R in "$J" "$N"; do
   lauf "t_konto $(basename "$R")" node --no-warnings werkzeug/test/t_konto.js
   lauf "t_sync $(basename "$R")" node --no-warnings werkzeug/test/t_sync.js
   lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js
+  [ "$R" = "$J" ] && lauf "t_anmeldung (Josua)" node --no-warnings werkzeug/test/t_anmeldung.js
   kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 lauf "t_freigabe_seite (Josua)" timeout 300 node --no-warnings werkzeug/test/t_freigabe_seite.mjs
