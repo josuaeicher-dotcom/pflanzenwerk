@@ -36,13 +36,9 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Angeschaut ohne Befund: Pflanze des Tages (Frage/Antwort), Lerntest-Auswertung, Hören-Option, Druckblatt Karteikarten,
   angemeldeter Konto-Dialog (beide Seiten)
 
-## Offen (nächste Schritte, ab 23:20)
-1. GitHub-Check «Workers Builds» meldet bei beiden Seiten «failure» (auch der Zweig-Bau), obwohl der neue Stand live ist.
-   Ursache unklar (Log nur im Cloudflare-Dashboard, Build 41c21c88-…). Vermutung: Zweig-Bau (Vorschau) kann Durable Objects
-   nicht, oder Schritt nach dem Hochladen. Prüfen: nächster Push auf main → Status? Sonst Josua bitten, das Log zu öffnen.
-2. Weiter durchsehen, was noch nicht angeschaut ist: eingeloggter Konto-Dialog (nur mit Test-Firebase), Freigabe-Ansicht,
-   Hör-Modus, Pflanze des Tages am Abend (Frage-Phase), Lerntest-Auswertung (Bestätigen «Trotzdem auswerten»), Druckansichten
-3. Antwort an Josua (Deutsch, kurz, «Genutzte Skills: …») mit Ergebnis und Ideen (siehe unten)
+## Abschluss (14.12., ca. 00:30)
+- Karteikarten-Korrektur live (Josua sw v96, Nuria v92), Cloudflare-Bau beider Seiten success, alle.sh 49 Gruppen ALLE OK
+- Durchsicht abgeschlossen; Vorschläge und Ideen unten wurden Josua genannt
 
 ## Nicht geändert (Vorschläge für Josua)
 - Namen: Hagebutte → Hunds-Rose, Schwertlilie → Sibirische Schwertlilie, Erdbeerrhabarber → Rhabarber, Kalanchoe ceratophylla ohne deutschen Namen
