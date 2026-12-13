@@ -1916,7 +1916,8 @@ export default {
   async scheduled(controller, env, ctx) {
     if (!env.FOTOS || !LISTE.length) return;
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
-    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} return; }
+    /* Minutentakt am Tag: zuerst wartende Fotos prüfen; ist nichts zu prüfen, eine Pflanze suchen (neue Pflanzen, fehlende Fotolisten) */
+    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} return; } }
     const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
       let c = null; try { c = await wkCands(a.la); } catch (e) {}
@@ -1938,7 +1939,8 @@ export default {
       if ((o && o !== url.origin && !(o === "null" && fs === "same-origin")) || fs === "cross-site") return new Response("Nicht erlaubt", { status: 403 });
       /* Drosselung pro Gerät (IP): ein Mensch auf der Seite kommt nie auf 60 KI-Anfragen pro Minute, ein Skript schon.
          So kann niemand die Gratis-Kontingente leeren. Fehlt die Drosselung (z. B. lokal), läuft alles wie vorher. */
-      if (req.method !== "GET" && env.KI_BREMSE) {
+      /* die fertige Fotoliste ist nur ein schnelles Nachschauen (ohne KI): nicht bremsen */
+      if (req.method !== "GET" && env.KI_BREMSE && url.pathname !== "/api/fotos-liste") {
         try { const { success } = await env.KI_BREMSE.limit({ key: req.headers.get("cf-connecting-ip") || "?" });
           if (!success) return new Response("Zu viele Anfragen. Bitte eine Minute warten.", { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } }); } catch (e) {}
       }

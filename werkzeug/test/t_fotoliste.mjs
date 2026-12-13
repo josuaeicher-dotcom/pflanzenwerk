@@ -37,6 +37,7 @@ const envOf = d => ({ AI, FOTOS: { idFromName: n => n, get: () => d } });
 const TAG = { cron: '*/15 5-19 * * *' }, NACHT = { cron: '* 21-23 * * *' };
 const offen = d => d.sql.exec('SELECT COUNT(*) AS n FROM offen').one().n;
 const alleFertig = (d, t, ausser = []) => { for (const p of LISTE) if (!ausser.includes(p.la)) d.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', p.la, t, t); };
+const alleListen = (d, t) => { for (const p of LISTE) d.sql.exec('INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, ?, ?)', p.la, '{"w":"","c":[]}', t); };
 
 
 const d = neu(), env = envOf(d);
@@ -85,6 +86,16 @@ ok(!d.listeMerken('Ab', '', [{ u: 'https://upload.wikimedia.org/a.jpg', k: 'blat
 d.listeMerken('Testus planta', '', [{ u: 'https://boese.example/x.jpg', k: 'blatt' }, { u: 'https://upload.wikimedia.org/a.jpg', k: 'blatt', b: 'javascript:alert(1)', a: 'x'.repeat(500) }, { u: 'https://upload.wikimedia.org/b.jpg', k: 'quatsch' }]);
 const J2 = JSON.parse(d.sql.exec("SELECT j FROM liste WHERE la='Testus planta'").toArray()[0].j);
 ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fremde Seiten, falsche Reihen und gefährliche Links werden nicht gemerkt, Texte gekürzt');
+// Minutentakt am Tag: nichts zu prüfen → fehlende Liste wird nachgeholt (nicht nur alle 15 Minuten)
+{ const d3 = neu(), e3 = envOf(d3); alleFertig(d3, T); alleListen(d3, T); const Q = LISTE[7]; d3.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
+  await W.default.scheduled({ cron: '* 4-20 * * *' }, e3, { waitUntil() {} });
+  ok(d3.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'Minutentakt holt fehlende Fotoliste nach: ' + Q.la); }
+// schnelle Liste zählt nicht zur KI-Bremse
+{ const zu = { ...env, KI_BREMSE: { limit: async () => ({ success: false }) } };
+  const r2 = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev' }, body: JSON.stringify({ la: P1.la, typ: P1.typ }) }), zu, { waitUntil() {} });
+  ok(r2.status === 200, 'Fotoliste wird nicht gebremst: ' + r2.status);
+  const r3 = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-pruefen', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev' }, body: '{}' }), zu, { waitUntil() {} });
+  ok(r3.status === 429, 'KI-Prüfung bleibt gebremst: ' + r3.status); }
 // fremde Webseite darf nicht fragen
 const fremd = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://boese.example' }, body: '{"la":"Abies alba"}' }), env, { waitUntil() {} });
 ok(fremd.status === 403, 'fremde Webseiten bekommen keine Liste');
