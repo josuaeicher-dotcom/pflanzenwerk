@@ -1917,7 +1917,7 @@ export default {
     if (!env.FOTOS || !LISTE.length) return;
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
     /* Minutentakt am Tag: zuerst wartende Fotos prüfen; ist nichts zu prüfen, eine Pflanze suchen (neue Pflanzen, fehlende Fotolisten) */
-    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} return; } }
+    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} if (r.offen > 0) return; } }
     const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
       let c = null; try { c = await wkCands(a.la); } catch (e) {}

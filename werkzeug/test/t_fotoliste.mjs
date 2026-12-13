@@ -90,6 +90,11 @@ ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fr
 { const d3 = neu(), e3 = envOf(d3); alleFertig(d3, T); alleListen(d3, T); const Q = LISTE[7]; d3.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
   await W.default.scheduled({ cron: '* 4-20 * * *' }, e3, { waitUntil() {} });
   ok(d3.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'Minutentakt holt fehlende Fotoliste nach: ' + Q.la); }
+// nach dem Prüfen (nichts mehr offen) im gleichen Takt weitersuchen
+{ const d4 = neu(), e4 = envOf(d4); alleFertig(d4, T); alleListen(d4, T); const Q = LISTE[9]; d4.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
+  d4.vormerken('https://upload.wikimedia.org/eins.jpg', 'Acer campestre', 'Baum', 1);
+  await W.default.scheduled({ cron: '* 4-20 * * *' }, e4, { waitUntil() {} });
+  ok(d4.sql.exec("SELECT k FROM foto WHERE u='https://upload.wikimedia.org/eins.jpg'").toArray().length === 1 && d4.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'nach dem Prüfen im gleichen Takt weitergesucht: ' + Q.la); }
 // schnelle Liste zählt nicht zur KI-Bremse
 { const zu = { ...env, KI_BREMSE: { limit: async () => ({ success: false }) } };
   const r2 = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev' }, body: JSON.stringify({ la: P1.la, typ: P1.typ }) }), zu, { waitUntil() {} });
