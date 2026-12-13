@@ -30,6 +30,12 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 ## Erledigt um 21:40
 - alle.sh: 49 Testgruppen ALLE OK; sw.js erhöht; main gepusht; live geprüft (neuer Rundgang, panelZeigen, /api/fotos-liste 200)
 
+## Erledigt ab 23:20
+- «failure» der Cloudflare-Builds: vorübergehend (nächster Push mit gleichem Code: success)
+- Karteikarten: nach 60 Pflanzen ohne Fotos → Server-Liste zuerst (wkServer), Test in t_durchsicht
+- Angeschaut ohne Befund: Pflanze des Tages (Frage/Antwort), Lerntest-Auswertung, Hören-Option, Druckblatt Karteikarten,
+  angemeldeter Konto-Dialog (beide Seiten)
+
 ## Offen (nächste Schritte, ab 23:20)
 1. GitHub-Check «Workers Builds» meldet bei beiden Seiten «failure» (auch der Zweig-Bau), obwohl der neue Stand live ist.
    Ursache unklar (Log nur im Cloudflare-Dashboard, Build 41c21c88-…). Vermutung: Zweig-Bau (Vorschau) kann Durable Objects

@@ -6138,6 +6138,8 @@ async function kkPhotos(list,job,step){
     const need=WK_KINDS.map(x=>x[0]).filter(k=>!r[k]);
     if(need.length&&!wkOff(p.id)&&wkNet()){
       const key=p.id+"|"+p.la;let o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
+      /* zuerst die fertige Liste vom Server (schnell): zählt nicht zu den 60 eigenen Suchen */
+      if(!o&&navigator.onLine!==false){o=await wkServer(wkLa(p),p.typ);if(o){WK[key]=o;wkSave()}}
       if(!o&&neu<60&&navigator.onLine!==false){neu++;try{o=await wkGet(p)}catch(e){o=null}}
       if(o){
         const ask=[];

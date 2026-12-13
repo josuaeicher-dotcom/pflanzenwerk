@@ -119,6 +119,11 @@ try:
           const list=ALL.filter(p=>!p.deleted).slice(0,60);offOpen&&await offOpen();await offRun(list);return {eigen:window.__eigen||0,msg:document.getElementById('offMsg').textContent}}""")
         if r is not None:
             ok(r["eigen"] == 0 and "noch nicht gesucht" not in r["msg"], f"{name}: Fotos für unterwegs: 60 Pflanzen vom Server, keine eigene Suche ({r['msg'][:80]})")
+        # Karteikarten: Fotos für viele Karten kommen aus der Server-Liste (nicht nur für die ersten 60)
+        r = pg.evaluate("""async()=>{for(const k in WK)delete WK[k];window.__eigen=0;window.wkLookup=async()=>{window.__eigen++;return null};
+          const list=ALL.filter(p=>!p.deleted&&!(p.imgs||[]).length).slice(0,80);const r=await kkPhotos(list,{stop:false},()=>{});
+          let mit=0;for(const [id,o] of r.out)if(Object.keys(o).length)mit++;return {mit,n:list.length,eigen:window.__eigen}}""")
+        ok(r["mit"] == r["n"] == 80 and r["eigen"] == 0, f"{name}: Karteikarten: alle 80 Karten mit Fotos vom Server, keine eigene Suche {r}")
         ok(not errs, f"{name}: PC ohne Fehler {errs}")
         ctx.close()
     b.close()
