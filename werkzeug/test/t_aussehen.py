@@ -139,7 +139,7 @@ try:
             pg.click("#rgWeiter"); pg.wait_for_timeout(400)
             ok(pg.inner_text("#rgT") == "Filter" and pg.input_value("#q") == "" and pg.get_attribute("#fbtn", "aria-expanded") == "true", f"{name}: Filter gehen auf, Suche wieder leer")
             pg.click("#rgSkip"); pg.wait_for_timeout(150)
-            ok(pg.locator("#rgBox").is_hidden() and pg.evaluate("localStorage.getItem('pk:rundgang')") == "fertig", f"{name}: «Überspringen» beendet den Rundgang und merkt es sich")
+            ok(pg.locator("#rgBox").is_hidden() and pg.evaluate("localStorage.getItem('pk:rundgang')") == "fertig2", f"{name}: «Überspringen» beendet den Rundgang und merkt es sich (neue Version)")
             ok(pg.get_attribute("#fbtn", "aria-expanded") == "false", f"{name}: «Überspringen» schliesst die Filter wieder")
             pg.evaluate("window.rgStart()"); pg.wait_for_timeout(200); pg.click("[data-rg=kurz]"); pg.wait_for_timeout(300)
             ok("von 5" in pg.inner_text("#rgNr"), f"{name}: «Nur das Wichtigste» hat 5 Schritte")

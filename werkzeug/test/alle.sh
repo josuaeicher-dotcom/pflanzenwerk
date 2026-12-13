@@ -14,7 +14,7 @@ echo "== Worker und Einzelteile"
 lauf worker_tests bash werkzeug/test/worker_tests.sh "$N"
 for t in t_abgleich t_hintergruende t_pw_privat t_wkcands t_gemini t_unklar wk_unit t_fotoliste; do lauf "$t" node --no-warnings "werkzeug/test/$t.mjs"; done
 echo "== Seiten (Josua, Nuria und Claude-Versionen)"
-for t in t_aussehen t_aussehen_alle t_daten_tage t_direkt t_kaputt t_klickalles t_pw_vorgabe t_suche t_xss t_eigen t_familien t_fortschritt t_gedaechtnis_seite t_fotoliste_seite t_lernfotos t_neu t_pdt t_pflanzenwerk t_pw_bauen t_sw; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
+for t in t_aussehen t_aussehen_alle t_daten_tage t_direkt t_kaputt t_klickalles t_pw_vorgabe t_suche t_xss t_eigen t_familien t_fortschritt t_gedaechtnis_seite t_fotoliste_seite t_durchsicht t_lernfotos t_neu t_pdt t_pflanzenwerk t_pw_bauen t_sw; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
 [ -f "$JC" ] && lauf t_daten python3 werkzeug/test/t_daten.py "$J" "$N" "$JC"
 echo "== Konto und Abgleich zwischen Geräten (je Seite)"
 for R in "$J" "$N"; do
@@ -22,7 +22,7 @@ for R in "$J" "$N"; do
   lauf "t_konto $(basename "$R")" node --no-warnings werkzeug/test/t_konto.js
   lauf "t_sync $(basename "$R")" node --no-warnings werkzeug/test/t_sync.js
   lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js
-  [ "$R" = "$J" ] && lauf "t_anmeldung (Josua)" node --no-warnings werkzeug/test/t_anmeldung.js
+  lauf "t_anmeldung $(basename "$R")" node --no-warnings werkzeug/test/t_anmeldung.js
   kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 lauf "t_freigabe_seite (Josua)" timeout 300 node --no-warnings werkzeug/test/t_freigabe_seite.mjs

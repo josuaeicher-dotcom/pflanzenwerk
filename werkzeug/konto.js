@@ -198,7 +198,7 @@ ${others.length?`<p class="qhint">Zuletzt hier benutzt: ${others.map(m=>`<button
   const f=c.querySelector("input,button");if(f)f.focus();$("konto").scrollTop=0;
 }
 /* Lerndokus sind privat: nach der Anmeldung den Zugang holen (Cookie), danach die Liste neu laden */
-function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null}}).catch(()=>{})}
+function pwZugangHolen(u){if(!u||!u.getIdToken)return;u.getIdToken().then(t=>fetch("/api/pw-zugang",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:t})})).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&typeof PWLp!=="undefined"){PWL=null;PWLp=null;/* Übersicht offen und noch leer geladen: neu zeichnen */const d=document.getElementById("pwBox");if(d&&d.open&&typeof PWC!=="undefined"&&PWC===null&&typeof pwOpen==="function")pwOpen()}}).catch(()=>{})}
 function pwZugangWeg(){fetch("/api/pw-zugang",{method:"DELETE"}).catch(()=>{});if(typeof PWLp!=="undefined"){PWL=null;PWLp=null}}
 function kontoClose(){$("konto").hidden=true;qzInert(false);try{$("kontoBtn").focus()}catch(e){}}
 async function kontoClick(e){

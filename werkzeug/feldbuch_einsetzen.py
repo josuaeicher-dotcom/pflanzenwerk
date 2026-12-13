@@ -68,7 +68,8 @@ s = open(pfad, encoding="utf-8").read()
 # 1) Schriften
 s, n = re.subn(r'(<link id="gfont" href=")[^"]*(")', lambda m: m.group(1) + FONTS + m.group(2), s)
 assert n == 1, "gfont"
-s = s.replace('l.addEventListener("load",()=>{l.media="all"})})()', 'if(l.sheet)l.media="all";else l.addEventListener("load",()=>{l.media="all"})})()')
+if 'if(l.sheet)l.media="all"' not in s:  # nur einmal einsetzen (sonst wird die Zeile bei jedem Lauf länger)
+    s = s.replace('l.addEventListener("load",()=>{l.media="all"})})()', 'if(l.sheet)l.media="all";else l.addEventListener("load",()=>{l.media="all"})})()')
 # 2) Stil-Block
 s = re.sub(r'\n?<style id="feldbuch">.*?</style>\n?', "\n", s, flags=re.S)
 s = re.sub(r'\n?<script id="feldbuch-js">.*?</script>\n?', "\n", s, flags=re.S)

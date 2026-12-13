@@ -1,0 +1,41 @@
+# Durchsicht der ganzen Seite (13.12.2026) – Stand und Übergabe
+
+Auftrag (Josua, 20:29): «alles alles» anschauen (Layout, Aufbau, Abläufe, Tempo, Tutorial/Rundgang,
+Inhalte, Sicherheit …), Fehler beheben, Ideen am Schluss nennen. Beide Seiten (Josua und Nuria).
+
+Arbeitszweig: `durchsicht-2026-12-13` (in beiden Repos). **Noch nicht auf main / nicht live.**
+Prüf-Werkzeuge: `werkzeug/durchsicht/*.py` (Bilder aller Ansichten, Tempo, Rundgang, axe, Daten, Syntax).
+Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
+
+## Erledigt
+- Handy: «Filter»/«Angaben» öffneten unsichtbar unterhalb → rollen jetzt hin (panelZeigen)
+- Filter: leerer Kreis (Klasse .fsum doppelt) → `#filters .fsum` eigene Regel
+- Aussehen: Reiter auf dem Handy abgeschnitten → 2×2
+- Mehr-Menü: Einträge einheitlich (awBtn/rgBtn «btn small», Farbe der Seite wie Eintrag); Menüs bleiben im Bild (gehen nach links auf)
+- Handy-Kopf: 6 Knöpfe in 3 Reihen (Lernen nur breit, wenn Konto in der Reihe), Werkzeuge in einer Zeile → Liste schon im 1. Bildschirm
+  (Regel steht in werkzeug/pflanzenwerk.js! Quellen == Seite geprüft mit live_einsetzen)
+- Texte: «13. Dez..», Karteikarten «Pflanzen: 207 von 207», Familien-Platzhalter, Fotos für unterwegs
+- Fotos für unterwegs: Server-Listen zählen nicht zu den 40 eigenen Suchen (wkLa, wkServer)
+- Fehler: «Rückgängig»-Knopf bei Meldungen ohne Rückgängig (eigenes Foto, Fotos neu prüfen) hätte fremde Änderung rückgängig gemacht
+- Fehler: Schrift-Ladecode 13× wiederholt (feldbuch_einsetzen.py jetzt idempotent)
+- Fehler: Lerndokus vor dem Zugangs-Cookie geöffnet → blieben bis Neuladen leer (pwListe merkt 404 nicht, pwZugangHolen zeichnet neu)
+- Rundgang neu (beide Seiten): Pflanze des Tages, Hören/Antippen/Foto, Teilen, Pflanzenwerk richtig, angemeldet bleiben,
+  Freigabe-Code nur Josua (fgSatz), Sicherung, Mehr; Version «fertig2» → einmal Hinweis-Meldung für alte Nutzer
+- Daten Josua: Weiss-/Nordmannstanne Pfahlwurzler; Kanzan blüht mit Austrieb; Carduus defloratus ≠ Nickende Distel;
+  Blattpflanzen ohne Blüte ohne Farbe; Laub mit Immergrün/Sommergrün (Laub-Filter); Lemna Araceae; Frydek = Samt-Pfeilblatt
+- Nuria: Konto-Teil mit «angemeldet bleiben» übernommen (Freigabe bei ihr aus), t_anmeldung läuft jetzt für beide
+- Geprüft ohne Befund: axe 28 Zustände hell/dunkel 0 Verstösse; Tempo (Handy-CPU ×4) alles < 0,25 s; Offline-Speicher ok
+  (im eingebauten Browser der Claude-App sind Service Worker gesperrt, normal); Sicherheit der Änderungen ok
+
+## Offen (nächste Schritte)
+1. `bash werkzeug/test/alle.sh` (ca. 45 min) → alles grün?
+2. sw.js beider Seiten erhöhen (Josua v94→v95, Nuria v90→v91), auf main mergen, pushen, Cloudflare-Bau prüfen, live ansehen
+3. Antwort an Josua (Deutsch, kurz, «Genutzte Skills: …») mit Ideen (siehe unten)
+
+## Nicht geändert (Vorschläge für Josua)
+- Namen: Hagebutte → Hunds-Rose, Schwertlilie → Sibirische Schwertlilie, Erdbeerrhabarber → Rhabarber, Kalanchoe ceratophylla ohne deutschen Namen
+- Nuria-Daten: doppelte deutsche Namen (Schafgarbe, Fetthenne, Clematis), viele Laub-Angaben ohne Immergrün/Sommergrün
+- Claude-Versionen (Artifacts josua_claude.html 6.12., Nuria claude_index.html 9.12.) sind alt
+## Ideen
+- Lerndoku: Pflanzen-Vorschlag aus dem Text direkt beim Hochladen; Wochenziel/Erinnerung; Prüfungsmodus mit Fotos aus dem eigenen Betrieb;
+  Rundgang-Kapitel «Neu» bei Änderungen; Daten-Check als Knopf (findet doppelte Namen, fehlende Angaben)

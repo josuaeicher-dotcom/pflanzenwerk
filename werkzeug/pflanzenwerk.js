@@ -22,7 +22,8 @@ const pwPflanzen=(o,id)=>(Array.isArray(o.p[id])?o.p[id]:[]).map(x=>ALL.find(p=>
 function pwListe(){
   if(PWL)return Promise.resolve(PWL);
   if(!window.PW_LISTE){PWL=[];return Promise.resolve(PWL)}
-  if(!PWLp)PWLp=fetch(window.PW_LISTE).then(r=>r.ok?r.json():[]).then(a=>{PWL=Array.isArray(a)?a.filter(x=>x&&/^[a-z0-9-]+$/.test(x.slug||"")).map(x=>({id:x.slug,name:String(x.name||x.slug),herkunft:String(x.herkunft||"Lerndoku"),bild:x.titelbild||"",kapitel:x.kapitel||[],text:String(x.text||""),pdf:x.pdf||"",docx:x.docx||"",built:true})):[];return PWL}).catch(()=>{PWLp=null;return []});
+  /* ohne Zugang (noch nicht angemeldet, Cookie kommt gleich) nicht leer merken: beim nächsten Öffnen nochmals versuchen */
+  if(!PWLp)PWLp=fetch(window.PW_LISTE).then(r=>r.ok?r.json():null).then(a=>{if(a===null){PWLp=null;return []}PWL=Array.isArray(a)?a.filter(x=>x&&/^[a-z0-9-]+$/.test(x.slug||"")).map(x=>({id:x.slug,name:String(x.name||x.slug),herkunft:String(x.herkunft||"Lerndoku"),bild:x.titelbild||"",kapitel:x.kapitel||[],text:String(x.text||""),pdf:x.pdf||"",docx:x.docx||"",built:true})):[];return PWL}).catch(()=>{PWLp=null;return []});
   return PWLp;
 }
 /* alle Lerndokus: die der Seite (mit eigenen Angaben) und die eigenen */
@@ -413,7 +414,7 @@ ${Array.from({length:67},(_,i)=>`.pw-pt-${i+6}{font-size:${i+6}pt}`).join("")}
 .tools{margin:4px 0 18px!important;gap:6px}
 .tools .btn{opacity:.92}
 @media (min-width:700px){.hero .row{position:static}.hero #kontoBtn.konto{position:absolute;top:18px;right:0}.hero h1{padding-right:120px}#listBtn{margin-left:14px}.hero .row{align-items:center}}
-@media (max-width:699px){.hero .row{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.hero .row #lernBtn{grid-column:1/-1}.hero .row .btn:not(#kontoBtn){width:100%;justify-content:center}}
+@media (max-width:699px){.hero .row{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}html[data-konto="menue"] .hero .row #lernBtn{grid-column:1/-1}#tools{gap:6px}#tools>.btn.small,#tools>.menu>summary.btn{padding-inline:8px}.hero .row .btn:not(#kontoBtn){width:100%;justify-content:center}}
 #pwPrint{display:none}
 @media print{body.pw-druck>*:not(#pwPrint){display:none!important}body.pw-druck #pwPrint{display:block;color:#000}
 #pwPrint h1{font:600 20pt/1.2 Georgia,serif;margin:0 0 4pt}#pwPrint h2{font:600 15pt/1.2 Georgia,serif;margin:16pt 0 4pt;break-after:avoid}
