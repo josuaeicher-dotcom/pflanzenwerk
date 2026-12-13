@@ -1,0 +1,98 @@
+// Test: fertige Fotoliste je Pflanze auf dem Server (/api/fotos-liste). Vorlage: t_nacht.mjs.
+// Test: Nachtschicht (Cron) und Nachschlagen auf dem Server. Aufruf im Josua-Repo nach dem Bauen: node werkzeug/test/t_nacht.mjs
+import fs from 'fs';
+import { ladeWorker } from './lade_worker.mjs';
+import { neuesCtx } from './do_shim.mjs';
+const W = await ladeWorker();
+const src = fs.readFileSync('worker.js', 'utf8');
+const m = /const LISTE = (\[.*?\]);\n/s.exec(src);
+let fails = 0; const ok = (c, msg) => { if (!c) { fails++; console.log('FAIL', msg) } else console.log('ok', msg) };
+if (!m) { console.log('FAIL LISTE fehlt im Worker'); console.log('FEHLER 1'); process.exit(1); }
+const LISTE = JSON.parse(m[1]);
+ok(LISTE.length > 100 && LISTE.every(p => p.la && typeof p.typ === 'string'), 'Liste beider Seiten im Worker: ' + LISTE.length);
+ok(new Set(LISTE.map(p => p.la)).size === LISTE.length, 'Liste ohne doppelte Namen');
+ok(!LISTE.some(p => /['‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)), 'Namen wie auf der Seite gekürzt (ohne Sorte/var.)');
+
+// ---- Ersatz für Dienste ----
+let ua = [], aiCalls = 0, kaputt = new Set();
+const CM = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480';
+const pages = arr => ({ query: { pages: Object.fromEntries(arr.map((t, i) => [String(i + 1), { index: i, title: t, imageinfo: [{ thumburl: 'https://upload.wikimedia.org/thumb/' + encodeURIComponent(t) + '/480px-x.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(t), extmetadata: { LicenseShortName: { value: 'CC BY 4.0' }, Artist: { value: 'F &amp; G' } } }] }])) } });
+globalThis.fetch = async (u, o) => {
+  u = String(u.url || u);
+  if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return [...kaputt].some(k => u.includes(k)) ? new Response('nein', { status: 404 }) : new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
+  ua.push(o && o.headers && (o.headers['user-agent'] || o.headers['User-Agent']));
+  if (u.includes('wikidata.org')) return Response.json({ query: { search: [] } });
+  if (u.includes('list=categorymembers')) { const cat = decodeURIComponent(u.split('cmtitle=')[1]).replace('Category:', ''); return Response.json({ query: { categorymembers: [{ title: 'Category:' + cat + ' (leaves)' }, { title: 'Category:' + cat + ' (flowers)' }] } }); }
+  if (u.includes('generator=categorymembers')) { const t = decodeURIComponent(u.split('gcmtitle=')[1]); const base = t.replace('Category:', '').replace(/ \(.*\)$/, ''); const kind = t.includes('leaves') ? 'leaf' : 'flower'; return Response.json(pages([1, 2, 3].map(i => 'File:' + base + ' ' + kind + ' ' + i + '.jpg'))); }
+  if (u.includes('api.gbif.org')) return Response.json({ results: [] });
+  if (u.includes('api.inaturalist.org')) return Response.json({ results: [] });
+  if (u.includes('api.openverse.org')) return Response.json({ results: [] });
+  if (u.includes('generator=search')) return Response.json(pages([]));
+  throw new Error('unerwartet ' + u);
+};
+const AI = { run: async (mo) => { aiCalls++; return { answers: { organ: { choice: 'blatt', confidence: 0.9 }, quality: { score: 2 } } }; } };
+let T = Date.UTC(2026, 10, 29, 21, 0, 0);
+function neu(env = {}) { const d = new W.FotoGedaechtnis(neuesCtx(), { AI, ...env }); d.jetzt = () => T; return d; }
+const envOf = d => ({ AI, FOTOS: { idFromName: n => n, get: () => d } });
+const TAG = { cron: '*/15 5-19 * * *' }, NACHT = { cron: '* 21-23 * * *' };
+const offen = d => d.sql.exec('SELECT COUNT(*) AS n FROM offen').one().n;
+const alleFertig = (d, t, ausser = []) => { for (const p of LISTE) if (!ausser.includes(p.la)) d.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', p.la, t, t); };
+
+
+const d = neu(), env = envOf(d);
+const api = async (body, w = W) => { const r = await w.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) }), env, { waitUntil() {} }); return { s: r.status, j: await r.json().catch(() => null) }; };
+const P1 = LISTE[0];
+// vor dem Suchlauf: keine Liste
+let r = await api({ la: P1.la, typ: P1.typ });
+ok(r.s === 200 && r.j.fehlt, 'ohne Suchlauf: keine Liste (Seite sucht dann selber)');
+ok(!d.sql.exec('SELECT * FROM wunsch').toArray().length, 'Pflanze aus der Liste wird nicht als Wunsch gemerkt (kommt sowieso dran)');
+// Suchlauf (Cron) merkt die fertige Kandidatenliste
+await W.default.scheduled(TAG, env, { waitUntil() {} });
+const row = d.sql.exec('SELECT la, j FROM liste').toArray()[0];
+ok(row && row.la === P1.la, 'Suchlauf merkt die Liste der Kandidaten: ' + (row && row.la));
+const J = JSON.parse(row.j);
+ok(J.c.length > 0 && J.c.every(x => /^https:\/\/upload\.wikimedia\.org\//.test(x.u) && ['pflanze', 'blatt', 'bluete'].includes(x.k)), 'nur Fotos von bekannten Seiten, mit Reihe');
+ok(J.c.some(x => x.a || x.cap || x.l), 'mit Fotograf/Lizenz/Beschreibung für die Anzeige');
+// noch nichts geprüft: nur sichere Fotos, und «offen» gemeldet
+r = await api({ la: P1.la, typ: P1.typ });
+ok(r.j.out && r.j.offen === J.c.length, 'noch ungeprüft: offen = ' + r.j.offen);
+ok(['pflanze', 'blatt', 'bluete'].every(k => r.j.out[k].length <= 3 && r.j.out[k].every(x => J.c.find(c => c.u === x.u).z)), 'ungeprüft nur Fotos aus sicheren Quellen, höchstens 3 je Reihe');
+// Urteile im Gedächtnis: geprüfte Fotos in der richtigen Reihe, beste zuerst, «anderes» weg
+const us = J.c.map(x => x.u), now = Date.now();
+us.forEach((u, i) => d.sql.exec('INSERT OR REPLACE INTO foto(u, k, q, von, v, t) VALUES(?, ?, ?, ?, 1, ?)', u, i % 4 === 3 ? null : ['bluete', 'blatt', 'pflanze'][i % 3], i % 5, 'cf', now));
+r = await api({ la: P1.la, typ: P1.typ });
+const alle = ['pflanze', 'blatt', 'bluete'].flatMap(k => r.j.out[k].map(x => [k, x]));
+ok(r.j.offen === 0, 'alles geprüft: offen = 0');
+ok(alle.every(([k, x]) => { const i = us.indexOf(x.u); return i % 4 !== 3 && ['bluete', 'blatt', 'pflanze'][i % 3] === k; }), 'jedes Foto in der Reihe, die die KI gesagt hat, «anderes» fehlt');
+ok(['pflanze', 'blatt', 'bluete'].every(k => r.j.out[k].every((x, i, a) => i === 0 || (a[i - 1].q ?? -1) >= (x.q ?? -1))), 'beste Fotos zuerst');
+ok(alle.every(([, x]) => !('z' in x) && !('k' in x)), 'interne Felder entfernt');
+// unbekannte (eigene) Pflanze: als Wunsch gemerkt, nächster Suchlauf sucht sie
+r = await api({ la: 'Xus josuae', typ: 'Staude' });
+ok(r.j.fehlt && d.sql.exec("SELECT la FROM wunsch").toArray().some(x => x.la === 'Xus josuae'), 'eigene Pflanze: gemerkt für den nächsten Suchlauf');
+r = await api({ la: '<img src=x onerror=1>', typ: '' });
+ok(r.j.fehlt && !d.sql.exec("SELECT la FROM wunsch WHERE la LIKE '%<%'").toArray().length, 'Unsinn wird nicht gemerkt');
+for (let i = 0; i < 15; i++) await api({ la: 'Spam planta ' + 'abcdefghijklmno'[i], typ: '' });
+ok(d.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n === 10, 'höchstens 10 neue Wünsche pro Tag (gegen Missbrauch)');
+d.sql.exec("DELETE FROM wunsch WHERE la LIKE 'Spam%'");
+alleFertig(d, T);
+let a = await d.arbeit(false);
+ok(a.art === 'suchen' && a.la !== P1.la && !a.wieder, 'fertig gesuchte Pflanze ohne Liste wird nachgeholt (ohne alles neu zu prüfen): ' + a.la);
+for (const p of LISTE) d.sql.exec('INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, ?, ?)', p.la, '{"w":"","c":[]}', T);
+a = await d.arbeit(false);
+ok(a.art === 'suchen' && a.la === 'Xus josuae', 'sind alle Pflanzen fertig, wird der Wunsch gesucht');
+// Liste merken: nur saubere Einträge
+ok(!d.listeMerken('Ab', '', [{ u: 'https://upload.wikimedia.org/a.jpg', k: 'blatt' }]), 'zu kurzer Name wird nicht gemerkt');
+d.listeMerken('Testus planta', '', [{ u: 'https://boese.example/x.jpg', k: 'blatt' }, { u: 'https://upload.wikimedia.org/a.jpg', k: 'blatt', b: 'javascript:alert(1)', a: 'x'.repeat(500) }, { u: 'https://upload.wikimedia.org/b.jpg', k: 'quatsch' }]);
+const J2 = JSON.parse(d.sql.exec("SELECT j FROM liste WHERE la='Testus planta'").toArray()[0].j);
+ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fremde Seiten, falsche Reihen und gefährliche Links werden nicht gemerkt, Texte gekürzt');
+// fremde Webseite darf nicht fragen
+const fremd = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://boese.example' }, body: '{"la":"Abies alba"}' }), env, { waitUntil() {} });
+ok(fremd.status === 403, 'fremde Webseiten bekommen keine Liste');
+// Nurias Worker kennt den Weg auch
+if (fs.existsSync('../https-nuria-willi-pflanzenwerk/worker.js')) {
+  const WN = await ladeWorker('../https-nuria-willi-pflanzenwerk/worker.js');
+  const rn = await WN.default.fetch(new Request('https://nuria-willi.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://nuria-willi.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la: P1.la, typ: P1.typ }) }), env, { waitUntil() {} });
+  const jn = await rn.json().catch(() => null);
+  ok(rn.status === 200 && jn && jn.out, 'Nurias Seite bekommt die gleiche Liste (gemeinsames Gedächtnis)');
+}
+console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);

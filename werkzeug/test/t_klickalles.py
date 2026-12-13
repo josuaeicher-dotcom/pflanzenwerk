@@ -49,6 +49,7 @@ try:
                 errs, cons, fehlt = [], [], []
                 def route(r):
                     u = r.request.url
+                    if u.startswith("http://127.0.0.1") and "/api/fotos-liste" in u: return r.fulfill(status=200, content_type="application/json", body='{"fehlt":true}')
                     if u.startswith("http://127.0.0.1"): return r.continue_()
                     return r.abort()
                 ctx.route("**/*", route)

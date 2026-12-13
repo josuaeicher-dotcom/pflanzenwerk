@@ -1976,8 +1976,20 @@ const WK_BUSY=new Set(),WK_PROM=new Map();
 const wkAnz=o=>WK_KINDS.reduce((n,[k])=>n+((o&&o[k])||[]).length,0);
 /* Ergebnisse mit wenigen Fotos aus der alten Suche (ohne Synonyme) einmal neu suchen */
 const wkFrisch=o=>!!o&&Date.now()-o.t<WK_DAYS*864e5&&!(wkLeer(o)&&Date.now()-(o.e||0)>6e5)&&!(wkAnz(o)<6&&!o.s2);
+/* Schnell: der Server kennt für viele Pflanzen die fertige, geprüfte Fotoliste (eine Anfrage statt vieler Suchen).
+   Hat er keine, oder antwortet er nicht innert 5 Sekunden, sucht die Seite wie bisher selber. */
+async function wkServer(la,typ){
+  if(!/^https?:$/.test(location.protocol))return null;
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),5000);
+  try{const r=await fetch("/api/fotos-liste",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({la,typ:typ||""}),signal:ac.signal});
+    if(!r.ok)return null;const j=await r.json();const o=j&&j.out;
+    if(!o||!WK_KINDS.every(([k])=>Array.isArray(o[k]))||wkAnz(o)<3)return null;
+    /* noch nicht alles geprüft: nur 1 Tag merken, dann nochmals fragen */
+    o.t=j.offen>0?Date.now()-(WK_DAYS-1)*864e5:Date.now();o.s2=1;o.srv=1;return o}
+  catch(e){return null}finally{clearTimeout(to)}}
+async function wkHol(la,typ){return (await wkServer(la,typ))||wkLookup(la,typ)}
 function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key]))return Promise.resolve(WK[key]);
-  if(!WK_PROM.has(key))WK_PROM.set(key,wkLookup((p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim()),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
+  if(!WK_PROM.has(key))WK_PROM.set(key,wkHol((p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim()),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
   return WK_PROM.get(key)}
 async function wkFill(sec){
   sec.dataset.done="1";

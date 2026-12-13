@@ -35,7 +35,7 @@ function neu(env = {}) { const d = new W.FotoGedaechtnis(neuesCtx(), { AI, ...en
 const envOf = d => ({ AI, FOTOS: { idFromName: n => n, get: () => d } });
 const TAG = { cron: '*/15 5-19 * * *' }, NACHT = { cron: '* 21-23 * * *' };
 const offen = d => d.sql.exec('SELECT COUNT(*) AS n FROM offen').one().n;
-const alleFertig = (d, t, ausser = []) => { for (const p of LISTE) if (!ausser.includes(p.la)) d.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', p.la, t, t); };
+const alleFertig = (d, t, ausser = []) => { for (const p of LISTE) if (!ausser.includes(p.la)) { d.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', p.la, t, t); d.sql.exec('INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, ?, ?)', p.la, '{"w":"","c":[]}', t); } };
 
 // 1) Tag-Takt: erste Pflanze nachschlagen, keine KI
 let d = neu(); aiCalls = 0; ua = [];
@@ -79,6 +79,7 @@ ok(a.art === 'ruhe' && aiCalls === 0 && offen(d) === 10, 'Kontingent leer: Ruhe'
 d = neu(); const X = LISTE[3];
 alleFertig(d, T, [X.la]);
 d.sql.exec('INSERT INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', X.la, T - 31 * 864e5, T - 31 * 864e5);
+d.sql.exec('INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, ?, ?)', X.la, '{"w":"","c":[]}', T - 31 * 864e5);
 const altU = 'https://upload.wikimedia.org/thumb/' + encodeURIComponent('File:' + X.la + ' leaf 1.jpg') + '/480px-x.jpg';
 d.merke(altU, { k: 'bluete', q: 1, von: 'cf' }); d.sql.exec('UPDATE foto SET t=? WHERE u=?', T - 31 * 864e5, altU);
 a = await d.arbeit(true);

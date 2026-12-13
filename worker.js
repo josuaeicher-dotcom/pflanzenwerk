@@ -1067,7 +1067,11 @@ export class FotoGedaechtnis extends DurableObject {
       "CREATE INDEX IF NOT EXISTS offen_prio ON offen(prio, t)",
       "CREATE TABLE IF NOT EXISTS pflanze(la TEXT PRIMARY KEY, n INTEGER DEFAULT 0, fertig INTEGER DEFAULT 0, t INTEGER, vt INTEGER)",
       "CREATE TABLE IF NOT EXISTS wahl(k TEXT, u TEXT, s REAL, t INTEGER, PRIMARY KEY(k, u))",
-      "CREATE TABLE IF NOT EXISTS stand(name TEXT PRIMARY KEY, wert TEXT)"]) this.sql.exec(q);
+      "CREATE TABLE IF NOT EXISTS stand(name TEXT PRIMARY KEY, wert TEXT)",
+      /* fertige Fotoliste je Pflanze (Kandidaten mit Quelle und Fotograf), damit ein Steckbrief seine Fotos in einer Anfrage bekommt */
+      "CREATE TABLE IF NOT EXISTS liste(la TEXT PRIMARY KEY, j TEXT, t INTEGER)",
+      /* Pflanzen, die nicht in der Liste sind (eigene Pflanzen), aber angefragt wurden: werden beim nächsten Suchlauf gesucht */
+      "CREATE TABLE IF NOT EXISTS wunsch(la TEXT PRIMARY KEY, typ TEXT, t INTEGER)"]) this.sql.exec(q);
     /* neu: gemerkte Stimmen pro wartendem Foto */
     if (this.wert("offen_st") !== "1") { try { this.sql.exec("ALTER TABLE offen ADD COLUMN st TEXT"); } catch (e) {} this.setze("offen_st", "1"); }
     /* einmalig: falsche Pausen von früher löschen (z. B. OVH bis Ende Dezember wegen Zeitpunkt im Header) */
@@ -1348,6 +1352,13 @@ export class FotoGedaechtnis extends DurableObject {
     if (offen < this.MAX_OFFEN) {
       const neu = LISTE.find(p => { const r = P.get(p.la); return !r || (!r.fertig && geht(r)); });
       if (neu) { this.versuch(neu.la); return { art: "suchen", la: neu.la, typ: neu.typ, wieder: false }; }
+      /* schon fertig gesuchte Pflanzen ohne fertige Fotoliste: Liste nachholen (nur unbekannte Fotos kommen zur KI) */
+      const L = new Set(this.sql.exec("SELECT la FROM liste").toArray().map(x => x.la));
+      const ohne = LISTE.find(p => !L.has(p.la) && geht(P.get(p.la) || {}));
+      if (ohne) { this.versuch(ohne.la); return { art: "suchen", la: ohne.la, typ: ohne.typ, wieder: false }; }
+      const w = this.sql.exec("SELECT la, typ FROM wunsch ORDER BY t LIMIT 1").toArray()[0];
+      if (w) { this.sql.exec("DELETE FROM wunsch WHERE la=?", w.la); const r = P.get(w.la);
+        if (!r || !r.fertig || !this.sql.exec("SELECT 1 FROM liste WHERE la=?", w.la).toArray().length) { this.versuch(w.la); return { art: "suchen", la: w.la, typ: w.typ || "", wieder: false }; } }
     }
     if (!nacht || !frei) return { art: "ruhe" };
     if (offen > 0) return { art: "pruefen" };
@@ -1356,6 +1367,47 @@ export class FotoGedaechtnis extends DurableObject {
     const p = LISTE.find(x => x.la === alt.la) || { la: alt.la, typ: "" };
     this.versuch(p.la);
     return { art: "suchen", la: p.la, typ: p.typ, wieder: true };
+  }
+  /* Fertige Fotoliste je Pflanze. Gemerkt werden nur Kandidaten von den bekannten Foto-Seiten, mit kurzen Textfeldern. */
+  listeMerken(la, w, cand) {
+    la = String(la || "").trim().slice(0, 80); if (la.length < 3) return false;
+    const kurz = (v, n) => typeof v === "string" ? v.slice(0, n) : undefined, url = v => typeof v === "string" && /^https:\/\//.test(v) ? v.slice(0, 600) : undefined;
+    const c = (Array.isArray(cand) ? cand : []).filter(x => x && IMG_HOSTS.test(String(x.u || "")) && ["pflanze", "blatt", "bluete"].includes(x.k)).slice(0, 60)
+      .map(x => { const o = {}; for (const [f, v] of Object.entries(x).slice(0, 20)) if (f !== "t" && /^[a-z0-9]{1,8}$/i.test(f) && (typeof v === "number" || typeof v === "boolean" || typeof v === "string"))
+        o[f] = typeof v !== "string" ? v : /^(u|b|d)$/.test(f) ? url(v) : kurz(v, 160);
+        o.u = String(x.u).slice(0, 600); o.z = x.z ? 1 : 0; return o; });
+    if (!c.length) return false;
+    this.sql.exec("INSERT INTO liste(la, j, t) VALUES(?, ?, ?) ON CONFLICT(la) DO UPDATE SET j=excluded.j, t=excluded.t", la, JSON.stringify({ w: kurz(w, 300) || "", c }), this.jetzt());
+    return true;
+  }
+  /* Steckbrief: fertige Fotoliste aus der gemerkten Liste und den Urteilen im Gedächtnis (gleiche Regeln wie auf der Seite).
+     Unbekannte Pflanze: merken, der nächste Suchlauf sucht sie; die Seite sucht dann selber. */
+  liste(b) {
+    const la = String(b && b.la || "").trim().slice(0, 80), typ = String(b && b.typ || "").slice(0, 40);
+    if (la.length < 3 || !/^[\p{L}][\p{L}\p{M} .×x'’‘"()-]{2,79}$/u.test(la)) return { fehlt: true };
+    const row = this.sql.exec("SELECT j, t FROM liste WHERE la=?", la).toArray()[0];
+    if (!row) {
+      /* höchstens 10 neue Wünsche pro Tag und 40 wartende: so kann niemand mit vielen Namen die KI leer laufen lassen */
+      const tag = this.heute(), [wt, wn] = String(this.wert("wunsch_tag") || "").split("|");
+      const heute = wt === tag ? +wn || 0 : 0;
+      if (heute < 10 && !LISTE.some(p => p.la === la) && (this.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n || 0) < 40
+        && !this.sql.exec("SELECT 1 FROM wunsch WHERE la=?", la).toArray().length) {
+        this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, this.jetzt()); this.setze("wunsch_tag", tag + "|" + (heute + 1)); }
+      return { fehlt: true };
+    }
+    let j = null; try { j = JSON.parse(row.j); } catch (e) {}
+    const cand = j && Array.isArray(j.c) ? j.c : [], m = this.lies(cand.map(x => x.u));
+    const out = { w: j && j.w || "", v: 1, s2: 1, pflanze: [], blatt: [], bluete: [] };
+    const clean = ({ z, k, ...x }) => { for (const f in x) if (x[f] === undefined) delete x[f]; return x; };
+    let offen = 0;
+    cand.forEach(x => { const r = m.get(x.u);
+      if (!r || (r.von === "unklar" && !r.k)) { offen++; return; }
+      if (!r.k || !out[r.k]) return;
+      const c = clean({ ...x }); if (r.q != null) c.q = r.q; out[r.k].push(c); });
+    for (const k of ["pflanze", "blatt", "bluete"]) { const L = out[k].map((x, i) => [x, i]); L.sort((a, b) => ((b[0].q ?? -1) - (a[0].q ?? -1)) || a[1] - b[1]); out[k] = L.map(a => a[0]); }
+    if (offen) cand.forEach(x => { const r = m.get(x.u); if ((!r || r.von === "unklar") && x.z && out[x.k].length < 3) out[x.k].push(clean({ ...x })); });
+    this.zaehle("liste");
+    return { out, offen, t: row.t };
   }
   /* Kandidaten einer nachgeschlagenen Pflanze vormerken (neu: nur unbekannte, Vorrang 1; wieder: alle, Vorrang 2) */
   async vormerkenPflanze(la, typ, cand, wieder) {
@@ -2139,7 +2191,7 @@ async function fotosApi(env, was, req, seite) {
   try {
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
     const test = was === "test" ? await st.test(body) : null;
-    const r = was === "pruefen" ? await st.pruefen(body) : was === "waehlen" ? await st.waehlen(body) : was === "neu" ? await st.neuPruefen(body) : await st.stand();
+    const r = was === "pruefen" ? await st.pruefen(body) : was === "liste" ? await st.liste(body) : was === "waehlen" ? await st.waehlen(body) : was === "neu" ? await st.neuPruefen(body) : await st.stand();
     if (r && r.limit) return new Response("Tageslimit", { status: 429 });
     if (seite) return new Response(standSeite(r, Date.now(), test), { headers: STAND_KOPF });
     return Response.json(r, { headers: { "cache-control": "no-store" } });
@@ -2155,7 +2207,8 @@ export default {
     if (a.art === "suchen") {
       let c = null; try { c = await wkCands(a.la); } catch (e) {}
       info.la = a.la; info.wieder = !!a.wieder; info.fotos = c && c.cand ? c.cand.length : 0;
-      if (c && c.cand.length) info.neu = (await st.vormerkenPflanze(a.la, a.typ, c.cand.map(x => ({ u: x.u })), a.wieder)).neu;
+      if (c && c.cand.length) { info.neu = (await st.vormerkenPflanze(a.la, a.typ, c.cand.map(x => ({ u: x.u })), a.wieder)).neu;
+        try { await st.listeMerken(a.la, c.wd && c.wd.wiki, c.cand); } catch (e) {} }
     } else if (a.art === "pruefen") { const r = await st.schicht(); info.geprueft = r.geprueft; info.offen = r.offen; }
     try { await st.lauf(nacht, info); } catch (e) {}
   },
@@ -2177,6 +2230,7 @@ export default {
       }
     }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
+    if (url.pathname === "/api/fotos-liste" && req.method === "POST") return fotosApi(env, "liste", req);
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */
     if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""));
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env, ctx);
