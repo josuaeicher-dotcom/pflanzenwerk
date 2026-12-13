@@ -3,7 +3,7 @@
 Auftrag (Josua, 20:29): «alles alles» anschauen (Layout, Aufbau, Abläufe, Tempo, Tutorial/Rundgang,
 Inhalte, Sicherheit …), Fehler beheben, Ideen am Schluss nennen. Beide Seiten (Josua und Nuria).
 
-Arbeitszweig: `durchsicht-2026-12-13` (in beiden Repos). **Noch nicht auf main / nicht live.**
+Arbeitszweig: `durchsicht-2026-12-13` (beide Repos), **am 13.12. 21:40 auf main übernommen und LIVE** (Josua sw v95, Nuria v91).
 Prüf-Werkzeuge: `werkzeug/durchsicht/*.py` (Bilder aller Ansichten, Tempo, Rundgang, axe, Daten, Syntax).
 Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 
@@ -27,10 +27,16 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Geprüft ohne Befund: axe 28 Zustände hell/dunkel 0 Verstösse; Tempo (Handy-CPU ×4) alles < 0,25 s; Offline-Speicher ok
   (im eingebauten Browser der Claude-App sind Service Worker gesperrt, normal); Sicherheit der Änderungen ok
 
-## Offen (nächste Schritte)
-1. `bash werkzeug/test/alle.sh` (ca. 45 min) → alles grün?
-2. sw.js beider Seiten erhöhen (Josua v94→v95, Nuria v90→v91), auf main mergen, pushen, Cloudflare-Bau prüfen, live ansehen
-3. Antwort an Josua (Deutsch, kurz, «Genutzte Skills: …») mit Ideen (siehe unten)
+## Erledigt um 21:40
+- alle.sh: 49 Testgruppen ALLE OK; sw.js erhöht; main gepusht; live geprüft (neuer Rundgang, panelZeigen, /api/fotos-liste 200)
+
+## Offen (nächste Schritte, ab 23:20)
+1. GitHub-Check «Workers Builds» meldet bei beiden Seiten «failure» (auch der Zweig-Bau), obwohl der neue Stand live ist.
+   Ursache unklar (Log nur im Cloudflare-Dashboard, Build 41c21c88-…). Vermutung: Zweig-Bau (Vorschau) kann Durable Objects
+   nicht, oder Schritt nach dem Hochladen. Prüfen: nächster Push auf main → Status? Sonst Josua bitten, das Log zu öffnen.
+2. Weiter durchsehen, was noch nicht angeschaut ist: eingeloggter Konto-Dialog (nur mit Test-Firebase), Freigabe-Ansicht,
+   Hör-Modus, Pflanze des Tages am Abend (Frage-Phase), Lerntest-Auswertung (Bestätigen «Trotzdem auswerten»), Druckansichten
+3. Antwort an Josua (Deutsch, kurz, «Genutzte Skills: …») mit Ergebnis und Ideen (siehe unten)
 
 ## Nicht geändert (Vorschläge für Josua)
 - Namen: Hagebutte → Hunds-Rose, Schwertlilie → Sibirische Schwertlilie, Erdbeerrhabarber → Rhabarber, Kalanchoe ceratophylla ohne deutschen Namen
