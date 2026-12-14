@@ -32,6 +32,30 @@ from PIL import Image as _I
 BILD = os.path.join(tmp, "foto.png"); _I.new("RGB", (400, 300), (40, 160, 90)).save(BILD)
 BIG = os.path.join(tmp, "gross.docx"); open(BIG, "wb").write(b"0" * (21 * 1024 * 1024))
 
+# OneDrive nachgebaut: Gast-Schlüssel («Badger»), Freigabe-API und Download, wie es die OneDrive-Webseite ohne Anmeldung macht
+LINK = "https://1drv.ms/w/c/abc123/EXyzTOKEN?e=Qw1"
+dl = docx.Document(); dl.add_paragraph("Deckblatt"); dl.add_heading("1. Live-Stand aus Word", 1)
+dl.add_paragraph('<script>window.HACK=4</script> Neu geschrieben in Word.')
+LIVE_DOCX = os.path.join(tmp, "Live.docx"); dl.save(LIVE_DOCX); LIVE_BYTES = open(LIVE_DOCX, "rb").read()
+def b64u(s): return "u!" + base64.urlsafe_b64encode(s.encode()).decode().rstrip("=")
+MS = {"tok": 0, "fehl401": 0, "n401": 0, "dl": 0, "name": "Topfen.docx", "roles": ["write"], "da": True}
+CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "authorization, prefer, content-type", "access-control-allow-methods": "GET, POST, OPTIONS"}
+def ms_route(route):
+    req = route.request; u = req.url; js = {**CORS, "content-type": "application/json"}
+    if req.method == "OPTIONS": return route.fulfill(status=204, headers=CORS, body="")
+    if u.startswith("https://api-badgerp.svc.ms/v1.0/token"):
+        MS["tok"] += 1
+        return route.fulfill(status=200, headers=js, body=json.dumps({"authScheme": "Badger", "token": "T%d" % MS["tok"], "expiryTimeUtc": "2099-01-01T00:00:00Z"}))
+    if "/shares/" in u:
+        if MS["fehl401"] and req.headers.get("authorization") == "Badger T1": MS["n401"] += 1; return route.fulfill(status=401, headers=js, body="{}")
+        if not req.headers.get("authorization", "").startswith("Badger T") or not MS["da"] or b64u(LINK) not in u:
+            return route.fulfill(status=404, headers=js, body=json.dumps({"error": {"code": "itemNotFound"}}))
+        if u.split("?")[0].endswith("/permission"): return route.fulfill(status=200, headers=js, body=json.dumps({"roles": MS["roles"]}))
+        return route.fulfill(status=200, headers=js, body=json.dumps({"name": MS["name"], "size": len(LIVE_BYTES), "lastModifiedDateTime": "2026-12-14T12:30:00Z", "file": {}, "@content.downloadUrl": "https://my.microsoftpersonalcontent.com/download/x?t=1"}))
+    if u.startswith("https://my.microsoftpersonalcontent.com/download/"):
+        MS["dl"] += 1; return route.fulfill(status=200, headers={**CORS, "content-type": "application/octet-stream"}, body=LIVE_BYTES)
+    route.fulfill(status=404, body="")
+
 def api(route):
     body = json.loads(route.request.post_data or "{}")
     ids = [k["id"] for k in body.get("kand", [])][:3]
@@ -47,6 +71,7 @@ def neue_seite(ctx, url, vorher=None):
     pg.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.fulfill(status=404, body=""))
     pg.route("**/api/pw-vorschlag", api)  # zuletzt angemeldet = zuerst geprüft
     pg.route("**/api/pw-titel", api_titel)
+    for h in ("https://api-badgerp.svc.ms/**", "https://my.microsoftpersonalcontent.com/**", "https://api.onedrive.com/**"): pg.route(h, ms_route)
     if vorher:
         pg.add_init_script(vorher)
     pg.goto(url); pg.wait_for_timeout(900)
@@ -149,31 +174,48 @@ try:
             pg.click("#pwDruck"); pg.wait_for_timeout(300)
             ok(pg.evaluate("window.GEDRUCKT===1") and la in pg.evaluate("(document.getElementById('pwPrint')||{}).textContent||''"), "Josua: Druckansicht mit Pflanzennamen")
             pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
-            # OneDrive
+            # OneDrive: die Seite holt die Word-Datei über den normalen Freigabe-Link und zeigt sie selbst an (kein Fenster von Microsoft)
             pg.fill("#pwOd", "https://evil.example/embed?x=1"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
             ok(pg.locator("#pwLive").count() == 0 and "OneDrive" in pg.locator("#pwOdMsg").inner_text(), "Josua: fremder Link abgelehnt")
-            # normale Freigabe-Links werden zu Einbettungslinks
             conv = pg.evaluate("""()=>[pwOdLink('https://1drv.ms/w/c/abc123/EXyzTOKEN?e=Qw1'),
               pwOdLink('https://onedrive.live.com/redir?resid=ABC%21123&authkey=%21KEY&ithint=file%2cdocx'),
-              pwOdLink('https://onedrive.live.com/edit.aspx?resid=ABC%21123&authkey=%21KEY'),
+              pwOdLink('https://1drv.ms/w/c/abc123/IQTzTOKEN?em=2'),
               pwOdLink('https://d.docs.live.net/abc/Dokumente/Topfen.docx'),
               pwOdLink('https://firma-my.sharepoint.com/:w:/g/personal/x/EAbc?e=1'),
-              pwOdLink('<iframe src="https://1drv.ms/w/c/abc123/IQTzTOKEN" width="476"></iframe>')]""")
-            ok(conv[0] == "", "Josua: normaler 1drv.ms-Freigabelink abgelehnt (Microsoft blockiert ihn in der Ansicht)")
-            ok(conv[5] == "https://1drv.ms/w/c/abc123/IQTzTOKEN?em=2", f"Josua: Code aus «Einbetten» (neuer 1drv.ms-Link) angenommen {conv[5]}")
-            ok(conv[1].startswith("https://onedrive.live.com/embed?") and "resid=ABC%21123" in conv[1] and "authkey=%21KEY" in conv[1], "Josua: alter OneDrive-Link wird zum Einbettungslink")
-            ok(conv[2].startswith("https://onedrive.live.com/embed?") and "resid=ABC%21123" in conv[2], "Josua: Bearbeiten-Link wird zum Einbettungslink")
-            ok(conv[3] == "" and conv[4].startswith("https://firma-my.sharepoint.com/") and "action=embedview" in conv[4], "Josua: Speicherort-Link abgelehnt, SharePoint eingebettet")
+              pwOdLink('<iframe src="https://1drv.ms/w/c/abc123/IQTzTOKEN" width="476"></iframe>'),
+              pwOdLink('http://1drv.ms/w/c/abc123/EXyz'), pwOdLink('https://1drv.ms.evil.example/w/c/a/E')]""")
+            ok(conv[0] == LINK, f"Josua: normaler Freigabe-Link («Link kopieren») angenommen {conv[0]}")
+            ok(conv[1].startswith("https://onedrive.live.com/redir?resid=ABC%21123"), "Josua: alter OneDrive-Link angenommen")
+            ok(conv[2] == conv[5] == "https://1drv.ms/w/c/abc123/IQTzTOKEN", f"Josua: Einbetten-Code und alter Einbettungslink werden zum Freigabe-Link {conv[2]} {conv[5]}")
+            ok(conv[3] == conv[4] == conv[6] == conv[7] == "", "Josua: Speicherort, SharePoint, http und fremde Adresse abgelehnt")
             pg.fill("#pwOd", "https://d.docs.live.net/abc/Dokumente/Topfen.docx"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
             ok("Speicherort" in pg.locator("#pwOdMsg").inner_text(), "Josua: Hinweis bei Speicherort-Link")
-            pg.fill("#pwOd", "https://1drv.ms/w/c/abc123/EXyzTOKEN?e=Qw1"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
-            ok("Einbetten" in pg.locator("#pwOdMsg").inner_text() and pg.locator("#pwLive").count() == 0, "Josua: Hinweis bei normalem Freigabe-Link: «Einbetten» nehmen")
-            pg.fill("#pwOd", '<iframe src="https://onedrive.live.com/embed?resid=ABC&amp;em=2" width="476"></iframe>'); pg.click("#pwOdOk"); pg.wait_for_timeout(300)
-            src = pg.locator("#pwLive").get_attribute("src") if pg.locator("#pwLive").count() else ""
-            ok(src.startswith("https://onedrive.live.com/embed?resid=ABC") and pg.locator("[data-pw-ansicht]").count() == 2, "Josua: OneDrive-Einbettung angenommen, mit Umschalter")
-            ok(pg.locator("#pwInhalt a[target=_blank]").get_attribute("href").startswith("https://onedrive.live.com/embed?resid=ABC"), "Josua: Knopf «in OneDrive öffnen» in der Live-Ansicht")
+            pg.fill("#pwOd", "https://firma-my.sharepoint.com/:w:/g/personal/x/EAbc?e=1"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
+            ok("Schul" in pg.locator("#pwOdMsg").inner_text(), "Josua: Hinweis bei Schul-/Firmen-OneDrive")
+            MS["da"] = False
+            pg.fill("#pwOd", LINK); pg.click("#pwOdOk"); pg.wait_for_timeout(800)
+            gesp = pg.evaluate("((JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}).od||''")
+            ok("Jeder mit dem Link" in pg.locator("#pwOdMsg").inner_text() and pg.locator("#pwLive").count() == 0 and gesp == "", "Josua: Datei nicht erreichbar: Hinweis, nichts gespeichert")
+            MS["da"] = True; MS["fehl401"] = 1; t0 = MS["tok"]
+            pg.fill("#pwOd", LINK); pg.click("#pwOdOk"); pg.wait_for_timeout(1500)
+            inh = pg.locator("#pwInhalt").inner_text()
+            ok("Live-Stand aus Word" in inh and "Neu geschrieben" in inh and "Deckblatt" not in inh, "Josua: Live-Ansicht zeigt die Word-Datei aus OneDrive")
+            ok(pg.evaluate("!window.HACK") and pg.locator("#pwInhalt script, #pwInhalt iframe").count() == 0, "Josua: Live-Inhalt ist bereinigt (kein Skript, kein Fenster)")
+            ok(MS["n401"] >= 1 and MS["tok"] - t0 == 1, f"Josua: abgelaufener Gast-Schlüssel wird einmal erneuert ({MS['n401']} × 401, {MS['tok'] - t0} neu)")
+            ok(pg.locator("#pwLive a[target=_blank]").get_attribute("href") == LINK and "Kann anzeigen" in pg.locator("#pwLive").inner_text(), "Josua: «In OneDrive öffnen» und Warnung bei Link zum Bearbeiten")
+            ok(pg.locator("[data-pw-ansicht]").count() == 2 and pg.evaluate("((JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}).od") == LINK, "Josua: Link gespeichert, Umschalter da")
             pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(300)
             ok(pg.locator("#pwLive").count() == 0 and "1. Einleitung" in pg.locator("#pwInhalt").inner_text(), "Josua: zurück zur gespeicherten Version")
+            n_dl = MS["dl"]; MS["roles"] = ["read"]
+            pg.locator("[data-pw-ansicht='live']").click(); pg.wait_for_timeout(800)
+            ok("Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text() and MS["dl"] == n_dl and "Kann anzeigen" not in pg.locator("#pwLive").inner_text(), "Josua: unveränderte Datei wird nicht nochmals geladen, keine Warnung bei «Kann anzeigen»")
+            MS["name"] = "Topfen.pdf"
+            m = pg.evaluate("pwOdHolen('" + LINK + "').then(()=>'ok',e=>e.message)")
+            ok("Word-Datei" in m, f"Josua: Link auf eine andere Datei wird erkannt ({m})")
+            MS["name"] = "Topfen.docx"; MS["da"] = False
+            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(200); pg.locator("[data-pw-ansicht='live']").click(); pg.wait_for_timeout(800)
+            ok("1. Einleitung" in pg.locator("#pwInhalt").inner_text() and "gespeicherte Version" in pg.locator("#pwMsg").inner_text(), "Josua: OneDrive nicht erreichbar: gespeicherte Version mit Hinweis")
+            MS["da"] = True
             # Steckbrief-Verweis
             pg.click("#pwZurueck"); pg.wait_for_timeout(300)
             ok(pg.locator(".pw-k[data-pw='topfen'] .pw-n").inner_text()[0] != "0", "Josua: Karte zählt die Pflanzen")

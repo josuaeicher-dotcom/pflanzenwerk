@@ -51,3 +51,10 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Lerndoku: Pflanzen-Vorschlag aus dem Text direkt beim Hochladen; Wochenziel/Erinnerung; Prüfungsmodus mit Fotos aus dem eigenen Betrieb;
   Rundgang-Kapitel «Neu» bei Änderungen; Daten-Check als Knopf (findet doppelte Namen, fehlende Angaben)
 - Suchliste des Servers neu erzeugen: `python3 werkzeug/ai_worker.py josua-eicher ../https-nuria-willi-pflanzenwerk/index.html` (ohne zweiten Pfad wird die Liste LEER!) – nach neuen Pflanzen nötig
+
+## Nachtrag 14.12.: OneDrive-Live-Ansicht
+- Microsoft blockiert OneDrive in einem Fenster (iframe), und im neuen Teilen-Dialog gibt es kein «Einbetten» mehr.
+- Neu holt die Seite die Word-Datei selbst: Gast-Schlüssel von `api-badgerp.svc.ms` (wie die OneDrive-Webseite), dann `my.microsoftpersonalcontent.com/_api/v2.0/shares/u!<Link>/driveItem` (Ersatz: `api.onedrive.com/v1.0/shares/…`), Download, Umwandeln mit mammoth wie beim Hochladen, Bereinigen mit `pwRein`.
+- Alles im Browser (CORS erlaubt), kein Worker nötig. Bei 401 einmal neuer Schlüssel. Unveränderte Datei (gleiches `lastModifiedDateTime`) wird nicht nochmals geladen. Link mit Bearbeiten-Recht: Warnung.
+- Nicht offiziell dokumentiert: Wenn Microsoft das ändert, fällt die Ansicht auf die gespeicherte Version zurück (mit Hinweis).
+- Achtung beim Einsetzen: `python3 werkzeug/live_einsetzen.py /home/claude/repo josua` und `… https-nuria-willi-pflanzenwerk pflanzen`. Mit dem falschen Namen bekommt die Seite das falsche Konto-Dokument (KONTO_DOK)!
