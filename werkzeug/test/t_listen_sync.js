@@ -84,6 +84,12 @@ const listen = async pg => JSON.parse(await lies(pg, "pk:lists") || "[]").map(l 
   ok(!(await listen(L)).includes("Alt"), "Laptop: auf dem Handy gelöschte Liste ist weg " + JSON.stringify(await listen(L)));
   await H.evaluate(async () => { clearTimeout(syncTimer); await abgleich("down") }).catch(() => {}); await warte(H, 3500);
   ok(!(await listen(H)).includes("Alt") && (await listen(H)).includes("Prüfung Mai"), "Handy: gelöschte Liste kommt nicht zurück, die anderen bleiben " + JSON.stringify(await listen(H)));
+  // Konto-Fenster zeigt, was auf dem Gerät ist, und «Jetzt abgleichen» holt den Stand des anderen Geräts
+  await H.evaluate(() => { LISTS.push({ id: "lknopf", name: "Knopf", ids: [] }); listsSave() }); await warte(H, 2500);
+  await L.evaluate(() => kontoOpen()); await warte(L, 300);
+  ok(/Auf diesem Gerät: \d+ Liste/.test(await L.locator("#kStand").innerText()) && /abgeglichen: (?!noch nie)/.test(await L.locator("#kStand").innerText()), "Konto zeigt Listen auf dem Gerät und letzten Abgleich: " + await L.locator("#kStand").innerText());
+  await L.click('[data-k="jetzt"]'); await warte(L, 3500);
+  ok((await listen(L)).includes("Knopf"), "«Jetzt abgleichen» holt die neue Liste vom Handy " + JSON.stringify(await listen(L)));
   ok(!H.errs.length && !L.errs.length, "keine JS-Fehler " + H.errs.concat(L.errs).slice(0, 3).join(" | "));
   await b.close();
   console.log(fails ? fails + " FEHLER" : "ALLE OK"); process.exit(fails ? 1 : 0);

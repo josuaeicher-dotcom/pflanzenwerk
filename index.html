@@ -2485,6 +2485,8 @@ function kontoOpen(){
   c.innerHTML=fbUser?`<h2 id="kontoTitle">Konto und Daten</h2>
 <p>Angemeldet als <b>${esc(fbUser.email)}</b>.</p>
 <p class="qhint">Deine Änderungen, Listen, dein Lernstand und Lernplan werden automatisch online gespeichert. Auf jedem Gerät, auf dem du dich anmeldest, ist alles gleich.</p>
+<p class="qhint" id="kStand">${kStandText()}</p>
+<div class="qrow"><button type="button" class="btn small" data-k="jetzt">Jetzt abgleichen</button></div>
 <p class="qmsg" id="kMsg" role="alert"></p>
 <div class="qrow"><button type="button" class="btn" data-k="switch">Konto wechseln</button><button type="button" class="btn danger" data-k="out">Abmelden</button></div>
 ${others.length?`<p class="qhint">Wechseln zu: ${others.map(m=>`<button type="button" class="linkbtn" data-k="switch" data-mail="${esc(m)}">${esc(m)}</button>`).join(" · ")}</p>`:""}
@@ -2520,6 +2522,8 @@ async function kontoClick(e){
   const b=e.target.closest("[data-k]");if(!b)return;
   const a=b.dataset.k,m=$("kMsg"),say=t=>{if(m)m.textContent=t};
   if(a==="close")return kontoClose();
+  if(a==="jetzt"){if(!fbUser)return;b.disabled=true;say("Wird abgeglichen …");clearTimeout(syncTimer);syncDirty=true;await abgleich("down");b.disabled=false;
+    const k=$("kStand");if(k)k.textContent=kStandText();say(syncDirty?"Keine Verbindung zum Konto. Versuch es nochmals.":"Abgeglichen. Auf jedem Gerät mit dieser E-Mail ist jetzt alles gleich.");return}
   if(a.startsWith("fg"))return a==="fgans"?fgAnsehen(b):fgKlick(a,b);
   if(a==="pick"){const mi=$("kMail");if(mi){mi.value=b.dataset.mail||"";const pw=$("kPw");if(pw)pw.focus()}return}
   if(a==="del"){const k=$("kDel");if(k){k.hidden=false;const g=k.querySelector("[data-k=delmail],[data-k=delgo]");if(g)g.focus()}return}
@@ -2598,6 +2602,9 @@ async function kontoClick(e){
   }catch(err){say(authMsg(err))}
 }
 const STAND_GRUND={auto:"Automatisch gesichert",sync:"Vor dem Übernehmen von einem anderen Gerät",vorWieder:"Vor einem Wiederherstellen",vorKonto:"Vor dem Anmelden",import:"Vor dem Laden einer Sicherung"};
+/* Was ist auf diesem Gerät? Hilft beim Vergleichen von Handy und Laptop (gleiche E-Mail? gleich viele Listen?) */
+function kStandText(){let n=0;try{const l=JSON.parse(localStorage.getItem("pk:lists")||"[]");n=Array.isArray(l)?l.length:0}catch(e){}
+  const t=+localStorage.getItem("pk:syncT")||0;return `Auf diesem Gerät: ${n} ${n===1?"Liste":"Listen"}. Zuletzt mit dem Konto abgeglichen: ${t?standZeit(t):"noch nie"}.`}
 const standZeit=t=>new Date(t).toLocaleString("de-CH",{weekday:"short",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
 async function staendeZeigen(){
   const k=$("kStaende");if(!k)return;k.innerHTML=`<p class="qhint" role="status">Wird geladen …</p>`;
