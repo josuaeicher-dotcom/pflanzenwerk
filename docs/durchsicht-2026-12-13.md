@@ -50,3 +50,4 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 ## Ideen
 - Lerndoku: Pflanzen-Vorschlag aus dem Text direkt beim Hochladen; Wochenziel/Erinnerung; Prüfungsmodus mit Fotos aus dem eigenen Betrieb;
   Rundgang-Kapitel «Neu» bei Änderungen; Daten-Check als Knopf (findet doppelte Namen, fehlende Angaben)
+- Suchliste des Servers neu erzeugen: `python3 werkzeug/ai_worker.py josua-eicher ../https-nuria-willi-pflanzenwerk/index.html` (ohne zweiten Pfad wird die Liste LEER!) – nach neuen Pflanzen nötig
