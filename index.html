@@ -3071,7 +3071,10 @@ function pwOdLink(s){
     const resid=q.get("resid")||q.get("id")||"";if(!resid)return "";
     const e=new URL("https://onedrive.live.com/embed");e.searchParams.set("resid",resid);if(q.get("cid"))e.searchParams.set("cid",q.get("cid"));if(q.get("authkey"))e.searchParams.set("authkey",q.get("authkey"));e.searchParams.set("em","2");return e.href;
   }
-  if(h==="1drv.ms"){if(!/^\/[a-z]\//i.test(u.pathname))return "";q.delete("e");q.set("embed","1");q.set("em","2");return u.href}
+  if(h==="1drv.ms"){if(!/^\/[a-z]\//i.test(u.pathname))return "";
+    /* neue Links (/w/c/<id>/<code>): nur der Code aus «Einbetten» (beginnt mit I) lässt sich anzeigen; ein normaler Freigabe-Link wird von Microsoft blockiert */
+    const c=u.pathname.match(/^\/[a-z]\/c\/[^/]+\/([^/?]+)/i);if(c){if(!/^I/.test(c[1]))return "";if(!q.get("em"))q.set("em","2");return u.href}
+    q.delete("e");q.set("embed","1");q.set("em","2");return u.href}
   if(/^[a-z0-9-]+(-my)?\.sharepoint\.com$/.test(h)){q.set("action","embedview");return u.href}
   return "";
 }
@@ -3360,9 +3363,9 @@ async function pwDoku(id){
 <div class="pw-doku" id="pwInhalt"><p class="pw-msg">Wird geladen …</p></div>
 <section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Immer die neuste Version aus Word (freiwillig)</h3>
 <p class="pw-msg">Liegt die Lerndoku in deinem OneDrive, siehst du hier jede Änderung aus Word sofort. So gehts:</p>
-<ol class="pw-msg pw-schritte"><li>In OneDrive (Webseite oder App) bei der Lerndoku auf <b>«Teilen»</b> tippen.</li><li>Einstellen: <b>«Jeder mit dem Link kann anzeigen»</b>.</li><li><b>«Link kopieren»</b> und hier einfügen.</li></ol>
-<p class="pw-msg">Wer deine Seite öffnet, kann die Lerndoku dann lesen. Zeigt es nichts an, tippe oben auf «Gespeicherte Version».</p>
-<div class="pw-row"><input id="pwOd" type="text" placeholder="Freigabe-Link von OneDrive einfügen" autocomplete="off" value="${esc(doc.od||"")}" aria-label="Freigabe-Link von OneDrive"><button type="button" class="btn small" id="pwOdOk">Verbinden</button>${doc.od?`<button type="button" class="btn small" id="pwOdWeg">Trennen</button>`:""}</div>
+<ol class="pw-msg pw-schritte"><li>Auf dem Computer onedrive.live.com öffnen und die Lerndoku markieren (oder in Word im Browser: <b>«Datei» → «Teilen»</b>).</li><li><b>«Einbetten»</b> wählen und auf <b>«Generieren»</b> tippen.</li><li>Den ganzen Code kopieren und hier einfügen.</li></ol>
+<p class="pw-msg">Ein normaler Link aus «Teilen → Link kopieren» geht nicht, den blockiert Microsoft. Wer deine Seite öffnet, kann die Lerndoku dann lesen. Microsoft lässt das Einbetten nicht immer zu: Zeigt es ein Verbotszeichen oder nichts, tippe oben auf «Gespeicherte Version» oder «In OneDrive öffnen».</p>
+<div class="pw-row"><input id="pwOd" type="text" placeholder="Code aus «Einbetten» einfügen" autocomplete="off" value="${esc(doc.od||"")}" aria-label="Code aus «Einbetten» von OneDrive"><button type="button" class="btn small" id="pwOdOk">Verbinden</button>${doc.od?`<button type="button" class="btn small" id="pwOdWeg">Trennen</button>`:""}</div>
 <p class="pw-msg" id="pwOdMsg" role="status"></p></section>`;
   pwFotosEinsetzen(d);pwPflZeigen();await pwInhaltZeigen();
 }
@@ -3461,7 +3464,7 @@ async function pwInhaltZeigen(){
   pwEdit(false);const be=$("pwBearb");if(be)be.hidden=!!(doc.od&&PWC.ansicht==="live");
   if(doc.od&&PWC.ansicht==="live"){
     $("pwToc").innerHTML="";
-    box.innerHTML=`<iframe id="pwLive" src="${esc(doc.od)}" title="${esc(doc.name)} live aus OneDrive" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads" allow="fullscreen"></iframe><p class="pw-info">Lädt nichts? Dann tippe oben auf «Gespeicherte Version».</p>`;
+    box.innerHTML=`<iframe id="pwLive" src="${esc(doc.od)}" title="${esc(doc.name)} live aus OneDrive" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads" allow="fullscreen"></iframe><p class="pw-info">Lädt nichts oder siehst du ein Verbotszeichen? Dann tippe oben auf «Gespeicherte Version» oder <a href="${esc(doc.od)}" target="_blank" rel="noopener noreferrer">in OneDrive öffnen</a>.</p>`;
     let geladen=false;$("pwLive").addEventListener("load",()=>{geladen=true},{once:true});
     PWodT=setTimeout(()=>{if(!geladen&&PWC&&PWC.ansicht==="live"&&$("pwLive")){PWC.ansicht="gespeichert";pwInhaltZeigen();pwMsg("OneDrive hat nicht geantwortet. Du siehst die gespeicherte Version.")}},15000);
     return;
@@ -3643,7 +3646,9 @@ async function pwKlick(e){
   if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);pkDokuWeg(dId);pwVerKontoWeg(dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
     const u=pwOdLink($("pwOd").value);
-    if(!u){pwMsg(/docs\.live\.net/i.test($("pwOd").value)?"Das ist der Speicherort der Datei, kein Freigabe-Link. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen und diesen Link hier einfügen.":"Das ist kein Freigabe-Link von OneDrive. In OneDrive bei der Datei auf «Teilen» → «Link kopieren» gehen.",true,"pwOdMsg");return}
+    if(!u){const v=$("pwOd").value;pwMsg(/docs\.live\.net/i.test(v)?"Das ist der Speicherort der Datei. In OneDrive bei der Lerndoku «Einbetten» wählen, «Generieren» und den Code hier einfügen."
+      :/1drv\.ms\/[a-z]\/c\//i.test(v)?"Das ist ein normaler Freigabe-Link, den blockiert Microsoft in der Ansicht. Nimm den Code aus «Einbetten» (bei der Lerndoku «Einbetten» → «Generieren»)."
+      :"Das ist kein Link von OneDrive. In OneDrive bei der Lerndoku «Einbetten» wählen, «Generieren» und den Code hier einfügen.",true,"pwOdMsg");return}
     const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;PWC.ansicht="live";pwDoku(PWC.id);return}
   if(id==="pwOdWeg"){const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].od;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwDoku(PWC.id);return}
 }

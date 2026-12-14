@@ -157,16 +157,21 @@ try:
               pwOdLink('https://onedrive.live.com/redir?resid=ABC%21123&authkey=%21KEY&ithint=file%2cdocx'),
               pwOdLink('https://onedrive.live.com/edit.aspx?resid=ABC%21123&authkey=%21KEY'),
               pwOdLink('https://d.docs.live.net/abc/Dokumente/Topfen.docx'),
-              pwOdLink('https://firma-my.sharepoint.com/:w:/g/personal/x/EAbc?e=1')]""")
-            ok(conv[0].startswith("https://1drv.ms/w/c/abc123/EXyzTOKEN?") and "embed=1" in conv[0], "Josua: 1drv.ms-Freigabelink wird eingebettet")
+              pwOdLink('https://firma-my.sharepoint.com/:w:/g/personal/x/EAbc?e=1'),
+              pwOdLink('<iframe src="https://1drv.ms/w/c/abc123/IQTzTOKEN" width="476"></iframe>')]""")
+            ok(conv[0] == "", "Josua: normaler 1drv.ms-Freigabelink abgelehnt (Microsoft blockiert ihn in der Ansicht)")
+            ok(conv[5] == "https://1drv.ms/w/c/abc123/IQTzTOKEN?em=2", f"Josua: Code aus «Einbetten» (neuer 1drv.ms-Link) angenommen {conv[5]}")
             ok(conv[1].startswith("https://onedrive.live.com/embed?") and "resid=ABC%21123" in conv[1] and "authkey=%21KEY" in conv[1], "Josua: alter OneDrive-Link wird zum Einbettungslink")
             ok(conv[2].startswith("https://onedrive.live.com/embed?") and "resid=ABC%21123" in conv[2], "Josua: Bearbeiten-Link wird zum Einbettungslink")
             ok(conv[3] == "" and conv[4].startswith("https://firma-my.sharepoint.com/") and "action=embedview" in conv[4], "Josua: Speicherort-Link abgelehnt, SharePoint eingebettet")
             pg.fill("#pwOd", "https://d.docs.live.net/abc/Dokumente/Topfen.docx"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
-            ok("Freigabe-Link" in pg.locator("#pwOdMsg").inner_text(), "Josua: Hinweis bei Speicherort-Link")
+            ok("Speicherort" in pg.locator("#pwOdMsg").inner_text(), "Josua: Hinweis bei Speicherort-Link")
+            pg.fill("#pwOd", "https://1drv.ms/w/c/abc123/EXyzTOKEN?e=Qw1"); pg.click("#pwOdOk"); pg.wait_for_timeout(200)
+            ok("Einbetten" in pg.locator("#pwOdMsg").inner_text() and pg.locator("#pwLive").count() == 0, "Josua: Hinweis bei normalem Freigabe-Link: «Einbetten» nehmen")
             pg.fill("#pwOd", '<iframe src="https://onedrive.live.com/embed?resid=ABC&amp;em=2" width="476"></iframe>'); pg.click("#pwOdOk"); pg.wait_for_timeout(300)
             src = pg.locator("#pwLive").get_attribute("src") if pg.locator("#pwLive").count() else ""
             ok(src.startswith("https://onedrive.live.com/embed?resid=ABC") and pg.locator("[data-pw-ansicht]").count() == 2, "Josua: OneDrive-Einbettung angenommen, mit Umschalter")
+            ok(pg.locator("#pwInhalt a[target=_blank]").get_attribute("href").startswith("https://onedrive.live.com/embed?resid=ABC"), "Josua: Knopf «in OneDrive öffnen» in der Live-Ansicht")
             pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(300)
             ok(pg.locator("#pwLive").count() == 0 and "1. Einleitung" in pg.locator("#pwInhalt").inner_text(), "Josua: zurück zur gespeicherten Version")
             # Steckbrief-Verweis
