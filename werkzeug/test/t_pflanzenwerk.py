@@ -216,6 +216,8 @@ try:
             pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(200); pg.locator("[data-pw-ansicht='live']").click(); pg.wait_for_timeout(800)
             ok("1. Einleitung" in pg.locator("#pwInhalt").inner_text() and "gespeicherte Version" in pg.locator("#pwMsg").inner_text(), "Josua: OneDrive nicht erreichbar: gespeicherte Version mit Hinweis")
             MS["da"] = True
+            pg.reload(); pg.wait_for_timeout(900); pg.click("#pwBtn"); pg.wait_for_timeout(900); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(1500)
+            ok(pg.locator("#pwLive").count() == 1 and "Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text(), "Josua: nach dem Neuladen bleibt OneDrive verbunden (ohne neu verbinden) " + pg.locator("#pwInhalt").inner_text()[:80])
             # Steckbrief-Verweis
             pg.click("#pwZurueck"); pg.wait_for_timeout(300)
             ok(pg.locator(".pw-k[data-pw='topfen'] .pw-n").inner_text()[0] != "0", "Josua: Karte zählt die Pflanzen")
