@@ -12,8 +12,8 @@ ok(cj["name"] == "josua-eicher" and cn["name"] == "nuria-willi", "Namen")
 ok(cj.get("durable_objects") == {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}, {"name": "FREIGABE", "class_name": "Freigabe"}]}, "Josua: Gedächtnis- und Freigabe-Klasse")
 ok(cj.get("migrations") == [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}, {"tag": "v2", "new_sqlite_classes": ["Freigabe"]}], "Josua: SQLite-Migration v1 bleibt, v2 für die Freigabe")
 ok(cj.get("triggers") == {"crons": ["* 21-23 * * *", "*/15 5-19 * * *", "* 4-20 * * *"]}, "Josua: Crons Nacht + Tag")
-ok(cn.get("durable_objects") == {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": "josua-eicher"}]}, "Nuria: nutzt Josuas Gedächtnis")
-ok("migrations" not in cn and "triggers" not in cn, "Nuria: keine eigene Migration, kein Cron")
+ok(cn.get("durable_objects") == {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": "josua-eicher"}, {"name": "FREIGABE", "class_name": "Freigabe"}]}, "Nuria: nutzt Josuas Gedächtnis, eigene Freigabe")
+ok(cn.get("migrations") == [{"tag": "v1", "new_sqlite_classes": ["Freigabe"]}] and "triggers" not in cn, "Nuria: nur Migration für die eigene Freigabe, kein Cron")
 for c, n in ((cj, "Josua"), (cn, "Nuria")):
     ok(c.get("ai") == {"binding": "AI"} and c["assets"]["binding"] == "ASSETS" and c["main"] == "worker.js", n + ": KI und Dateien wie bisher")
 for repo, n in ((J, "Josua"), (N, "Nuria")):

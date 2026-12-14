@@ -26,6 +26,7 @@ for R in "$J" "$N"; do
   kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 lauf "t_freigabe_seite (Josua)" timeout 300 node --no-warnings werkzeug/test/t_freigabe_seite.mjs
+lauf "t_freigabe_seite (Nuria)" bash -c "cd $N && timeout 300 node --no-warnings $J/werkzeug/test/t_freigabe_seite.mjs"
 echo "== Ganzer Ablauf im Browser (Handy und PC)"
 for v in jpub npub jcl ncl; do
   case $v in jcl) [ -f "$JC" ] || continue;; ncl) [ -f "$N/werkzeug/claude_index.html" ] || continue;; esac

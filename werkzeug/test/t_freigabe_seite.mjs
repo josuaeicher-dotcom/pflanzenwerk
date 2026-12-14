@@ -23,9 +23,9 @@ function speicher() { const m = new Map(); return { m,
   async put(k, v) { if (typeof k === 'object') { for (const [a, b] of Object.entries(k)) m.set(a, structuredClone(b)); } else m.set(k, structuredClone(v)); },
   async delete(k) { return m.delete(k); }, async deleteAll() { m.clear(); }, async list({ prefix = '' } = {}) { return new Map([...m].filter(([k]) => k.startsWith(prefix))); },
   async setAlarm() {}, async deleteAlarm() {} }; }
-const DO = new W.Freigabe({ storage: speicher() }, {});
+const DOs = {}, inst = n => (DOs[n] ||= new W.Freigabe({ storage: speicher() }, {}));
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
-const env = { GROQ_API_KEY: 'gsk_test', FREIGABE: { idFromName: n => n, get: () => DO },
+const env = { GROQ_API_KEY: 'gsk_test', FREIGABE: { idFromName: n => n, get: n => inst(n) },
   ASSETS: { fetch: async r => { let p = decodeURIComponent(new URL(r.url).pathname); if (p.endsWith('/')) p += 'index.html';
     const f = path.join(REPO, p); if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return new Response('nicht da', { status: 404 });
     return new Response(fs.readFileSync(f), { headers: { 'content-type': TYP[path.extname(f)] || 'application/octet-stream' } }); } } };
@@ -60,7 +60,7 @@ await J.pg.evaluate(([id, png]) => {
   localStorage.setItem('pk:rundgang', 'fertig');
   localStorage.setItem('pk:lists', JSON.stringify([{ id: 'l1', name: 'ÜK Prüfung', ids: ['abies-alba', 'acer-rubrum'] }]));
   localStorage.setItem('pk:ov', JSON.stringify({ 'neu-test1': { la: 'Xus josuae', de: 'Josuas Testpflanze', syn: [], fam: 'F', typ: 'Staude', tags: [], hoehe: '', farben: [], bluete: null, laub: '', st: 'S', boden: '', verw: '', bes: '', imgs: [{ id, k: 'pflanze' }] } }));
-  localStorage.setItem('pk:pw', JSON.stringify({ p: { 'topfen': ['abies-alba'] }, d: {}, v: { 'wyss-2026-12': 1 } }));
+  localStorage.setItem('pk:pw', JSON.stringify({ p: { 'topfen': ['abies-alba'] }, d: { topfen: { od: 'https://1drv.ms/w/c/abc123/EXyzGEHEIM?e=1' } }, v: { 'wyss-2026-12': 1 } }));
 }, [FOTO_ID, PNG]);
 await J.pg.reload(); await J.pg.waitForTimeout(1200);
 await J.pg.evaluate(([tok, uid, png]) => { fbUser = { uid, email: 'josua@test.ch', getIdToken: async () => tok };
@@ -68,7 +68,12 @@ await J.pg.evaluate(([tok, uid, png]) => { fbUser = { uid, email: 'josua@test.ch
     getDoc: async ref => ref.includes('fotos') ? { exists: () => true, data: () => ({ d: png }) } : { exists: () => false, data: () => ({}) } }; }, [TOK, UID, PNG]);
 await J.pg.evaluate(() => kontoOpen()); await J.pg.waitForTimeout(800);
 ok(await J.pg.isVisible('#kFg [data-k="fgneu"]'), 'Josua: Konto zeigt «Code erstellen»');
+ok(await J.pg.isVisible('#fgTage') && await J.pg.$eval('#fgTage', e => e.value) === '3', 'Josua: Gültigkeit wählbar, vorgewählt 3 Tage');
+await J.pg.selectOption('#fgTage', '7');
 await J.pg.click('#kFg [data-k="fgneu"]'); await J.pg.waitForTimeout(2500);
+ok(/Gültig bis/.test(await J.pg.textContent('#kFg')) && await J.pg.evaluate(() => Math.abs(JSON.parse(localStorage.getItem('pkc:freigabe')).bis - Date.now() - 7 * 864e5) < 6e4), 'Code gilt 1 Woche');
+await J.pg.selectOption('#fgTage2', '14'); await J.pg.click('#kFg [data-k="fgdauer"]'); await J.pg.waitForTimeout(800);
+ok(await J.pg.evaluate(() => Math.abs(JSON.parse(localStorage.getItem('pkc:freigabe')).bis - Date.now() - 14 * 864e5) < 6e4), 'Gültigkeit auf 2 Wochen geändert');
 const codeText = (await J.pg.textContent('.fg-code') || '').trim(), CODE = codeText.replace(/\D/g, '');
 if (process.env.BILDER) await J.pg.screenshot({ path: process.env.BILDER + '/fg_josua.png' });
 await axePruef(J.pg, '#konto');
@@ -97,6 +102,7 @@ if (process.env.BILDER) await B.pg.screenshot({ path: process.env.BILDER + '/fg_
 await axePruef(B.pg, 'body');
 ok(await B.pg.isVisible('#ansBand') && /Freigabe-Code/.test(await B.pg.textContent('#ansBand')), 'Band oben: nur anschauen');
 ok(await B.pg.evaluate(() => JSON.parse(localStorage.getItem('pk:lists'))[0].name === 'ÜK Prüfung'), 'Besucher sieht Josuas Listen');
+ok(await B.pg.evaluate(() => !/1drv|GEHEIM/.test(localStorage.getItem('pk:pw') || '') && /topfen/.test(localStorage.getItem('pk:pw') || '')), 'Besucher bekommt den OneDrive-Link nicht');
 ok(await B.pg.evaluate(() => localStorage.getItem('pk:eigen') === null), 'eigene Daten des Besuchers sind in der Ansicht nicht dabei');
 await B.pg.fill('#q', 'Xus'); await B.pg.waitForTimeout(400);
 ok(/Josuas Testpflanze/.test(await B.pg.textContent('#list')), 'Besucher sieht Josuas eigene Pflanze');
@@ -110,7 +116,8 @@ ok(/ÜK Prüfung/.test(await B.pg.textContent('#lern')) && !(await B.pg.isVisibl
 await B.pg.evaluate(() => { lzClose(); document.getElementById('fortBtn').click(); }); await B.pg.waitForTimeout(500);
 ok(await B.pg.isVisible('#fortT'), 'Fortschritt sichtbar');
 await B.pg.evaluate(() => { try { lzClose(); } catch (e) {} document.getElementById('pwBtn').click(); }); await B.pg.waitForTimeout(1500);
-ok(/Topfen/.test(await B.pg.evaluate(() => (document.getElementById('pwBox') || {}).textContent || '')), 'Pflanzenwerk mit Lerndokus sichtbar');
+if (await B.pg.evaluate(() => !!window.PW_LISTE)) ok(/Topfen/.test(await B.pg.evaluate(() => (document.getElementById('pwBox') || {}).textContent || '')), 'Pflanzenwerk mit Lerndokus sichtbar');
+else ok(await B.pg.evaluate(() => !!document.getElementById('pwBox')), 'Pflanzenwerk sichtbar (Seite ohne eigene Lerndokus)');
 // Besucher ändert etwas (z. B. Aussehen): bleibt nur im Speicher, nichts geht an den Server
 posts.length = 0;
 await B.pg.evaluate(() => { store.set('pk:lists', '[]'); localStorage.setItem('pk:stats', '{"x":1}'); }); await B.pg.waitForTimeout(5500);

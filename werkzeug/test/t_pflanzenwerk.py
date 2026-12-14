@@ -38,8 +38,10 @@ dl = docx.Document(); dl.add_paragraph("Deckblatt"); dl.add_heading("1. Live-Sta
 dl.add_paragraph('<script>window.HACK=4</script> Neu geschrieben in Word.')
 LIVE_DOCX = os.path.join(tmp, "Live.docx"); dl.save(LIVE_DOCX); LIVE_BYTES = open(LIVE_DOCX, "rb").read()
 def b64u(s): return "u!" + base64.urlsafe_b64encode(s.encode()).decode().rstrip("=")
-MS = {"tok": 0, "fehl401": 0, "n401": 0, "dl": 0, "name": "Topfen.docx", "roles": ["write"], "da": True}
+MS = {"stand": "2026-12-14T12:30:00Z", "bytes": None, "tok": 0, "fehl401": 0, "n401": 0, "dl": 0, "name": "Topfen.docx", "roles": ["write"], "da": True}
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "authorization, prefer, content-type", "access-control-allow-methods": "GET, POST, OPTIONS"}
+dl2 = docx.Document(); dl2.add_heading("1. Zweiter Stand aus Word", 1); dl2.add_paragraph("Nachträglich im Word geändert.")
+LIVE2 = os.path.join(tmp, "Live2.docx"); dl2.save(LIVE2); LIVE2_BYTES = open(LIVE2, "rb").read(); MS["bytes"] = LIVE_BYTES
 def ms_route(route):
     req = route.request; u = req.url; js = {**CORS, "content-type": "application/json"}
     if req.method == "OPTIONS": return route.fulfill(status=204, headers=CORS, body="")
@@ -51,9 +53,9 @@ def ms_route(route):
         if not req.headers.get("authorization", "").startswith("Badger T") or not MS["da"] or b64u(LINK) not in u:
             return route.fulfill(status=404, headers=js, body=json.dumps({"error": {"code": "itemNotFound"}}))
         if u.split("?")[0].endswith("/permission"): return route.fulfill(status=200, headers=js, body=json.dumps({"roles": MS["roles"]}))
-        return route.fulfill(status=200, headers=js, body=json.dumps({"name": MS["name"], "size": len(LIVE_BYTES), "lastModifiedDateTime": "2026-12-14T12:30:00Z", "file": {}, "@content.downloadUrl": "https://my.microsoftpersonalcontent.com/download/x?t=1"}))
+        return route.fulfill(status=200, headers=js, body=json.dumps({"name": MS["name"], "size": len(MS["bytes"]), "lastModifiedDateTime": MS["stand"], "file": {}, "@content.downloadUrl": "https://my.microsoftpersonalcontent.com/download/x?t=1"}))
     if u.startswith("https://my.microsoftpersonalcontent.com/download/"):
-        MS["dl"] += 1; return route.fulfill(status=200, headers={**CORS, "content-type": "application/octet-stream"}, body=LIVE_BYTES)
+        MS["dl"] += 1; return route.fulfill(status=200, headers={**CORS, "content-type": "application/octet-stream"}, body=MS["bytes"])
     route.fulfill(status=404, body="")
 
 def api(route):
@@ -197,27 +199,40 @@ try:
             gesp = pg.evaluate("((JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}).od||''")
             ok("Jeder mit dem Link" in pg.locator("#pwOdMsg").inner_text() and pg.locator("#pwLive").count() == 0 and gesp == "", "Josua: Datei nicht erreichbar: Hinweis, nichts gespeichert")
             MS["da"] = True; MS["fehl401"] = 1; t0 = MS["tok"]
-            pg.fill("#pwOd", LINK); pg.click("#pwOdOk"); pg.wait_for_timeout(1500)
+            pg.fill("#pwOd", LINK); pg.click("#pwOdOk"); pg.wait_for_timeout(1800)
             inh = pg.locator("#pwInhalt").inner_text()
-            ok("Live-Stand aus Word" in inh and "Neu geschrieben" in inh and "Deckblatt" not in inh, "Josua: Live-Ansicht zeigt die Word-Datei aus OneDrive")
-            ok(pg.evaluate("!window.HACK") and pg.locator("#pwInhalt script, #pwInhalt iframe").count() == 0, "Josua: Live-Inhalt ist bereinigt (kein Skript, kein Fenster)")
+            ok("Live-Stand aus Word" in inh and "Neu geschrieben" in inh and "Deckblatt" not in inh, "Josua: verbundene Lerndoku zeigt die Word-Datei aus OneDrive")
+            ok(pg.evaluate("!window.HACK") and pg.locator("#pwInhalt script, #pwInhalt iframe").count() == 0, "Josua: Inhalt aus Word ist bereinigt (kein Skript, kein Fenster)")
             ok(MS["n401"] >= 1 and MS["tok"] - t0 == 1, f"Josua: abgelaufener Gast-Schlüssel wird einmal erneuert ({MS['n401']} × 401, {MS['tok'] - t0} neu)")
-            ok(pg.locator("#pwLive a[target=_blank]").get_attribute("href") == LINK and "Kann anzeigen" in pg.locator("#pwLive").inner_text(), "Josua: «In OneDrive öffnen» und Warnung bei Link zum Bearbeiten")
-            ok(pg.locator("[data-pw-ansicht]").count() == 2 and pg.evaluate("((JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}).od") == LINK, "Josua: Link gespeichert, Umschalter da")
-            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(300)
-            ok(pg.locator("#pwLive").count() == 0 and "1. Einleitung" in pg.locator("#pwInhalt").inner_text(), "Josua: zurück zur gespeicherten Version")
+            ok(pg.locator("[data-pw-ansicht]").count() == 0 and pg.locator("#pwInWord").get_attribute("href") == LINK and pg.locator("#pwBearb").is_hidden() and pg.locator("#pwVersion").is_hidden() and pg.locator("#pwVerlauf").is_hidden(),
+               "Josua: eine Version: kein Umschalter, kein Bearbeiten/Hochladen, Knopf «In Word bearbeiten»")
+            ok("Kann anzeigen" in pg.locator("#pwLive").inner_text(), "Josua: Warnung bei Link zum Bearbeiten")
+            dd = pg.evaluate("(JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}")
+            ok(dd.get("od") == LINK and dd.get("t", 0) > 0 and dd.get("ods") == "2026-12-14T12:30:00Z", "Josua: Link und Kopie vom Word-Stand gespeichert " + json.dumps(dd)[:120])
             n_dl = MS["dl"]; MS["roles"] = ["read"]
-            pg.locator("[data-pw-ansicht='live']").click(); pg.wait_for_timeout(800)
+            pg.click("#pwZurueck"); pg.wait_for_timeout(500); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(1500)
             ok("Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text() and MS["dl"] == n_dl and "Kann anzeigen" not in pg.locator("#pwLive").inner_text(), "Josua: unveränderte Datei wird nicht nochmals geladen, keine Warnung bei «Kann anzeigen»")
             MS["name"] = "Topfen.pdf"
             m = pg.evaluate("pwOdHolen('" + LINK + "').then(()=>'ok',e=>e.message)")
             ok("Word-Datei" in m, f"Josua: Link auf eine andere Datei wird erkannt ({m})")
             MS["name"] = "Topfen.docx"; MS["da"] = False
-            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(200); pg.locator("[data-pw-ansicht='live']").click(); pg.wait_for_timeout(800)
-            ok("1. Einleitung" in pg.locator("#pwInhalt").inner_text() and "gespeicherte Version" in pg.locator("#pwMsg").inner_text(), "Josua: OneDrive nicht erreichbar: gespeicherte Version mit Hinweis")
-            MS["da"] = True
             pg.reload(); pg.wait_for_timeout(900); pg.click("#pwBtn"); pg.wait_for_timeout(900); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(1500)
-            ok(pg.locator("#pwLive").count() == 1 and "Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text(), "Josua: nach dem Neuladen bleibt OneDrive verbunden (ohne neu verbinden) " + pg.locator("#pwInhalt").inner_text()[:80])
+            ok("Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text() and "Ohne Verbindung" in pg.locator("#pwLive").inner_text() and pg.locator("#pwInWord").count() == 1, "Josua: nach Neuladen noch verbunden; ohne OneDrive die Kopie vom letzten Stand")
+            MS["da"] = True; MS["stand"] = "2026-12-14T18:00:00Z"; MS["bytes"] = LIVE2_BYTES
+            pg.click("#pwZurueck"); pg.wait_for_timeout(500)
+            pg.evaluate("PWodZeit=0"); pg.evaluate("pwKopienAuffrischen()"); pg.wait_for_timeout(2500)
+            dd = pg.evaluate("(JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}")
+            ok(dd.get("ods") == "2026-12-14T18:00:00Z", "Josua: beim Öffnen der Seite wird die Kopie im Hintergrund aktuell (für Freigabe-Code und offline)")
+            MS["da"] = False
+            pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(1500)
+            ok("Zweiter Stand aus Word" in pg.locator("#pwInhalt").inner_text(), "Josua: offline gibt es den neusten Stand aus dem Hintergrund")
+            MS["da"] = True
+            pg.click("#pwOdWeg"); pg.wait_for_timeout(1200)
+            ok(pg.locator("#pwInWord").count() == 0 and pg.locator("#pwBearb").is_visible() and "Zweiter Stand aus Word" in pg.locator("#pwInhalt").inner_text(), "Josua: Trennen: letzter Stand bleibt, Bearbeiten wieder da")
+            MS["stand"] = "2026-12-14T12:30:00Z"; MS["bytes"] = LIVE_BYTES
+            pg.click("#pwOrig"); pg.wait_for_timeout(400)
+            if pg.locator("#pwOrig").count(): pg.click("#pwOrig"); pg.wait_for_timeout(1200)
+            ok("1. Einleitung" in pg.locator("#pwInhalt").inner_text(), "Josua: danach zurück zur Version der Seite möglich")
             # Steckbrief-Verweis
             pg.click("#pwZurueck"); pg.wait_for_timeout(300)
             ok(pg.locator(".pw-k[data-pw='topfen'] .pw-n").inner_text()[0] != "0", "Josua: Karte zählt die Pflanzen")
@@ -243,8 +258,7 @@ try:
             pg.locator(f"#pwPfl [data-id='{pid}'] [data-pw-weg]").click(); pg.wait_for_timeout(200)
             ok(pid not in json.loads(pg.evaluate("localStorage.getItem('pk:pw')"))["p"]["topfen"], "Josua: Pflanze entfernt")
             # direkt auf der Seite bearbeiten, ohne neu hochzuladen
-            ok(not pg.locator("#pwBearb").is_visible(), "Josua: in der Live-Ansicht kein Bearbeiten")
-            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(800)
+            ok(pg.locator("#pwBearb").is_visible(), "Josua: nicht verbundene Lerndoku kann auf der Seite bearbeitet werden")
             pg.evaluate(f"pwSetzen(['{pid}'],true)"); pg.wait_for_timeout(200)
             ok(pg.locator("#pwInhalt .pw-auto").count() == 1, "Josua: Pflanzen-Kapitel auch in der gespeicherten Ansicht")
             pg.click("#pwBearb"); pg.wait_for_timeout(300)
@@ -339,7 +353,6 @@ try:
             ok("GEÄNDERT VON JOSUA" in xml and "<w:drawing" in xml and "1. Einleitung" in xml, "Josua: Word-Datei enthält die bearbeitete Version mit Bildern")
             ok("C62828" in xml.upper() and "<w:tbl>" in xml and '<w:sz w:val="32"/>' in xml, "Josua: Word-Datei hat Farbe, Tabelle und 16 pt")
             pg.click("#pwZurueck"); pg.wait_for_timeout(300); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
-            pg.locator("[data-pw-ansicht='gespeichert']").click(); pg.wait_for_timeout(800)
             ok("GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: bearbeitete Version bleibt")
             ok(pg.locator("#pwInhalt .pw-f-rot").count() >= 1 and pg.locator("#pwInhalt .pw-pt-16").count() >= 1 and pg.locator("#pwInhalt .pw-m").count() >= 1 and pg.locator("#pwInhalt font").count() == 0 and pg.locator("#pwInhalt table.pw-tabelle").count() >= 1, "Josua: Farbe, Grösse, Markieren und Tabelle bleiben nach dem Speichern")
             pg.click("#pwZurueck"); pg.wait_for_timeout(300)

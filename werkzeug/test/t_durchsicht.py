@@ -84,7 +84,7 @@ try:
         t = pg.evaluate("document.querySelector('.sheet:not([hidden]) .card, dialog[open]').innerText")
         ok(".." not in t, f"{name}: Fortschritt ohne doppelten Punkt")
         pg.goto(url); pg.wait_for_timeout(900)
-        # Rundgang: neue Schritte, Freigabe nur bei Josua
+        # Rundgang: neue Schritte, Freigabe-Code auf beiden Seiten
         pg.evaluate("rgStart()"); pg.wait_for_timeout(300); pg.click("[data-rg=lang]"); pg.wait_for_timeout(500)
         titel, konto = [], ""
         for _ in range(25):
@@ -94,7 +94,7 @@ try:
             if t == "Konto": konto = pg.inner_text("#rgX")
             pg.click("#rgWeiter"); pg.wait_for_timeout(350)
         ok("Pflanze des Tages" in titel and "Pflanzenwerk" in titel and len(titel) >= 15, f"{name}: Rundgang mit allen Schritten ({len(titel)})")
-        ok(("Freigabe-Code" in konto) == (name == "Josua") and "angemeldet" in konto, f"{name}: Konto-Schritt passt zur Seite ({konto[:90]}…)")
+        ok("Freigabe-Code" in konto and "angemeldet" in konto, f"{name}: Konto-Schritt nennt den Freigabe-Code ({konto[:90]}…)")
         pg.click("#rgWeiter"); pg.wait_for_timeout(200)
         ok(pg.evaluate("localStorage.getItem('pk:rundgang')") == "fertig2", f"{name}: Rundgang merkt sich die neue Version")
         # Daten (beide Seiten): Laub-Filter erfasst jede Pflanze, keine Blütenfarbe ohne Blütezeit, keine doppelten deutschen Namen

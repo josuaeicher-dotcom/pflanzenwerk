@@ -27,8 +27,8 @@ function speicher() {
     async list({ prefix = '' } = {}) { return new Map([...m].filter(([k]) => k.startsWith(prefix)).sort()); },
     async setAlarm(t) { alarm = t; }, async deleteAlarm() { alarm = null; } };
 }
-const st = speicher(), DO = new W.Freigabe({ storage: st }, {});
-const env = { GROQ_API_KEY: 'gsk_test', FREIGABE: { idFromName: n => n, get: () => DO },
+const st = speicher(), DO = new W.Freigabe({ storage: st }, {}), ixSt = speicher(), IX = new W.Freigabe({ storage: ixSt }, {});
+const env = { GROQ_API_KEY: 'gsk_test', FREIGABE: { idFromName: n => n, get: n => n === 'fg-index' ? IX : DO },
   ASSETS: { fetch: async r => new Response('inhalt ' + new URL(r.url).pathname) } };
 const B = 'https://josua-eicher.pflanzenwerk.workers.dev';
 const ruf = (p, { m = 'GET', body, cookie, ip = '1.1.1.1' } = {}) => W.default.fetch(new Request(B + p, { method: m,
