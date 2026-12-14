@@ -1,6 +1,6 @@
 ﻿/* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
-   Mit Internet wird immer zuerst die neuste Version geholt, damit Änderungen sofort ankommen. */
-const CACHE = "pflanzen-v96";
+   Mit Internet wird zuerst die neuste Version geholt; bei langsamem Netz startet nach 2 Sekunden die gespeicherte. */
+const CACHE = "pflanzen-v97";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 
@@ -19,10 +19,19 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.open(FOTO).then(c => c.match(e.request.url, { ignoreVary: true })).then(m => m || fetch(e.request)).catch(() => fetch(e.request)));
     return;
   }
-  e.respondWith(
-    fetch(e.request).then(r => {
-      if (r.ok && new URL(e.request.url).origin === location.origin) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
-      return r;
-    }).catch(() => caches.match(e.request).then(m => m || caches.match("./index.html")))
-  );
+  /* Zuerst die neuste Version vom Netz. Dauert das länger als 2 Sekunden (schlechtes Netz, z. B. im Gewächshaus),
+     startet sofort die gespeicherte Version; die neue wird im Hintergrund gespeichert und kommt beim nächsten Öffnen. */
+  const netz = fetch(e.request).then(r => {
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return r;
+  });
+  const gespeichert = () => caches.match(e.request).then(m => m || caches.match("./index.html"));
+  e.waitUntil(netz.catch(() => {}));
+  e.respondWith(new Promise(fertig => {
+    let da = false;
+    const geben = r => { if (!da && r) { da = true; fertig(r); } };
+    const uhr = setTimeout(() => gespeichert().then(geben), 2000);
+    netz.then(r => { clearTimeout(uhr); geben(r); })
+      .catch(() => { clearTimeout(uhr); gespeichert().then(m => { if (!da) { da = true; fertig(m || Response.error()); } }); });
+  }));
 });
