@@ -97,14 +97,15 @@ try:
         ok(("Freigabe-Code" in konto) == (name == "Josua") and "angemeldet" in konto, f"{name}: Konto-Schritt passt zur Seite ({konto[:90]}…)")
         pg.click("#rgWeiter"); pg.wait_for_timeout(200)
         ok(pg.evaluate("localStorage.getItem('pk:rundgang')") == "fertig2", f"{name}: Rundgang merkt sich die neue Version")
-        # Daten: Laub-Filter erfasst jede Pflanze, keine Blütenfarbe ohne Blütezeit, keine doppelten deutschen Namen (nur Josua geprüft)
-        if name == "Josua":
+        # Daten (beide Seiten): Laub-Filter erfasst jede Pflanze, keine Blütenfarbe ohne Blütezeit, keine doppelten deutschen Namen
+        if True:
             r = pg.evaluate("""()=>{const pl=ALL.filter(p=>!p.deleted);return {laub:pl.filter(p=>!(LAU.i.test(p.laub)||LAU.s.test(p.laub))).map(p=>p.la),
               farbe:pl.filter(p=>!p.bluete&&p.farben.length).map(p=>p.la),de:pl.map(p=>p.de).filter((d,i,a)=>d&&a.indexOf(d)!==i)}}""")
             ok(not r["laub"], f"{name}: jede Pflanze erscheint beim Laub-Filter {r['laub']}")
             ok(not r["farbe"], f"{name}: keine Blütenfarbe ohne Blütezeit {r['farbe']}")
             ok(not r["de"], f"{name}: keine doppelten deutschen Namen {r['de']}")
-            # Lerndokus: ohne Zugang leer, danach (Zugang da) beim nächsten Öffnen da
+        # Lerndokus (nur Josua hat eigene): ohne Zugang leer, danach (Zugang da) beim nächsten Öffnen da
+        if name == "Josua":
             ZUSTAND["liste"] = 404
             pg.evaluate("()=>{PWL=null;PWLp=null}")
             n1 = pg.evaluate("async()=>{await pwOpen();await new Promise(r=>setTimeout(r,300));return document.querySelectorAll('#pwBox .pw-k').length}")

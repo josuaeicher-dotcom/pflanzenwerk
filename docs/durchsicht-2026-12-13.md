@@ -40,9 +40,12 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Karteikarten-Korrektur live (Josua sw v96, Nuria v92), Cloudflare-Bau beider Seiten success, alle.sh 49 Gruppen ALLE OK
 - Durchsicht abgeschlossen; Vorschläge und Ideen unten wurden Josua genannt
 
+## Nachtrag 14.12. (auf Wunsch von Josua)
+- Nuria-Daten korrigiert: doppelte Namen (Gold-Garbe, Gold-Fetthenne, Berg-Waldrebe), 55 Laub-Angaben mit Immergrün/Sommergrün/Wintergrün,
+  28 Blütenfarben ohne Blütezeit geleert, Weiss-/Nordmannstanne Pfahlwurzler; t_durchsicht prüft Daten jetzt für beide Seiten (Nuria sw v93)
+
 ## Nicht geändert (Vorschläge für Josua)
 - Namen: Hagebutte → Hunds-Rose, Schwertlilie → Sibirische Schwertlilie, Erdbeerrhabarber → Rhabarber, Kalanchoe ceratophylla ohne deutschen Namen
-- Nuria-Daten: doppelte deutsche Namen (Schafgarbe, Fetthenne, Clematis), viele Laub-Angaben ohne Immergrün/Sommergrün
 - Claude-Versionen (Artifacts josua_claude.html 6.12., Nuria claude_index.html 9.12.) sind alt
 ## Ideen
 - Lerndoku: Pflanzen-Vorschlag aus dem Text direkt beim Hochladen; Wochenziel/Erinnerung; Prüfungsmodus mit Fotos aus dem eigenen Betrieb;
