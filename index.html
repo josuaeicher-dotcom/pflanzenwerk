@@ -3305,7 +3305,7 @@ ${Array.from({length:67},(_,i)=>`.pw-pt-${i+6}{font-size:${i+6}pt}`).join("")}
 .pw-edit td,.pw-edit th{min-width:60px}
 .pw-edit img{cursor:pointer}.pw-edit img.pw-sel{outline:4px solid var(--accent);outline-offset:2px}
 .pw-ansicht{display:flex;gap:6px;margin:10px 0}
-html[data-ansicht] .pw-od,html[data-ansicht] #pwInWord{display:none!important}.pw-od{margin:26px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
+html[data-ansicht] .pw-od,html[data-ansicht] #pwInWord{display:none!important}.pw-wahl{margin:10px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card,rgba(255,255,255,.04))}.pw-wahl p{margin:0 0 8px}.pw-od{margin:26px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
 .pw-schritte{margin:6px 0 8px;padding-left:1.3em}.pw-schritte li{margin:2px 0}
 .pw-od h3{font:500 1.05rem/1.2 var(--display);margin:0 0 4px}
 .pw-ref{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:.88rem;color:var(--mute)}
@@ -3436,7 +3436,7 @@ async function pwDoku(id){
 <div class="pw-kontext" id="pwTabLeiste" hidden><b>Tabelle</b><button type="button" class="chip" data-pw-tab="zeile">+ Zeile darunter</button><button type="button" class="chip" data-pw-tab="spalte">+ Spalte rechts</button><button type="button" class="chip" data-pw-tab="zeileweg">Zeile löschen</button><button type="button" class="chip" data-pw-tab="spalteweg">Spalte löschen</button><button type="button" class="chip danger" data-pw-tab="weg">Tabelle löschen</button></div>
 </div>
 <div class="pw-doku" id="pwInhalt"><p class="pw-msg">Wird geladen …</p></div>
-<section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Immer die neuste Version aus Word (freiwillig)</h3>
+<section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Im Word bearbeiten: mit OneDrive verbinden (empfohlen)</h3>
 <p class="pw-msg">Liegt die Lerndoku in deinem OneDrive, zeigt die Seite immer den Stand aus Word. Ändern tust du sie dann nur noch im Word (Knopf «In Word bearbeiten»). So gehts:</p>
 <ol class="pw-msg pw-schritte"><li>In OneDrive bei der Lerndoku auf <b>«Teilen»</b> tippen.</li><li>Beim Stift-Symbol <b>«Kann anzeigen»</b> wählen.</li><li><b>«Link kopieren»</b> und den Link hier einfügen.</li></ol>
 <p class="pw-msg">Wer den Link kennt, kann die Lerndoku lesen. Mit «Kann anzeigen» kann sie niemand ändern. Leute mit deinem Freigabe-Code sehen den Link nie, nur den Inhalt.</p>${doc.od?`<p class="pw-msg">«Trennen»: Die Lerndoku bleibt mit dem letzten Stand hier, und du bearbeitest sie wieder auf der Seite.</p>`:""}
@@ -3702,7 +3702,13 @@ async function pwKlick(e){
     i.classList.remove("pw-sel");pwKontext();const r=document.createRange();r.selectNodeContents(c);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$("pwInhalt").focus({preventScroll:true});sel.removeAllRanges();sel.addRange(r);pwGeaendert();return}
   if(id==="pwBildNeu"){$("pwBildDatei").click();return}
   if(b.dataset.pwTab){pwSnap();pwTabelle(b.dataset.pwTab);pwGeaendert();pwKontext();return}
-  if(id==="pwBearb"){pwEdit(true);return}
+  /* Bearbeiten: zuerst das Word empfehlen (eine Version), auf der Seite nur als zweite Wahl */
+  if(id==="pwBearb"){const w=$("pwBearbWahl");if(w){w.remove();return}
+    b.closest(".pw-akt").insertAdjacentHTML("afterend",`<div class="pw-wahl" id="pwBearbWahl" role="group" aria-label="Wie bearbeiten?"><p><b>Am besten im Word bearbeiten.</b> Dann gibt es nur eine Version: Du änderst im Word, und die Seite zeigt es automatisch an.</p>
+<div class="pw-row"><button type="button" class="btn small primary" id="pwZuWord">Mit Word verbinden</button><button type="button" class="btn small" id="pwDochHier">Trotzdem hier bearbeiten</button></div>
+<p class="pw-msg">Was du hier auf der Seite änderst, ist nicht in deinem Word.</p></div>`);$("pwZuWord").focus();return}
+  if(id==="pwZuWord"){$("pwBearbWahl")?.remove();const f=$("pwOd");if(f){f.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});f.focus({preventScroll:true})}return}
+  if(id==="pwDochHier"){$("pwBearbWahl")?.remove();pwEdit(true);return}
   if(id==="pwAbbr"){if(PWC.dirty&&!arm(b))return;PWC.dirty=false;pwEntwurfWeg();pwInhaltZeigen();return}
   if(id==="pwBildWeg"){pwSnap();const i=$("pwInhalt").querySelector("img.pw-sel");if(!i){pwMsg("Tippe zuerst auf ein Bild.",true);return}const f=i.closest("figure");i.remove();if(f&&!f.querySelector("img")&&!f.textContent.trim())f.remove();pwGeaendert();pwKontext();return}
   if(id==="pwSpeichern"){
