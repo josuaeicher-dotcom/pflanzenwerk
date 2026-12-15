@@ -38,13 +38,14 @@ async function abgleich(art){
   if(!fbUser||!FB||syncBusy)return;
   syncBusy=true;const warDirty=syncDirty||dGet().length>0;syncDirty=false;
   try{
-    const uid=fbUser.uid,mine=localStorage.getItem("pk:uid")===uid,B=mine?await pkBasisHol(uid):null,L=lokalDaten(),LT=pkZeiten(),lt=+localStorage.getItem("pk:syncT")||0;
+    const uid=fbUser.uid,vorher=localStorage.getItem("pk:uid"),mine=vorher===uid,B=mine?await pkBasisHol(uid):null,L=lokalDaten(),LT=pkZeiten(),lt=+localStorage.getItem("pk:syncT")||0;
     let pause=false,fremd=null;
     const o=await kontoTx(r=>{
       pause=false;fremd=null;
       if(!r){const t=Date.now(),kt={};Object.keys(L).forEach(k=>kt[k]=+LT[k]||t);return {doc:{data:L,t,kt,v:2},data:L,t,kt,lokalNeu:[]}}
       const R=r.data&&typeof r.data==="object"?r.data:{},rt=+r.t||0;
-      if(!mine){fremd={R,rt,kt:r.kt&&typeof r.kt==="object"?r.kt:{}};return null}
+      /* Gerät gehörte einem anderen Konto: dessen Stand nicht mischen. War hier noch nie jemand angemeldet: zusammenführen (sonst gehen z. B. Listen verloren, die vor dem Anmelden gemacht wurden) */
+      if(!mine&&vorher){fremd={R,rt,kt:r.kt&&typeof r.kt==="object"?r.kt:{}};return null}
       if(rt<=lt&&!warDirty)return null;
       /* beschäftigt: eigene Änderungen trotzdem sofort hochladen, Neues vom anderen Gerät erst danach übernehmen (sonst bleibt z. B. eine neue Liste nur auf diesem Gerät) */
       const halten=rt>lt&&art!=="first"&&beschaeftigt();
@@ -56,6 +57,7 @@ async function abgleich(art){
       const t=Math.max(Date.now(),rt+1);
       return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu,halten:halten&&m.lokalNeu.length>0};
     });
+    syncFehlN=0;syncFehler="";   /* das Konto hat geantwortet */
     if(fremd){
       /* dieses Gerät gehörte noch keinem oder einem anderen Konto: den Stand hier aufheben, dann den Stand des Kontos übernehmen */
       dClear();
@@ -87,10 +89,14 @@ async function abgleich(art){
       syncBusy=false;try{sessionStorage.setItem("pkk:neu","1")}catch(e){}
       ansichtMerken();location.reload();return;
     }
-  }catch(e){syncDirty=true;if(art!=="up")kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.")}
+  }catch(e){syncDirty=true;syncFehlN++;syncFehler=syncGrund(e);if(art!=="up")kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.")
+    if(syncFehlN===2)toast("Deine Änderungen konnten nicht ins Konto gespeichert werden ("+syncFehler+"). Sie bleiben auf diesem Gerät, es wird weiter versucht.")}
   syncBusy=false;kontoInfo();
   if(syncDirty){clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,5000)}
 }
+/* Fehler beim Speichern ins Konto nicht verschweigen (sonst fehlen Listen auf dem anderen Gerät, ohne dass man es merkt) */
+let syncFehlN=0,syncFehler="";
+const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailable|network|offline|failed to fetch/i.test(c)||navigator.onLine===false?"keine Internetverbindung":/permission|unauth/i.test(c)?"kein Zugriff aufs Konto, bitte neu anmelden":/invalid-argument|resource-exhausted|too large|exceeds/i.test(c)?"zu viele Daten":c?"Fehler: "+c.slice(0,60):"unbekannter Fehler"};
 const syncUp=()=>abgleich("up");
 const syncDown=first=>abgleich(first?"first":"down");
 /* ältere Stände im Konto: höchstens alle 3 Stunden einer, die letzten 20 bleiben */
@@ -145,7 +151,7 @@ function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
   const warte=!fbUser&&!authDa&&!!kIn();b.textContent=fbUser?"Konto ✓":warte?"Konto …":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
-  if(i)i.textContent=msg||(warte?"Anmeldung wird geladen …":fbUser?("Angemeldet als "+fbUser.email+". "+(syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
+  if(i)i.textContent=msg||(warte?"Anmeldung wird geladen …":fbUser?("Angemeldet als "+fbUser.email+". "+(syncFehlN>=2?"Achtung: Deine Änderungen wurden noch nicht ins Konto gespeichert ("+syncFehler+"). Sie bleiben auf diesem Gerät, es wird weiter versucht.":syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
 const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/requires-recent-login":"Bitte melde dich kurz ab und wieder an, dann nochmals löschen.","auth/network-request-failed":"Keine Internetverbindung.","auth/configuration-not-found":"Die Anmeldung ist in Firebase noch nicht eingeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/operation-not-allowed":"Anmelden mit E-Mail ist in Firebase ausgeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/unauthorized-domain":"Diese Seite ist in Firebase nicht erlaubt: In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains diese Adresse hinzufügen."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
