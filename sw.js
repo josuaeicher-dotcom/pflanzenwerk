@@ -1,6 +1,6 @@
 ﻿/* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird zuerst die neuste Version geholt; bei langsamem Netz startet nach 2 Sekunden die gespeicherte. */
-const CACHE = "pflanzen-v103";
+const CACHE = "pflanzen-v104";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 

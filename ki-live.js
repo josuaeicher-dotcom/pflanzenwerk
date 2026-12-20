@@ -35,7 +35,7 @@
     if (laeuft || !an || document.hidden) return;
     laeuft = true; ticken();
     try {
-      const r = await fetch(location.pathname, { headers: { accept: "text/html" }, cache: "no-store", credentials: "same-origin" });
+      const r = await fetch(location.pathname + location.search, { headers: { accept: "text/html" }, cache: "no-store", credentials: "same-origin" });
       if (!r.ok) throw new Error(String(r.status));
       const doc = new DOMParser().parseFromString(await r.text(), "text/html");
       const alt = {};

@@ -157,6 +157,10 @@ select{padding:7px 10px;border:1px solid var(--line);border-radius:10px;backgrou
 .nm{min-width:0}
 .thumb{width:60px;height:60px;border-radius:8px;object-fit:cover;background:var(--off)}
 .sum{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
+/* Art/Licht: nur bei mittlerer Kartenbreite (dort passte sie mal neben die Monate, mal nicht) immer auf eine eigene Zeile */
+.sum .z2{display:contents}
+html:not([data-liste="kompakt"]) #list .sum{container-type:inline-size}
+@container (min-width:360px) and (max-width:599.98px){.sum .z2{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}}
 .mo{display:flex;gap:2px}
 .mo i{width:15px;height:20px;border-radius:3px;background:var(--off);font:600 9px/20px var(--body);font-style:normal;text-align:center;color:var(--mute)}
 .mo i.on{background:var(--accent);color:var(--accent-ink)}
@@ -398,6 +402,7 @@ dd{margin:0;overflow-wrap:anywhere}
 .li>div:first-child{display:grid;min-width:0}
 .li b{font:500 1.15rem/1.2 var(--display);overflow-wrap:anywhere}
 .li small{color:var(--mute);font-size:.85rem}
+.li>div:first-child:has(.lren){display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;flex:1 1 260px}.li .lren{flex:1 1 160px;min-height:44px;font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card,#fff);color:inherit}.li>div:first-child:has(.lren) label{width:100%;font-size:.85rem;color:var(--mute)}
 .lname{margin:8px 0 6px}
 .lname input{font-size:1.05rem}
 .toast .tbtn{margin-left:10px;background:none;border:1px solid currentColor;color:inherit;border-radius:8px;padding:4px 10px;font:inherit;font-weight:600;cursor:pointer}
@@ -1036,7 +1041,9 @@ function card(p){
   if(acts)acts=`<div class="acts">${acts}</div>`;
   return acts+dlh+(window.PW_CARD?window.PW_CARD(p):"")+orig+gal};
   const tagTxt=[vis("grp")?p.typs.join(", "):"",vis("st")?sites:""].filter(Boolean).join(" · ");
-  const sum=(vis("bluete")?`<span class="mo" title="Blütezeit: ${monthText(p)}">${mo}</span><span class="cols">${dots}</span>`:"")+(tagTxt?`<span class="tag">${esc(tagTxt)}</span>`:"")+(vis("bes")&&giftig(p)?'<span class="pill">giftig</span>':"")+(vis("bes")&&neoOf(p)?`<span class="pill neo ${neoOf(p).c}" title="Neophyt">${NEO_L[neoOf(p).c][0]}</span>`:"")+(unsure(p,vis)?'<span class="pill q" title="Angabe unsicher">?</span>':"");
+  /* Art und Licht immer in einer eigenen Zeile unter den Monaten, damit alle Karten gleich aussehen */
+  const z2=(tagTxt?`<span class="tag">${esc(tagTxt)}</span>`:"")+(vis("bes")&&giftig(p)?'<span class="pill">giftig</span>':"")+(vis("bes")&&neoOf(p)?`<span class="pill neo ${neoOf(p).c}" title="Neophyt">${NEO_L[neoOf(p).c][0]}</span>`:"")+(unsure(p,vis)?'<span class="pill q" title="Angabe unsicher">?</span>':"");
+  const sum=(vis("bluete")?`<span class="mo" title="Blütezeit: ${monthText(p)}">${mo}</span><span class="cols">${dots}</span>`:"")+(z2?`<span class="z2">${z2}</span>`:"");
   return `<article class="p${open?" open":""}" data-id="${esc(p.id)}"><button class="head" aria-expanded="${open}"><span class="nm"><span class="la">${esc(p.la)}</span><span class="de">${esc(p.de)||"kein deutscher Name"}</span>
 ${sum?`<span class="sum" style="display:flex">${sum}</span>`:""}</span>${th}</button>
 <div class="det">${open?det():""}</div></article>`;
@@ -1221,6 +1228,8 @@ function toast(t,withUndo){
   if(withUndo&&UNDO.length){const b=document.createElement("button");b.type="button";b.className="tbtn";b.textContent="Rückgängig";b.onclick=()=>{el.hidden=true;undoLast()};el.append(" ",b)}
   el.hidden=false;clearTimeout(tmr);tmr=setTimeout(()=>{el.hidden=true},withUndo?8000:5000);
 }
+/* Meldung mit eigenem Knopf, z. B. «Rückgängig» nach dem Löschen einer Liste */
+function toastKnopf(t,knopf,fn){toast(t);const el=$("toast"),b=document.createElement("button");b.type="button";b.className="tbtn";b.textContent=knopf;b.onclick=()=>{el.hidden=true;fn()};el.append(" ",b);clearTimeout(tmr);tmr=setTimeout(()=>{el.hidden=true},8000)}
 function fm(t,err){$("formMsg").textContent=t;$("formMsg").className="msg"+(err?" err":"")}
 function arm(btn){
   if(btn.dataset.armed){clearTimeout(+btn.dataset.armed);return true}
@@ -5319,9 +5328,9 @@ function lzPick(){return pickHtml("lz")}
 let lzFrom="setup";   /* wohin «Fertig» in der Auswahl zurückführt */
 function lzLists(){
   const rows=LISTS.map(l=>{const n=listN(l);return `<li class="li"><div><b>${esc(l.name)}</b><small>${n} ${n===1?"Pflanze":"Pflanzen"}</small></div>
-<div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="${esc(l.id)}"${n?"":" disabled"}>Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="${esc(l.id)}"${n?"":" disabled"}>Test</button><button type="button" class="btn small" data-lz="ledit" data-v="${esc(l.id)}">Bearbeiten</button><button type="button" class="btn small" data-lz="lshare" data-v="${esc(l.id)}"${n?"":" disabled"}>Teilen</button></div></li>`}).join("");
+<div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="${esc(l.id)}"${n?"":" disabled"}>Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="${esc(l.id)}"${n?"":" disabled"}>Test</button><button type="button" class="btn small" data-lz="ledit" data-v="${esc(l.id)}">Pflanzen ändern</button><button type="button" class="btn small" data-lz="lren" data-v="${esc(l.id)}">Umbenennen</button><button type="button" class="btn small" data-lz="lshare" data-v="${esc(l.id)}"${n?"":" disabled"}>Teilen</button><button type="button" class="btn small danger" data-lz="ldel" data-v="${esc(l.id)}">Löschen</button></div></li>`}).join("");
   return `<h2 id="lzTitle">Meine Listen</h2>
-<p class="lead">Stell dir eigene Listen zusammen, zum Beispiel «Bäume» oder «Woche 3». Danach übst du sie mit einem Tipp: «Lernen» zum Üben, «Test» mit Note.</p>
+<p class="lead">Stell dir eigene Listen zusammen, zum Beispiel «Bäume» oder «Woche 3». Danach übst du sie mit einem Tipp: «Lernen» zum Üben, «Test» mit Note. Bei jeder Liste kannst du die Pflanzen ändern, sie umbenennen oder löschen.</p>
 ${LISTS.length?`<ul class="lis">${rows}</ul>`:`<p class="empty">Noch keine Liste. Tipp auf «Neue Liste» und kreuz die Pflanzen an.</p>`}
 <div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="limport">Übernehmen</button><button type="button" class="btn" data-lz="lshareown">Pflanzen teilen</button><button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
 }
@@ -5502,6 +5511,16 @@ function lzClick(e){
   if(a==="lshare"){const l=listOf(el.dataset.v);if(!l)return;shareOpen({ids:l.ids,list:l.name});return}
   if(a==="lshareown"){shPickOpen();return}
   if(a==="limport"){importOpen();return}
+  if(a==="lren"){const l=listOf(el.dataset.v);if(!l)return;const d=el.closest("li").firstElementChild,id="lren_"+l.id.replace(/[^a-z0-9_-]/gi,"");
+    d.innerHTML=`<label for="${id}">Neuer Name</label><input type="text" class="lren" id="${id}" maxlength="60" autocomplete="off" value="${esc(l.name)}"><span class="qrow"><button type="button" class="btn small primary" data-lz="lrenok" data-v="${esc(l.id)}">Speichern</button><button type="button" class="btn small" data-lz="lrenweg" data-v="${esc(l.id)}">Abbrechen</button></span>`;
+    const i=d.querySelector("input");i.focus();i.select();
+    i.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();d.querySelector('[data-lz="lrenok"]').click()}else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();d.querySelector('[data-lz="lrenweg"]').click()}});return}
+  if(a==="lrenok"){const l=listOf(el.dataset.v);if(!l)return;const i=el.closest("li").querySelector("input.lren"),n=(i&&i.value||"").trim().slice(0,60);
+    if(!n){i.focus();return}l.name=n;listsSave();lzShow("lists",`[data-lz="lren"][data-v="${CSS.escape(l.id)}"]`);toast("Die Liste heisst jetzt «"+n+"».");return}
+  if(a==="lrenweg"){lzShow("lists",`[data-lz="lren"][data-v="${CSS.escape(el.dataset.v||"")}"]`);return}
+  if(a==="ldel"){const l=listOf(el.dataset.v);if(!l)return;if(!qArm(el,"Wirklich löschen?"))return;
+    const pos=LISTS.indexOf(l),warSel=LSEL.has(l.id);LISTS=LISTS.filter(x=>x!==l);LSEL.delete(l.id);listsSave();lzShow("lists",'[data-lz="lnew"]');
+    toastKnopf("Liste «"+l.name+"» gelöscht.","Rückgängig",()=>{if(listOf(l.id))return;LISTS.splice(Math.min(pos,LISTS.length),0,l);if(warSel)LSEL.add(l.id);listsSave();if(lzOpen&&lzView==="lists")lzShow("lists");toast("Die Liste «"+l.name+"» ist wieder da.")});return}
   if(a==="ledit"){const l=listOf(el.dataset.v);if(!l)return;PICK=new Set(l.ids);LEDIT=l.id;PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzPickQ");return}
   if(a==="lgo"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();LC.scope="pick";lcSave();Lr=null;lStart();return}
   if(a==="ltest"){const l=listOf(el.dataset.v);if(!l)return;LSEL=new Set([l.id]);listsSave();QC.scope="pick";qcSave();lzClose();qzOpenDialog();qStart();return}
@@ -5605,7 +5624,9 @@ function setupLern(){
     const s=document.createElement("p");s.className="qkind nofoto";s.textContent="Das Foto lässt sich nicht laden. Schreibe die Namen, wenn du sie weisst, sonst tippe auf «Weiss ich nicht».";t.replaceWith(s);
   },true);
   $("lern").addEventListener("keydown",lzKey);
-  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"&&!document.querySelector("dialog[open]")){e.stopPropagation();if(lzView==="pick"){lzBackFromPick();return}lzClose()}},true);
+  document.addEventListener("keydown",e=>{if(lzOpen&&e.key==="Escape"&&!document.querySelector("dialog[open]")){e.stopPropagation();
+    if(e.target&&e.target.classList&&e.target.classList.contains("lren")){e.preventDefault();const k=e.target.closest("li")&&e.target.closest("li").querySelector('[data-lz="lrenweg"]');if(k)k.click();return}   /* Umbenennen abbrechen, Listen bleiben offen */
+    if(lzView==="pick"){lzBackFromPick();return}lzClose()}},true);
 }
 setupLern();
 /* ==== Rechtschreib-Hilfe, Pflanze des Tages, Abzeichen und Hör-Modus ==== */

@@ -647,6 +647,7 @@ const CF_TEAM = { id: "cf", name: "Cloudflare", gleich: 4 };
    Schlüssel für das Besucher-Cookie. Läuft der Code ab oder wird er gelöscht, wird alles gelöscht.
    Falsche Codes werden gebremst (pro Gerät 8 in 15 Minuten, alle zusammen 60 pro Stunde). ---- */
 const FG_DAUER = [1, 3, 7, 14, 30], FG_MAX_KONTEN = 10;
+const VERLAUF_TAGE = 730;   /* so viele Tage bleiben im Verlauf der KI-Übersicht (Fotos und Seitenaufrufe) */
 const FG_TAGE = 3, FG_STAND_MAX = 8e6, FG_TEIL = 900000, FG_FOTO_MAX = 800000, FG_DOKU_MAX = 12e6;
 const FG_WEG = "pkans=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict";
 const fgNo = { "cache-control": "no-store" };
@@ -846,23 +847,24 @@ export class FotoGedaechtnis extends DurableObject {
   wert(name) { const r = this.sql.exec("SELECT wert FROM stand WHERE name=?", name).toArray(); return r.length ? r[0].wert : null; }
   setze(name, v) { this.sql.exec("INSERT INTO stand(name, wert) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET wert=excluded.wert", name, String(v)); }
   json(name, leer) { try { const v = JSON.parse(this.wert(name) || "null"); return v == null ? leer : v; } catch (e) { return leer; } }
-  /* Tageszähler. Beim Tageswechsel kommt der alte Tag (klein) in den Verlauf: höchstens 14 Tage, eine Zeile. */
+  /* Tageszähler. Beim Tageswechsel kommt der alte Tag (klein) in den Verlauf: bis 2 Jahre (VERLAUF_TAGE), eine Zeile.
+     g/gn: so viele Fotos waren am Ende des Tages im Gedächtnis (brauchbar / alle geprüften), für die Wachstumskurve. */
   zaehler() {
     const z = this.json("heute", null), d = this.heute(), neu = { d, cf: 0, groq: 0, nacht: 0, neuOffen: 0 };
     if (z && z.d === d) return z;
     if (z && z.d) {
       const v = this.json("verlauf", []).filter(x => x && x.d !== z.d), r = KI_LISTE.reduce((a, k) => a + (+z[k.id] || 0), 0);
       v.push({ d: z.d, f: (+z.cf || 0) + r, cf: +z.cf || 0, r, n: +z.nacht || 0, a: +z.angaben || 0, p: +z.pruefen || 0, w: +z.wahl || 0, e: +z.fehler || 0, h: +z.hit || 0,
-        cn: +z.cfFotoN || 0, ce: +z.cfFotoE || 0, ne: Math.round((+z.cfE || 0) * this.cfKal().k), ...Object.fromEntries(KI_LISTE.filter(k => z[k.id]).map(k => ["k_" + k.id, +z[k.id]])) });
-      this.setze("verlauf", JSON.stringify(v.slice(-14))); this.setze("heute", JSON.stringify(neu));
+        cn: +z.cfFotoN || 0, ce: +z.cfFotoE || 0, ne: Math.round((+z.cfE || 0) * this.cfKal().k), ...(+z.gb ? { g: +z.gb, gn: +z.gn || 0 } : {}), ...Object.fromEntries(KI_LISTE.filter(k => z[k.id]).map(k => ["k_" + k.id, +z[k.id]])) });
+      this.setze("verlauf", JSON.stringify(v.slice(-VERLAUF_TAGE))); this.setze("heute", JSON.stringify(neu));
     }
     return neu;
   }
   zaehle(k, n = 1) { this.zaehleViele({ [k]: n }); }
-  /* Seitenaufrufe von Josuas und Nurias Seite: heute, die letzten 30 Tage, gesamt. Nur Zahlen, keine Daten über Personen. */
+  /* Seitenaufrufe von Josuas und Nurias Seite: heute, die Tage davor (bis 2 Jahre), gesamt. Nur Zahlen, keine Daten über Personen. */
   aufrufeLesen() {
     const d = this.heute(), a = this.json("aufrufe", null) || { seit: d, total: {}, heute: { d }, tage: [] };
-    if (!a.heute || a.heute.d !== d) { if (a.heute && a.heute.d) a.tage = [...(a.tage || []).filter(x => x.d !== a.heute.d), a.heute].slice(-30); a.heute = { d }; }
+    if (!a.heute || a.heute.d !== d) { if (a.heute && a.heute.d) a.tage = [...(a.tage || []).filter(x => x.d !== a.heute.d), a.heute].slice(-VERLAUF_TAGE); a.heute = { d }; }
     return a;
   }
   aufruf(seite, neu) {
@@ -1226,7 +1228,19 @@ export class FotoGedaechtnis extends DurableObject {
     return null;
   }
   /* letzter Lauf der Nacht-/Tagschicht (eine Zeile pro Takt) */
-  lauf(nacht, info) { this.setze(nacht ? "lauf_nacht" : "lauf_tag", JSON.stringify({ t: this.jetzt(), ...info })); return true; }
+  lauf(nacht, info) {
+    this.setze(nacht ? "lauf_nacht" : "lauf_tag", JSON.stringify({ t: this.jetzt(), ...info }));
+    if (this.wert("verlauf_alt_v") !== "1") try { this.verlaufNachzaehlen(); } catch (e) {}
+    return true;
+  }
+  /* Einmalig: Der Tagesverlauf wurde früher nur 14 Tage aufbewahrt. Die älteren Tage aus dem Foto-Gedächtnis nachzählen:
+     pro Tag die Fotos mit diesem Prüfdatum (n) und davon brauchbar (b). Ungefähr, weil neu geprüfte Fotos das neue Datum tragen. */
+  verlaufNachzaehlen() {
+    const tage = this.sql.exec("SELECT substr(datetime(t / 1000, 'unixepoch'), 1, 10) AS d, COUNT(*) AS n, SUM(k IS NOT NULL AND k <> '') AS b FROM foto WHERE t > 0 GROUP BY d ORDER BY d").toArray()
+      .map(x => ({ d: String(x.d || ""), n: +x.n || 0, b: +x.b || 0 })).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.d)).slice(-VERLAUF_TAGE);
+    this.setze("verlauf_alt", JSON.stringify({ t: this.jetzt(), tage })); this.setze("verlauf_alt_v", "1");
+    return tage.length;
+  }
   /* «Selber testen» auf der KI-Übersicht: streng gedrosselt (20 pro Tag, 15 Sekunden Abstand) */
   async test(b) {
     const z = this.zaehler(), now = this.jetzt(), id = String(b && b.ki || ""), art = b && b.art === "text" ? "text" : "foto";
@@ -1293,6 +1307,7 @@ export class FotoGedaechtnis extends DurableObject {
       const quellen = [...qm.values()];
       const f = { a: quellen.reduce((x, q) => x + q.b, 0), b: quellen.reduce((x, q) => x + q.n, 0) };
       /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
+      { const z0 = this.zaehler(); if (z0.gb !== f.a || z0.gn !== f.b) { z0.gb = f.a; z0.gn = f.b; this.setze("heute", JSON.stringify(z0)); } }
       t = this.standZuletzt = { zeit: now, quellen, fotos: f.a, unklar: f.b - f.a, fertig: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1"),
         wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)") };
       try { t.extra = this.mehrZahlen(now, fz); } catch (e) { t.extra = null; }
@@ -1309,7 +1324,7 @@ export class FotoGedaechtnis extends DurableObject {
     });
     const vv = verlauf.slice(-14);
     s.cf = { einheiten: +z.cfE || 0, kal: kal.k, kalN: kal.n, fotoN: vv.reduce((a, v) => a + (+v.cn || 0), 0) + (+z.cfFotoN || 0), fotoE: vv.reduce((a, v) => a + (+v.ce || 0), 0) + (+z.cfFotoE || 0) };
-    s.verlauf = vv; s.fehler = this.json("fehler", []); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
+    s.verlauf = verlauf; s.verlaufAlt = this.json("verlauf_alt", null); s.fehler = this.json("fehler", []); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
     s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
     s.extra = t.extra || null;
     /* Secrets, die keiner KI gehören (nur die ersten 3 Buchstaben): hilft, wenn ein Name falsch geschrieben ist */
@@ -1385,7 +1400,7 @@ function systemSeite(s, nf) {
   const ki = (name, rolle, bild, text) => `<li><div class="m-kopf"><b>${e(name)}</b><small>${rolle}</small></div><dl><div><dt>Fotos</dt><dd>${bild}</dd></div><div><dt>Texte</dt><dd>${text}</dd></div></dl></li>`;
   const mz = [ki("Cloudflare Workers AI", "im Team", `Jury aus ${["@cf/cloudflare/clef", "@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/qwen/qwen3.8-27b"].map(mod).join(", ")}`, FREE_MODELS.map(mod).join(" → "))]
     .concat(KI_LISTE.map(k => ki(k.name, k.allein ? "bezahlt, zuletzt" : "im Team", mod(k.bild), mod(k.text)))).join("");
-  return `<h2>Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht, und wer es prüft.</p>
+  return `<h2 id="system">Systemübersicht</h2><p class="h2-unter">Woher alles kommt, was auf der Lernseite steht, und wer es prüft.</p>
 <ol class="fluss" aria-label="Weg eines Fotos">
 <li><b>Suchen</b><span>Dein Browser holt freie Fotos mit Lizenz: Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist, Openverse.</span></li>
 <li><b>Prüfen</b><span>Die KIs schauen jedes Foto an: ganze Pflanze, Blatt, Blüte – oder raus. Keine entscheidet allein.</span></li>
@@ -1412,10 +1427,10 @@ ${mehrSystem(s, nf, e, mod)}`;
    dann jede KI als Zeile, was im Hintergrund läuft, Verlauf, die Anzuchtplatte (ein Topf pro Pflanze), Selber testen, Schlüssel-Anleitung. */
 const STAND_CSS = `.aufr-w{overflow-x:auto}.aufr{border-collapse:collapse;width:100%;margin:6px 0 18px;font-variant-numeric:tabular-nums}.aufr th,.aufr td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}.aufr th:first-child{text-align:left}.aufr thead th{font-weight:600;color:var(--mute);font-size:.88rem;white-space:nowrap}.aufr tbody th{font-weight:600}.aufr td{font-size:1.15rem}.aufr small{display:block;font-size:.78rem;color:var(--mute)}
 :root{--bg:#edf2ee;--paper:#f7faf7;--ink:#15271e;--mute:#4f5f57;--line:#cfd9d2;--accent:#2a6849;--part:#7a5a00;--warn:#9d3f1b;--schale:#1f2a24;--erde:#5b4636;--spross:#93d9ad;
---k-cf:#2a6849;--k-groq:#5d9b74;--k-moondream:#b57a12;--k-zai:#5a6fa6;--k-cheapllm:#3f8c93;--k-cohere:#a5566c;--k-gemini:#3f6fc4;--leer:#dfe7e1;
+--k-cf:#257de0;--k-groq:#f47230;--k-zai:#00b894;--k-cohere:#f2a600;--k-moondream:#ee7fac;--k-cheapllm:#008a17;--k-gemini:#6a4ce2;--k-ohne:#a3b0a8;--p-josua:#6a4ce2;--p-nuria:#f47230;--leer:#dfe7e1;
 --display:"Newsreader",Georgia,"Times New Roman",serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#111b15;--paper:#16231b;--ink:#e5eee7;--mute:#9db0a4;--line:#2b3f33;--accent:#7ccfa2;--part:#e9c46a;--warn:#f1a47f;
---k-cf:#7ccfa2;--k-groq:#4f9c70;--k-moondream:#e0a73c;--k-zai:#8fa2dc;--k-cheapllm:#6fc0c6;--k-cohere:#dc8ea3;--k-gemini:#8fb0f0;--leer:#22342a}}
+--k-cf:#338ced;--k-groq:#e76624;--k-zai:#00a888;--k-cohere:#d28e05;--k-moondream:#e24d8b;--k-cheapllm:#0aac23;--k-gemini:#9887ef;--k-ohne:#5f7066;--p-josua:#9887ef;--p-nuria:#e76624;--leer:#22342a}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--body)}
 main{max-width:44rem;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
@@ -1476,12 +1491,6 @@ dl{margin:0}
 .werte dd small{display:block;font-weight:400;color:var(--mute);font-size:.86rem}
 .fehler{list-style:none;margin:0;padding:0}.fehler li{padding:7px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:4.2rem 1fr;gap:10px;font-size:.95rem}
 .fehler time{font-variant-numeric:tabular-nums;color:var(--mute)}.ruhig{color:var(--mute);margin:6px 0 0}
-.verlauf{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:130px}
-.verlauf li{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;min-width:0}
-.verlauf .bar{width:100%;max-width:26px;border-radius:3px 3px 0 0;background:var(--k-cf);min-height:2px}
-.verlauf .bar{display:flex;flex-direction:column;overflow:hidden}.verlauf .bar .r{display:block;background:var(--k-groq)}
-.verlauf small{font-size:.72rem;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.verlauf .n{font-size:.72rem;color:var(--ink);font-variant-numeric:tabular-nums}
 .satz{font:500 1.35rem/1.25 var(--display);margin:0;text-wrap:balance}.unter{color:var(--mute);margin:6px 0 0}
 .schale{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:14px;padding:8px;background:var(--schale);border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .schale i,.legende i{aspect-ratio:1;border-radius:2px;background:var(--erde)}
@@ -1538,12 +1547,29 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 @media (prefers-reduced-motion:no-preference){.kpi.neu{animation:neu 2.6s ease-out}@keyframes neu{0%{background:color-mix(in srgb,var(--accent) 22%,var(--paper))}100%{background:var(--paper)}}}
 .karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:12px}
 .karte{border:1px solid var(--line);border-radius:18px;background:var(--paper);padding:16px 16px 14px;min-width:0}.karte.breit{grid-column:1/-1}
+.verlauf-teil .karten+.karten{margin-top:12px}
 .karte h3{margin:0;font:600 1.02rem/1.3 var(--body)}.k-u{margin:2px 0 12px;color:var(--mute);font-size:.86rem}
 .chart{display:block;width:100%;height:auto;margin:4px 0 8px;overflow:visible}
 .chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{fill:var(--mute);font:500 10px var(--body);font-variant-numeric:tabular-nums}.chart .ax-h{fill:var(--ink);font-weight:600}.chart .wz{fill:var(--ink);font-size:9px}
 .chart .hov{fill:transparent}.chart .tg:hover .hov{fill:var(--leer)}.chart .heute .hov{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
 .chart .hitl{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3;opacity:.65}.chart .hitp{fill:var(--paper);stroke:var(--ink);stroke-width:1.5}
 .chart .k-cf{fill:var(--k-cf)}.chart .k-groq{fill:var(--k-groq)}.chart .k-moondream{fill:var(--k-moondream)}.chart .k-zai{fill:var(--k-zai)}.chart .k-cheapllm{fill:var(--k-cheapllm)}.chart .k-cohere{fill:var(--k-cohere)}.chart .k-gemini{fill:var(--k-gemini)}.chart .k-github{fill:var(--mute)}
+.k-ohne{background:var(--k-ohne)}.p-josua{background:var(--p-josua)}.p-nuria{background:var(--p-nuria)}.chart .k-ohne{fill:var(--k-ohne)}.chart .p-josua{fill:var(--p-josua)}.chart .p-nuria{fill:var(--p-nuria)}
+.v-schmal{display:none}@media (max-width:640px){.v-breit{display:none}.v-schmal{display:block}}.verlauf-teil .chart .ax{font-size:11px}
+.sprung{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px}.sprung a{display:inline-flex;align-items:center;min-height:36px;padding:4px 11px;border-radius:6px;background:var(--paper);color:var(--ink);text-decoration:none;font-size:.9rem;border:1px solid var(--line)}
+.sprung a:hover{border-color:var(--mute)}.sprung a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}[id]{scroll-margin-top:12px}
+@media (max-width:420px){.verlauf-teil .zeitwahl a{padding:6px 9px;font-size:.95rem}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.aufr-w:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chart .tg{outline:none}.chart .tg:focus-visible .hov{fill:var(--leer);stroke:var(--ink);stroke-width:1.5}
+.chart .linie{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.chart .flaeche{fill:var(--accent);opacity:.1}.chart .punkt{fill:var(--accent);stroke:var(--paper);stroke-width:2}
+.chart .faden{stroke:var(--mute);stroke-width:1;opacity:0}.chart .tg:hover .faden,.chart .tg:focus-visible .faden{opacity:.8}
+.verlauf-teil{margin:6px 0 8px}.verlauf-teil>.dash-kopf{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.zeitwahl{display:flex;flex-wrap:wrap;gap:6px}.zeitwahl a{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:6px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500;background:var(--paper)}
+.zeitwahl a:hover{border-color:var(--mute)}.zeitwahl a[aria-current]{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
+.zeitwahl a:focus-visible,.tabelle summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabelle{margin:16px 0 0}.tabelle summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.tabelle .aufr td{font-size:.95rem;white-space:nowrap}.tabelle .aufr th small{display:block;font-weight:400;color:var(--mute);font-size:.75rem}.tabelle tr.heute th{color:var(--accent)}
 .leg-hit{background:none!important;border:2px dashed var(--ink);opacity:.7}
 .kont{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .kk,.kz{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px}
@@ -1564,12 +1590,6 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .det{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.det div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.9rem}
 .det dt{color:var(--mute)}.det dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 @media (max-width:520px){.det{grid-template-columns:1fr}}
-.abars{display:flex;align-items:flex-end;gap:5px;height:130px;margin-bottom:10px}
-.ab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;min-width:0}
-.ab-s{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
-.ab-s i{display:block;width:44%;max-width:14px;min-height:2px;border-radius:3px 3px 0 0}
-.ab small{font-size:.72rem;color:var(--mute);font-variant-numeric:tabular-nums}
-.aj{background:var(--accent)}.an{background:var(--k-moondream)}
 .steckb{list-style:none;margin:8px 0 6px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:12px}
 .sb{border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:14px 16px}.sb-k{display:flex;align-items:center;gap:8px;margin-bottom:10px}.sb-k i{width:12px;height:12px;border-radius:3px;flex:none}.sb-k b{font-size:1.02rem}
 .sb-r{margin-left:auto;font-size:.74rem;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:2px 9px;white-space:nowrap}
@@ -1632,10 +1652,134 @@ function aufrufeHtml(a, nf, datumT) {
   const zeile = (name, k) => `<tr><th scope="row">${name}</th><td>${nf(a.heute[k])}<small>${nf(a.heute[k + "_b"])} Besucher</small></td><td>${nf(summe(k, 7))}<small>${nf(summe(k + "_b", 7))} Besucher</small></td><td>${nf(summe(k, 30))}</td><td>${nf((a.total || {})[k])}</td></tr>`;
   let seit = ""; try { seit = datumT(Date.parse(a.seit + "T12:00:00Z")); } catch (e) {}
   return `<h2>Seitenaufrufe</h2><p class="h2-unter">Wie oft die Lernseiten geöffnet wurden${seit ? ` (gezählt seit ${seit})` : ""}. Besucher: jedes Gerät einmal pro Tag. Suchmaschinen zählen nicht.</p>
-<div class="aufr-w"><table class="aufr"><thead><tr><th></th><th scope="col">Heute</th><th scope="col">7 Tage</th><th scope="col">30 Tage</th><th scope="col">Gesamt</th></tr></thead>
+<div class="aufr-w" tabindex="0" role="region" aria-label="Seitenaufrufe als Tabelle"><table class="aufr"><thead><tr><th scope="col"><span class="vh">Seite</span></th><th scope="col">Heute</th><th scope="col">7 Tage</th><th scope="col">30 Tage</th><th scope="col">Gesamt</th></tr></thead>
 <tbody>${zeile("Josua", "josua")}${zeile("Nuria", "nuria")}</tbody></table></div>`;
 }
-function standSeite(s, jetzt, test) {
+/* ---- Verlauf der KI-Übersicht: Zeitraum wählbar (14 Tage, 30 Tage, 3 Monate, alles). Ab 93 Tagen eine Säule pro Woche.
+   Tage, die vor dem längeren Verlauf lagen, sind aus dem Foto-Gedächtnis nachgezählt (ohne Aufteilung nach KI). ---- */
+const ZEITRAUM = [["14", "14 Tage", 14], ["30", "30 Tage", 30], ["90", "3 Monate", 90], ["alle", "Alles", 0]];
+const isoTag = ms => new Date(ms).toISOString().slice(0, 10);
+function tageVonBis(a, b) { const r = []; for (let t = Date.parse(a + "T00:00:00Z"), e = Date.parse(b + "T00:00:00Z"); t <= e && r.length < 1500; t += 864e5) r.push(isoTag(t)); return r; }
+function schoeneGrenze(mx) { const p10 = Math.pow(10, Math.floor(Math.log10(Math.max(1, mx)))), m = mx / p10; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 4 ? 4 : m <= 5 ? 5 : 10) * p10; }
+const achsZahl = n => n >= 1e4 ? String(Math.round(n / 100) / 10).replace(".", ",") + "k" : Math.round(n).toLocaleString("de-CH");
+const tagKurz = d => String(d).slice(8, 10).replace(/^0/, "") + "." + String(d).slice(5, 7).replace(/^0/, "") + ".";
+/* Säule mit runder Oberkante (4px), unten gerade */
+function saeuleOben(x, y, w, h, cls) {
+  const r = Math.min(4, w / 2, h), f = v => v.toFixed(1);
+  return `<path d="M${f(x)} ${f(y + h)}V${f(y + r)}Q${f(x)} ${f(y)} ${f(x + r)} ${f(y)}H${f(x + w - r)}Q${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + r)}V${f(y + h)}Z" class="${cls}"/>`;
+}
+/* Gestapelte Säulen. B: [{kurz, tip, w: [Wert je Reihe], heute}], R: [{cls}] (unten zuerst). Höchste Säule mit Zahl, jede Säule mit Tooltip und Tastatur. */
+function stapelSvg(B, R, aria, W = 640, HH = 230, nLab = 9) {
+  const l = 44, r = 8, t = 16, b = 30, n = Math.max(1, B.length), bw = (W - l - r) / n;
+  const tot = B.map(x => x.w.reduce((a, v) => a + v, 0)), oben = schoeneGrenze(Math.max(4, ...tot)), y = v => t + (HH - t - b) * (1 - v / oben);
+  const breit = Math.min(24, Math.max(2, bw * .72)), schritt = Math.max(1, Math.ceil(n / nLab)), top = tot.indexOf(Math.max(...tot));
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = oben * i / 4, yy = y(v).toFixed(1); g += `<line x1="${l}" x2="${W - r}" y1="${yy}" y2="${yy}" class="gl"/><text x="${l - 6}" y="${yy}" class="ax" text-anchor="end" dominant-baseline="middle">${achsZahl(v)}</text>`; }
+  B.forEach((x, i) => {
+    const cx = l + i * bw + bw / 2, x0 = cx - breit / 2, teile = x.w.map((v, k) => [v, k]).filter(([v]) => v > 0);
+    let acc = 0, seg = "";
+    teile.forEach(([v, k], j) => {
+      const y1 = y(acc + v), y0 = y(acc) - (j ? 2 : 0), h = y0 - y1;   /* 2px Lücke zwischen den Teilen */
+      if (h > .4) seg += j === teile.length - 1 ? saeuleOben(x0, y1, breit, h, R[k].cls) : `<rect x="${x0.toFixed(1)}" y="${y1.toFixed(1)}" width="${breit.toFixed(1)}" height="${h.toFixed(1)}" class="${R[k].cls}"/>`;
+      acc += v;
+    });
+    const lab = (n - 1 - i) % schritt === 0 ? `<text x="${cx.toFixed(1)}" y="${HH - 10}" class="ax${x.heute ? " ax-h" : ""}" text-anchor="middle">${esc(x.kurz)}</text>` : "";
+    const wert = i === top && tot[i] ? `<text x="${cx.toFixed(1)}" y="${(y(tot[i]) - 5).toFixed(1)}" class="wz" text-anchor="middle">${achsZahl(tot[i])}</text>` : "";
+    g += `<g class="tg${x.heute ? " heute" : ""}" tabindex="0" role="img" aria-label="${esc(x.tip)}"><title>${esc(x.tip)}</title><rect x="${(l + i * bw).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${HH - t - b}" class="hov"/>${seg}${wert}${lab}</g>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${HH}" class="chart" role="group" aria-label="${esc(aria)}">${g}</svg>`;
+}
+/* Linie mit leichter Fläche: P = [{i, v, tip}] (i = Platz 0..n-1), L = Beschriftung je Platz */
+function linieSvg(P, n, L, aria, W = 640, HH = 200, nLab = 8) {
+  const l = 52, r = 18, t = 18, b = 30, bw = (W - l - r) / Math.max(1, n - 1);
+  const oben = schoeneGrenze(Math.max(4, ...P.map(p => p.v))), x = i => l + i * bw, y = v => t + (HH - t - b) * (1 - v / oben), f = v => v.toFixed(1);
+  const schritt = Math.max(1, Math.ceil(n / nLab));
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = oben * i / 4, yy = f(y(v)); g += `<line x1="${l}" x2="${W - r}" y1="${yy}" y2="${yy}" class="gl"/><text x="${l - 6}" y="${yy}" class="ax" text-anchor="end" dominant-baseline="middle">${achsZahl(v)}</text>`; }
+  for (let i = 0; i < n; i++) if ((n - 1 - i) % schritt === 0) g += `<text x="${f(x(i))}" y="${HH - 10}" class="ax${i === n - 1 ? " ax-h" : ""}" text-anchor="${i === n - 1 ? "end" : "middle"}">${esc(L[i])}</text>`;
+  if (P.length) {
+    const pts = P.map(p => `${f(x(p.i))},${f(y(p.v))}`).join(" "), e = P[P.length - 1];
+    g += `<path d="M${f(x(P[0].i))} ${f(y(0))}L${pts.replace(/ /g, "L")}L${f(x(e.i))} ${f(y(0))}Z" class="flaeche"/><polyline points="${pts}" class="linie"/>`;
+    g += `<circle cx="${f(x(e.i))}" cy="${f(y(e.v))}" r="4" class="punkt"/><text x="${f(x(e.i) - 8)}" y="${f(y(e.v) - 9)}" class="wz" text-anchor="end">${achsZahl(e.v)}</text>`;
+    const halb = bw / 2;
+    g += P.map(p => `<g class="tg" tabindex="0" role="img" aria-label="${esc(p.tip)}"><title>${esc(p.tip)}</title><rect x="${f(Math.max(l, x(p.i) - halb))}" y="${t}" width="${f(Math.max(6, Math.min(bw, W - r - Math.max(l, x(p.i) - halb))))}" height="${HH - t - b}" class="hov"/><line x1="${f(x(p.i))}" x2="${f(x(p.i))}" y1="${t}" y2="${HH - b}" class="faden"/></g>`).join("");
+  }
+  return `<svg viewBox="0 0 ${W} ${HH}" class="chart" role="group" aria-label="${esc(aria)}">${g}</svg>`;
+}
+/* Ein Diagramm in zwei Breiten (PC und Handy), damit die Schrift in beiden etwa 11px gross ist */
+const zweiBreiten = (breit, schmal) => `<div class="v-breit">${breit}</div><div class="v-schmal">${schmal}</div>`;
+/* Der ganze Verlauf-Teil: Zeitraum-Wahl, Zahlen im Zeitraum, Säulen nach KI, Gedächtnis-Wachstum, Aufrufe, Tabelle */
+function verlaufHtml(s, jetzt, wahl, c) {
+  const { z, nf, ein, KIF, KN, H, hit, datumT } = c;
+  const heute = isoTag(jetzt), WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  const lang = d => d === heute ? "Heute" : WT[new Date(d + "T12:00:00Z").getUTCDay()] + " " + tagKurz(d);
+  const VA = new Map((Array.isArray(s.verlauf) ? s.verlauf : []).filter(v => v && /^\d{4}-\d{2}-\d{2}$/.test(String(v.d))).map(v => [String(v.d), v]));
+  const ALTO = s.verlaufAlt && Array.isArray(s.verlaufAlt.tage) ? s.verlaufAlt : { t: 0, tage: [] };
+  const ALT = new Map(ALTO.tage.filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.d))).map(x => [String(x.d), x]));
+  const AUF = s.aufrufe || {}, AUFT = new Map((Array.isArray(AUF.tage) ? AUF.tage : []).filter(x => x && x.d).map(x => [String(x.d), x]));
+  if (AUF.heute) AUFT.set(heute, AUF.heute);
+  const erster = [heute, ...VA.keys(), ...ALT.keys(), ...AUFT.keys()].filter(d => d <= heute).sort()[0];
+  const alle = tageVonBis(erster, heute), Z = ZEITRAUM.find(x => x[0] === wahl) || ZEITRAUM[3];
+  const tage = Z[2] ? alle.slice(-Z[2]) : alle;
+  /* Brauchbare Fotos im Gedächtnis bis zu jedem nachgezählten Tag (Summe der Tage davor) */
+  const altSum = new Map(); { let a = 0; for (const x of [...ALT.values()].sort((p, q) => p.d < q.d ? -1 : 1)) { a += z(x.b); altSum.set(x.d, a); } }
+  const altBis = ALTO.t ? isoTag(z(ALTO.t)) : "";
+  const T = tage.map(d => {
+    const au = AUFT.get(d) || {}, aj = z(au.josua), an = z(au.nuria);
+    if (d === heute) return { d, heute: true, w: KIF.map(id => id === "cf" ? z(H.cf) : z(H[id])), ohne: 0, h: hit, a: z(H.angaben), e: z(H.fehler), g: z(s.fotos), aj, an, quelle: "heute" };
+    const v = VA.get(d);
+    if (v) { const w = KIF.map(id => id === "cf" ? z(v.cf) : z(v["k_" + id])), su = w.reduce((p, q) => p + q, 0);
+      return { d, w, ohne: Math.max(0, z(v.f) - su), h: z(v.h), a: z(v.a), e: z(v.e), g: z(v.g), aj, an, quelle: "genau" }; }
+    const al = ALT.get(d);
+    return { d, w: KIF.map(() => 0), ohne: al ? z(al.n) : 0, h: 0, a: 0, e: 0, g: altSum.has(d) && d <= altBis ? altSum.get(d) : 0, aj, an, quelle: al ? "nachgezählt" : "" };
+  });
+  const sum = x => x.ohne + x.w.reduce((p, q) => p + q, 0);
+  /* Säulen: pro Tag, ab 93 Tagen pro Woche (ab Montag) */
+  const woche = T.length > 92, B = [];
+  for (const x of T) {
+    const mo = woche ? isoTag(Date.parse(x.d + "T12:00:00Z") - ((new Date(x.d + "T12:00:00Z").getUTCDay() + 6) % 7) * 864e5) : x.d;
+    let k = B[B.length - 1];
+    if (!k || k.key !== mo) { k = { key: mo, tage: [], w: [0, ...KIF.map(() => 0)], aj: 0, an: 0, h: 0 }; B.push(k); }
+    k.tage.push(x); k.w[0] += x.ohne; x.w.forEach((v, i) => { k.w[i + 1] += v; }); k.aj += x.aj; k.an += x.an; k.h += x.h; if (x.heute) k.heute = true;
+  }
+  const RK = [{ cls: "k-ohne", name: "ohne Aufteilung nach KI" }, ...KIF.map(id => ({ cls: KI_FARBE(id), name: KN(id) }))];
+  const titel = k => woche ? `Woche ab ${tagKurz(k.key)}` : lang(k.key);
+  const fotoB = B.map(k => { const tot = k.w.reduce((p, q) => p + q, 0);
+    return { kurz: !woche && k.heute ? "heute" : tagKurz(k.key), heute: k.heute, w: k.w,
+      tip: `${titel(k)}: ${nf(tot)} ${ein(tot, "Foto", "Fotos")} geprüft` + k.w.map((v, i) => v && i ? `, ${RK[i].name} ${nf(v)}` : "").join("") + (k.w[0] ? `, ${nf(k.w[0])} ohne Aufteilung nach KI` : "") + (k.h ? `. ${nf(k.h)} aus dem Gedächtnis` : "") + "." }; });
+  const aufB = B.map(k => ({ kurz: !woche && k.heute ? "heute" : tagKurz(k.key), heute: k.heute, w: [k.aj, k.an], tip: `${titel(k)}: Josua ${nf(k.aj)}, Nuria ${nf(k.an)} Aufrufe.` }));
+  const genutzt = RK.filter((r, i) => B.some(k => k.w[i]));
+  const legende = genutzt.map(r => `<li><i class="${r.cls}"></i>${esc(r.name)}</li>`).join("");
+  /* Gedächtnis-Wachstum: bekannte Punkte (Tagesende, nachgezählt, heute) */
+  const P = T.map((x, i) => x.g ? { i, v: x.g, tip: `${lang(x.d)}: ${nf(x.g)} brauchbare Fotos im Gedächtnis${x.quelle === "nachgezählt" ? " (nachgezählt)" : ""}.` } : null).filter(Boolean);
+  /* Zahlen im Zeitraum */
+  const gesamt = T.reduce((a, x) => a + sum(x), 0), aktiv = T.filter(x => sum(x) > 0).length, rek = T.reduce((b, x) => sum(x) > sum(b) ? x : b, T[0]);
+  const dazu = P.length > 1 ? P[P.length - 1].v - P[0].v : null, nach = T.some(x => x.quelle === "nachgezählt");
+  const kpi = (id, label, wert, unter) => `<div class="kpi" data-k="${id}"><span class="kpi-l">${label}</span><b class="kpi-w">${wert}</b>${unter ? `<span class="kpi-u">${unter}</span>` : ""}</div>`;
+  const zeitText = Z[2] ? `letzte ${Z[1]}` : `seit ${datumT(Date.parse(erster + "T12:00:00Z"))}`;
+  const kpis = [kpi("z-ges", "Geprüft im Zeitraum", (nach ? "ca. " : "") + nf(gesamt), `${ein(gesamt, "Foto", "Fotos")}, ${esc(zeitText)}`),
+    kpi("z-schnitt", "Ø pro Tag", nf(Math.round(gesamt / Math.max(1, T.length))), `${nf(aktiv)} von ${nf(T.length)} ${ein(T.length, "Tag", "Tagen")} mit Prüfungen`),
+    kpi("z-rek", "Bester Tag", rek && sum(rek) ? nf(sum(rek)) : "–", rek && sum(rek) ? `${esc(lang(rek.d))}${rek.quelle === "nachgezählt" ? ", nachgezählt" : ""}` : "noch keine Prüfungen"),
+    kpi("z-dazu", "Gedächtnis gewachsen", dazu == null ? "–" : (dazu > 0 ? "+" : "") + nf(dazu), dazu == null ? "noch zu wenig Tage" : `brauchbare Fotos, jetzt ${nf(s.fotos)}`)].join("");
+  /* Tabelle: jeder Tag, neuster oben */
+  const KS = KIF.filter((id, i) => T.some(x => x.w[i]));
+  const kopf = `<tr><th scope="col">Tag</th><th scope="col">Geprüft</th>${KS.map(id => `<th scope="col">${esc(KN(id))}</th>`).join("")}<th scope="col">Ohne Aufteilung</th><th scope="col">Aus dem Gedächtnis</th><th scope="col">Brauchbar gesamt</th><th scope="col">Aufrufe Josua</th><th scope="col">Aufrufe Nuria</th></tr>`;
+  const zeilen = [...T].reverse().map(x => `<tr${x.heute ? ' class="heute"' : ""}><th scope="row">${esc(lang(x.d))}${x.quelle === "nachgezählt" ? "<small>nachgezählt</small>" : ""}</th><td>${(x.quelle === "nachgezählt" ? "ca. " : "") + nf(sum(x))}</td>${KS.map(id => `<td>${x.quelle === "nachgezählt" ? "–" : nf(x.w[KIF.indexOf(id)])}</td>`).join("")}<td>${x.ohne ? nf(x.ohne) : "–"}</td><td>${x.quelle === "nachgezählt" ? "–" : nf(x.h)}</td><td>${x.g ? nf(x.g) : "–"}</td><td>${nf(x.aj)}</td><td>${nf(x.an)}</td></tr>`).join("");
+  const wahlLinks = ZEITRAUM.map(([k, name]) => `<a href="?zeit=${k}#verlauf"${k === Z[0] ? ' aria-current="page"' : ""}>${name}</a>`).join("");
+  const hinweis = nach ? `<p class="k-u k-fuss">Tage vor dem ${esc(datumT(Date.parse(([...VA.keys()].sort()[0] || heute) + "T12:00:00Z")))} sind aus dem Foto-Gedächtnis nachgezählt: nach dem Datum der letzten Prüfung, ohne Aufteilung nach KI. Fotos, die später nochmals geprüft wurden, zählen beim neueren Tag.</p>` : "";
+  return `<div class="verlauf-teil" id="verlauf"><div class="dash-kopf"><h3 class="dash-zw">Verlauf</h3><nav class="zeitwahl" aria-label="Zeitraum">${wahlLinks}</nav></div>
+<div class="kpis">${kpis}</div>
+<div class="karten">
+<article class="karte breit"><h3>Geprüfte Fotos ${woche ? "pro Woche" : "pro Tag"}</h3><p class="k-u">Farbig nach KI. Zeig auf ${woche ? "eine Woche" : "einen Tag"} oder tippe ihn an, dann siehst du alle Zahlen.</p>${zweiBreiten(stapelSvg(fotoB, RK, `Geprüfte Fotos ${woche ? "pro Woche" : "pro Tag"}, ${zeitText}, nach KI`, 1120, 300, 14), stapelSvg(fotoB, RK, `Geprüfte Fotos ${woche ? "pro Woche" : "pro Tag"}, ${zeitText}, nach KI`, 360, 240, 5))}<ul class="anteile">${legende}</ul>${hinweis}</article>
+</div>
+<div class="karten">
+<article class="karte"><h3>So wächst das Foto-Gedächtnis</h3><p class="k-u">Brauchbare Fotos im Gedächtnis am Ende jedes Tages.</p>${P.length > 1 ? zweiBreiten(linieSvg(P, T.length, T.map(x => x.d === heute ? "heute" : tagKurz(x.d)), `Brauchbare Fotos im Gedächtnis, ${zeitText}`, 560, 230, 7), linieSvg(P, T.length, T.map(x => x.d === heute ? "heute" : tagKurz(x.d)), `Brauchbare Fotos im Gedächtnis, ${zeitText}`, 360, 220, 4)) : `<p class="ruhig">Die Kurve beginnt, sobald zwei Tage gezählt sind.</p>`}</article>
+<article class="karte"><h3>Aufrufe ${woche ? "pro Woche" : "pro Tag"}</h3><p class="k-u">Wie oft die Lernseiten geöffnet wurden.</p>${zweiBreiten(stapelSvg(aufB, [{ cls: "p-josua" }, { cls: "p-nuria" }], `Aufrufe ${woche ? "pro Woche" : "pro Tag"}, ${zeitText}, Josua und Nuria`, 560, 230, 7), stapelSvg(aufB, [{ cls: "p-josua" }, { cls: "p-nuria" }], `Aufrufe ${woche ? "pro Woche" : "pro Tag"}, ${zeitText}, Josua und Nuria`, 360, 220, 5))}<ul class="anteile"><li><i class="p-josua"></i>Josua</li><li><i class="p-nuria"></i>Nuria</li></ul></article>
+</div>
+<details class="tabelle"><summary>Alle Tage als Tabelle (${nf(T.length)})</summary><div class="aufr-w" tabindex="0" role="region" aria-label="Alle Tage als Tabelle"><table class="aufr tab"><thead>${kopf}</thead><tbody>${zeilen}</tbody></table></div></details>
+</div>`;
+}
+function standSeite(s, jetzt, test, wahl) {
   s = s || {};
   const z = x => Number.isFinite(+x) ? Math.max(0, Math.floor(+x)) : 0, nf = n => z(n).toLocaleString("de-CH"), ein = (n, a, b) => z(n) === 1 ? a : b;
   const P = s.pflanzen || {}, H = s.heute || {}, D = 36e5, d0 = jetzt - jetzt % (24 * D), h = new Date(jetzt).getUTCHours();
@@ -1701,13 +1845,6 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 </dl>`;
   const F = (Array.isArray(s.fehler) ? s.fehler : []).filter(f => f && z(f.t) > jetzt - 24 * D).slice(-8).reverse();
   const fehler = F.length ? `<ul class="fehler">${F.map(f => `<li><time>${uhr(z(f.t))}</time><span>${esc(f.wo)}: ${esc(f.m)}</span></li>`).join("")}</ul>` : `<p class="ruhig">Keine Fehler in den letzten 24 Stunden.</p>`;
-  /* --- Verlauf: 14 Tage, heute rechts --- */
-  const V = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).concat([{ d: "heute", f: fotoHeute, r: fotoHeute - z(H.cf), heute: true }]);
-  const vmax = Math.max(1, ...V.map(v => z(v.f)));
-  const verlauf = `<ol class="verlauf">${V.map(v => { const tt = v.heute ? "heute" : String(v.d).slice(8, 10).replace(/^0/, "") + "." + String(v.d).slice(5, 7).replace(/^0/, "") + ".", kurz = v.heute ? "heute" : String(v.d).slice(8, 10).replace(/^0/, "");
-    const fr = z(v.f), rr = Math.min(fr, z(v.r)), ht = Math.round(fr / vmax * 96);
-    return `<li><span class="n" aria-hidden="true">${fr ? nf(fr) : ""}</span><span class="bar" style="height:${Math.max(2, ht)}px" aria-hidden="true">${rr ? `<span class="r" style="height:${Math.round(rr / fr * 100)}%"></span>` : ""}</span><small aria-hidden="true">${kurz}</small><span class="sr">${tt}: ${nf(fr)} Fotos geprüft${rr ? `, davon ${nf(rr)} ohne Cloudflare` : ""}</span></li>`; }).join("")}</ol>
-<ul class="anteile" style="margin-top:10px"><li><i class="k-cf"></i>Cloudflare</li><li><i class="k-groq"></i>andere KIs</li></ul>`;
   /* --- Live-Statistik: Kacheln und Diagramme. ki-live.js holt die Seite jede Minute neu und tauscht alle Teile mit data-live aus --- */
   const pz = (a, b) => z(b) > 0 ? Math.round(z(a) / z(b) * 100) : 0;
   /* Noch zu prüfen: Warteschlange + geschätzte Fotos der Pflanzen, die noch nicht nachgeschlagen sind
@@ -1728,31 +1865,11 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
     kpi("pflanzen", "Pflanzen fertig", `${pz(fertig, total)} %`, `${nf(fertig)} von ${nf(total)} ganz geprüft`),
     kpi("kis", "KIs bereit", `${bereit.length} von ${KIS.length}`, pausiert.length ? `Pause: ${esc(pausiert.map(r => r.name).join(", "))}` : "alle bereit", "", !bereit.length)
   ].join("");
-  /* Diagramm: geprüfte Fotos pro Tag, gestapelt nach KI, dazu die Linie «aus dem Gedächtnis» */
+  /* KIs in fester Reihenfolge (die Farbe gehört zur KI, nie zum Rang) */
   const KIF = ["cf", ...KIS.filter(r => r.id !== "cf").map(r => r.id)];
   const KN = id => (KIS.find(r => r.id === id) || {}).name || (id === "cf" ? "Cloudflare" : id);
   const tagK = d => d === "heute" ? "heute" : String(d || "").slice(8, 10).replace(/^0/, "") + "." + String(d || "").slice(5, 7).replace(/^0/, "") + ".";
-  const VK = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).map(v => ({ d: String(v && v.d || ""), h: z(v && v.h), t: KIF.map(id => id === "cf" ? z(v && v.cf) : z(v && v["k_" + id])) }))
-    .concat([{ d: "heute", h: hit, t: KIF.map(id => id === "cf" ? z(H.cf) : z(H[id])) }]);
-  const svgVerlauf = (() => {
-    const W = 640, HH = 220, l = 40, r = 10, t = 14, b = 28, n = VK.length, bw = (W - l - r) / n;
-    const tot = VK.map(v => v.t.reduce((a, x) => a + x, 0)), mx = Math.max(4, ...tot, ...VK.map(v => v.h));
-    const p10 = Math.pow(10, Math.floor(Math.log10(mx))), m = mx / p10, oben = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 4 ? 4 : m <= 5 ? 5 : 10) * p10;
-    const y = v => t + (HH - t - b) * (1 - v / oben);
-    let g = "";
-    for (let i = 0; i <= 4; i++) { const v = oben * i / 4, yy = y(v).toFixed(1); g += `<line x1="${l}" x2="${W - r}" y1="${yy}" y2="${yy}" class="gl"/><text x="${l - 6}" y="${yy}" class="ax" text-anchor="end" dominant-baseline="middle">${nf(v)}</text>`; }
-    VK.forEach((v, i) => {
-      const x = l + i * bw + bw * .17, w = bw * .66; let acc = 0, seg = "";
-      v.t.forEach((c, k) => { if (!c) return; const y1 = y(acc + c), y0 = y(acc); seg += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(.5, y0 - y1).toFixed(1)}" rx="1.5" class="${KI_FARBE(KIF[k])}"/>`; acc += c; });
-      const tip = `${tagK(v.d)}: ${nf(tot[i])} ${ein(tot[i], "Foto", "Fotos")} geprüft` + v.t.map((c, k) => c ? `, ${KN(KIF[k])} ${nf(c)}` : "").join("") + `. ${nf(v.h)} aus dem Gedächtnis.`;
-      g += `<g class="tg${v.d === "heute" ? " heute" : ""}"><title>${esc(tip)}</title><rect x="${(l + i * bw).toFixed(1)}" y="${t}" width="${bw.toFixed(1)}" height="${HH - t - b}" class="hov"/>${seg}${tot[i] ? `<text x="${(l + i * bw + bw / 2).toFixed(1)}" y="${(y(tot[i]) - 4).toFixed(1)}" class="ax wz" text-anchor="middle">${nf(tot[i])}</text>` : ""}<text x="${(l + i * bw + bw / 2).toFixed(1)}" y="${HH - 9}" class="ax${v.d === "heute" ? " ax-h" : ""}" text-anchor="middle">${v.d === "heute" ? "heute" : tagK(v.d).split(".")[0]}</text></g>`;
-    });
-    const pts = VK.map((v, i) => `${(l + i * bw + bw / 2).toFixed(1)},${y(v.h).toFixed(1)}`).join(" ");
-    g += `<polyline points="${pts}" class="hitl"/>` + VK.map((v, i) => `<circle cx="${(l + i * bw + bw / 2).toFixed(1)}" cy="${y(v.h).toFixed(1)}" r="3" class="hitp"/>`).join("");
-    return `<svg viewBox="0 0 ${W} ${HH}" class="chart" role="img" aria-label="Geprüfte Fotos pro Tag in den letzten ${n} Tagen, nach KI">${g}</svg>`;
-  })();
-  const genutzt = KIF.filter((id, k) => VK.some(v => v.t[k]));
-  const legende = KIF.map(id => `<li><i class="${KI_FARBE(id)}"></i>${esc(KN(id))}</li>`).join("") + `<li><i class="leg-hit"></i>aus dem Gedächtnis</li>`;
+  const verlaufTeil = verlaufHtml(s, jetzt, wahl, { z, nf, ein, KIF, KN, H, hit, datumT });
   /* Kontingent jeder KI: Balken, Status, Countdown bis frei und bis neu */
   const kont = KIS.map(r => {
     let p = null;
@@ -1778,10 +1895,6 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   /* Heute im Detail */
   const det = [["Neue Fotos vorgemerkt", H.neuOffen], ["Angaben ausgefüllt", H.angaben], ["«Stimmt etwas nicht?»", H.pruefen], ["Zwei KIs waren einig", H.rEinig], ["Dritte KI hat entschieden", H.rDritte], ["Aussortiert, zu unklar", H.rUneinig], ["Foto wartet auf zweite KI", H.rWartet], ["Bezahlte KI hat allein entschieden", H.rAllein], ["Tagesprüfung", H.tagGeprueft], ["Nachtschicht geprüft", H.nacht], ["Fehler bei Anfragen", H.fehler], ["Selber getestet", H.tests]]
     .map(([k, v]) => `<div><dt>${k}</dt><dd>${nf(v)}</dd></div>`).join("");
-  /* Aufrufe pro Tag */
-  const AT = [...(Array.isArray(AUF.tage) ? AUF.tage : []), ...(AUF.heute ? [{ ...AUF.heute, heute: true }] : [])].slice(-14);
-  const amax = Math.max(1, ...AT.map(t => Math.max(z(t.josua), z(t.nuria))));
-  const aufr = AT.length ? `<div class="abars" role="img" aria-label="Aufrufe pro Tag der letzten ${AT.length} Tage">${AT.map(t => `<div class="ab" title="${esc((t.heute ? "Heute" : tagK(t.d)) + ": Josua " + nf(t.josua) + ", Nuria " + nf(t.nuria))}"><div class="ab-s"><i class="aj" style="height:${pz(t.josua, amax)}%"></i><i class="an" style="height:${pz(t.nuria, amax)}%"></i></div><small>${t.heute ? "heute" : tagK(t.d).split(".")[0]}</small></div>`).join("")}</div><ul class="anteile"><li><i class="aj"></i>Josua ${nf(AH.josua)} heute</li><li><i class="an"></i>Nuria ${nf(AH.nuria)} heute</li></ul>` : `<p class="ruhig">Noch keine Aufrufe gezählt.</p>`;
   const alt = z(s.zeit) && jetzt - z(s.zeit) > 9e4 ? `<span class="live-alt">Fotos gezählt um ${uhr(z(s.zeit))}${U}</span>` : "";
   /* --- noch mehr Zahlen: Trends, Rekorde, Prognose, Zeitplan als Countdown und Karten mit Details --- */
   const X = s.extra || {}, XA = X.alter || {}, XP = X.pfl || {}, T1 = 864e5;
@@ -1806,7 +1919,6 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const mi = new Date(jetzt).getUTCMinutes(), tagAn = h >= 5 && (h < 19 || (h === 19 && mi < 45));
   const tagT = tagAn ? jetzt - jetzt % 9e5 + 9e5 : d0 + (h >= 5 ? 29 : 5) * D, nachtT = d0 + 21 * D, nachtLaeuft = h >= 21;
   const trendTiles = [
-    kpi("schnitt", "Ø pro Tag", nf(schnitt), `geprüfte Fotos, letzte ${nf(alteTage.length)} ${ein(alteTage.length, "Tag", "Tage")}`),
     kpi("woche", "Letzte 7 Tage", nf(w1), trend == null ? `${ein(w1, "Foto", "Fotos")} geprüft` : `${trend > 0 ? "+" : ""}${trend} % zur Woche davor`),
     kpi("fotofertig", "Alle Fotos geprüft", fotoFertig[0], fotoFertig[1]),
     kpi("nacht", "Nachtschicht", nachtLaeuft ? "läuft" : wann(nachtT), nachtLaeuft ? `bis ${uhr(d0 + 24 * D)}${U}, heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")}` : `beginnt <span data-bis="${z(nachtT)}">${wann(nachtT)}</span>`)
@@ -1848,7 +1960,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const KS = Array.isArray(s.kis) ? s.kis.filter(Boolean) : [];
   const cfMon = (Array.isArray(s.verlauf) ? s.verlauf : []).filter(v => v && String(v.d).slice(0, 7) === new Date(jetzt).toISOString().slice(0, 7)).reduce((a, v) => a + z(v.cf), 0) + z(H.cf);
   const cfZeile = `<tr><th scope="row"><i class="${KI_FARBE("cf")} kpt" aria-hidden="true"></i>Cloudflare Workers AI<small>Jury, misst in Neuronen statt Tokens</small></th><td>${nf(H.cf)}</td><td>${nf(cfMon)}</td><td>–</td><td>–</td></tr>`;
-  const kiTab = KS.length ? `<div class="aufr-w"><table class="aufr tab"><thead><tr><th scope="col">KI</th><th scope="col">Heute</th><th scope="col">Diesen Monat</th><th scope="col">Gesamt</th><th scope="col">Tokens gesamt</th></tr></thead><tbody>${cfZeile}${KS.map(k => `<tr><th scope="row"><i class="${KI_FARBE(k.id)} kpt" aria-hidden="true"></i>${esc(k.name)}<small>${z(k.t) ? "zuletzt gefragt " + vor(z(k.t)) : "noch nie gefragt"}</small></th><td>${nf(z(k.heute) + z(k.texte))}</td><td>${nf(k.monat)}</td><td>${nf(k.n)}</td><td>${nf(k.tok)}</td></tr>`).join("")}</tbody></table></div>`
+  const kiTab = KS.length ? `<div class="aufr-w" tabindex="0" role="region" aria-label="Die KIs als Tabelle"><table class="aufr tab"><thead><tr><th scope="col">KI</th><th scope="col">Heute</th><th scope="col">Diesen Monat</th><th scope="col">Gesamt</th><th scope="col">Tokens gesamt</th></tr></thead><tbody>${cfZeile}${KS.map(k => `<tr><th scope="row"><i class="${KI_FARBE(k.id)} kpt" aria-hidden="true"></i>${esc(k.name)}<small>${z(k.t) ? "zuletzt gefragt " + vor(z(k.t)) : "noch nie gefragt"}</small></th><td>${nf(z(k.heute) + z(k.texte))}</td><td>${nf(k.monat)}</td><td>${nf(k.n)}</td><td>${nf(k.tok)}</td></tr>`).join("")}</tbody></table></div>`
     + fuss(`Anfragen für Fotos und Texte. Bei Cloudflare zählen nur die Fotos der letzten 14 Tage${s.cf ? ` (Messung aus ${nf(s.cf.fotoN)} Fotos)` : ""}.`) : leer("Keine KIs eingetragen.");
   /* Seitenaufrufe im Detail */
   const A30 = [...(Array.isArray(AUF.tage) ? AUF.tage : []), ...(AUF.heute ? [{ ...AUF.heute, heute: true }] : [])].slice(-30).filter(Boolean);
@@ -1873,13 +1985,13 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
 <div class="dash-kopf"><h2 id="live-h">Live-Statistik</h2><p class="live-z"><span class="puls" aria-hidden="true"></span><span>Aktualisiert <time data-seit="${z(jetzt)}">um ${uhr(jetzt)}${U}</time></span><span class="live-n" id="liveNaechst"></span>${alt}<button type="button" class="live-knopf" id="liveKnopf" hidden>Anhalten</button></p></div>
 <div class="kpis">${tiles}</div>
 <h3 class="dash-zw">Trends, Rekorde und Zeitplan</h3><div class="kpis">${trendTiles}</div>
+${verlaufTeil}
+<h3 class="dash-zw">Heute und insgesamt</h3>
 <div class="karten">
-<article class="karte breit"><h3>Geprüfte Fotos pro Tag</h3><p class="k-u">Farbig nach KI. Zeig auf einen Tag für alle Zahlen.</p>${svgVerlauf}<ul class="anteile">${legende}</ul></article>
 <article class="karte"><h3>Kontingent der KIs</h3><p class="k-u">Wie viel jede KI heute schon gebraucht hat und wann sie wieder frei ist.</p><ul class="kont">${kont}</ul></article>
 <article class="karte"><h3>Was mit den Fotos passiert</h3><p class="k-u">Alle Fotos, die die Seite je gefunden hat.</p><div class="donut-w">${donut}<ul class="dliste">${dliste}</ul></div></article>
 <article class="karte"><h3>Woher die Fotos kommen</h3><p class="k-u">Heller Balken: gefunden, dunkler Balken: brauchbar.</p>${quellenBalken}</article>
 <article class="karte"><h3>Heute im Detail</h3><p class="k-u">Seit ${seit}.</p><dl class="det">${det}</dl></article>
-<article class="karte"><h3>Aufrufe pro Tag</h3><p class="k-u">Josua und Nuria nebeneinander.</p>${aufr}</article>
 ${mehrKarten}
 </div></section>`;
   /* --- Anzuchtplatte --- */
@@ -1917,8 +2029,9 @@ ${mehrKarten}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap"><style>${STAND_CSS}</style></head>
 <body><main><a class="weg" href="/">Zur Lernseite</a><h1>KI-Übersicht</h1>
 <p class="intro">Welche KI die Fotos prüft und wie viel heute noch geht. Nur Gemini kostet etwas.</p>
+<nav class="sprung" aria-label="Auf dieser Seite"><a href="#live">Heute</a><a href="#verlauf">Verlauf</a><a href="#unten">Im Detail</a><a href="#die-kis">Die KIs</a><a href="#pflanzen">Pflanzen</a><a href="#testen">Selber testen</a><a href="#neue-ki">Neue KI</a><a href="#zeitplan">Zeitplan</a><a href="#system">Technik</a></nav>
 ${zutun}${dash}
-<section class="unten" aria-labelledby="unten-h"><div class="dash-kopf"><h2 id="unten-h">Alles im Detail</h2></div><div class="karten">
+<section class="unten" id="unten" aria-labelledby="unten-h"><div class="dash-kopf"><h2 id="unten-h">Alles im Detail</h2></div><div class="karten">
 <article class="karte breit k-held"><div id="held" data-live>${held}${streifen}</div></article>
 <article class="karte"><h2>So arbeiten die KIs zusammen</h2><p class="h2-unter">Nur die bezahlte KI darf allein entscheiden, und nur, wenn sonst keine frei ist. Zahlen von heute.</p>
 <ol class="zus">
@@ -1932,22 +2045,22 @@ ${zutun}${dash}
 <p class="klein">Angaben ausfüllen: Cloudflare, sonst die erste freie andere KI (Texte lassen sich nicht so einfach vergleichen wie Fotos, darum hier ohne Abstimmung). Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p>
 </article>
 <article class="karte"><h2>Was im Hintergrund läuft</h2><p class="h2-unter">Die Aufträge, die von selbst laufen.</p>${lauft}</article>
-<article class="karte breit"><h2>Die KIs</h2><p class="h2-unter">Alle KIs arbeiten gleichberechtigt im Team. Gemini (bezahlt) kommt nur dran, wenn keine Gratis-KI frei ist.</p><ol class="kis" id="kis" data-live>${KIS.map(kiZeile).join("")}</ol></article>
+<article class="karte breit" id="die-kis"><h2>Die KIs</h2><p class="h2-unter">Alle KIs arbeiten gleichberechtigt im Team. Gemini (bezahlt) kommt nur dran, wenn keine Gratis-KI frei ist.</p><ol class="kis" id="kis" data-live>${KIS.map(kiZeile).join("")}</ol></article>
 <article class="karte"><h2>Fehler der letzten 24 Stunden</h2><p class="h2-unter">Die neusten zuerst.</p><div id="fehlerliste" data-live>${fehler}</div></article>
 ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe, nf, datumT))}
-<article class="karte breit"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
+<article class="karte breit" id="pflanzen"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}</article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
 <article class="karte breit" id="neue-ki"><h2>Neue KI einschalten</h2><p class="h2-unter">Schlüssel holen und in Cloudflare eintragen. Danach arbeitet die KI von selbst mit, ohne dass am Code etwas geändert werden muss. Testen geht oben bei «Selber testen».</p>${Array.isArray(s.fremd) && s.fremd.length ? `<p class="klein"><b>Achtung:</b> In Cloudflare ${s.fremd.length === 1 ? "steht ein Secret" : `stehen ${s.fremd.length} Secrets`}, das keiner KI gehört (beginnt mit ${s.fremd.map(x => `«${esc(x)}…»`).join(", ")}). Wahrscheinlich ist der Name falsch geschrieben: genau so eintragen, wie unten steht.</p>` : ""}${Array.isArray(s.alt) && s.alt.length ? `<p class="klein">Nicht mehr gebraucht, darf in Cloudflare gelöscht werden: ${s.alt.map(x => `<code>${esc(x)}</code>`).join(", ")}.</p>` : ""}<div class="schl">${schl}</div></article>
-<article class="karte"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Jede Minute werden bis zu 8 wartende Fotos gleichzeitig geprüft, verteilt auf alle freien KIs.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
+<article class="karte" id="zeitplan"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Jede Minute werden bis zu 8 wartende Fotos gleichzeitig geprüft, verteilt auf alle freien KIs.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
 <p class="klein">Jede Pflanze wird nach 30 Tagen nochmals nachgeschlagen und geprüft.</p></article>
 <article class="karte breit k-sys">${systemSeite(s, nf)}</article>
 </div></section>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main><script src="/ki-live.js" defer></script></body></html>`;
 }
 /* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
-async function fotosApi(env, was, req, seite) {
+async function fotosApi(env, was, req, seite, wahl) {
   if (!env.FOTOS) return new Response("Foto-Gedächtnis fehlt", { status: 502 });
   let body = {};
   if (req && was === "test") { try { const f = await req.formData(); body = { ki: String(f.get("ki") || "").slice(0, 20), art: String(f.get("art") || "").slice(0, 10) }; } catch (e) {} }
@@ -1957,7 +2070,7 @@ async function fotosApi(env, was, req, seite) {
     const test = was === "test" ? await st.test(body) : null;
     const r = was === "pruefen" ? await st.pruefen(body) : was === "liste" ? await st.liste(body) : was === "waehlen" ? await st.waehlen(body) : was === "neu" ? await st.neuPruefen(body) : await st.stand();
     if (r && r.limit) return new Response("Tageslimit", { status: 429 });
-    if (seite) return new Response(standSeite(r, Date.now(), test), { headers: STAND_KOPF });
+    if (seite) return new Response(standSeite(r, Date.now(), test, wahl), { headers: STAND_KOPF });
     return Response.json(r, { headers: { "cache-control": "no-store" } });
   } catch (e) { return new Response("Foto-Gedächtnis: " + String(e && e.message || e).slice(0, 120), { status: 502 }); }
 }
@@ -1998,7 +2111,7 @@ export default {
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
     if (url.pathname === "/api/fotos-liste" && req.method === "POST") return fotosApi(env, "liste", req);
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */
-    if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""));
+    if (url.pathname === "/api/fotos-stand" && req.method === "GET") return fotosApi(env, "stand", null, !url.searchParams.has("json") && /text\/html/i.test(req.headers.get("accept") || ""), String(url.searchParams.get("zeit") || "").slice(0, 8));
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env, ctx);
     if (url.pathname === "/api/pw-vorschlag" && req.method === "POST") return pwVorschlag(req, env, ctx);
     if (url.pathname === "/api/pw-titel" && req.method === "POST") return pwTitel(req, env);

@@ -58,3 +58,13 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Alles im Browser (CORS erlaubt), kein Worker nötig. Bei 401 einmal neuer Schlüssel. Unveränderte Datei (gleiches `lastModifiedDateTime`) wird nicht nochmals geladen. Link mit Bearbeiten-Recht: Warnung.
 - Nicht offiziell dokumentiert: Wenn Microsoft das ändert, fällt die Ansicht auf die gespeicherte Version zurück (mit Hinweis).
 - Achtung beim Einsetzen: `python3 werkzeug/live_einsetzen.py /home/claude/repo josua` und `… https-nuria-willi-pflanzenwerk pflanzen`. Mit dem falschen Namen bekommt die Seite das falsche Konto-Dokument (KONTO_DOK)!
+
+## Nachtrag 20./21.12. (Josua: «alles richtig fertig machen», vor allem die KI-Seite)
+- KI-Seite: Verlauf behält jetzt 730 Tage (vorher 14). Tage vor dem gespeicherten Verlauf werden einmal aus dem Foto-Gedächtnis
+  nachgezählt (`verlaufNachzaehlen`, Schlüssel `verlauf_alt` / `verlauf_alt_v`), ohne Aufteilung nach KI.
+- KI-Seite: Zeitraum-Wahl (14 Tage / 30 Tage / 3 Monate / Alles, `?zeit=`), ab 93 Tagen Wochen-Säulen, 4 Kennzahlen für den Zeitraum,
+  Kurve «So wächst das Foto-Gedächtnis», Aufrufe pro Tag (Josua/Nuria), Tabelle aller Tage, Sprung-Leiste oben.
+  Farben nach dataviz-Skill geprüft (hell und dunkel). Tabellen mit Tastatur verschiebbar (axe: 0 Verstösse).
+- Lernseite (beide): Listen direkt umbenennen und löschen (mit «Rückgängig»); Test `t_listen_aktionen.py` (in alle.sh).
+- Lernseite (beide): Art und Licht auf den Karten bei mittlerer Breite immer auf eigener Zeile (Container-Abfrage auf `.sum`).
+- Nuria: ai_worker.py ist wieder gleich wie bei Josua; ihr worker.js neu erzeugt.

@@ -84,7 +84,7 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok((t.match(/<script\b[^>]*>/gi) || []).join() === '<script src="/ki-live.js" defer>' && !/NaN|undefined/.test(t), 'nur das Live-Skript als Datei, kein Skript im Text, keine kaputten Zahlen');
   const csp = r.headers.get('content-security-policy') || '';
   ok(/default-src 'none'/.test(csp) && /frame-ancestors 'none'/.test(csp) && /script-src 'self'(;|$)/.test(csp) && !/unsafe-inline'[^;]*;?\s*connect/.test(csp) && !/script-src[^;]*unsafe/.test(csp), 'strenge CSP: Skripte nur als eigene Datei');
-  ok(t.includes('id="live" data-live') && (t.match(/class="kpi[ "]/g) || []).length === 10 && t.includes('<svg viewBox="0 0 640 220" class="chart"'), 'Live-Statistik mit 10 Kacheln und Verlauf-Diagramm');
+  ok(t.includes('id="live" data-live') && (t.match(/class="kpi[ "]/g) || []).length === 13 && t.includes('<svg viewBox="0 0 1120 300" class="chart"'), 'Live-Statistik mit 13 Kacheln (davon 4 zum Zeitraum) und Verlauf-Diagramm');
   ok(/Noch zu prüfen/.test(t) && /Alle Fotos geprüft/.test(t), 'Kacheln «Noch zu prüfen» und «Alle Fotos geprüft»');
   ok(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('cache-control') === 'no-store' && /accept/i.test(r.headers.get('vary') || ''), 'nosniff, no-store, Vary: Accept');
 
@@ -130,6 +130,56 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok((await d.stand()).zeit === z && fotoAbfragen() === 0 && d.zaehler().stand === 50, 'nach 50 Mal am Tag: nur noch die letzten Zahlen');
   jetzt = Date.parse('2026-11-30T00:05:00Z');
   ok((await d.stand()).zeit === jetzt, 'neuer Tag (ab 01:00 Uhr): wieder frisch');
+  Date.now = echt;
+}
+
+/* E: Verlauf. Der ganze Verlauf bleibt (nicht nur 14 Tage), ältere Tage sind aus dem Foto-Gedächtnis nachgezählt,
+   der Zeitraum ist wählbar, ab 93 Tagen eine Säule pro Woche, und die Tabelle zeigt jeden Tag */
+{
+  const echt = Date.now; let jetzt = Date.parse('2026-12-20T21:00:00Z'); Date.now = () => jetzt;
+  const { ctx } = mitLog();
+  const d = new W.FotoGedaechtnis(ctx, {});
+  await d.vormerkenPflanze('Acer campestre', 'Baum', urls(6), false);
+  const U = urls(6);
+  /* drei alte Urteile vom 10.11., eines vom 11.11. (Datum der Prüfung) */
+  const t0 = Date.parse('2026-11-10T09:00:00Z');
+  jetzt = t0; d.merke(U[0].u, { k: 'blatt', q: 3, von: 'cf' }); d.merke(U[1].u, { k: 'bluete', q: 3, von: 'cf' }); d.merke(U[2].u, { k: null, q: null, von: 'uneinig' });
+  jetzt = t0 + 864e5; d.merke(U[3].u, { k: 'pflanze', q: 3, von: 'cf' });
+  jetzt = Date.parse('2026-12-20T21:00:00Z');
+  ok(d.verlaufNachzaehlen() === 2 && d.lauf(false, { art: 'ruhe' }) && d.wert('verlauf_alt_v') === '1', 'alte Tage einmal aus dem Gedächtnis nachgezählt (2 Tage)');
+  /* Verlauf mit 30 genauen Tagen bis gestern (20.11.–19.12.); 10. und 11.11. kennt nur das Gedächtnis */
+  const v = []; for (let i = 30; i >= 1; i--) { const dd = new Date(jetzt - i * 864e5).toISOString().slice(0, 10); v.push({ d: dd, f: 10 + i, cf: 4, r: 6 + i, k_groq: 6 + i, h: 2, g: 100 + (30 - i) * 3 }); }
+  d.setze('verlauf', JSON.stringify(v));
+  const env = { ASSETS: { fetch: async () => new Response('asset') }, FOTOS: { idFromName: n => n, get: () => d } };
+  const O = 'https://josua-eicher.pflanzenwerk.workers.dev', HTML = 'text/html';
+  const hol = p => W.default.fetch(new Request(O + p, { headers: { accept: HTML } }), env, { waitUntil() {} }).then(r => r.text());
+  let t = await hol('/api/fotos-stand');
+  const saeulen = h => ((h.match(/<svg viewBox="0 0 1120 300" class="chart" role="group" aria-label="Geprüfte Fotos[\s\S]*?<\/svg>/) || [''])[0].match(/<g class="tg/g) || []).length;
+  ok(/zeit=alle#verlauf" aria-current="page">Alles/.test(t), 'ohne Wahl: «Alles» ist gewählt');
+  ok(saeulen(t) === 41, 'Alles: vom 10.11. bis heute 41 Tage, je eine Säule (' + saeulen(t) + ')');
+  ok(/Di 10\.11\.: 3 Fotos geprüft, 3 ohne Aufteilung nach KI/.test(t), 'erster Tag (10.11.) ist da, nachgezählt: 3 Fotos');
+  const tab = (t.match(/<details class="tabelle">[\s\S]*?<\/details>/) || [''])[0];
+  ok((tab.match(/nachgezählt<\/small>/g) || []).length === 2 && /Tage vor dem 20\.11\.2026 sind aus dem Foto-Gedächtnis nachgezählt/.test(t), 'Tabelle und Hinweis: die 2 nachgezählten Tage sind markiert');
+  ok((tab.match(/<tr( class="heute")?><th scope="row">/g) || []).length === 41 && /Alle Tage als Tabelle \(41\)/.test(tab), 'Tabelle: jeder Tag eine Zeile (41)');
+  t = await hol('/api/fotos-stand?zeit=14');
+  ok(saeulen(t) === 14 && /zeit=14#verlauf" aria-current="page">14 Tage/.test(t), '14 Tage: 14 Säulen, Wahl markiert');
+  ok(/Groq 19/.test(t) || /Groq 1\d/.test(t), 'Tooltip nennt die KIs mit Zahl');
+  t = await hol('/api/fotos-stand?zeit=30');
+  ok(saeulen(t) === 30, '30 Tage: 30 Säulen');
+  ok(/So wächst das Foto-Gedächtnis[\s\S]{0,4000}class="linie"/.test(t), 'Wachstumskurve ist da');
+  /* langer Verlauf: 200 Tage → pro Woche */
+  const lang = []; for (let i = 200; i >= 1; i--) lang.push({ d: new Date(jetzt - i * 864e5).toISOString().slice(0, 10), f: 5, cf: 5, r: 0, h: 0 });
+  d.setze('verlauf', JSON.stringify(lang)); d.setze('verlauf_alt', JSON.stringify({ t: 0, tage: [] }));
+  t = await hol('/api/fotos-stand?zeit=alle');
+  const s = saeulen(t);
+  ok(/Geprüfte Fotos pro Woche/.test(t) && s >= 29 && s <= 31, 'über 92 Tage: eine Säule pro Woche (' + s + ')');
+  t = await hol('/api/fotos-stand?zeit=quatsch');
+  ok(/zeit=alle#verlauf" aria-current="page"/.test(t) && !/NaN|undefined|Infinity/.test(t), 'unbekannter Zeitraum: Alles, Seite heil');
+  /* Tageswechsel: Verlauf wird nicht mehr auf 14 Tage gekürzt, Gesamtzahl kommt mit */
+  d.setze('verlauf', JSON.stringify(lang)); d.setze('heute', JSON.stringify({ d: '2026-12-20', cf: 7, gb: 123, gn: 150 }));
+  jetzt = Date.parse('2026-12-21T00:10:00Z'); d.zaehler();
+  const nv = d.json('verlauf', []);
+  ok(nv.length === 201 && nv[nv.length - 1].d === '2026-12-20' && nv[nv.length - 1].g === 123, 'Tageswechsel: alle Tage bleiben, Gesamtzahl brauchbarer Fotos gespeichert');
   Date.now = echt;
 }
 
