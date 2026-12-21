@@ -24,6 +24,7 @@ for R in "$J" "$N"; do
   lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js
   lauf "t_listen_fehler $(basename "$R")" node --no-warnings werkzeug/test/t_listen_fehler.js
   lauf "t_anmeldung $(basename "$R")" node --no-warnings werkzeug/test/t_anmeldung.js
+  lauf "t_abmelden $(basename "$R")" node --no-warnings werkzeug/test/t_abmelden.js
   kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 lauf "t_freigabe_seite (Josua)" timeout 300 node --no-warnings werkzeug/test/t_freigabe_seite.mjs

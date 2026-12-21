@@ -1171,6 +1171,12 @@ export class FotoGedaechtnis extends DurableObject {
   }
   cfFehler(e) { if (istTagesLimit(e)) this.cfLeerMelden(); else if (istKurzLimit(e)) this.setze("cf_pause", this.jetzt() + 5 * 60e3); else return false; return true; }
   /* Fehler der letzten Stunden: höchstens 20, höchstens alle 5 Sekunden ein Eintrag (Gratis-Grenze beim Schreiben) */
+  /* Konto-Abgleich der Lernseiten: Fehler (und «ok» danach) mit Code und kurzem Text, ohne Daten. Die letzten 40, gleiche Meldung höchstens jede Minute. */
+  kontoMeldung(e) {
+    const a = this.json("konto_meld", []), now = this.jetzt(), x = { t: now, s: e.s, a: e.a, c: e.c, m: e.m, on: e.on }, l = a[a.length - 1];
+    if (l && l.s === x.s && l.a === x.a && l.c === x.c && now - l.t < 60e3) return false;
+    a.push(x); this.setze("konto_meld", JSON.stringify(a.slice(-40))); return true;
+  }
   fehler(wo, m) {
     const now = this.jetzt(); if (now - (this.fLetzt || 0) < 5e3) return; this.fLetzt = now;
     const f = this.json("fehler", []); f.push({ t: now, wo, m: String(m || "").slice(0, 90) }); this.setze("fehler", JSON.stringify(f.slice(-20))); this.zaehle("fehler");
@@ -1610,7 +1616,7 @@ export class FotoGedaechtnis extends DurableObject {
     });
     const vv = verlauf.slice(-14);
     s.cf = { einheiten: +z.cfE || 0, kal: kal.k, kalN: kal.n, fotoN: vv.reduce((a, v) => a + (+v.cn || 0), 0) + (+z.cfFotoN || 0), fotoE: vv.reduce((a, v) => a + (+v.ce || 0), 0) + (+z.cfFotoE || 0) };
-    s.verlauf = verlauf; s.verlaufAlt = this.json("verlauf_alt", null); s.fehler = this.json("fehler", []); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
+    s.verlauf = verlauf; s.verlaufAlt = this.json("verlauf_alt", null); s.fehler = this.json("fehler", []); s.kontoMeld = this.json("konto_meld", []).filter(x => x && now - x.t < 14 * 864e5); s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
     s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
     s.extra = t.extra || null;
     /* Secrets, die keiner KI gehören (nur die ersten 3 Buchstaben): hilft, wenn ein Name falsch geschrieben ist */
@@ -1777,6 +1783,7 @@ dl{margin:0}
 .werte dd small{display:block;font-weight:400;color:var(--mute);font-size:.86rem}
 .fehler{list-style:none;margin:0;padding:0}.fehler li{padding:7px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:4.2rem 1fr;gap:10px;font-size:.95rem}
 .fehler time{font-variant-numeric:tabular-nums;color:var(--mute)}.ruhig{color:var(--mute);margin:6px 0 0}
+.warn{margin:6px 0 0;font-weight:600;color:var(--ink);border-left:4px solid #c26a00;padding-left:10px}
 .satz{font:500 1.35rem/1.25 var(--display);margin:0;text-wrap:balance}.unter{color:var(--mute);margin:6px 0 0}
 .schale{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:14px;padding:8px;background:var(--schale);border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .schale i,.legende i{aspect-ratio:1;border-radius:2px;background:var(--erde)}
@@ -2130,6 +2137,14 @@ ${wert("Warteschlange", `${nf(s.offen)} ${ein(s.offen, "Foto", "Fotos")}`, warte
 ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`, "jedes Foto wird nur einmal geprüft")}
 </dl>`;
   const F = (Array.isArray(s.fehler) ? s.fehler : []).filter(f => f && z(f.t) > jetzt - 24 * D).slice(-8).reverse();
+  /* Speichern ins Konto (Lernseiten): Meldungen der letzten 14 Tage, die neusten zuerst */
+  const KM = (Array.isArray(s.kontoMeld) ? s.kontoMeld : []).filter(x => x && z(x.t)).slice(-12).reverse();
+  const kmSeite = x => x.s === "nuria" ? "Nuria" : "Josua", kmArt = { up: "Speichern", down: "Abgleichen", first: "nach dem Anmelden" };
+  const kmFehler = KM.filter(x => x.c !== "ok"), kmLetzt = KM[0];
+  const kontoK = !KM.length ? `<p class="ruhig">Keine Probleme beim Speichern ins Konto in den letzten 14 Tagen.</p>`
+    : `<p class="${kmLetzt.c === "ok" ? "ruhig" : "warn"}">${kmLetzt.c === "ok" ? "Zuletzt hat es wieder geklappt (" + esc(wann(z(kmLetzt.t))) + ", " + kmSeite(kmLetzt) + ")." : "Zuletzt hat das Speichern nicht geklappt: " + esc(kmLetzt.c) + " (" + esc(wann(z(kmLetzt.t))) + ", " + kmSeite(kmLetzt) + ")."}</p>`
+      + `<ul class="fehler">${KM.map(x => `<li><time>${esc(wann(z(x.t)))}</time><span>${kmSeite(x)}, ${esc(kmArt[x.a] || x.a)}: ${x.c === "ok" ? "klappt wieder" : esc(x.c) + (x.m ? " – " + esc(x.m) : "") + (x.on === false ? " (offline)" : "")}</span></li>`).join("")}</ul>`
+      + (kmFehler.length ? `<p class="klein">${nf(kmFehler.length)} ${kmFehler.length === 1 ? "Fehler" : "Fehler"} in 14 Tagen. Die Lernseite behält alles auf dem Gerät, bis das Speichern wieder klappt.</p>` : "");
   const fehler = F.length ? `<ul class="fehler">${F.map(f => `<li><time>${uhr(z(f.t))}</time><span>${esc(f.wo)}: ${esc(f.m)}</span></li>`).join("")}</ul>` : `<p class="ruhig">Keine Fehler in den letzten 24 Stunden.</p>`;
   /* --- Live-Statistik: Kacheln und Diagramme. ki-live.js holt die Seite jede Minute neu und tauscht alle Teile mit data-live aus --- */
   const pz = (a, b) => z(b) > 0 ? Math.round(z(a) / z(b) * 100) : 0;
@@ -2333,6 +2348,7 @@ ${zutun}${dash}
 <article class="karte"><h2>Was im Hintergrund läuft</h2><p class="h2-unter">Die Aufträge, die von selbst laufen.</p>${lauft}</article>
 <article class="karte breit" id="die-kis"><h2>Die KIs</h2><p class="h2-unter">Alle KIs arbeiten gleichberechtigt im Team. Gemini (bezahlt) kommt nur dran, wenn keine Gratis-KI frei ist.</p><ol class="kis" id="kis" data-live>${KIS.map(kiZeile).join("")}</ol></article>
 <article class="karte"><h2>Fehler der letzten 24 Stunden</h2><p class="h2-unter">Die neusten zuerst.</p><div id="fehlerliste" data-live>${fehler}</div></article>
+<article class="karte" id="konto-abgleich"><h2>Speichern ins Konto</h2><p class="h2-unter">Ob die Lernseiten Listen, Lernstand und Aussehen ins Konto speichern können.</p><div id="kontoliste" data-live>${kontoK}</div></article>
 ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe, nf, datumT))}
 <article class="karte breit" id="pflanzen"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
@@ -2346,6 +2362,18 @@ ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main><script src="/ki-live.js" defer></script></body></html>`;
 }
 /* Foto-Endpunkte: alles läuft im Foto-Gedächtnis (eine Instanz für alle Seiten) */
+/* Meldung der Lernseite: Speichern ins Konto (Firebase) hat nicht geklappt oder klappt wieder. Nur kurze, bereinigte Texte. */
+async function kontoMeldung(req, env) {
+  if (!env.FOTOS) return new Response(null, { status: 204 });
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const rein = (v, n) => String(v == null ? "" : v).replace(/nutzer\/[^\s/'"]+/g, "nutzer/…").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "…@…").replace(/[<>]/g, "").slice(0, n);
+  const s = b.s === "josua" ? "josua" : b.s === "pflanzen" || b.s === "nuria" ? "nuria" : "";
+  const a = ["up", "down", "first"].includes(b.a) ? b.a : "";
+  const c = rein(b.c, 40);
+  if (!s || !a || !/^[a-z][\w-]{1,39}$/i.test(c)) return new Response("Ungültig", { status: 400 });
+  try { await env.FOTOS.get(env.FOTOS.idFromName("alle")).kontoMeldung({ s, a, c, m: rein(b.m, 160), on: b.on !== false }); } catch (e) {}
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+}
 async function fotosApi(env, was, req, seite, wahl) {
   if (!env.FOTOS) return new Response("Foto-Gedächtnis fehlt", { status: 502 });
   let body = {};
@@ -2407,6 +2435,7 @@ export default {
     if (url.pathname === "/api/fotos-neu" && req.method === "POST") return fotosApi(env, "neu", req);
     if (url.pathname === "/api/freigabe" || url.pathname.startsWith("/api/freigabe/")) return freigabe(req, env, url.pathname.slice(13).replace(/^\//, ""));
     if (url.pathname === "/api/pw-zugang" && (req.method === "POST" || req.method === "DELETE")) return pwZugang(req, env);
+    if (url.pathname === "/api/konto-meldung" && req.method === "POST") return kontoMeldung(req, env);
     if (url.pathname !== "/api/angaben") return env.ASSETS.fetch(req);
     if (req.method !== "POST") return new Response("Nur POST", { status: 405 });
     let la = "";

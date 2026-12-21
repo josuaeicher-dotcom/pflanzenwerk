@@ -61,7 +61,7 @@ const listen = async pg => JSON.parse(await lies(pg, "pk:lists") || "[]").map(l 
   await H.evaluate(() => { LISTS.push({ id: "hand2", name: "Neu am Handy", ids: [] }); listsSave() });
   await warte(H, 14000);
   const info = await H.evaluate(() => { kontoOpen(); return (document.getElementById("kontoInfo") || {}).textContent + " | " + ((document.getElementById("kStand") || {}).textContent || "") });
-  ok(/nicht ins Konto gespeichert/.test(info), "Handy sagt, dass das Speichern nicht klappt: " + info.slice(0, 200));
+  ok(/Speichern ins Konto klappt gerade nicht/.test(info), "Handy sagt, dass das Speichern nicht klappt: " + info.slice(0, 200));
   FEHL.an = false;
   await H.evaluate(async () => { clearTimeout(syncTimer); await syncUp() }); await warte(H, 1000);
   await sync(L);

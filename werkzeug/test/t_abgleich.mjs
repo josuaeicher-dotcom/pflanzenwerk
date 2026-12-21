@@ -43,4 +43,17 @@ ok(r.kontoNeu && !r.lokalNeu.length, "nur dieses Gerät hat Neues: nur hochladen
 // 9) kaputtes JSON: neuere gewinnt, kein Absturz
 r = M({ "pk:a": "{kaputt" }, { "pk:a": "{}" }, { "pk:a": J({ b: 1 }) }, { "pk:a": 1 }, { "pk:a": 2 });
 ok(r.data["pk:a"] === J({ b: 1 }), "kaputtes JSON: kein Absturz, neuere gewinnt");
+// 10) erstes Anmelden nach dem Abmelden: Werte, die die Seite beim Laden selber schreibt, dürfen das Konto nicht überschreiben
+r = M({ "pk:aussehen": J({ fb: 1 }), "pk:pdt": J({ d: "2026-12-21", id: "a", res: null }), "pk:pw": J({ p: { k1: ["x", "y"], neuK: ["z"] } }) }, null,
+      { "pk:aussehen": J({ fb: 1, hg: "nebelwald", au: "feldbuch" }), "pk:pdt": J({ d: "2026-12-21", id: "a", res: "ok" }), "pk:pw": J({ p: { k1: ["x"] }, docs: { d1: { t: 1 } } }), "pk:lists": J([{ id: "l1", name: "Bäume", ids: ["a"] }]) },
+      { "pk:aussehen": 900, "pk:pdt": 900, "pk:pw": 900 }, { "pk:aussehen": 100, "pk:pdt": 100, "pk:pw": 100, "pk:lists": 100 });
+const au = JSON.parse(r.data["pk:aussehen"]), pd = JSON.parse(r.data["pk:pdt"]), pw = JSON.parse(r.data["pk:pw"]);
+ok(au.hg === "nebelwald" && au.au === "feldbuch", "erstes Anmelden: eigenes Aussehen aus dem Konto bleibt " + r.data["pk:aussehen"]);
+ok(pd.res === "ok", "erstes Anmelden: Konto gewinnt bei Widerspruch, auch wenn das Gerät neuer ist " + r.data["pk:pdt"]);
+ok(J(pw.p.k1) === J(["x"]) && pw.docs && pw.docs.d1, "erstes Anmelden: Liste im Konto wird nicht mit der Vorgabe vereinigt " + r.data["pk:pw"]);
+ok(r.data["pk:lists"] && r.lokalNeu.includes("pk:lists"), "erstes Anmelden: Listen aus dem Konto kommen aufs Gerät");
+// 11) erstes Anmelden mit einer Liste, die vor dem Anmelden gemacht wurde: sie kommt ins Konto, die Listen im Konto bleiben
+r = M({ "pk:lists": J([{ id: "g1", name: "Vor dem Anmelden", ids: ["q"] }]) }, null, { "pk:lists": J([{ id: "l1", name: "Bäume", ids: ["a"] }]) }, { "pk:lists": 900 }, { "pk:lists": 100 });
+const gl = JSON.parse(r.data["pk:lists"]);
+ok(gl.length === 2 && gl.some(l => l.id === "g1") && gl.some(l => l.id === "l1") && r.kontoNeu, "erstes Anmelden: Liste vom Gerät kommt dazu, Konto-Listen bleiben " + r.data["pk:lists"]);
 console.log(fails ? fails + " FEHLER" : "ALLE OK"); process.exit(fails ? 1 : 0);

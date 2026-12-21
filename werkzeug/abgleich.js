@@ -7,18 +7,19 @@ const PK_ZEIT="pk:zeiten";               /* nur auf dem Gerät: wann jeder Eintr
 function pkJson(s){if(typeof s!=="string")return undefined;const c=s.trim()[0];if(c!=="{"&&c!=="[")return undefined;try{return JSON.parse(s)}catch(e){return undefined}}
 const pkIstObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const pkGleich=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
-function pkMergeWert(l,b,r,lokalNeuer,tiefe){
+function pkMergeWert(l,b,r,lokalNeuer,tiefe,ohneB){
   if(pkGleich(l,r))return l;
   if(pkGleich(l,b))return r;
   if(pkGleich(r,b))return l;
   if(tiefe<6&&pkIstObj(l)&&pkIstObj(r)&&(b===undefined||pkIstObj(b))){
     const bb=b||{},o={},keys=new Set([...Object.keys(l),...Object.keys(r),...Object.keys(bb)]);
-    for(const k of keys){const v=pkMergeWert(l[k],bb[k],r[k],lokalNeuer,tiefe+1);if(v!==undefined)o[k]=v}
+    for(const k of keys){const v=pkMergeWert(l[k],bb[k],r[k],lokalNeuer,tiefe+1,ohneB);if(v!==undefined)o[k]=v}
     return o;
   }
   if(tiefe<6&&Array.isArray(l)&&Array.isArray(r)&&(b===undefined||Array.isArray(b))){
     const bb=b||[],prim=x=>x===null||typeof x!=="object";
     if([...l,...r,...bb].every(prim)){
+      if(ohneB)return r;   /* erster Abgleich ohne Grundstand: nicht vereinigen (sonst kommt Gelöschtes zurück), das Konto gilt */
       const weg=new Set([...bb.filter(x=>!l.includes(x)),...bb.filter(x=>!r.includes(x))]),out=[];
       for(const x of [...l,...r])if(!weg.has(x)&&!out.includes(x))out.push(x);
       return out;
@@ -27,7 +28,7 @@ function pkMergeWert(l,b,r,lokalNeuer,tiefe){
     if(mitId(l)&&mitId(r)&&mitId(bb)){
       const m=a=>new Map(a.map(x=>[x.id,x])),L=m(l),R=m(r),Bm=m(bb),ids=[];
       for(const x of [...l,...r])if(!ids.includes(x.id))ids.push(x.id);
-      return ids.map(id=>pkMergeWert(L.get(id),Bm.get(id),R.get(id),lokalNeuer,tiefe+1)).filter(x=>x!==undefined);
+      return ids.map(id=>pkMergeWert(L.get(id),Bm.get(id),R.get(id),lokalNeuer,tiefe+1,ohneB)).filter(x=>x!==undefined);
     }
   }
   return lokalNeuer?l:r;
@@ -44,9 +45,12 @@ function pkMerge(L,B,R,lt,rt){
     else if(!ohneB&&r===b)v=l;
     else{
       const jl=pkJson(l),jr=pkJson(r),jb=ohneB?undefined:pkJson(b);
-      if(jl!==undefined&&jr!==undefined&&(b===undefined||ohneB||jb!==undefined)){const m=pkMergeWert(jl,jb,jr,tl>=tr,0);v=m===undefined?undefined:JSON.stringify(m)}
+      /* ohne Grundstand (erstes Anmelden auf diesem Gerät, auch nach dem Abmelden): bei Widersprüchen gilt das Konto.
+         Sonst würden Werte, die die Seite beim Laden von selbst schreibt (Aussehen, Pflanze des Tages, Pflanzenwerk-Vorgabe), das Konto überschreiben.
+         Was nur auf dem Gerät ist (z. B. eine Liste, die vor dem Anmelden gemacht wurde), kommt trotzdem dazu. */
+      if(jl!==undefined&&jr!==undefined&&(b===undefined||ohneB||jb!==undefined)){const m=pkMergeWert(jl,jb,jr,ohneB?false:tl>=tr,0,ohneB);v=m===undefined?undefined:JSON.stringify(m)}
       else if(l===undefined||r===undefined)v=ohneB?(l===undefined?r:l):(tl>=tr?l:r);
-      else v=tl>=tr?l:r;
+      else v=ohneB?r:(tl>=tr?l:r);
     }
     if(v!==undefined){data[k]=v;kt[k]=v===l&&v!==r?tl||tr:v===r&&v!==l?tr||tl:Math.max(tl,tr)}
     if(v!==l)lokalNeu.push(k);

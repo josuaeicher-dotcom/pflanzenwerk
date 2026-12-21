@@ -2223,18 +2223,19 @@ const PK_ZEIT="pk:zeiten";               /* nur auf dem Gerät: wann jeder Eintr
 function pkJson(s){if(typeof s!=="string")return undefined;const c=s.trim()[0];if(c!=="{"&&c!=="[")return undefined;try{return JSON.parse(s)}catch(e){return undefined}}
 const pkIstObj=x=>!!x&&typeof x==="object"&&!Array.isArray(x);
 const pkGleich=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
-function pkMergeWert(l,b,r,lokalNeuer,tiefe){
+function pkMergeWert(l,b,r,lokalNeuer,tiefe,ohneB){
   if(pkGleich(l,r))return l;
   if(pkGleich(l,b))return r;
   if(pkGleich(r,b))return l;
   if(tiefe<6&&pkIstObj(l)&&pkIstObj(r)&&(b===undefined||pkIstObj(b))){
     const bb=b||{},o={},keys=new Set([...Object.keys(l),...Object.keys(r),...Object.keys(bb)]);
-    for(const k of keys){const v=pkMergeWert(l[k],bb[k],r[k],lokalNeuer,tiefe+1);if(v!==undefined)o[k]=v}
+    for(const k of keys){const v=pkMergeWert(l[k],bb[k],r[k],lokalNeuer,tiefe+1,ohneB);if(v!==undefined)o[k]=v}
     return o;
   }
   if(tiefe<6&&Array.isArray(l)&&Array.isArray(r)&&(b===undefined||Array.isArray(b))){
     const bb=b||[],prim=x=>x===null||typeof x!=="object";
     if([...l,...r,...bb].every(prim)){
+      if(ohneB)return r;   /* erster Abgleich ohne Grundstand: nicht vereinigen (sonst kommt Gelöschtes zurück), das Konto gilt */
       const weg=new Set([...bb.filter(x=>!l.includes(x)),...bb.filter(x=>!r.includes(x))]),out=[];
       for(const x of [...l,...r])if(!weg.has(x)&&!out.includes(x))out.push(x);
       return out;
@@ -2243,7 +2244,7 @@ function pkMergeWert(l,b,r,lokalNeuer,tiefe){
     if(mitId(l)&&mitId(r)&&mitId(bb)){
       const m=a=>new Map(a.map(x=>[x.id,x])),L=m(l),R=m(r),Bm=m(bb),ids=[];
       for(const x of [...l,...r])if(!ids.includes(x.id))ids.push(x.id);
-      return ids.map(id=>pkMergeWert(L.get(id),Bm.get(id),R.get(id),lokalNeuer,tiefe+1)).filter(x=>x!==undefined);
+      return ids.map(id=>pkMergeWert(L.get(id),Bm.get(id),R.get(id),lokalNeuer,tiefe+1,ohneB)).filter(x=>x!==undefined);
     }
   }
   return lokalNeuer?l:r;
@@ -2260,9 +2261,12 @@ function pkMerge(L,B,R,lt,rt){
     else if(!ohneB&&r===b)v=l;
     else{
       const jl=pkJson(l),jr=pkJson(r),jb=ohneB?undefined:pkJson(b);
-      if(jl!==undefined&&jr!==undefined&&(b===undefined||ohneB||jb!==undefined)){const m=pkMergeWert(jl,jb,jr,tl>=tr,0);v=m===undefined?undefined:JSON.stringify(m)}
+      /* ohne Grundstand (erstes Anmelden auf diesem Gerät, auch nach dem Abmelden): bei Widersprüchen gilt das Konto.
+         Sonst würden Werte, die die Seite beim Laden von selbst schreibt (Aussehen, Pflanze des Tages, Pflanzenwerk-Vorgabe), das Konto überschreiben.
+         Was nur auf dem Gerät ist (z. B. eine Liste, die vor dem Anmelden gemacht wurde), kommt trotzdem dazu. */
+      if(jl!==undefined&&jr!==undefined&&(b===undefined||ohneB||jb!==undefined)){const m=pkMergeWert(jl,jb,jr,ohneB?false:tl>=tr,0,ohneB);v=m===undefined?undefined:JSON.stringify(m)}
       else if(l===undefined||r===undefined)v=ohneB?(l===undefined?r:l):(tl>=tr?l:r);
-      else v=tl>=tr?l:r;
+      else v=ohneB?r:(tl>=tr?l:r);
     }
     if(v!==undefined){data[k]=v;kt[k]=v===l&&v!==r?tl||tr:v===r&&v!==l?tr||tl:Math.max(tl,tr)}
     if(v!==l)lokalNeu.push(k);
@@ -2331,6 +2335,9 @@ const NOSYNC=new Set(["pk:lastbackup","pk:uid","pk:syncT","pk:undo","pk:zeiten"]
 const KONTO_DOK="josua";   /* Name des Dokuments im Konto; beim Bauen pro Seite gesetzt */
 var FB=null,fbUser=null,syncTimer=0,syncBusy=false,syncDirty=false,fbReady=false;
 const syncKeys=()=>Object.keys(backupData()).filter(k=>!NOSYNC.has(k));
+/* beim Abmelden vom Gerät löschen: alles aus dem Konto ausser dem Aussehen und «Rundgang gesehen» (keine persönlichen Daten) */
+const GERAET_BLEIBT=new Set(["pk:aussehen","pk:rundgang"]);
+const kontoKeysWeg=()=>syncKeys().filter(k=>!GERAET_BLEIBT.has(k)).forEach(k=>localStorage.removeItem(k));
 /* jede Änderung im Speicher merkt sich ihre Zeit und startet (verzögert) den Abgleich */
 {const _set=store.set.bind(store),_del=store.del.bind(store);
  store.set=(k,v)=>{_set(k,v);if(String(k).startsWith("pk:")&&!NOSYNC.has(k)){pkZeitSetzen(k);dAdd(k);if(fbUser)syncSoon()}};
@@ -2381,7 +2388,7 @@ async function abgleich(art){
       const t=Math.max(Date.now(),rt+1);
       return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu,halten:halten&&m.lokalNeu.length>0};
     });
-    syncFehlN=0;syncFehler="";   /* das Konto hat geantwortet */
+    syncFehlN=0;syncFehler="";syncNeuToken=false;kontoMelden(art,null);   /* das Konto hat geantwortet */
     if(fremd){
       /* dieses Gerät gehörte noch keinem oder einem anderen Konto: den Stand hier aufheben, dann den Stand des Kontos übernehmen */
       dClear();
@@ -2413,14 +2420,35 @@ async function abgleich(art){
       syncBusy=false;try{sessionStorage.setItem("pkk:neu","1")}catch(e){}
       ansichtMerken();location.reload();return;
     }
-  }catch(e){syncDirty=true;syncFehlN++;syncFehler=syncGrund(e);if(art!=="up")kontoInfo("Keine Verbindung zum Konto. Es wird später gespeichert.")
-    if(syncFehlN===2)toast("Deine Änderungen konnten nicht ins Konto gespeichert werden ("+syncFehler+"). Sie bleiben auf diesem Gerät, es wird weiter versucht.")}
+  }catch(e){
+    /* abgelaufener oder ungültiger Anmelde-Schlüssel: einmal still einen neuen holen und gleich nochmals versuchen */
+    if(/unauth|permission/i.test(syncCode(e))&&!syncNeuToken&&fbUser&&fbUser.getIdToken){syncNeuToken=true;syncDirty=true;syncBusy=false;try{await fbUser.getIdToken(true)}catch(x){}return abgleich(art)}
+    syncDirty=true;syncFehlN++;syncFehler=syncGrund(e);kontoMelden(art,e);if(art!=="up")kontoInfo("Keine Verbindung zum Konto. Deine Daten bleiben auf diesem Gerät, es wird weiter versucht.")
+    if(syncFehlN===2)toast("Deine Änderungen konnten nicht ins Konto gespeichert werden ("+syncFehler+"). Sie bleiben sicher auf diesem Gerät, es wird weiter versucht. Bitte nicht abmelden.")}
   syncBusy=false;kontoInfo();
   if(syncDirty){clearTimeout(syncTimer);syncTimer=setTimeout(syncUp,5000)}
 }
 /* Fehler beim Speichern ins Konto nicht verschweigen (sonst fehlen Listen auf dem anderen Gerät, ohne dass man es merkt) */
 let syncFehlN=0,syncFehler="";
-const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailable|network|offline|failed to fetch/i.test(c)||navigator.onLine===false?"keine Internetverbindung":/permission|unauth/i.test(c)?"kein Zugriff aufs Konto, bitte neu anmelden":/invalid-argument|resource-exhausted|too large|exceeds/i.test(c)?"zu viele Daten":c?"Fehler: "+c.slice(0,60):"unbekannter Fehler"};
+const syncCode=e=>String(e&&(e.code||e.name)||"").replace(/^firestore\//,"").slice(0,40);
+const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailable|network|offline|failed to fetch/i.test(c)||navigator.onLine===false?"keine Internetverbindung"
+  :/unauth/i.test(c)?"die Anmeldung beim Konto ist abgelaufen, Code unauthenticated"
+  :/permission/i.test(c)?"das Konto nimmt gerade nichts an, Code permission-denied"
+  :/resource-exhausted|quota/i.test(c)?"das Tageslimit des Kontos ist erreicht, Code resource-exhausted"
+  :/invalid-argument|too large|exceeds/i.test(c)?"zu viele Daten für das Konto, Code invalid-argument"
+  :c?"Fehler: "+c.slice(0,60):"unbekannter Fehler"};
+/* Fehler beim Abgleich auch dem Server melden (nur Code und kurzer Text, keine Daten), damit sie auf der KI-Übersicht stehen
+   und der Grund ohne Nachfragen sichtbar ist. Jede Meldung höchstens alle 10 Minuten; nach einem Fehler auch einmal «ok». */
+const kMeldZeit={};let kMeldFehler=false;
+function kontoMelden(art,e){
+  try{
+    const c=e?syncCode(e)||"fehler":"ok";if(!e&&!kMeldFehler)return;kMeldFehler=!!e;
+    const k=c+"|"+art;if(Date.now()-(kMeldZeit[k]||0)<600e3)return;kMeldZeit[k]=Date.now();
+    const m=e?String(e&&e.message||e).replace(/nutzer\/[^\s/'"]+/g,"nutzer/…").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,"…@…").slice(0,160):"";
+    fetch("/api/konto-meldung",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({s:KONTO_DOK,a:art,c,m,on:navigator.onLine!==false}),keepalive:true}).catch(()=>{});
+  }catch(x){}
+}
+let syncNeuToken=false;
 const syncUp=()=>abgleich("up");
 const syncDown=first=>abgleich(first?"first":"down");
 /* ältere Stände im Konto: höchstens alle 3 Stunden einer, die letzten 20 bleiben */
@@ -2475,7 +2503,7 @@ function kontoInfo(msg){
   const b=$("kontoBtn"),i=$("kontoInfo");if(!b)return;
   const warte=!fbUser&&!authDa&&!!kIn();b.textContent=fbUser?"Konto ✓":warte?"Konto …":"Konto";b.classList.toggle("in",!!fbUser);
   b.setAttribute("aria-label",fbUser?"Konto: "+fbUser.email:"Anmelden oder Konto erstellen");
-  if(i)i.textContent=msg||(warte?"Anmeldung wird geladen …":fbUser?("Angemeldet als "+fbUser.email+". "+(syncFehlN>=2?"Achtung: Deine Änderungen wurden noch nicht ins Konto gespeichert ("+syncFehler+"). Sie bleiben auf diesem Gerät, es wird weiter versucht.":syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
+  if(i)i.textContent=msg||(warte?"Anmeldung wird geladen …":fbUser?("Angemeldet als "+fbUser.email+". "+(syncFehlN>=2?"Achtung: Das Speichern ins Konto klappt gerade nicht ("+syncFehler+"). Deine Änderungen bleiben sicher auf diesem Gerät, es wird weiter versucht. Bitte nicht abmelden.":syncDirty||syncBusy?"Wird gespeichert …":"Alles ist online im Konto gespeichert.")):(fbReady?"Nicht angemeldet: alles bleibt nur auf diesem Gerät. Mit einem Konto ist es auf allen Geräten gleich und sicher gespeichert.":""));
 }
 const AUTH_ERR={"auth/invalid-email":"Diese E-Mail-Adresse ist ungültig.","auth/missing-password":"Bitte ein Passwort eingeben.","auth/weak-password":"Das Passwort braucht mindestens 6 Zeichen.","auth/email-already-in-use":"Mit dieser E-Mail gibt es schon ein Konto. Melde dich an.","auth/invalid-credential":"E-Mail oder Passwort stimmt nicht.","auth/wrong-password":"E-Mail oder Passwort stimmt nicht.","auth/user-not-found":"Zu dieser E-Mail gibt es kein Konto.","auth/too-many-requests":"Zu viele Versuche. Warte kurz und versuch es nochmals.","auth/requires-recent-login":"Bitte melde dich kurz ab und wieder an, dann nochmals löschen.","auth/network-request-failed":"Keine Internetverbindung.","auth/configuration-not-found":"Die Anmeldung ist in Firebase noch nicht eingeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/operation-not-allowed":"Anmelden mit E-Mail ist in Firebase ausgeschaltet: In der Firebase-Konsole unter Authentication → Anmeldemethode «E-Mail-Adresse/Passwort» aktivieren.","auth/unauthorized-domain":"Diese Seite ist in Firebase nicht erlaubt: In der Firebase-Konsole unter Authentication → Einstellungen → Autorisierte Domains diese Adresse hinzufügen."};
 const authMsg=e=>AUTH_ERR[e&&e.code]||("Das hat nicht geklappt."+(e&&e.code?" ("+e.code+")":""));
@@ -2563,11 +2591,12 @@ async function kontoClick(e){
     else if(a==="new"){say("Konto wird erstellt …");await FB.createUserWithEmailAndPassword(FB.auth,mail.trim(),pw);kRemember(mail);kMerkPw(mail.trim(),pw);kontoClose();toast("Konto erstellt. Alles wird jetzt online gespeichert.")}
     else if(a==="switch"){
       say("Wird gespeichert und gewechselt …");
-      if(syncDirty){clearTimeout(syncTimer);await syncUp()}
-      if(syncDirty){say("Das Speichern im Konto hat nicht geklappt. Bist du online? Versuch es gleich nochmals.");return}
+      if(syncDirty||dGet().length){clearTimeout(syncTimer);await syncUp()}
+      if(dGet().length){say("Wechseln geht gerade nicht: Deine letzten Änderungen sind noch nicht im Konto ("+(syncFehler||"keine Verbindung")+"). Versuch es gleich nochmals.");return}
+      await pkStandMerken("vorAbmelden");
       kRemember(fbUser&&fbUser.email);
       kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
-      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();localStorage.removeItem("pk:undo");
+      kontoKeysWeg();localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();localStorage.removeItem("pk:undo");
       try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
       location.reload();
     }
@@ -2609,14 +2638,17 @@ async function kontoClick(e){
     else if(a==="reset"){if(!mail.trim()){say("Gib oben deine E-Mail ein, dann tipp nochmals auf «Passwort vergessen?».");return}await FB.sendPasswordResetEmail(FB.auth,mail.trim());say("E-Mail zum Zurücksetzen ist unterwegs. Schau auch im Spam-Ordner nach.")}
     else if(a==="out"){
       if(!armBk2(b))return;
-      if(syncDirty){clearTimeout(syncTimer);await syncUp()}
+      if(syncDirty||dGet().length){clearTimeout(syncTimer);say("Wird gespeichert …");await syncUp()}
+      if(dGet().length){b.dataset.arm="";b.textContent="Abmelden";
+        say("Abmelden geht gerade nicht: Deine letzten Änderungen sind noch nicht im Konto ("+(syncFehler||"keine Verbindung")+"). Beim Abmelden wären sie auf diesem Gerät weg. Bleib angemeldet, es wird weiter versucht.");return}
+      await pkStandMerken("vorAbmelden");
       kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
-      syncKeys().forEach(k=>localStorage.removeItem(k));localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();
+      kontoKeysWeg();localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();
       location.reload();
     }
   }catch(err){say(authMsg(err))}
 }
-const STAND_GRUND={auto:"Automatisch gesichert",sync:"Vor dem Übernehmen von einem anderen Gerät",vorWieder:"Vor einem Wiederherstellen",vorKonto:"Vor dem Anmelden",import:"Vor dem Laden einer Sicherung"};
+const STAND_GRUND={auto:"Automatisch gesichert",sync:"Vor dem Übernehmen von einem anderen Gerät",vorWieder:"Vor einem Wiederherstellen",vorKonto:"Vor dem Anmelden",vorAbmelden:"Vor dem Abmelden",import:"Vor dem Laden einer Sicherung"};
 /* Was ist auf diesem Gerät? Hilft beim Vergleichen von Handy und Laptop (gleiche E-Mail? gleich viele Listen?) */
 function kStandText(){let n=0;try{const l=JSON.parse(localStorage.getItem("pk:lists")||"[]");n=Array.isArray(l)?l.length:0}catch(e){}
   const t=+localStorage.getItem("pk:syncT")||0;return `Auf diesem Gerät: ${n} ${n===1?"Liste":"Listen"}. Zuletzt mit dem Konto abgeglichen: ${t?standZeit(t):"noch nie"}.`}

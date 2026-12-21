@@ -68,3 +68,16 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Lernseite (beide): Listen direkt umbenennen und löschen (mit «Rückgängig»); Test `t_listen_aktionen.py` (in alle.sh).
 - Lernseite (beide): Art und Licht auf den Karten bei mittlerer Breite immer auf eigener Zeile (Container-Abfrage auf `.sum`).
 - Nuria: ai_worker.py ist wieder gleich wie bei Josua; ihr worker.js neu erzeugt.
+
+## Nachtrag 21.12. (Josua: «nicht angemeldet», Hintergrund nach Neu-Anmelden weg)
+- Ursache auf unserer Seite: Bei einem Fehler beim Speichern ins Konto stand «kein Zugriff aufs Konto, bitte neu anmelden».
+  «Abmelden» hat danach alle Daten vom Gerät gelöscht, auch die, die nie im Konto ankamen (Test t_abmelden.js hat das nachgestellt).
+- Neu: Abmelden und Konto wechseln gehen nur, wenn nichts mehr offen ist (dGet leer); vorher wird immer ein Stand «Vor dem Abmelden» aufgehoben.
+- Neu: Fehlertext mit Code (permission-denied, unauthenticated, resource-exhausted, invalid-argument), kein Rat zum Abmelden.
+  Bei unauthenticated/permission-denied einmal still einen neuen Anmelde-Schlüssel holen und nochmals versuchen.
+- Neu: Die Seite meldet Fehler beim Speichern (und «klappt wieder») an /api/konto-meldung. Die KI-Übersicht zeigt sie unter «Speichern ins Konto».
+- Neu: Erster Abgleich ohne Grundstand (neues Gerät oder nach dem Abmelden): bei Widersprüchen gilt das Konto, Listen ohne Grundstand
+  werden nicht vereinigt. Sonst überschreiben Werte, die die Seite beim Laden selber schreibt (pk:aussehen, pk:pdt, pk:pw), das Konto.
+- Offen: Warum Firestore heute ablehnte, ist noch nicht belegt (ein Login im eingebauten Browser lief ab). Die Meldungen auf der
+  KI-Übersicht zeigen den Code. Bei permission-denied die Regeln in der Firebase-Konsole prüfen:
+  match /nutzer/{uid}/{dok=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }
