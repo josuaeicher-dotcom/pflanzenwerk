@@ -32,9 +32,8 @@ try:
         pg.goto(url); pg.wait_for_timeout(700)
         ok(KAT["n"] == 0, f"{w} ohne Verweise wird der Katalog beim Start nicht geladen")
         n0 = pg.evaluate("()=>ALL.filter(p=>!p.deleted).length")
-        # ---- 1. eine ganze Liste dazutun: nur Verweise
-        pg.evaluate("()=>{store.set('pk:fach','s');amtOpen('s')}"); pg.wait_for_selector('#lzCard [data-lz="amtalle"][data-v="amt-s"]'); pg.wait_for_function("()=>KAT")
-        pg.click('#lzCard [data-lz="amtalle"][data-v="amt-s"]'); pg.wait_for_function("()=>ljStand('s').da===ljStand('s').E.length", timeout=20000)
+        # ---- 1. sehr viele Pflanzen auf einmal: nur Verweise
+        pg.evaluate("async()=>{await katLaden();await katDazu(ljStand('s').E.filter(e=>!e.p).map(e=>e.o));await katDazu(ljStand('s').E.filter(e=>!e.p).map(e=>e.o));render()}"); pg.wait_for_function("()=>ljStand('s').da===ljStand('s').E.length", timeout=20000)
         ov = pg.evaluate(OV); neu = pg.evaluate("()=>ALL.filter(p=>!p.deleted).length") - n0
         ok(len(ov) == neu and neu > 380 and all(list(d) == ["kat"] for d in ov.values()) and len(json.dumps(ov)) < 40000, f"{w} {neu} Stauden dazu: in pk:ov nur Verweise, zusammen {len(json.dumps(ov)) // 1000} kB")
         ids = list(ov); A = next(i for i in ids if i.startswith("astilbe")); B = next(i for i in ids if i.startswith("campanula-carp")); C = next(i for i in ids if i.startswith("sedum-acre"))

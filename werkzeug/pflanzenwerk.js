@@ -665,7 +665,7 @@ function pwUeberListe(){
 }
 function pwSteckZu(){const w=$("pwSteck");if(w&&!w.hidden){w.hidden=true;w.innerHTML="";return true}return false}
 /* Filter in der Pflanzenliste: nur Pflanzen einer Lerndoku */
-function pwListeFiltern(ids,name){window.PW_FILTER={ids:new Set(ids),name:"Lerndoku: "+name};$("pwBox").close();render();const l=$("list");if(l)l.scrollIntoView({behavior:"smooth",block:"start"});toast("Gefiltert: "+name+" ("+ids.length+")")}
+function pwListeFiltern(ids,name){oeWeg();window.PW_FILTER={ids:new Set(ids),name:"Lerndoku: "+name};$("pwBox").close();render();const l=$("list");if(l)l.scrollIntoView({behavior:"smooth",block:"start"});toast("Gefiltert: "+name+" ("+ids.length+")")}
 function pwSetzen(ids,dazu){
   if(!PWC)return;const o=pwLoad(),a=new Set(Array.isArray(o.p[PWC.id])?o.p[PWC.id]:[]);
   ids.forEach(x=>dazu?a.add(x):a.delete(x));
@@ -876,7 +876,7 @@ async function pwKlick(e){
     catch(err){pwMsg(err.message||"Speichern hat nicht geklappt.",true);b.disabled=false}
     return}
   if(id==="pwWord"){b.disabled=true;pwMsg("Word-Datei wird erstellt …");try{await pwWord(PWC.doc);pwMsg("")}catch(err){pwMsg(err.message||"Das hat nicht geklappt.",true)}b.disabled=false;return}
-  if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
+  if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());/* eigene Sprungmarken: so gehen die Links im Inhaltsverzeichnis auch im gespeicherten PDF */c.querySelectorAll("[id]").forEach(x=>{x.id="d-"+x.id});c.querySelectorAll("a[href^='#']").forEach(x=>x.setAttribute("href","#d-"+x.getAttribute("href").slice(1)));return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
   if(id==="pwVerlauf"){const el=$("pwVerl");const auf=el.hidden;b.setAttribute("aria-expanded",String(auf));if(auf)pwVerZeigen();else el.hidden=true;return}
@@ -1109,7 +1109,7 @@ async function pwWechsel(e){
 }
 /* von der Lerndoku zum Steckbrief der Pflanze */
 function pwZeigen(pid){
-  const p=ALL.find(x=>x.id===pid);if(!p)return;$("pwBox").close();
+  const p=ALL.find(x=>x.id===pid);if(!p)return;$("pwBox").close();oeWeg();
   const q=$("q");if(q){q.value=p.la;q.dispatchEvent(new Event("input",{bubbles:true}))}
   setTimeout(()=>{S.open.add(pid);render();const a=document.querySelector('#list .p[data-id="'+CSS.escape(pid)+'"]');if(a)a.scrollIntoView({behavior:"smooth",block:"start"})},250);
 }

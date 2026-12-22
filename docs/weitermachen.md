@@ -1,11 +1,17 @@
-# Weitermachen: Stand vom 22.12.2026, 14:40
+# Weitermachen: Stand vom 22.12.2026, 18:45
 
-Alles liegt im Zweig `zwischenstand-2026-12-22` (beide Repos). **Noch nicht live.** Live sind weiter Josua `pflanzen-v108` (main `1e5762a`) und Nuria `nuria-pflanzen-v105` (main `a394e76`). In `sw.js` stehen schon die nächsten Nummern v109 / v106.
+**Regel von Josua (22.12., 17:43 und 17:50): In seine Liste kommen keine neuen Pflanzen.** Seine 207 sind die, die er kann. Der normale Link zeigt nur sie.
+Die Pflanzen von Oeschberg stehen getrennt davon in der **«Oeschberg-Liste»** (eigener Knopf, Adresse `#oeschberg`): 819 Pflanzen (1. Lehrjahr 160, Zierpflanzen 258, Stauden 463; **kein Landschaftsbau**),
+mit «Hast du schon», Suche, allen Filtern, Fotos und einem Schieber, der eine einzelne Pflanze in die eigene Liste holt. Geholte sind mit «lerne ich noch» angeschrieben, bis sie sicher sind (dreimal richtig).
 
-Auftrag: «mach sonst noch ganz viel mehr Zeug», freie Wahl, veröffentlichen erlaubt. Beide Seiten immer gleich, alles gratis.
+## So funktioniert die Oeschberg-Liste
+- Gleiche Karten wie die Startseite: `OE` (offen?), `oeListe()`, `POOL()` (gezeigter Bestand: `ALL` oder Oeschberg), `pVon(id)`, `fremd(p)` (hat er nicht: nichts zum Bearbeiten), `oeZeile(p)` (Schieber), `oeBand()` (Titel, Knöpfe), `oeAuf(an,still)`, `oeWeg()`, `oeSchalten(id)`.
+- Geholte Pflanzen sind Verweise `{kat:"id"}` in `pk:ov`. `lernNoch()` = geholt und noch nicht sicher; Liste zum Lernen `amt-neu` («Lerne ich noch»), Filter `S.sp` «k».
+- KIs: Alle 819 stehen in `LISTE` (jetzt 899), neue ganz hinten. Wer eine Pflanze anschaut, holt sie nach vorne (`wunsch`). Jede zehnte Minute gehört den alten Fotos (`NACH_NEBEN` 100 pro Tag).
+- Die Zurück-Taste schliesst zuerst ein offenes Fenster, dann die Oeschberg-Liste (`t_zurueck.py`).
 
 ## Fertig gebaut (Phase 1)
-- **Offizielle Pflanzenlisten** (Oeschberg, Version 22_01): 1. Lehrjahr 160 Pflanzen, 2. und 3. Lehrjahr Zierpflanzen 258. Karte zuoberst in «Meine Listen», eigene Ansicht `lzView="amt"` (`lzAmt`, `amtOpen`, `amtDazu`): was ist da, was fehlt, Steckbrief ansehen, einzeln oder alle dazutun, ein Schritt «Rückgängig», Lernen und Test pro Liste oder Gruppe (`amt-1`, `amt-1-2`), Filter «1. Lehrjahr», Zeile «Offizielle Liste» im Steckbrief, Abschnitt im Fortschritt.
+- **Offizielle Pflanzenlisten** (Oeschberg, Version 22_01): 1. Lehrjahr 160 Pflanzen, 2. und 3. Lehrjahr Zierpflanzen 258. (Diese Ansicht im Fenster gibt es nicht mehr, dafür die Oeschberg-Liste, siehe oben. Der Stand mit den Knöpfen «alle dazutun» liegt im Commit f9590ad.)
 - **Katalog** `katalog.json`: 515 fertige Steckbriefe (20 neue). Gebaut mit `werkzeug/katalog/bauen.py`. Angeboten bei «Neue Pflanze» (`katVorschlag`), in der Suche (`katNeu`) und beim automatischen Ausfüllen. Auch offline.
 - **Merkmale** («Daran erkennst du sie», Feld `erk`) bei allen Pflanzen: im Steckbrief, nach jeder Antwort, im Lerntest-Ergebnis, bei der Pflanze des Tages, als dritter Tipp (nur wenn der Text den Namen nicht verrät: `verraet`), wahlweise im Hör-Modus.
 - **Speichern**: voller Speicher gibt eine Meldung, vorher ging die Änderung still verloren. Serie zählt über 120 Tage hinaus.

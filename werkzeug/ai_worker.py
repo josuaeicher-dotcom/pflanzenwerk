@@ -1,6 +1,6 @@
 """Baut worker.js, wrangler.jsonc und .assetsignore für «Angaben automatisch ausfüllen» (Cloudflare Workers AI, Gratis-Kontingent).
 Aufruf: python3 werkzeug/ai_worker.py <worker-name>   (im Repo-Ordner, nach dem Bauen von index.html)"""
-import glob, json, re, sys, os
+import json, re, sys, os
 name = sys.argv[1]
 s = open("index.html", encoding="utf-8").read()
 def grab(pat):
@@ -14,7 +14,7 @@ def base_of(html):
 def kurz(la):
     """Name, unter dem die Seite Fotos nachschlägt (wie wkLa): Art und Sorte, ohne var./subsp."""
     la = re.sub(r"[‘’\"]", "'", la)
-    so = re.search(r"'([^']+)'", la)
+    so = re.search(r"'(.+)'", la)
     la = re.sub(r"\s*'.*$", "", la)
     la = re.sub(r"\s+(var\.|subsp\.|ssp\.|f\.)\s.*$", "", la).strip()
     return la + (" '" + so.group(1).strip() + "'" if so else "")
@@ -42,12 +42,13 @@ def liste(eigen, andere):
 LISTE = liste(base_of(s), base_of(open(sys.argv[2], encoding="utf-8").read())) if len(sys.argv) > 2 else []
 KATALOG = []
 if LISTE and os.path.exists("katalog.json"):
-    # Fertige Steckbriefe, die auf keiner der beiden Seiten stehen. 1. Lehrjahr und Zierpflanzen: ganz am Schluss von LISTE, damit auch sie geprüfte Fotos haben.
-    # Die vielen Pflanzen der anderen Fachrichtungen (KATALOG) erst, wenn jemand sie in seiner Liste hat; dann aber vor allem anderen.
-    da = {gleich(p["la"]) for p in LISTE}
-    spaeter = {gleich(kurz(z.split("|", 1)[0])) for f in glob.glob("werkzeug/katalog/neu_*.txt") if not f.endswith("neu_zier.txt") for z in open(f, encoding="utf-8") if "|" in z and not z.startswith("# ")}
-    rest = [p for p in liste(json.load(open("katalog.json", encoding="utf-8"))["p"], []) if gleich(p["la"]) not in da]
-    LISTE += [p for p in rest if gleich(p["la"]) not in spaeter]; KATALOG = [[p["la"], p["typ"]] for p in rest if gleich(p["la"]) in spaeter]
+    # Fertige Steckbriefe, die auf keiner der beiden Seiten stehen. Was auf der Oeschberg-Liste steht (1. Lehrjahr, Zierpflanzen, Stauden), hängt am Schluss von LISTE:
+    # Dazu suchen und prüfen die KIs die Fotos nach und nach im Hintergrund. Der Rest (KATALOG, Garten- und Landschaftsbau) kommt erst dran, wenn jemand eine Pflanze davon anschaut.
+    da, kat = {gleich(p["la"]) for p in LISTE}, json.load(open("katalog.json", encoding="utf-8"))["p"]
+    amtlich = {gleich(z.rstrip("\n").split("|", 1)[1]) for n in ("lj1", "zier", "stauden") for z in open(f"werkzeug/katalog/amtlich_{n}.txt", encoding="utf-8") if "|" in z and not z.startswith("#")}
+    oesch = {gleich(kurz(p["la"])) for p in kat if any(gleich(x) in amtlich for x in [p["la"]] + p.get("am", []))}
+    rest = [p for p in liste(kat, []) if gleich(p["la"]) not in da]
+    LISTE += [p for p in rest if gleich(p["la"]) in oesch]; KATALOG = [[p["la"], p["typ"]] for p in rest if gleich(p["la"]) not in oesch]
 NEUSTE = r'''
 /* Wiederholung: die neusten Uploads im Commons-Ordner (Art oder Sorte) und auf iNaturalist. So kommen mit der Zeit immer neue Fotos dazu. */
 async function wkNeuste(la) {
@@ -65,8 +66,8 @@ lookup = grab(r"const fold=[^\n]*\n") + grab(r"const WK_KEY=[^\n]*\n") + grab(r"
 const UA = "Pflanzenkenntnisse-Lernseite/1.0 (https://josua-eicher.pflanzenwerk.workers.dev)";
 async function wkJson(u) { for (let i = 0; i < 3; i++) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (r.ok) return r.json(); if (r.status !== 429 && r.status < 500) throw new Error(r.status); await new Promise(z => setTimeout(z, 1500 * (i + 1))); } throw new Error(429); }
 const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
-''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n/* fertige Steckbriefe der übrigen Fachrichtungen: Name -> Pflanzenart. Fotos dazu gibt es, sobald jemand die Pflanze hat */\nconst KATALOG = new Map(" + json.dumps(KATALOG, ensure_ascii=False) + ");\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
-const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map([...KATALOG.keys(), ...LISTE.map(x => x.la)].map(la => [laGleich(la), la])), typVon = la => (LISTE.find(x => x.la === la) || {}).typ || KATALOG.get(la) || "", laKey = la => LA_WIE.get(laGleich(la)) || la;
+''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n/* weitere fertige Steckbriefe (Garten- und Landschaftsbau): Name -> Pflanzenart. Fotos dazu gibt es, sobald jemand die Pflanze anschaut */\nconst KATALOG = new Map(" + json.dumps(KATALOG, ensure_ascii=False) + ");\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
+const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map([...KATALOG.keys(), ...LISTE.map(x => x.la)].map(la => [laGleich(la), la])), BEKANNT = new Map([...KATALOG, ...LISTE.map(x => [x.la, x.typ])]), typVon = la => BEKANNT.get(la) || "", laKey = la => LA_WIE.get(laGleich(la)) || la;
 '''
 prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};") + "\n" + grab(r"/\*CHK-SHARED\*/.*?/\*/CHK-SHARED\*/")
 worker = 'import { DurableObject } from "cloudflare:workers";\n' + "const SEITE = " + json.dumps({"josua-eicher": "josua", "nuria-willi": "nuria"}.get(name, name)) + ";\n" + consts + "\n" + prompt + "\n" + lookup + r'''
@@ -483,7 +484,7 @@ async function rate(env, la, k, img) {
 const URTEIL_V = 5;
 /* Nachprüfung alter Urteile: nur mit den Gratis-KIs und nur, wenn kein neues Foto wartet. Höchstens so viele pro Tag (UTC); bis zur Nachtschicht
    nur die Hälfte, damit am Tag genug Kontingent für Neues bleibt. Bei ca. 12'000 Fotos kommt so jedes etwa einmal im Monat dran. */
-const NACH_MAX = 400, NACH_TAG = 200, NACH_ALT = 20 * 864e5;
+const NACH_MAX = 400, NACH_TAG = 200, NACH_NEBEN = 100, NACH_ALT = 20 * 864e5;
 const istTagesLimit = e => /4006|daily|neuron/i.test(String(e && e.message || e));
 const istKurzLimit = e => /\b429\b|capacity|3040|rate.?limit|too many requests/i.test(String(e && e.message || e));
 /* ---- Reserve-KIs: springen ein, wenn Cloudflare am Limit ist. Alle gratis (ohne Kreditkarte, dauerhaft).
@@ -495,8 +496,8 @@ const PUSH_SEITE = { josua: "https://josua-eicher.pflanzenwerk.workers.dev", nur
 const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 /* Tag und Minute in der Schweiz (Sommer- und Winterzeit) */
 const chZeit = ms => { const T = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms).map(p => [p.type, p.value])); return { tag: `${T.year}-${T.month}-${T.day}`, min: +T.hour * 60 + +T.minute }; };
-/* wie viele dieser Pflanzen stehen in der Liste der beiden Seiten oder im Katalog (ohne fremde Wünsche und alte Namen) */
-const inListe = R => { const L = new Set([...LISTE.map(x => x.la), ...KATALOG.keys()]); return L.size ? R.filter(x => L.has(x.la)).length : R.length; };
+/* wie viele dieser Pflanzen kennt die Seite (eigene Listen, Oeschberg-Liste, Katalog; ohne fremde Wünsche und alte Namen) */
+const inListe = R => BEKANNT.size ? R.filter(x => BEKANNT.has(x.la)).length : R.length;
 const KI_LISTE = [
   { id: "groq", name: "Groq", secret: "GROQ_API_KEY", schl: /gsk_[A-Za-z0-9]{20,}/, url: "https://api.groq.com/openai/v1/chat/completions", bild: "qwen/qwen3.8-27b", text: "openai/gpt-oss-120b",
     maxTok: "max_completion_tokens", extraBild: { reasoning_effort: "none", reasoning_format: "hidden" }, extraText: { reasoning_effort: "medium" }, gleich: 3,
@@ -1241,8 +1242,8 @@ export class FotoGedaechtnis extends DurableObject {
       const nimm = w => { this.sql.exec("DELETE FROM wunsch WHERE la=?", w.la); const r = P.get(w.la);
         if (r && r.fertig && this.sql.exec("SELECT 1 FROM liste WHERE la=?", w.la).toArray().length) return null;
         this.versuch(w.la); return { art: "suchen", la: w.la, typ: w.typ || "", wieder: false }; };
-      /* zuerst Katalog-Pflanzen, die jemand gerade anschaut (die neuste Nachfrage zuerst). Fremde Namen warten höchstens 40, also genügen 41 Zeilen */
-      for (const w of this.sql.exec("SELECT la, typ FROM wunsch ORDER BY t DESC LIMIT 41").toArray()) if (KATALOG.has(w.la)) { const a = nimm(w); if (a) return a; }
+      /* zuerst bekannte Pflanzen, die jemand gerade anschaut (die neuste Nachfrage zuerst). Fremde Namen warten höchstens 40, also genügen 41 Zeilen */
+      for (const w of this.sql.exec("SELECT la, typ FROM wunsch ORDER BY t DESC LIMIT 41").toArray()) if (BEKANNT.has(w.la)) { const a = nimm(w); if (a) return a; }
       const neu = LISTE.find(p => { const r = P.get(p.la); return !r || (!r.fertig && geht(r)); });
       if (neu) { this.versuch(neu.la); return { art: "suchen", la: neu.la, typ: neu.typ, wieder: false }; }
       /* schon fertig gesuchte Pflanzen ohne fertige Fotoliste: Liste nachholen (nur unbekannte Fotos kommen zur KI) */
@@ -1294,15 +1295,13 @@ export class FotoGedaechtnis extends DurableObject {
       /* höchstens 10 neue Wünsche pro Tag und 40 wartende: so kann niemand mit vielen Namen die KI leer laufen lassen */
       const tag = this.heute(), [wt, wn] = String(this.wert("wunsch_tag") || "").split("|");
       const heute = wt === tag ? +wn || 0 : 0;
-      if (!LISTE.some(p => p.la === la)) {
-        const da = this.sql.exec("SELECT t FROM wunsch WHERE la=?", la).toArray()[0], now = this.jetzt();
-        if (KATALOG.has(la)) {   /* bekannte Namen aus dem Katalog: ohne Tagesgrenze, und wer gerade nachfragt, kommt zuerst dran */
-          const p = this.sql.exec("SELECT n, vt FROM pflanze WHERE la=?", la).toArray()[0];
-          if (!da && !(p && p.n >= 3 && p.vt > now - 7 * 864e5)) this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, KATALOG.get(la), now);
-          else if (da && now - da.t > 600e3) this.sql.exec("UPDATE wunsch SET t=? WHERE la=?", now, la);
-        } else if (!da && heute < 10 && this.sql.exec("SELECT la FROM wunsch").toArray().filter(x => !KATALOG.has(x.la)).length < 40) {
-          this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, now); this.setze("wunsch_tag", tag + "|" + (heute + 1)); }
-      }
+      const da = this.sql.exec("SELECT t FROM wunsch WHERE la=?", la).toArray()[0], now = this.jetzt();
+      if (BEKANNT.has(la)) {   /* bekannte Pflanzen: ohne Tagesgrenze, und wer gerade nachfragt, kommt zuerst dran */
+        const p = this.sql.exec("SELECT n, vt FROM pflanze WHERE la=?", la).toArray()[0];
+        if (!da && !(p && p.n >= 3 && p.vt > now - 7 * 864e5)) this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, BEKANNT.get(la), now);
+        else if (da && now - da.t > 600e3) this.sql.exec("UPDATE wunsch SET t=? WHERE la=?", now, la);
+      } else if (!da && heute < 10 && this.sql.exec("SELECT la FROM wunsch").toArray().filter(x => !BEKANNT.has(x.la)).length < 40) {
+        this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, now); this.setze("wunsch_tag", tag + "|" + (heute + 1)); }
       /* Sorte noch nicht nachgeschlagen: solange die Fotos der Art zeigen (die Seite fragt morgen nochmals) */
       const m = /^(.+?)\s+'/.exec(la); if (m) row = this.sql.exec("SELECT j, t FROM liste WHERE la=?", m[1]).toArray()[0];
       if (!row) return { fehlt: true };
@@ -1397,11 +1396,12 @@ export class FotoGedaechtnis extends DurableObject {
     if (!P.length || (+P[0].np || 0) > now - 12 * 36e5) this.setze("nach_pause", String(now + 4 * 36e5));
     return [];
   }
-  async nachschicht(nacht) {
-    if (this.nachLaeuft || this.anzahlOffen() > 0) return { art: "ruhe" };
+  /* neben = auch wenn neue Fotos warten (dann höchstens NACH_NEBEN pro Tag): so stehen die alten nicht wochenlang still, während viele neue Pflanzen dazukommen */
+  async nachschicht(nacht, neben) {
+    const wartet = this.anzahlOffen() > 0; if (this.nachLaeuft || wartet && !neben) return { art: "ruhe" };
     /* ein Urteil braucht zwei KIs: ist nur eine frei, würde ihre Stimme verpuffen (ausser für Fotos, die schon eine haben) */
     const frei = [...(this.cfZu() ? [] : ["cf"]), ...KI_LISTE.filter(k => !k.allein && !this.kiZu(k, false, true)).map(k => k.id)]; if (!frei.length) return { art: "ruhe" };
-    const z = this.zaehler(), rest = (nacht ? NACH_MAX : NACH_TAG) - (+z.np || 0); if (rest <= 0) return { art: "ruhe" };
+    const z = this.zaehler(), rest = (wartet ? NACH_NEBEN : nacht ? NACH_MAX : NACH_TAG) - (+z.np || 0); if (rest <= 0) return { art: "ruhe" };
     this.nachLaeuft = true;
     try {
       let L = this.json("nach_liste", []); if (!Array.isArray(L) || !L.length) L = this.nachListe();
@@ -1517,8 +1517,7 @@ export class FotoGedaechtnis extends DurableObject {
     const offen = this.sql.exec("SELECT prio, typ, COUNT(*) AS cnt, MIN(t) AS alt, SUM(n > 0) AS wieder FROM offen GROUP BY prio, typ").toArray().map(x => ({ p: N(x.prio), typ: String(x.typ || ""), n: N(x.cnt), alt: N(x.alt), wieder: N(x.wieder) }));
     const w = this.sql.exec("SELECT COUNT(*) AS cnt, COUNT(DISTINCT k) AS k FROM wahl").one();
     /* Pflanzen, zu denen nach drei Versuchen keine Fotos gefunden wurden (nächster Versuch nach 7 Tagen) */
-    const inL = typeof LISTE === "undefined" ? new Set() : new Set([...LISTE.map(x => x.la), ...KATALOG.keys()]);
-    const haengt = this.sql.exec("SELECT la, vt FROM pflanze WHERE fertig=0 AND n >= 3 LIMIT 40").toArray().filter(x => inL.has(x.la)).map(x => ({ la: String(x.la), vt: N(x.vt) }));
+    const haengt = this.sql.exec("SELECT la, vt FROM pflanze WHERE fertig=0 AND n >= 3 LIMIT 40").toArray().filter(x => typeof BEKANNT !== "undefined" && BEKANNT.has(x.la)).map(x => ({ la: String(x.la), vt: N(x.vt) }));
     return { haengt, arten: Object.entries(arten).map(([k, n]) => ({ k, n })), von: Object.entries(von).map(([v, n]) => ({ v, n })),
       alter: { d: a.d, w: a.w, m: a.m, alt: a.alt, q: a.qn ? Math.round(a.qs / a.qn * 100) / 100 : null, qn: a.qn },
       pfl: { n: N(p.cnt), w: N(p.w), d: N(p.d), faellig: N(p.faellig), versucht: N(p.versucht), letzte: N(p.letzte) }, offen, wahl: { n: N(w.cnt), k: N(w.k) } };
@@ -1591,9 +1590,8 @@ ${zeile("Fotos", mod(k.bild))}${zeile("Texte", mod(k.text))}${zeile("Gratis", e(
 ${zeile("Pro Foto", k.tokFoto ? `ca. ${nf(k.tokFoto)} Tokens` : "")}${zeile("Gleichzeitig", k.gleich ? `${nf(k.gleich)} ${k.gleich === 1 ? "Anfrage" : "Anfragen"}` : "")}
 ${zeile("Schlüssel", k.secret ? (st.schluessel ? "eingetragen" : "fehlt noch") : "keiner nötig")}${zeile("Bisher", `${nf(st.n)} Anfragen, ${nf(st.tok)} Tokens`)}${zeile("Status", e(r.status || ""))}</dl>
 ${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//, "").split("/")[0])}</a>` : ""}</li>`; }).join("");
-  const P = s.pflanzen || {};
   const tech = [
-    ["Lernseite", `eine einzige Seite mit allen ${nf(P.total)} Pflanzen, die auch ohne Internet geht (Service Worker)`],
+    ["Lernseite", "eine einzige Seite, die auch ohne Internet geht (Service Worker); die Steckbriefe der Oeschberg-Liste lädt sie erst, wenn man sie öffnet"],
     ["Server", "Cloudflare Worker, Gratis-Plan: 100'000 Aufrufe pro Tag und 10 Millisekunden Rechenzeit pro Aufruf"],
     ["Foto-Gedächtnis", "ein Durable Object mit eigener SQLite-Datenbank, eines für Josuas und Nurias Seite zusammen"],
     ["Tabelle «foto»", `${nf(z(s.fotos) + z(s.unklar))} gespeicherte Urteile`],
@@ -2232,7 +2230,7 @@ ${zutun}${dash}
 <section class="unten" id="unten"><div class="karten">
 <article class="karte breit" id="pflanzen"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
-<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}${pflK}</article>
+<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul><p class="klein">Gezählt sind beide Lernseiten und die ganze Oeschberg-Liste. Schaut jemand eine Pflanze an, kommt sie als Nächste dran.</p>` : ""}${pflK}</article>
 <article class="karte breit" id="besser"><h2>Wird laufend besser</h2><p class="h2-unter">Die Gratis-KIs schauen alte Fotos immer wieder an und korrigieren Fehler. So helfen auch neue, bessere Modelle bei den alten Fotos.</p><div id="besserliste" data-live>${besserK}</div></article>
 <article class="karte" id="konto-abgleich"><h2>Speichern ins Konto</h2><p class="h2-unter">Ob die Lernseiten Listen, Lernstand und Aussehen ins Konto speichern können.</p><div id="kontoliste" data-live>${kontoK}</div></article>
 <article class="karte"><h2>Fehler der letzten 24 Stunden</h2><p class="h2-unter">Die neusten zuerst.</p><div id="fehlerliste" data-live>${fehler}</div></article>
@@ -2259,7 +2257,7 @@ ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe,
 <li><b>Gemini darf allein entscheiden</b><span>Aber nur, wenn keine Gratis-KI mehr frei ist. Ein Foto kostet ca. 0.00014 $.</span></li>
 </ol><p class="klein">Angaben ausfüllen: Cloudflare und eine zweite KI. Felder, bei denen sie uneinig sind, bleiben leer. Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p></article>
 <article class="karte" id="zeitplan"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Jede Minute werden bis zu 8 wartende Fotos gleichzeitig geprüft, verteilt auf alle freien KIs.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
-<p class="klein">Nach 30 Tagen sucht die Nachtschicht für jede Pflanze die neusten Uploads. Wartet kein neues Foto, prüfen die Gratis-KIs alte Fotos nach: bis ${nf(NACH_MAX)} pro Tag, die Hälfte davon in der Nacht. Gemini macht dabei nie mit.</p></article>
+<p class="klein">Nach 30 Tagen sucht die Nachtschicht für jede Pflanze die neusten Uploads. Wartet kein neues Foto, prüfen die Gratis-KIs alte Fotos nach: bis ${nf(NACH_MAX)} pro Tag, die Hälfte davon in der Nacht. Warten neue Fotos, sind es nebenbei bis ${nf(NACH_NEBEN)} pro Tag. Gemini macht dabei nie mit.</p></article>
 </div></details></section>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main><script src="/ki-live.js" defer></script></body></html>`;
 }
@@ -2307,6 +2305,8 @@ export default {
     if (!env.FOTOS || !LISTE.length) return;
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
     try { await st.erinnern(); } catch (e) {}
+    /* jede zehnte Minute gehört den alten Fotos, auch wenn neue warten */
+    if (!/^\*\/15/.test(controller.cron) && new Date(controller.scheduledTime || Date.now()).getUTCMinutes() % 10 === 5) try { const n = controller.cron !== TAG_PRUEFEN, r = await st.nachschicht(n, true); if (r.art === "nach") { await st.lauf(n, r); return; } } catch (e) {}
     /* Minutentakt am Tag: zuerst wartende Fotos prüfen; ist nichts zu prüfen, eine Pflanze suchen (neue Pflanzen, fehlende Fotolisten) */
     if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} if (r.offen >= 8) return; } }   /* fast leer: schon die nächste Pflanze suchen, damit nie eine Minute leer läuft */
     const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };

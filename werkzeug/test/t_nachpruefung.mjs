@@ -56,6 +56,13 @@ const pausenWeg = d => { for (const id of ['groq', 'zai', 'cohere', 'moondream',
 /* 4) Neues geht vor, Tagesgrenze, keine freie Gratis-KI */
 { const d = neu(); pflanze(d, 'Acer campestre', [21]); d.vormerken(bild(29), 'Acer campestre', 'Baum', 1);
   ok((await d.nachschicht(true)).art === 'ruhe' && !req.length, 'wartet ein neues Foto: keine Nachprüfung'); }
+{ const d = neu(); pflanze(d, 'Acer campestre', [22]); d.vormerken(bild(28), 'Acer campestre', 'Baum', 1); sagt = { alle: 'blatt' };
+  const r = await d.nachschicht(false, true); ok(r.art === 'nach' && r.geprueft === 1 && !req.includes('gemini'), 'nebenbei geht es auch, wenn neue Fotos warten (ohne Gemini) ' + JSON.stringify(r));
+  d.zaehle('np', 99); pflanze(d, 'Betula pendula', [23]); req = []; ok((await d.nachschicht(true, true)).art === 'ruhe' && !req.length, 'nebenbei höchstens 100 pro Tag'); }
+/* jede zehnte Minute gehört den alten Fotos, die anderen den neuen */
+{ const lauf = async min => { const d = neu(); pflanze(d, 'Acer campestre', [24]); d.vormerken(bild(27), 'Acer campestre', 'Baum', 1); sagt = { alle: 'blatt' }; d.erinnern = async () => {};
+    await W.default.scheduled({ cron: '* 4-20 * * *', scheduledTime: Date.UTC(2026, 11, 22, 12, min) }, { FOTOS: { idFromName: n => n, get: () => d } }, { waitUntil() {} }); return [d.zaehler().np || 0, foto(d, 24).g || 0, JSON.parse(d.wert('lauf_tag') || '{}').art]; };
+  const a = await lauf(5), b = await lauf(6); ok(a[0] === 1 && a[1] === 3 && a[2] === 'nach' && b[0] === 0 && b[2] !== 'nach', 'Minutentakt: ' + JSON.stringify([a, b])); }
 { const d = neu(); pflanze(d, 'Acer campestre', [31]); d.zaehle('np', 200);
   ok((await d.nachschicht(false)).art === 'ruhe' && (await d.nachschicht(true)).geprueft === 1, 'am Tag höchstens 200, den Rest erst in der Nacht');
   d.zaehle('np', 199); pflanze(d, 'Betula pendula', [32]); ok((await d.nachschicht(true)).art === 'ruhe', 'höchstens 400 pro Tag'); }

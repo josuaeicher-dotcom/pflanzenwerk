@@ -27,7 +27,7 @@ LAGE = r"""() => {
   window.scrollTo(0, 0);
   const t = document.querySelector('header.hero h1, h1'); out.titel = !!sicht(t);
   // Knöpfe der Hauptreihe dürfen sich nicht überlappen
-  const knoepfe = ['lernBtn', 'quizBtn', 'fortBtn', 'listBtn', 'famBtn', 'pwBtn', 'kontoBtn', 'mMehr'].map(id => [id, sicht(document.getElementById(id))]).filter(x => x[1]);
+  const knoepfe = ['lernBtn', 'quizBtn', 'fortBtn', 'listBtn', 'famBtn', 'pwBtn', 'oeBtn', 'kontoBtn', 'mMehr'].map(id => [id, sicht(document.getElementById(id))]).filter(x => x[1]);
   const ueber = [];
   for (let i = 0; i < knoepfe.length; i++) for (let j = i + 1; j < knoepfe.length; j++) { const a = knoepfe[i][1], b = knoepfe[j][1];
     const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
@@ -73,6 +73,11 @@ try:
                         f = [x for x, v in (("scrollt seitlich", l["scroll"]), ("Konto nicht frei", not l["konto"]), ("Suche verdeckt", not l["suche"]), ("Titel fehlt", not l["titel"])) if v]
                         if l["ueber"]: f.append("überlappt " + ",".join(l["ueber"]))
                         if f: probleme.append(f"{a}/{k} {W}: " + "; ".join(f))
+                        if k == "oben":   # die Oeschberg-Liste in jeder Vorlage: nichts steht über, der Schieber ist ganz auf der Karte und lässt sich treffen
+                            pg.evaluate("oeAuf(true,1)"); pg.wait_for_function("document.querySelectorAll('#list .p').length>800")
+                            r = pg.evaluate("""()=>{const w=document.documentElement.clientWidth,s=document.querySelector('#list [data-act=oe]');s.scrollIntoView({block:'center'});const q=s.querySelector('i').getBoundingClientRect(),k=s.closest('.p').getBoundingClientRect(),t=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2),z=$('oeZu').getBoundingClientRect(),u=document.elementFromPoint(z.left+z.width/2,z.top+z.height/2);
+                              return [document.documentElement.scrollWidth>w+2?'scrollt seitlich':'',t&&t.closest('[data-act=oe]')?'':'Schieber verdeckt',q.right<=k.right-4&&q.left>=k.left?'':'Schieber ragt aus der Karte',u===$('oeZu')?'':'«Zu meinen Pflanzen» verdeckt'].filter(Boolean)}""")
+                            if r: probleme.append(f"{a} {W} Oeschberg-Liste: " + "; ".join(r))
             ok(not probleme, f"{name}: alle Vorlagen sauber auf Handy und Laptop " + json.dumps(probleme[:8], ensure_ascii=False))
             # 2) jede Farbe hell und dunkel: Lesbarkeit
             pg.set_viewport_size({"width": 390, "height": 844}); kontrast = []
@@ -84,7 +89,14 @@ try:
                     pg.wait_for_timeout(250); pg.add_script_tag(content=AXE)
                     v = pg.evaluate(KONTRAST)
                     if v: kontrast.append(f"{f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")
-                    for wo, js in (("Offizielle Liste", "()=>{amtA.add('amt-1-2');amtOpen('1')}"), ("Rätsel", "()=>{lzClose();const o=rzHeute();o.x=null;o.t.v=[...rzErlaubt()].filter(w=>w.length===o.t.g.length&&w!==o.t.g).slice(0,3);rzSave(o);rzOpen()}")):
+                    # Oeschberg-Liste: Titel, Leiste und ein paar Karten in jedem Zustand (hast du, hast du als, Schieber aus und an)
+                    pg.evaluate("()=>{oeAuf(true,1)}"); pg.wait_for_function("()=>KAT&&oeListe().length>800")
+                    pg.evaluate("""()=>{const L=oeListe(),x=[L.find(p=>p.oe.gl),L.find(p=>p.oe.hab&&!p.oe.gl),L.find(p=>!p.oe.hab)],an=Object.assign({},L.find(p=>!p.oe.hab&&p!==x[2]));
+                      OV.set(an.id,{kat:an.id});an.oe=Object.assign({},an.oe,{gl:true,hab:an});NOCH=new Set([an.id]);oeBand();OE=false;const lern=card(Object.assign({},an,{oe:undefined}));OE=true;$('list').innerHTML=x.concat([an]).map(card).join('')+lern;OV.delete(an.id);NOCH=new Set()}"""); pg.wait_for_timeout(120)
+                    v = [x for q in ("#oeBand", ".bar", "#list") for x in pg.evaluate(KONTRAST.replace("axe.run(document", f"axe.run('{q}'"))]
+                    if v: kontrast.append(f"Oeschberg-Liste {f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")
+                    pg.evaluate("()=>{oeAuf(false,1)}")
+                    for wo, js in (("Rätsel", "()=>{lzClose();const o=rzHeute();o.x=null;o.t.v=[...rzErlaubt()].filter(w=>w.length===o.t.g.length&&w!==o.t.g).slice(0,3);rzSave(o);rzOpen()}"),):
                         pg.evaluate(js); pg.wait_for_timeout(420 if wo == "Rätsel" else 60)
                         v = pg.evaluate(KONTRAST.replace("axe.run(document", "axe.run('#lern'"))
                         if v: kontrast.append(f"{wo} {f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")

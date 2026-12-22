@@ -47,7 +47,7 @@ const P1 = LISTE[0];
 // vor dem Suchlauf: keine Liste
 let r = await api({ la: P1.la, typ: P1.typ });
 ok(r.s === 200 && r.j.fehlt, 'ohne Suchlauf: keine Liste (Seite sucht dann selber)');
-ok(!d.sql.exec('SELECT * FROM wunsch').toArray().length, 'Pflanze aus der Liste wird nicht als Wunsch gemerkt (kommt sowieso dran)');
+ok(d.sql.exec('SELECT la FROM wunsch').toArray().map(x => x.la).join() === P1.la, 'jemand schaut sie an: kommt beim nächsten Suchlauf zuerst dran');
 // Suchlauf (Cron) merkt die fertige Kandidatenliste
 await W.default.scheduled(TAG, env, { waitUntil() {} });
 const row = d.sql.exec('SELECT la, j FROM liste').toArray()[0];
@@ -79,9 +79,18 @@ ok(r.j.fehlt && !d.sql.exec("SELECT la FROM wunsch WHERE la LIKE '%<%'").toArray
 for (let i = 0; i < 15; i++) await api({ la: 'Spam planta ' + 'abcdefghijklmno'[i], typ: '' });
 ok(d.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n === 10, 'höchstens 10 neue Wünsche pro Tag (gegen Missbrauch)');
 d.sql.exec("DELETE FROM wunsch WHERE la LIKE 'Spam%'");
-// Pflanzen der übrigen Fachrichtungen (fertige Steckbriefe): erst wenn jemand sie hat, dann ohne Tagesgrenze und vor allem anderen
+// Die Oeschberg-Liste wird im Hintergrund geprüft; der Rest des Katalogs erst, wenn jemand eine Pflanze anschaut, dann ohne Tagesgrenze und vor allem anderen
 const KAT = new Map(JSON.parse(/const KATALOG = new Map\((\[.*?\])\);\n/s.exec(src)[1])), KN = [...KAT.keys()];
-ok(KN.length > 400 && !KN.some(la => LISTE.some(p => p.la === la)) && KN.every(la => KAT.get(la)), 'Katalog der übrigen Fachrichtungen im Worker: ' + KN.length + ', nichts doppelt');
+ok(KN.length >= 90 && !KN.some(la => LISTE.some(p => p.la === la)) && KN.every(la => KAT.get(la)), 'übrige Steckbriefe im Worker: ' + KN.length + ', nichts doppelt');
+{ const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[×x]\s+/g, '').replace(/\s+(var\.|subsp\.|f\.)\s.*$/, ''), in1 = new Set(LISTE.map(x => norm(x.la))), kat = JSON.parse(fs.readFileSync('katalog.json', 'utf8')).p;
+  const namen = new Map(kat.flatMap(x => [x.la, ...(x.am || [])].map(n => [n, x.la])));
+  const amt = ['lj1', 'zier', 'stauden'].map(n => fs.readFileSync('werkzeug/katalog/amtlich_' + n + '.txt', 'utf8')).join('\n').split('\n').filter(z => z.includes('|') && !z.startsWith('#')).map(z => z.slice(z.indexOf('|') + 1).trim());
+  const ohne = amt.filter(n => !in1.has(norm(n)) && !in1.has(norm(namen.get(n) || '')));
+  ok(amt.length > 850 && !ohne.length, 'alle ' + amt.length + ' Namen der Oeschberg-Liste stehen in der Warteliste der KIs ' + ohne.slice(0, 5)); }
+{ const dl = neu(), Q = LISTE[LISTE.length - 1]; const w0 = () => dl.sql.exec('SELECT la FROM wunsch').toArray().map(x => x.la);
+  await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la: Q.la, typ: '' }) }), envOf(dl), { waitUntil() {} });
+  const a0 = await dl.arbeit(false), a1 = await dl.arbeit(false);
+  ok(a0.la === Q.la && a0.typ === Q.typ && a1.la === LISTE[0].la && !w0().length, 'letzte Pflanze der Liste angeschaut: kommt sofort dran, danach geht es der Reihe nach weiter (' + Q.la + ')'); }
 { const dk = neu(), ek = envOf(dk), frag = la => W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la, typ: 'Quatsch' }) }), ek, { waitUntil() {} }).then(x => x.json());
   const w = () => dk.sql.exec('SELECT la, typ, t FROM wunsch ORDER BY t').toArray(), T0 = T;
   for (const la of KN.slice(0, 60)) { T += 1000; await frag(la); }

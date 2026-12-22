@@ -6,12 +6,14 @@ Aufruf (im Repo-Ordner): python3 werkzeug/katalog/bauen.py <Josuas Repo> <Nurias
 Macht drei Dinge, immer für beide Seiten gleich und beliebig oft wiederholbar:
 1. Grundlisten (BASE in index.html): Erkennungsmerkmale («erk») und fehlende deutsche Namen der offiziellen Liste eintragen.
 2. katalog.json: fertige Steckbriefe aller Pflanzen beider Grundlisten und der neuen (neu_*.txt). Die Seite lädt sie erst, wenn man sie braucht.
-3. Die Namen der offiziellen Listen (amtlich_*.txt) als kurzer Block /*LJ-DATEN*/ … /*/LJ-DATEN*/ in index.html.
+3. Die Namen der Oeschberg-Liste (1. Lehrjahr, Zierpflanzen, Stauden: SEITE) als kurzer Block /*LJ-DATEN*/ … /*/LJ-DATEN*/ in index.html.
+   Garten- und Landschaftsbau (amtlich_galabau.txt) steht nicht auf der Seite, nur die Steckbriefe davon sind im Katalog.
 
 Quellen der Namen: Pflanzenlisten Gärtner/in EFZ (Gartenbauschule Oeschberg, Version 22_01). Übernommen sind nur die Namen;
 Steckbriefe und Merkmale sind eigene Texte."""
 import glob, hashlib, json, os, re, sys, unicodedata
 HIER = os.path.dirname(os.path.abspath(__file__))
+SEITE = ("1", "z", "s")   # diese Listen kommen auf die Seite («Oeschberg-Liste»): nur die Pflanzenproduktion
 FELDER = ["la", "de", "syn", "fam", "typ", "tags", "hoehe", "farben", "bluete", "laub", "st", "boden", "verw", "bes", "erk"]
 # Praktisch die gleiche Pflanze unter anderem Namen: zählt als «hast du schon» (offizieller Name -> Namen in den Listen)
 GLEICH = {
@@ -128,22 +130,8 @@ def lies_amtlich():
         for f, i, z in zeilen(datei):
             if z.startswith("#"): gr = z[1:]; continue
             G.setdefault(gr, []).append(z.split("|", 1)[1])
-        aus.append((k, titel, [x for g, N in G.items() for x in geteilt(g, N)]))
+        aus.append((k, titel, list(G.items())))
     return aus
-def geteilt(g, N, gross=110, ziel=70):
-    """Eine Gruppe mit mehr als «gross» Pflanzen wird nach Anfangsbuchstaben in etwa gleich grosse Teile zerlegt: «Stauden A bis C»."""
-    if len(N) <= gross: return [(g, N)]
-    B = {}
-    for la in sorted(N, key=lambda x: norm(x)): B.setdefault(norm(la)[0].upper(), []).append(la)
-    B = list(B.items()); teile = max(2, round(len(N) / ziel)); aus = []
-    while B:
-        soll = sum(len(x) for _, x in B) / teile; T = [B.pop(0)]
-        while B and teile > 1 and abs(sum(len(x) for _, x in T) + len(B[0][1]) - soll) <= abs(sum(len(x) for _, x in T) - soll): T.append(B.pop(0))
-        if teile == 1: T += B; B = []
-        teile = max(1, teile - 1)
-        aus.append((f"{g} {T[0][0]}" + (f" bis {T[-1][0]}" if len(T) > 1 else ""), [la for _, x in T for la in x]))
-    return aus
-
 def main(pj, pn):
     H = {p: open(os.path.join(p, "index.html"), encoding="utf-8").read() for p in (pj, pn)}
     hj = H[pj]
@@ -215,6 +203,7 @@ def main(pj, pn):
     assert alt <= ids, "Diese ids fehlen im neuen Katalog, es gibt aber vielleicht schon Verweise darauf: " + ", ".join(sorted(alt - ids))
     stand = hashlib.sha1(js(kat).encode()).hexdigest()[:10]
     text = js({"v": 1, "h": stand, "p": kat})
+    AM = [x for x in AM if x[0] in SEITE]; alle = {norm(la) for _, _, G in AM for _, N in G for la in N}
     # Weitere lateinische Namen aus den eigenen Steckbriefen zählen auf der Seite auch als «hast du schon» (z. B. Hylotelephium spectabile)
     GL = {k: list(v) for k, v in GLEICH.items() if norm(k) in alle}
     for e in neu:
