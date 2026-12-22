@@ -1,0 +1,39 @@
+# aus der ersten Runde wieder raus (Name passt nicht oder schlechtes Bild): Pflanze | Platz in der Wahl
+Jacobaea maritima|0
+Senecio cineraria|0
+Brachyscome multifida|0
+Verbena Cultivars|5
+Tagetes erecta|3
+Begonia Rex-Gruppe|2
+Monstera adansonii|3
+Cymbidium Cultivars|1
+Cymbidium Cultivars|2
+Vriesea splendens|4
+Cestrum elegans|0
+Cestrum elegans|1
+Abutilon x hybridum|1
+Tulipa Cultivars|0
+Tulipa Gruppen|0
+Crocus sativus|1
+Crocus vernus|2
+Ranunculus asiaticus|4
+Crassula ovata|2
+Stephanotis floribunda|0
+Mandevilla sanderi|2
+Pulsatilla vulgaris|1
+Delphinium Pacific-Giant-Gruppe|0
+Hosta sieboldiana|1
+Kolkwitzia amabilis|0
+Thuja occidentalis 'Sunkist'|1
+Pinus sylvestris|2
+Sutera cordata|4
+Zinnia elegans|1
+Syngonium podophyllum|3
+Aster novi-belgii|4
+Dianthus barbatus|4
+Rheum rhabarbarum|2
+Hibiscus syriacus|0
+Clematis montana var. rubens|0
+Humulus lupulus|2
+Malus Cultivars|2
+Nephrolepis exaltata|4

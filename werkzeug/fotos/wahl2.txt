@@ -1,0 +1,110 @@
+# zweite Runde: Pflanze | Plätze (wie wahl.txt)
+Euphorbia pulcherrima | 3t 8t 13t 11s
+Pelargonium Zonale-Gruppe | 10g 12g
+Viola cornuta | 12v 2b
+Chrysanthemum x grandiflorum | 17v 15s 12s
+Primula Cultivars | 4s 10s
+Petunia × atkinsiana | 5g 14g 2t 12t
+Viola × wittrockiana | 7v 15v
+Fuchsia-Hybriden | 19t 3b 22t
+Zaluzianskya ovata | 0b 5s 8s
+Erysimum x allionii | 0b 4b 1s 3s 2b
+Trachelium caeruleum | 8s 10s
+Convolvulus sabatius | 2b 9s 1s 3b
+Leucophyta brownii | 10t 6b 0b
+Pilea microphylla | 0b 2b
+Kalanchoe blossfeldiana | 2t 5t 9t 4s 7s 10s
+Matthiola incana | 11s 4s 7s 0b
+Pelargonium Peltatum-Gruppe | 8b 0s 2b
+Impatiens walleriana | 8b 7b 1s
+Hoya linearis | 0b 1s 3s
+Monstera deliciosa 'Thai Constellation' | 10b 0b 5t 7t 1t
+Anthurium andraeanum | 7v
+Aeschynanthus radicans | 1b 0s 3s 9s
+Begonia Elatior-Gruppe | 9s 5s
+Calathea crocata | 1b 0s 3s
+Calathea makoyana | 0b 5b 3b 4b
+Calathea lancifolia | 9t 5t
+Cryptanthus bivittatus | 0b 4b 8b 10s
+Tillandsia cyanea | 8t 10t 9t 5s 2s
+Erica gracilis | 4b 0b 8s
+Fuchsia fulgens | 1b 0s 7s
+Plectranthus forsteri | 1t 0b 6s 10b
+Citrus limon | 9t 7b
+Musa basjoo | 11b 2b 3b
+Ensete ventricosum | 1b 3b 10b
+Callistemon rugulosus | 0s 4s
+Cestrum elegans | 0s 1s 4b 3s
+Hibiscus rosa-sinensis | 0t
+Senna corymbosa | 0b 8b 9s
+Narcissus Cultivars | 10t 1b 8s 4b
+Tulipa Cultivars | 9b 4b
+Crocus sativus | 11g 2g 0s 3v 6b
+Leucojum vernum | 3b 2s
+Scilla siberica | 2b 4b 7b
+Hippeastrum Cultivars | 0t 11t 4s 6s 1s 7s
+Iris x hollandica | 0b 6b 3b
+Zantedeschia elliottiana | 10s 9s 4b 6s 3s
+Kalanchoe ceratophylla | 3b 9b 10s
+Euphorbia trigona | 9t 3b 6b
+Rhipsalis baccifera | 3b 8b 2s
+Jasminum officinale | 1b 0s
+Wisteria sinensis | 1b 6s 0s
+Jasminum polyanthum | 0b 3s 4b
+Philodendron hederaceum var. hederaceum | 4b 2b 0s
+Cobaea scandens | 7b 11b 9s
+Ipomoea tricolor | 3b 11b 0s
+Campanula persicifolia | 2s 5s 8b
+Helenium x cultorum | 8b 2s 3s 4s 6s
+Heuchera x brizoides | 3b 0b 8s 1b
+Physalis alkekengi var. franchetii | 10b 8b 2s 1v 3b
+Agapanthus praecox | 1b 4s 0t
+Gentiana scabra | 2t 1b 0s 11s
+Ipomoea batatas | 2v 5b 11v 1b
+Allium porrum | 0b 1b 4b
+Beta vulgaris subsp. vulgaris | 1v 3b 4v 0v
+Beta vulgaris var. cicla | 3b 1b 5b
+Brassica oleracea var. botrytis | 0b 4v 7v 5b
+Brassica oleracea var. capitata | 5b 11b 0v
+Brassica oleracea var. gongylodes | 0b 2v 7b 9g
+Brassica oleracea var. italica | 4b 0b 2v 7b
+Brassica oleracea var. sabauda | 3b 7b 8v
+Cichorium endivia | 2b 0v
+Cichorium intybus var. foliosum | 2b 0v 5v
+Cucurbita pepo | 4b 2v 6v 0v
+Foeniculum vulgare var. dulce | 11b 2b 6v 0v
+Lactuca sativa var. capitata | 2b 10b 9b 7b
+Lactuca sativa var. crispa | 3b 5b
+Lycopersicon esculentum var. esculentum | 0g 2t 3g 1v
+Carex brunnea 'Variegata' | 5b 0b
+Lavandula angustifolia | 1b 7b 10b
+Helichrysum italicum | 0b 5b 9b
+Hamamelis mollis | 9b 2s
+Hamamelis x intermedia | 7b 2s 9s 3s
+Gaultheria procumbens | 7b 4b 0s
+Rhododendron impeditum | 2b 6b 1b
+Cytisus x praecox | 8b 2b 1b 7tn
+Jasminum nudiflorum | 10b 4b 2s
+Rosa Gruppen | 0g 9b 3s 8s 4b 10s
+Weigela 'Bristol Ruby' | 1b 4b 10b 3s
+Corylus avellana 'Contorta' | 0b 7b 3b 6b
+Malus domestica | 1b 7s 9b 4v
+Hydrangea macrophylla | 4g
+Phalaenopsis Cultivars | 10t 8t 0g
+Saintpaulia ionantha | 1t 0t 3t
+Cymbidium Cultivars | 9s 0s 2s 10s 4s
+Nerium oleander | 3s
+Bougainvillea glabra | 6g 2b
+Olea europaea | 1t
+Allium schoenoprasum | 1t
+Petroselinum crispum | 2t 10v
+Levisticum officinale | 1b 10b
+Abies alba | 0g
+Fagus sylvatica | 2b 7b 5b 3b
+Carpinus betulus | 8b 4b 0b
+Ligustrum vulgare | 6b 2b
+Acer platanoides | 2g
+Euphorbia pulcherrima | 37t 39t 27t 32b 42t
+Primula Cultivars | 42g 40v 39b 28b 34b
+Allium porrum | 34v 28b 43b 46v
+Rosa Gruppen | 46b 35b 25v 26s 30s
