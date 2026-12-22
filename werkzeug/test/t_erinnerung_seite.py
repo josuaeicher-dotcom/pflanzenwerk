@@ -27,6 +27,7 @@ try:
             if u.endswith("/api/erinnerung"):
                 if r.request.method == "GET": return r.fulfill(json={"k": KEY})
                 post.append(json.loads(r.request.post_data)); return r.fulfill(json={"ok": True})
+            if u.endswith("/api/fotos-liste"): return r.fulfill(json={"out": {"w": "", "v": 1, "pflanze": [{"u": f"https://upload.wikimedia.org/korrigiert{i}.jpg", "a": "", "l": "", "d": ""} for i in range(3)], "blatt": [], "bluete": []}, "offen": 0})
             return r.continue_() if u.startswith("http://127.0.0.1") else r.abort()
         ctx.route("**/*", weg); ctx.add_init_script(FALSCH)
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
@@ -81,6 +82,11 @@ try:
         ok(r["zonale"] == 1 and r["zonaleDe"] == 1 and r["falsch"] == .5 and not r["tap"], f"Foto zeigt zwei Pflanzen der Liste: beide Namen richtig, nie als falsche Antwort {r}")
         ok(r["sorte"] == .5 and r["art"] == 1 and r["ganz"] == 1 and r["web"] == 1 and not r["ohne"], "Foto nur von der Art: der Name der Art reicht; Foto der Sorte: Sorte gehört dazu")
         ok(pg.evaluate("""[["Acer palmatum 'Dissectum'","Acer palmatum 'Dissectum'"],["Clematis montana var. rubens","Clematis montana"],["Begonia Rex-Gruppe","Begonia Rex-Gruppe"],["Rosa ‘New Dawn’","Rosa 'New Dawn'"]].every(([a,b])=>wkLa({la:a})===b)"""), "Name für die Foto-Suche: mit Sorte, ohne var.")
+        # Korrekturen der KIs kommen auch auf Geräten an, die die Fotos schon gemerkt haben: nach 7 Tagen still erneuern
+        r = pg.evaluate("""async()=>{const p=ALL.find(x=>!x.deleted),k=p.id+'|'+p.la,bau=(tage,srv)=>({w:'',t:Date.now()-tage*864e5,v:1,s2:1,s3:1,...(srv?{srv:1}:{}),pflanze:[1,2,3].map(i=>({u:'https://upload.wikimedia.org/alt'+i+'.jpg',a:'',l:'',d:''})),blatt:[1,2,3].map(i=>({u:'https://upload.wikimedia.org/altb'+i+'.jpg',a:'',l:'',d:''})),bluete:[]});
+          const lauf=async o=>{WK_NEU.clear();WK[k]=o;const a=await wkGet(p);await new Promise(r=>setTimeout(r,250));return [/alt/.test(a.pflanze[0].u),/korrigiert/.test(WK[k].pflanze[0].u)]};
+          return [await lauf(bau(8,1)),await lauf(bau(2,1)),await lauf(bau(8,0))]}""")
+        ok(r == [[True, True], [True, False], [True, False]], f"alte Liste wird sofort gezeigt und im Hintergrund erneuert, eine frische nicht {r}")
         ok(not errs, f"keine Skript-Fehler {errs}")
         ctx.close()
     # iPhone ohne Home-Bildschirm: Erklärung statt Knopf

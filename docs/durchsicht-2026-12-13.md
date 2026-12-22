@@ -103,3 +103,13 @@ Neu
   bleibt dort. Die Nachricht ist leer, den Text schreibt der Service Worker aus dem Gerätespeicher `pk-erinnerung`. Tests `t_erinnerung.mjs`, `t_erinnerung_seite.py`.
 - KI-Seite gekürzt (12'600 → ca. 4'000 px am PC): Doppeltes weg, Einzelheiten in drei aufklappbaren Teilen; Speichern ins Konto zeigt den letzten Erfolg (einmal pro Tag und Gerät).
 - Foto-Frage: Zeigt das Foto auch eine andere Pflanze der Liste (gleicher Foto-Name) oder nur die Art, zählt dieser Name auch (`fotoGleich`); beim Antippen kommt er nie als falsche Antwort.
+
+## Nachtrag 22.12. mittags (Josua: die KIs sollen dauernd weiterprüfen, damit alles mit der Zeit besser wird)
+- Die Änderung vom Morgen (gute Urteile nie wiederholen) ist ersetzt durch eine laufende **Nachprüfung** (`nachschicht`, `nachUrteil`):
+  nur Gratis-KIs, nie Gemini; nur wenn kein neues Foto wartet und mindestens zwei Gratis-KIs frei sind; Urteile ab 20 Tagen Alter;
+  höchstens 400 pro Tag (UTC), davon bis zur Nachtschicht höchstens 200. Eine Runde durch alle Fotos dauert ca. 30 Tage.
+- Sicherheit `foto.g` (1 bis 4): bestätigt +1, widersprochen −2, bei 0 oder weniger gilt das neue Urteil. So kippt ein mehrfach bestätigtes Urteil nicht wegen eines Ausreissers.
+- Gelöschte Fotos (404/410) bekommen `von='weg'` und verschwinden; bei überlastetem Server bleibt das Foto.
+- Wiederholte Suche nach 30 Tagen: `wkNeuste` holt die neusten Uploads (Commons nach Datum, iNaturalist nach Datum), `listeErgaenzen` nimmt sie zur Liste dazu (höchstens 60).
+- Geräte erneuern Listen vom Server nach 7 Tagen still (`wkErneuern`), damit Korrekturen ankommen.
+- KI-Seite: Karte «Wird laufend besser» mit den letzten Korrekturen. Test `t_nachpruefung.mjs`.

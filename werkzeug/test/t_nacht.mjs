@@ -13,11 +13,11 @@ ok(new Set(LISTE.map(p => p.la)).size === LISTE.length, 'Liste ohne doppelte Nam
 ok(!LISTE.some(p => /[‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)), 'Namen wie auf der Seite: ohne var./subsp.');
 
 // ---- Ersatz für Dienste ----
-let ua = [], aiCalls = 0, kaputt = new Set();
+let ua = [], aiCalls = 0, kaputt = new Set(), gefragt = [];
 const CM = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480';
 const pages = arr => ({ query: { pages: Object.fromEntries(arr.map((t, i) => [String(i + 1), { index: i, title: t, imageinfo: [{ thumburl: 'https://upload.wikimedia.org/thumb/' + encodeURIComponent(t) + '/480px-x.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(t), extmetadata: { LicenseShortName: { value: 'CC BY 4.0' }, Artist: { value: 'F &amp; G' } } }] }])) } });
 globalThis.fetch = async (u, o) => {
-  u = String(u.url || u);
+  u = String(u.url || u); gefragt.push(u);
   if (/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(u)) return [...kaputt].some(k => u.includes(k)) ? new Response('nein', { status: 404 }) : new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
   ua.push(o && o.headers && (o.headers['user-agent'] || o.headers['User-Agent']));
   if (u.includes('wikidata.org')) return Response.json({ query: { search: [] } });
@@ -75,23 +75,22 @@ aiCalls = 0; a = await d.arbeit(true);
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
 ok(a.art === 'ruhe' && aiCalls === 0 && offen(d) === 10, 'Kontingent leer: Ruhe');
 
-// 6) Wiederholung nach 30 Tagen: neu nachschlagen. Gute Urteile bleiben, nur Urteile von Cloudflare allein (früher) werden nochmals geprüft
-d = neu(); const X = LISTE[3];
+// 6) Wiederholung nach 30 Tagen: die neusten Uploads suchen und zur Liste dazunehmen. Fotos mit Urteil kommen nicht nochmals in die Warteschlange
+d = neu(); d.setze('aufgeraeumt', '2'); const X = LISTE[3];
 alleFertig(d, T, [X.la]);
 d.sql.exec('INSERT INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', X.la, T - 31 * 864e5, T - 31 * 864e5);
-d.sql.exec('INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, ?, ?)', X.la, '{"w":"","c":[]}', T - 31 * 864e5);
-const altU = 'https://upload.wikimedia.org/thumb/' + encodeURIComponent('File:' + X.la + ' leaf 1.jpg') + '/480px-x.jpg';
-d.merke(altU, { k: 'bluete', q: 1, von: 'cf' }); d.sql.exec('UPDATE foto SET t=? WHERE u=?', T - 31 * 864e5, altU);
-const gutU = 'https://upload.wikimedia.org/thumb/' + encodeURIComponent('File:' + X.la + ' leaf 2.jpg') + '/480px-x.jpg';
-d.merke(gutU, { k: 'pflanze', q: 2, von: 'groq+cf' }); d.sql.exec('UPDATE foto SET t=? WHERE u=?', T - 31 * 864e5, gutU);
+const bild = n => 'https://upload.wikimedia.org/thumb/' + encodeURIComponent('File:' + X.la + ' ' + n + '.jpg') + '/480px-x.jpg';
+const altL = Array.from({ length: 14 }, (_, i) => ({ u: bild('alt ' + i), k: 'blatt', z: 1 })); d.listeMerken(X.la, '', altL); altL.forEach(x => d.merke(x.u, { k: 'blatt', q: 2, von: 'groq+cf' }));
+d.merke(bild('flower 1'), { k: 'bluete', q: 2, von: 'groq+cf' });
 a = await d.arbeit(true);
-ok(a.art === 'suchen' && a.la === X.la && a.wieder === true, 'Wiederholung: älteste Pflanze, wieder');
+ok(a.art === 'suchen' && a.la === X.la && a.wieder === true && a.wenig === false, 'Wiederholung: älteste Pflanze, wieder, hat genug gute Fotos');
+ua = []; gefragt = [];
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
-ok(d.sql.exec('SELECT prio FROM offen WHERE u=?', altU).toArray()[0]?.prio === 2, 'altes Urteil von Cloudflare allein: wieder in der Warteschlange (Priorität 2)');
-ok(d.sql.exec('SELECT prio FROM offen WHERE u=?', gutU).toArray().length === 0, 'gutes Urteil von zwei KIs: wird nicht nochmals geprüft');
-await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} }); await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
-const f = d.sql.exec('SELECT k, t FROM foto WHERE u=?', altU).one();
-ok(f.k === 'blatt' && f.t === T, 'Foto neu beurteilt (Blatt, heute)');
+const LJ = JSON.parse(d.sql.exec('SELECT j FROM liste WHERE la=?', X.la).one().j).c;
+ok(gefragt.some(u => /gcmsort=timestamp&gcmdir=desc/.test(u)) && !gefragt.some(u => /list=categorymembers/.test(u)), 'sucht nur die neusten Uploads, nicht alles von vorne');
+ok(altL.every(x => LJ.some(y => y.u === x.u)) && LJ.length > altL.length, 'die bisherigen Fotos bleiben, neue kommen dazu (' + altL.length + ' → ' + LJ.length + ')');
+ok(d.sql.exec('SELECT u, prio FROM offen').toArray().every(x => x.prio === 2 && x.u !== bild('flower 1') && !/alt/.test(x.u)) && offen(d) === LJ.length - altL.length - 1, 'nur Fotos ohne Urteil gehen zur KI (Priorität 2)');
+ok(d.json('nach_sum', {}).neu === LJ.length - altL.length, 'gezählt: neue Uploads');
 
 // 7) neue Pflanze vor Wiederholung
 d = neu(); const Y = LISTE[5];

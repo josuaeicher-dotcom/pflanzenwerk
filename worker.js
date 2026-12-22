@@ -235,10 +235,10 @@ async function wkInatFlower(la){
   return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean).map(x=>({...x,z:1}));
 }
 /* 4b) alle iNaturalist-Fotos der Art (Forschungsqualität), ohne Organ: die KI ordnet sie zu */
-async function wkInatAll(la){
+async function wkInatAll(la,nach="votes"){
   const t=await wkJson(`${INAT}/taxa?q=${encodeURIComponent(la)}&is_active=true&per_page=5`);
   const tx=(t.results||[]).find(x=>fold(x.name)===fold(la))||(t.results||[]).find(x=>x.rank==="species"||x.rank==="hybrid");if(!tx)return [];
-  const r=await wkJson(`${INAT}/observations?taxon_id=${tx.id}&photos=true&quality_grade=research&photo_license=${INAT_LIC}&per_page=24&order_by=votes`);
+  const r=await wkJson(`${INAT}/observations?taxon_id=${tx.id}&photos=true&quality_grade=research&photo_license=${INAT_LIC}&per_page=24&order_by=${nach}`);
   return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean);
 }
 /* 2b) Fotos direkt im Commons-Ordner der Art (nicht nur in Unterordnern); Organ aus dem Dateinamen, sonst entscheidet die KI */
@@ -360,6 +360,17 @@ async function wkCands0(la){
   return {wd,pool,cand};
 }
 /*/WK-LOOKUP*/
+/* Wiederholung: die neusten Uploads im Commons-Ordner (Art oder Sorte) und auf iNaturalist. So kommen mit der Zeit immer neue Fotos dazu. */
+async function wkNeuste(la) {
+  const so = wkSorten(la).filter(x => /^[A-ZÄÖÜ]/.test(x[1])), art = wkSuchName(la), wd = await wkData(art).catch(() => ({}));
+  const ordner = so.length ? so.map(x => `${x[0]} '${x[1]}'`) : [wd.cat || art];
+  const L = (await Promise.all([...ordner.map(c => wkJson(CM + "&generator=categorymembers&gcmtype=file&gcmsort=timestamp&gcmdir=desc&gcmlimit=20&gcmtitle=" + encodeURIComponent("Category:" + c)).then(r => cmItems(r).filter(x => !WK_BAD.test(x.t || "") && !WK_KALT.test(x.t || ""))).catch(() => [])),
+    so.length ? [] : wkInatAll(art, "created_at").catch(() => [])])).flat();
+  const P = { pflanze: 0, blatt: 0, bluete: 0 }, seen = new Set(), cand = [];
+  for (const x of L) { if (!x.u || seen.has(x.u)) continue; seen.add(x.u); const k = wkKindOf(x.t || "") || Object.keys(P).sort((a, b) => P[a] - P[b])[0]; P[k]++; cand.push({ ...x, k }); }
+  return { wd, cand };
+}
+
 const LISTE = [{"la": "Abies alba", "typ": "Nadelgehölz"}, {"la": "Ageratum houstonianum", "typ": "Beet-/Balkonpflanze"}, {"la": "Allium schoenoprasum", "typ": "Kraut/Gemüse"}, {"la": "Alternanthera ficoidea", "typ": "Beet-/Balkonpflanze"}, {"la": "Antirrhinum majus", "typ": "Beet-/Balkonpflanze"}, {"la": "Argyranthemum frutescens", "typ": "Kübelpflanze"}, {"la": "Begonia Semperflorens-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Betula pendula", "typ": "Baum"}, {"la": "Bidens ferulifolia", "typ": "Beet-/Balkonpflanze"}, {"la": "Calendula officinalis", "typ": "Beet-/Balkonpflanze"}, {"la": "Calluna vulgaris", "typ": "Strauch"}, {"la": "Corylus avellana", "typ": "Strauch"}, {"la": "Dahlia Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Erica gracilis", "typ": "Kübelpflanze"}, {"la": "Fagus sylvatica", "typ": "Baum"}, {"la": "Fuchsia fulgens", "typ": "Kübelpflanze"}, {"la": "Gazania Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Helianthus annuus", "typ": "Beet-/Balkonpflanze"}, {"la": "Helichrysum petiolare", "typ": "Beet-/Balkonpflanze"}, {"la": "Impatiens Neuguinea-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Lantana camara", "typ": "Kübelpflanze"}, {"la": "Larix decidua", "typ": "Nadelgehölz"}, {"la": "Levisticum officinale", "typ": "Kraut/Gemüse"}, {"la": "Ocimum basilicum", "typ": "Kraut/Gemüse"}, {"la": "Origanum vulgare", "typ": "Kraut/Gemüse"}, {"la": "Pelargonium Peltatum-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Pelargonium Zonale-Gruppe", "typ": "Beet-/Balkonpflanze"}, {"la": "Petroselinum crispum", "typ": "Kraut/Gemüse"}, {"la": "Picea abies", "typ": "Nadelgehölz"}, {"la": "Pilea microphylla", "typ": "Zimmerpflanze"}, {"la": "Plectranthus forsteri", "typ": "Kübelpflanze"}, {"la": "Quercus robur", "typ": "Baum"}, {"la": "Rosmarinus officinalis", "typ": "Kraut/Gemüse"}, {"la": "Salvia farinacea", "typ": "Beet-/Balkonpflanze"}, {"la": "Salvia officinalis", "typ": "Kraut/Gemüse"}, {"la": "Sedum sieboldii", "typ": "Staude"}, {"la": "Skimmia japonica", "typ": "Strauch"}, {"la": "Sorbus aucuparia", "typ": "Baum"}, {"la": "Thymus vulgaris", "typ": "Kraut/Gemüse"}, {"la": "Ceropegia linearis", "typ": "Zimmerpflanze"}, {"la": "Kalanchoe blossfeldiana", "typ": "Zimmerpflanze"}, {"la": "Euphorbia pulcherrima", "typ": "Zimmerpflanze"}, {"la": "Cyclamen persicum", "typ": "Zimmerpflanze"}, {"la": "Viola cornuta", "typ": "Staude"}, {"la": "Tagetes patula", "typ": "Beet-/Balkonpflanze"}, {"la": "Lavandula angustifolia", "typ": "Strauch"}, {"la": "Rosa canina", "typ": "Strauch"}, {"la": "Sambucus nigra", "typ": "Strauch"}, {"la": "Alchemilla mollis", "typ": "Staude"}, {"la": "Echinacea purpurea", "typ": "Staude"}, {"la": "Monstera deliciosa", "typ": "Zimmerpflanze"}, {"la": "Ficus elastica", "typ": "Zimmerpflanze"}, {"la": "Hedera helix", "typ": "Kletterpflanze"}, {"la": "Miscanthus sinensis", "typ": "Gras/Farn"}, {"la": "Festuca glauca", "typ": "Gras/Farn"}, {"la": "Nephrolepis exaltata", "typ": "Zimmerpflanze"}, {"la": "Amaranthus caudatus", "typ": "Beet-/Balkonpflanze"}, {"la": "Callistephus chinensis", "typ": "Beet-/Balkonpflanze"}, {"la": "Citrus limon", "typ": "Kübelpflanze"}, {"la": "Olea europaea", "typ": "Kübelpflanze"}, {"la": "Pulsatilla vulgaris", "typ": "Staude"}, {"la": "Ficus benjamina", "typ": "Zimmerpflanze"}, {"la": "Abies nordmanniana", "typ": "Nadelgehölz"}, {"la": "Ficus pumila", "typ": "Kletterpflanze"}, {"la": "Achillea millefolium", "typ": "Staude"}, {"la": "Aconitum napellus", "typ": "Staude"}, {"la": "Hyacinthus orientalis", "typ": "Zwiebel/Knolle"}, {"la": "Muscari armeniacum", "typ": "Zwiebel/Knolle"}, {"la": "Ligustrum vulgare", "typ": "Strauch"}, {"la": "Cornus mas", "typ": "Strauch"}, {"la": "Spiraea japonica 'Anthony Waterer'", "typ": "Strauch"}, {"la": "Tilia cordata", "typ": "Baum"}, {"la": "Saintpaulia ionantha", "typ": "Zimmerpflanze"}, {"la": "Gaultheria procumbens", "typ": "Strauch"}, {"la": "Dieffenbachia seguine", "typ": "Zimmerpflanze"}, {"la": "Rhododendron simsii", "typ": "Zimmerpflanze"}, {"la": "Oxalis tetraphylla", "typ": "Zwiebel/Knolle"}, {"la": "Epipremnum aureum", "typ": "Zimmerpflanze"}, {"la": "Kalanchoe beharensis", "typ": "Sukkulente"}, {"la": "Vinca minor", "typ": "Staude"}, {"la": "Ficus carica", "typ": "Kübelpflanze"}, {"la": "Crassula ovata", "typ": "Sukkulente"}, {"la": "Aloe vera", "typ": "Sukkulente"}, {"la": "Beaucarnea recurvata", "typ": "Sukkulente"}, {"la": "Dracaena reflexa", "typ": "Zimmerpflanze"}, {"la": "Asparagus densiflorus", "typ": "Zimmerpflanze"}, {"la": "Lobularia maritima", "typ": "Beet-/Balkonpflanze"}, {"la": "Ipomoea batatas", "typ": "Kraut/Gemüse"}, {"la": "Verbena Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Nemesia strumosa", "typ": "Beet-/Balkonpflanze"}, {"la": "Brachyscome multifida", "typ": "Beet-/Balkonpflanze"}, {"la": "Santolina chamaecyparissus", "typ": "Strauch"}, {"la": "Thunbergia alata", "typ": "Kletterpflanze"}, {"la": "Cleome houtteana", "typ": "Beet-/Balkonpflanze"}, {"la": "Dianthus barbatus", "typ": "Staude"}, {"la": "Portulaca grandiflora", "typ": "Beet-/Balkonpflanze"}, {"la": "Glechoma hederacea", "typ": "Wildpflanze"}, {"la": "Heliotropium arborescens", "typ": "Kübelpflanze"}, {"la": "Echeveria elegans", "typ": "Sukkulente"}, {"la": "Bougainvillea glabra", "typ": "Kübelpflanze"}, {"la": "Ginkgo biloba", "typ": "Baum"}, {"la": "Hydrangea macrophylla", "typ": "Strauch"}, {"la": "Asteriscus maritimus", "typ": "Beet-/Balkonpflanze"}, {"la": "Lysimachia nummularia", "typ": "Staude"}, {"la": "Osteospermum ecklonis", "typ": "Beet-/Balkonpflanze"}, {"la": "Erigeron annuus", "typ": "Wildpflanze"}, {"la": "Agave americana", "typ": "Sukkulente"}, {"la": "Eriocapitella japonica", "typ": "Staude"}, {"la": "Brugmansia suaveolens", "typ": "Kübelpflanze"}, {"la": "Euphorbia hypericifolia", "typ": "Beet-/Balkonpflanze"}, {"la": "Callistemon rugulosus", "typ": "Kübelpflanze"}, {"la": "Hylotelephium 'Herbstfreude'", "typ": "Staude"}, {"la": "Citrus sinensis", "typ": "Kübelpflanze"}, {"la": "Rudbeckia fulgida", "typ": "Staude"}, {"la": "Laurus nobilis", "typ": "Kübelpflanze"}, {"la": "Schlumbergera × buckleyi", "typ": "Zimmerpflanze"}, {"la": "Lycianthes rantonnetii", "typ": "Kübelpflanze"}, {"la": "Viola × wittrockiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Nerium oleander", "typ": "Kübelpflanze"}, {"la": "Acer palmatum", "typ": "Strauch"}, {"la": "Solanum jasminoides", "typ": "Kletterpflanze"}, {"la": "Acer rubrum", "typ": "Baum"}, {"la": "Trachycarpus fortunei", "typ": "Kübelpflanze"}, {"la": "Ilex aquifolium", "typ": "Strauch"}, {"la": "Achillea filipendulina", "typ": "Staude"}, {"la": "Prunus spinosa", "typ": "Strauch"}, {"la": "Anemone x hybrida 'Honorine Jobert'", "typ": "Staude"}, {"la": "Imperata cylindrica", "typ": "Gras/Farn"}, {"la": "Aster Dumosus-Gruppe", "typ": "Staude"}, {"la": "Pteridium aquilinum", "typ": "Gras/Farn"}, {"la": "Aubrieta Cultivars", "typ": "Staude"}, {"la": "Polypodium vulgare", "typ": "Gras/Farn"}, {"la": "Aurinia saxatilis", "typ": "Staude"}, {"la": "Lilium Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Brunnera macrophylla", "typ": "Staude"}, {"la": "Musa basjoo", "typ": "Kübelpflanze"}, {"la": "Campanula persicifolia", "typ": "Staude"}, {"la": "Sedum album", "typ": "Staude"}, {"la": "Ceratostigma plumbaginoides", "typ": "Staude"}, {"la": "Geranium himalayense", "typ": "Staude"}, {"la": "Convallaria majalis", "typ": "Staude"}, {"la": "Salvia nemorosa", "typ": "Staude"}, {"la": "Crocus vernus", "typ": "Zwiebel/Knolle"}, {"la": "Trollius europaeus", "typ": "Staude"}, {"la": "Delphinium Pacific-Giant-Gruppe", "typ": "Staude"}, {"la": "Heuchera americana", "typ": "Staude"}, {"la": "Dicentra spectabilis", "typ": "Staude"}, {"la": "Aster amellus", "typ": "Staude"}, {"la": "Galanthus nivalis", "typ": "Zwiebel/Knolle"}, {"la": "Helichrysum italicum", "typ": "Strauch"}, {"la": "Geranium sanguineum", "typ": "Staude"}, {"la": "Thuja occidentalis 'Sunkist'", "typ": "Nadelgehölz"}, {"la": "Iberis sempervirens", "typ": "Staude"}, {"la": "Rumex acetosa", "typ": "Kraut/Gemüse"}, {"la": "Liatris spicata", "typ": "Staude"}, {"la": "Tulipa Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Melissa officinalis", "typ": "Staude"}, {"la": "Narcissus Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Mentha x piperita", "typ": "Staude"}, {"la": "Crocus Hybriden", "typ": "Zwiebel/Knolle"}, {"la": "Narcissus Gruppen", "typ": "Zwiebel/Knolle"}, {"la": "Prunus serrulata 'Kanzan'", "typ": "Baum"}, {"la": "Paeonia Lactiflora-Gruppe", "typ": "Staude"}, {"la": "Spiraea × vanhouttei", "typ": "Strauch"}, {"la": "Phlox Paniculata-Gruppe", "typ": "Staude"}, {"la": "Berberis aquifolium", "typ": "Strauch"}, {"la": "Phlox Subulata-Gruppe", "typ": "Staude"}, {"la": "Forsythia × intermedia", "typ": "Strauch"}, {"la": "Rudbeckia fulgida 'Goldsturm'", "typ": "Staude"}, {"la": "Hamamelis mollis", "typ": "Strauch"}, {"la": "Sedum 'Herbstfreude'", "typ": "Staude"}, {"la": "Weigela Cultivars", "typ": "Strauch"}, {"la": "Sedum floriferum 'Weihenstephaner Gold'", "typ": "Staude"}, {"la": "Malus Cultivars", "typ": "Baum"}, {"la": "Tulipa Gruppen", "typ": "Zwiebel/Knolle"}, {"la": "Lythrum salicaria", "typ": "Staude"}, {"la": "Anthurium andraeanum", "typ": "Zimmerpflanze"}, {"la": "Scindapsus pictus 'Argyraeus'", "typ": "Zimmerpflanze"}, {"la": "Begonia Rex-Gruppe", "typ": "Zimmerpflanze"}, {"la": "Heptapleurum arboricola", "typ": "Zimmerpflanze"}, {"la": "Chlorophytum comosum", "typ": "Zimmerpflanze"}, {"la": "Fittonia verschaffeltii", "typ": "Zimmerpflanze"}, {"la": "Chrysanthemum x grandiflorum", "typ": "Staude"}, {"la": "Iris sibirica", "typ": "Staude"}, {"la": "Dracaena fragrans", "typ": "Zimmerpflanze"}, {"la": "Betonica officinalis", "typ": "Staude"}, {"la": "Gerbera jamesonii", "typ": "Zimmerpflanze"}, {"la": "Carduus defloratus", "typ": "Wildpflanze"}, {"la": "Phalaenopsis Cultivars", "typ": "Zimmerpflanze"}, {"la": "Carlina acaulis", "typ": "Staude"}, {"la": "Primula Cultivars", "typ": "Staude"}, {"la": "Ballota nigra", "typ": "Wildpflanze"}, {"la": "Schefflera arboricola", "typ": "Zimmerpflanze"}, {"la": "Fragaria vesca", "typ": "Staude"}, {"la": "Spathiphyllum wallisii", "typ": "Zimmerpflanze"}, {"la": "Colchicum autumnale", "typ": "Zwiebel/Knolle"}, {"la": "Yucca elephantipes", "typ": "Zimmerpflanze"}, {"la": "Crocus sativus", "typ": "Zwiebel/Knolle"}, {"la": "Bellis perennis", "typ": "Staude"}, {"la": "Heuchera villosa", "typ": "Staude"}, {"la": "Canna indica", "typ": "Zwiebel/Knolle"}, {"la": "Rumex sanguineus", "typ": "Kraut/Gemüse"}, {"la": "Erysimum x allionii", "typ": "Beet-/Balkonpflanze"}, {"la": "Rhododendron impeditum", "typ": "Strauch"}, {"la": "Iresine diffusa", "typ": "Beet-/Balkonpflanze"}, {"la": "Ajuga reptans", "typ": "Staude"}, {"la": "Fuchsia Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Viola palustris", "typ": "Staude"}, {"la": "Impatiens walleriana", "typ": "Beet-/Balkonpflanze"}, {"la": "Trapa natans", "typ": "Wasserpflanze"}, {"la": "Lobelia erinus", "typ": "Beet-/Balkonpflanze"}, {"la": "Rosa palustris", "typ": "Strauch"}, {"la": "Myosotis sylvatica", "typ": "Beet-/Balkonpflanze"}, {"la": "Lemna minor", "typ": "Wasserpflanze"}, {"la": "Nicotiana x sanderae", "typ": "Beet-/Balkonpflanze"}, {"la": "Phlox subulata", "typ": "Staude"}, {"la": "Petunia x atkinsiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Sauromatum venosum", "typ": "Zwiebel/Knolle"}, {"la": "Rudbeckia hirta", "typ": "Beet-/Balkonpflanze"}, {"la": "Amorphophallus konjac", "typ": "Zwiebel/Knolle"}, {"la": "Salvia splendens", "typ": "Beet-/Balkonpflanze"}, {"la": "Dracunculus vulgaris", "typ": "Zwiebel/Knolle"}, {"la": "Sanvitalia procumbens", "typ": "Beet-/Balkonpflanze"}, {"la": "Alocasia platinum", "typ": "Zimmerpflanze"}, {"la": "Senecio cineraria", "typ": "Beet-/Balkonpflanze"}, {"la": "Alocasia micholitziana 'Frydek'", "typ": "Zimmerpflanze"}, {"la": "Viola x wittrockiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Alocasia macrorrhizos", "typ": "Zimmerpflanze"}, {"la": "Zinnia elegans", "typ": "Beet-/Balkonpflanze"}, {"la": "Philodendron gloriosum", "typ": "Zimmerpflanze"}, {"la": "Acer campestre", "typ": "Baum"}, {"la": "Hoya australis", "typ": "Zimmerpflanze"}, {"la": "Acer palmatum 'Atropurpureum'", "typ": "Strauch"}, {"la": "Monstera dubia", "typ": "Zimmerpflanze"}, {"la": "Amelanchier lamarckii", "typ": "Strauch"}, {"la": "Monstera adansonii", "typ": "Zimmerpflanze"}, {"la": "Buxus sempervirens", "typ": "Strauch"}, {"la": "Monstera esqueleto", "typ": "Zimmerpflanze"}, {"la": "Carpinus betulus", "typ": "Baum"}, {"la": "Calathea lancifolia", "typ": "Zimmerpflanze"}, {"la": "Caryopteris x clandonensis", "typ": "Strauch"}, {"la": "Monstera deliciosa 'Thai Constellation'", "typ": "Zimmerpflanze"}, {"la": "Chamaecyparis obtusa 'Nana Gracilis'", "typ": "Nadelgehölz"}, {"la": "Monstera deliciosa 'Borsigiana'", "typ": "Zimmerpflanze"}, {"la": "Clematis montana", "typ": "Kletterpflanze"}, {"la": "Monstera minima", "typ": "Zimmerpflanze"}, {"la": "Crataegus laevigata", "typ": "Strauch"}, {"la": "Sansevieria cylindrica", "typ": "Sukkulente"}, {"la": "Cytisus x praecox", "typ": "Strauch"}, {"la": "Jasminum officinale", "typ": "Kletterpflanze"}, {"la": "Erica carnea", "typ": "Strauch"}, {"la": "Silybum marianum", "typ": "Kraut/Gemüse"}, {"la": "Forsythia x intermedia", "typ": "Strauch"}, {"la": "Zaluzianskya ovata", "typ": "Beet-/Balkonpflanze"}, {"la": "Hamamelis x intermedia", "typ": "Strauch"}, {"la": "Stevia rebaudiana", "typ": "Kraut/Gemüse"}, {"la": "Hibiscus syriacus", "typ": "Strauch"}, {"la": "Humulus lupulus", "typ": "Kletterpflanze"}, {"la": "Jasminum nudiflorum", "typ": "Strauch"}, {"la": "Curcuma longa", "typ": "Kraut/Gemüse"}, {"la": "Magnolia stellata", "typ": "Strauch"}, {"la": "Zingiber officinale", "typ": "Kraut/Gemüse"}, {"la": "Parthenocissus tricuspidata 'Veitchii'", "typ": "Kletterpflanze"}, {"la": "Rheum rhabarbarum", "typ": "Kraut/Gemüse"}, {"la": "Phyllostachys aurea", "typ": "Gras/Farn"}, {"la": "Coleus scutellarioides", "typ": "Beet-/Balkonpflanze"}, {"la": "Pinus mugo", "typ": "Nadelgehölz"}, {"la": "Scabiosa atropurpurea", "typ": "Beet-/Balkonpflanze"}, {"la": "Potentilla fruticosa", "typ": "Strauch"}, {"la": "Aquilegia vulgaris", "typ": "Staude"}, {"la": "Rhododendron Catawbiense-Gruppe", "typ": "Strauch"}, {"la": "Lewisia cotyledon", "typ": "Staude"}, {"la": "Rosa Gruppen", "typ": "Strauch"}, {"la": "Petunia × atkinsiana", "typ": "Beet-/Balkonpflanze"}, {"la": "Syringa vulgaris 'Andenken an Ludwig Späth'", "typ": "Strauch"}, {"la": "Jacobaea maritima", "typ": "Beet-/Balkonpflanze"}, {"la": "Taxus baccata", "typ": "Nadelgehölz"}, {"la": "Kalanchoe ceratophylla", "typ": "Sukkulente"}, {"la": "Thuja occidentalis 'Smaragd'", "typ": "Nadelgehölz"}, {"la": "Euphorbia peplus", "typ": "Wildpflanze"}, {"la": "Viburnum lantana", "typ": "Strauch"}, {"la": "Salvia microphylla", "typ": "Strauch"}, {"la": "Weigela 'Bristol Ruby'", "typ": "Strauch"}, {"la": "Aristaloe aristata", "typ": "Sukkulente"}, {"la": "Wisteria sinensis", "typ": "Kletterpflanze"}, {"la": "Fuchsia magellanica", "typ": "Strauch"}, {"la": "Asplenium scolopendrium", "typ": "Gras/Farn"}, {"la": "Pelargonium × hortorum", "typ": "Beet-/Balkonpflanze"}, {"la": "Aster novae-angliae", "typ": "Staude"}, {"la": "Mesembryanthemum cordifolium", "typ": "Sukkulente"}, {"la": "Aster novi-belgii", "typ": "Staude"}, {"la": "Ensete ventricosum", "typ": "Kübelpflanze"}, {"la": "Astilbe Arendsii-Gruppe", "typ": "Staude"}, {"la": "Aloe arborescens", "typ": "Sukkulente"}, {"la": "Athyrium filix-femina", "typ": "Gras/Farn"}, {"la": "Aeonium arboreum", "typ": "Sukkulente"}, {"la": "Bergenia 'Oeschberg'", "typ": "Staude"}, {"la": "Sempervivum tectorum", "typ": "Staude"}, {"la": "Carex morrowii", "typ": "Gras/Farn"}, {"la": "Chaenomeles speciosa", "typ": "Strauch"}, {"la": "Cortaderia selloana", "typ": "Gras/Farn"}, {"la": "Ipomoea indica", "typ": "Kletterpflanze"}, {"la": "Digitalis purpurea", "typ": "Staude"}, {"la": "Fuchsia-Hybriden", "typ": "Beet-/Balkonpflanze"}, {"la": "Doronicum orientale", "typ": "Staude"}, {"la": "Gaura lindheimeri", "typ": "Staude"}, {"la": "Dryopteris filix-mas", "typ": "Gras/Farn"}, {"la": "Scaevola aemula", "typ": "Beet-/Balkonpflanze"}, {"la": "Fritillaria imperialis", "typ": "Zwiebel/Knolle"}, {"la": "Oenothera lindheimeri", "typ": "Staude"}, {"la": "Gentiana acaulis", "typ": "Staude"}, {"la": "Gypsophila paniculata", "typ": "Staude"}, {"la": "Helenium x cultorum", "typ": "Staude"}, {"la": "Helleborus niger", "typ": "Staude"}, {"la": "Hemerocallis Cultivars", "typ": "Staude"}, {"la": "Heuchera x brizoides", "typ": "Staude"}, {"la": "Hosta sieboldiana", "typ": "Staude"}, {"la": "Hypericum calycinum", "typ": "Strauch"}, {"la": "Imperata cylindrica 'Red Baron'", "typ": "Gras/Farn"}, {"la": "Iris Germanica-Gruppe", "typ": "Staude"}, {"la": "Lamiastrum galeobdolon 'Florentinum'", "typ": "Staude"}, {"la": "Leontopodium alpinum", "typ": "Staude"}, {"la": "Leucanthemum Superbum-Gruppe", "typ": "Staude"}, {"la": "Leucojum vernum", "typ": "Zwiebel/Knolle"}, {"la": "Lilium Gruppen", "typ": "Zwiebel/Knolle"}, {"la": "Lysimachia punctata", "typ": "Staude"}, {"la": "Nymphaea lotus", "typ": "Wasserpflanze"}, {"la": "Papaver orientale", "typ": "Staude"}, {"la": "Pennisetum alopecuroides 'Hameln'", "typ": "Gras/Farn"}, {"la": "Physalis alkekengi", "typ": "Staude"}, {"la": "Scilla siberica", "typ": "Zwiebel/Knolle"}, {"la": "Acer palmatum 'Dissectum'", "typ": "Strauch"}, {"la": "Acer platanoides", "typ": "Baum"}, {"la": "Acer pseudoplatanus", "typ": "Baum"}, {"la": "Aesculus hippocastanum", "typ": "Baum"}, {"la": "Callicarpa bodinieri", "typ": "Strauch"}, {"la": "Clematis Cultivars", "typ": "Kletterpflanze"}, {"la": "Corylus avellana 'Contorta'", "typ": "Strauch"}, {"la": "Cotinus coggygria 'Royal Purple'", "typ": "Strauch"}, {"la": "Euonymus europaeus", "typ": "Strauch"}, {"la": "Fraxinus excelsior", "typ": "Baum"}, {"la": "Ilex aquifolium 'Alaska'", "typ": "Strauch"}, {"la": "Ilex verticillata", "typ": "Strauch"}, {"la": "Juniperus communis", "typ": "Nadelgehölz"}, {"la": "Juniperus procumbens 'Nana'", "typ": "Nadelgehölz"}, {"la": "Kolkwitzia amabilis", "typ": "Strauch"}, {"la": "Laburnum x watereri 'Vossii'", "typ": "Baum"}, {"la": "Mahonia aquifolium", "typ": "Strauch"}, {"la": "Malus domestica", "typ": "Baum"}, {"la": "Perovskia atriplicifolia", "typ": "Strauch"}, {"la": "Picea pungens 'Koster'", "typ": "Nadelgehölz"}, {"la": "Pinus nigra", "typ": "Nadelgehölz"}, {"la": "Pinus sylvestris", "typ": "Nadelgehölz"}, {"la": "Platanus x hispanica", "typ": "Baum"}, {"la": "Prunus cerasifera 'Woodii'", "typ": "Baum"}, {"la": "Ribes sanguineum", "typ": "Strauch"}, {"la": "Rubus idaeus", "typ": "Strauch"}, {"la": "Salix caprea", "typ": "Strauch"}, {"la": "Spiraea x vanhouttei", "typ": "Strauch"}, {"la": "Vaccinium myrtillus", "typ": "Strauch"}, {"la": "Viburnum opulus 'Roseum'", "typ": "Strauch"}, {"la": "Viburnum x bodnantense", "typ": "Strauch"}, {"la": "Adiantum raddianum", "typ": "Gras/Farn"}, {"la": "Aechmea fasciata", "typ": "Zimmerpflanze"}, {"la": "Aeschynanthus radicans", "typ": "Zimmerpflanze"}, {"la": "Aglaonema commutatum", "typ": "Zimmerpflanze"}, {"la": "Alocasia sanderiana", "typ": "Zimmerpflanze"}, {"la": "Alstroemeria Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Ananas comosus 'Variegata'", "typ": "Zimmerpflanze"}, {"la": "Anemone coronaria", "typ": "Zwiebel/Knolle"}, {"la": "Araucaria heterophylla", "typ": "Nadelgehölz"}, {"la": "Aspidistra elatior", "typ": "Zimmerpflanze"}, {"la": "Asplenium nidus", "typ": "Gras/Farn"}, {"la": "Begonia Elatior-Gruppe", "typ": "Zimmerpflanze"}, {"la": "Calathea crocata", "typ": "Zimmerpflanze"}, {"la": "Calathea makoyana", "typ": "Zimmerpflanze"}, {"la": "Campanula portenschlagiana 'Get Me'", "typ": "Staude"}, {"la": "Capsicum annuum", "typ": "Kraut/Gemüse"}, {"la": "Carex brunnea 'Variegata'", "typ": "Gras/Farn"}, {"la": "Chamaedorea elegans", "typ": "Zimmerpflanze"}, {"la": "Cissus alata", "typ": "Kletterpflanze"}, {"la": "Clivia miniata", "typ": "Zimmerpflanze"}, {"la": "Codiaeum variegatum", "typ": "Zimmerpflanze"}, {"la": "Coffea arabica", "typ": "Zimmerpflanze"}, {"la": "Cordyline fruticosa", "typ": "Zimmerpflanze"}, {"la": "Cryptanthus bivittatus", "typ": "Zimmerpflanze"}, {"la": "Cymbidium Cultivars", "typ": "Zimmerpflanze"}, {"la": "Cyperus alternifolius", "typ": "Gras/Farn"}, {"la": "Dianthus caryophyllus", "typ": "Staude"}, {"la": "Dracaena braunii", "typ": "Zimmerpflanze"}, {"la": "Echinocactus grusonii", "typ": "Sukkulente"}, {"la": "Euonymus japonicus", "typ": "Strauch"}, {"la": "Euphorbia milii", "typ": "Sukkulente"}, {"la": "Euphorbia trigona", "typ": "Sukkulente"}, {"la": "Eustoma grandiflorum", "typ": "Beet-/Balkonpflanze"}, {"la": "Exacum affine", "typ": "Zimmerpflanze"}, {"la": "Fatsia japonica", "typ": "Strauch"}, {"la": "Ficus binnendijkii", "typ": "Zimmerpflanze"}, {"la": "Freesia Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Gladiolus Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Guzmania lingulata", "typ": "Zimmerpflanze"}, {"la": "Haworthia attenuata", "typ": "Sukkulente"}, {"la": "Hippeastrum Cultivars", "typ": "Zwiebel/Knolle"}, {"la": "Howea forsteriana", "typ": "Zimmerpflanze"}, {"la": "Hoya carnosa", "typ": "Kletterpflanze"}, {"la": "Hoya linearis", "typ": "Zimmerpflanze"}, {"la": "Hypoestes phyllostachya", "typ": "Zimmerpflanze"}, {"la": "Iris x hollandica", "typ": "Zwiebel/Knolle"}, {"la": "Jasminum polyanthum", "typ": "Kletterpflanze"}, {"la": "Matthiola incana", "typ": "Beet-/Balkonpflanze"}, {"la": "Muehlenbeckia complexa", "typ": "Kletterpflanze"}, {"la": "Musa acuminata", "typ": "Zimmerpflanze"}, {"la": "Paphiopedilum Cultivars", "typ": "Zimmerpflanze"}, {"la": "Passiflora caerulea", "typ": "Kletterpflanze"}, {"la": "Peperomia caperata", "typ": "Zimmerpflanze"}, {"la": "Peperomia obtusifolia", "typ": "Zimmerpflanze"}, {"la": "Philodendron erubescens", "typ": "Kletterpflanze"}, {"la": "Philodendron hederaceum", "typ": "Kletterpflanze"}, {"la": "Platycerium bifurcatum", "typ": "Gras/Farn"}, {"la": "Plectranthus scutellarioides", "typ": "Zimmerpflanze"}, {"la": "Primula obconica", "typ": "Zimmerpflanze"}, {"la": "Pteris cretica", "typ": "Gras/Farn"}, {"la": "Ranunculus asiaticus", "typ": "Zwiebel/Knolle"}, {"la": "Rhapis excelsa", "typ": "Zimmerpflanze"}, {"la": "Rhipsalis baccifera", "typ": "Sukkulente"}, {"la": "Sansevieria trifasciata", "typ": "Sukkulente"}, {"la": "Schefflera actinophylla", "typ": "Zimmerpflanze"}, {"la": "Schefflera elegantissima", "typ": "Zimmerpflanze"}, {"la": "Schlumbergera x buckleyi", "typ": "Sukkulente"}, {"la": "Selaginella apoda", "typ": "Gras/Farn"}, {"la": "Sinningia Cultivars", "typ": "Zimmerpflanze"}, {"la": "Solanum pseudocapsicum", "typ": "Zimmerpflanze"}, {"la": "Stephanotis floribunda", "typ": "Kletterpflanze"}, {"la": "Streptocarpus Cultivars", "typ": "Zimmerpflanze"}, {"la": "Syngonium podophyllum", "typ": "Kletterpflanze"}, {"la": "Tillandsia cyanea", "typ": "Zimmerpflanze"}, {"la": "Trachelium caeruleum", "typ": "Beet-/Balkonpflanze"}, {"la": "Tradescantia fluminensis", "typ": "Zimmerpflanze"}, {"la": "Vriesea splendens", "typ": "Zimmerpflanze"}, {"la": "Zamioculcas zamiifolia", "typ": "Sukkulente"}, {"la": "Zantedeschia elliottiana", "typ": "Zwiebel/Knolle"}, {"la": "Agapanthus praecox", "typ": "Staude"}, {"la": "Camellia japonica", "typ": "Strauch"}, {"la": "Cestrum elegans", "typ": "Kübelpflanze"}, {"la": "Chamaerops humilis", "typ": "Kübelpflanze"}, {"la": "Cupressus macrocarpa 'Goldcrest'", "typ": "Nadelgehölz"}, {"la": "Cycas revoluta", "typ": "Kübelpflanze"}, {"la": "Hibiscus rosa-sinensis", "typ": "Kübelpflanze"}, {"la": "Lagerstroemia indica", "typ": "Kübelpflanze"}, {"la": "Phoenix canariensis", "typ": "Kübelpflanze"}, {"la": "Phormium tenax", "typ": "Staude"}, {"la": "Pittosporum tobira", "typ": "Kübelpflanze"}, {"la": "Plumbago auriculata", "typ": "Kübelpflanze"}, {"la": "Punica granatum", "typ": "Kübelpflanze"}, {"la": "Senna corymbosa", "typ": "Kübelpflanze"}, {"la": "Strelitzia reginae", "typ": "Kübelpflanze"}, {"la": "Viburnum tinus", "typ": "Strauch"}, {"la": "Washingtonia filifera", "typ": "Kübelpflanze"}, {"la": "Abutilon x hybridum", "typ": "Kübelpflanze"}, {"la": "Acorus gramineus", "typ": "Gras/Farn"}, {"la": "Begonia Tuberhybrida-Gruppe", "typ": "Zwiebel/Knolle"}, {"la": "Calibrachoa Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Carex hachijoensis 'Evergold'", "typ": "Gras/Farn"}, {"la": "Cobaea scandens", "typ": "Kletterpflanze"}, {"la": "Convolvulus sabatius", "typ": "Beet-/Balkonpflanze"}, {"la": "Cosmos bipinnatus", "typ": "Beet-/Balkonpflanze"}, {"la": "Cuphea ignea", "typ": "Beet-/Balkonpflanze"}, {"la": "Diascia Cultivars", "typ": "Beet-/Balkonpflanze"}, {"la": "Euphorbia hypericifolia 'Diamond Frost'", "typ": "Beet-/Balkonpflanze"}, {"la": "Fragaria x ananassa", "typ": "Kraut/Gemüse"}, {"la": "Gentiana scabra", "typ": "Staude"}, {"la": "Hebe x andersonii", "typ": "Strauch"}, {"la": "Ipomoea tricolor", "typ": "Kletterpflanze"}, {"la": "Iresine herbstii", "typ": "Beet-/Balkonpflanze"}, {"la": "Lathyrus odoratus", "typ": "Kletterpflanze"}, {"la": "Leucophyta brownii", "typ": "Beet-/Balkonpflanze"}, {"la": "Limonium sinuatum", "typ": "Beet-/Balkonpflanze"}, {"la": "Mandevilla sanderi", "typ": "Kletterpflanze"}, {"la": "Ricinus communis", "typ": "Beet-/Balkonpflanze"}, {"la": "Scaevola saligna", "typ": "Beet-/Balkonpflanze"}, {"la": "Sutera cordata", "typ": "Beet-/Balkonpflanze"}, {"la": "Tagetes erecta", "typ": "Beet-/Balkonpflanze"}, {"la": "Tropaeolum majus", "typ": "Beet-/Balkonpflanze"}, {"la": "Xerochrysum bracteatum", "typ": "Beet-/Balkonpflanze"}, {"la": "Allium porrum", "typ": "Kraut/Gemüse"}, {"la": "Apium graveolens", "typ": "Kraut/Gemüse"}, {"la": "Beta vulgaris", "typ": "Kraut/Gemüse"}, {"la": "Brassica oleracea", "typ": "Kraut/Gemüse"}, {"la": "Capsicum Grossum-Gruppe", "typ": "Kraut/Gemüse"}, {"la": "Cichorium endivia", "typ": "Kraut/Gemüse"}, {"la": "Cichorium intybus", "typ": "Kraut/Gemüse"}, {"la": "Cucumis sativus", "typ": "Kraut/Gemüse"}, {"la": "Cucurbita pepo", "typ": "Kraut/Gemüse"}, {"la": "Foeniculum vulgare", "typ": "Kraut/Gemüse"}, {"la": "Lactuca sativa", "typ": "Kraut/Gemüse"}, {"la": "Lycopersicon esculentum", "typ": "Kraut/Gemüse"}, {"la": "Solanum melongena", "typ": "Kraut/Gemüse"}, {"la": "Valerianella locusta", "typ": "Kraut/Gemüse"}];
 
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
@@ -462,6 +473,8 @@ async function getImg(u) {
   if (buf.byteLength > 1500000) return null;
   return `data:${ct};base64,${b64(buf)}`;
 }
+/* liess sich ein Foto nicht laden: gibt es die Adresse wirklich nicht mehr (gelöscht), oder ist nur der Server überlastet? */
+async function fotoGibtsNicht(u) { try { const r = await fetch(u, { method: "HEAD", headers: { "user-agent": "Pflanzenkenntnisse-Lernseite/1.0 (Gaertner-Ausbildung)" } }); return r.status === 404 || r.status === 410; } catch (e) { return false; } }
 async function runAgree(env, model, input) {
   try { return await env.AI.run(model, input); }
   catch (e) {
@@ -771,6 +784,9 @@ async function rate(env, la, k, img) {
    Neue Fotos prüfen alle KIs im Team (Cloudflare-Jury = eine Stimme, dazu KI_LISTE); zwei müssen einig sein;
    sonst kommen sie in die Warteschlange für die Nachtschicht. ---- */
 const URTEIL_V = 5;
+/* Nachprüfung alter Urteile: nur mit den Gratis-KIs und nur, wenn kein neues Foto wartet. Höchstens so viele pro Tag (UTC); bis zur Nachtschicht
+   nur die Hälfte, damit am Tag genug Kontingent für Neues bleibt. Bei ca. 12'000 Fotos kommt so jedes etwa einmal im Monat dran. */
+const NACH_MAX = 400, NACH_TAG = 200, NACH_ALT = 20 * 864e5;
 const istTagesLimit = e => /4006|daily|neuron/i.test(String(e && e.message || e));
 const istKurzLimit = e => /\b429\b|capacity|3040|rate.?limit|too many requests/i.test(String(e && e.message || e));
 /* ---- Reserve-KIs: springen ein, wenn Cloudflare am Limit ist. Alle gratis (ohne Kreditkarte, dauerhaft).
@@ -1171,6 +1187,8 @@ export class FotoGedaechtnis extends DurableObject {
       /* Lern-Erinnerung: e = Adresse des Geräts beim Push-Dienst, s = Seite, zeit = Minuten seit Mitternacht (Schweiz), letzt = Tag der letzten Nachricht, f = Fehler in Folge */
       "CREATE TABLE IF NOT EXISTS erinnerung(e TEXT PRIMARY KEY, s TEXT, zeit INTEGER, letzt TEXT, f INTEGER DEFAULT 0, t INTEGER)"]) this.sql.exec(q);
     /* neu: gemerkte Stimmen pro wartendem Foto */
+    /* Nachprüfung: foto.g = wie sicher das Urteil ist (1 bis 4), pflanze.np = wann die Fotos dieser Pflanze zuletzt zum Nachprüfen kamen */
+    if (this.wert("nach_sp") !== "1") { for (const q of ["ALTER TABLE foto ADD COLUMN g REAL", "ALTER TABLE pflanze ADD COLUMN np INTEGER"]) try { this.sql.exec(q); } catch (e) {} this.setze("nach_sp", "1"); }
     if (this.wert("offen_st") !== "1") { try { this.sql.exec("ALTER TABLE offen ADD COLUMN st TEXT"); } catch (e) {} this.setze("offen_st", "1"); }
     /* einmalig: falsche Pausen von früher löschen (z. B. OVH bis Ende Dezember wegen Zeitpunkt im Header) */
     if (this.wert("pausen_v2") !== "1") { for (const k of KI_LISTE) { this.setze(k.id + "_pause", "0"); this.setze(k.id + "_t_pause", "0"); } this.setze("pausen_v2", "1"); }
@@ -1188,7 +1206,7 @@ export class FotoGedaechtnis extends DurableObject {
     if (z && z.d) {
       const v = this.json("verlauf", []).filter(x => x && x.d !== z.d), r = KI_LISTE.reduce((a, k) => a + (+z[k.id] || 0), 0);
       v.push({ d: z.d, f: (+z.cf || 0) + r, cf: +z.cf || 0, r, n: +z.nacht || 0, a: +z.angaben || 0, p: +z.pruefen || 0, w: +z.wahl || 0, e: +z.fehler || 0, h: +z.hit || 0,
-        cn: +z.cfFotoN || 0, ce: +z.cfFotoE || 0, ne: Math.round((+z.cfE || 0) * this.cfKal().k), fo: +z.fo || 0, fb: +z.fb || 0, ...(+z.gb ? { g: +z.gb, gn: +z.gn || 0 } : {}), ...Object.fromEntries(KI_LISTE.filter(k => z[k.id]).map(k => ["k_" + k.id, +z[k.id]])) });
+        cn: +z.cfFotoN || 0, ce: +z.cfFotoE || 0, ne: Math.round((+z.cfE || 0) * this.cfKal().k), fo: +z.fo || 0, fb: +z.fb || 0, ...(+z.np ? { np: +z.np, npk: +z.npk || 0 } : {}), ...(+z.gb ? { g: +z.gb, gn: +z.gn || 0 } : {}), ...Object.fromEntries(KI_LISTE.filter(k => z[k.id]).map(k => ["k_" + k.id, +z[k.id]])) });
       this.setze("verlauf", JSON.stringify(v.slice(-VERLAUF_TAGE))); this.setze("heute", JSON.stringify(neu));
     }
     return neu;
@@ -1352,14 +1370,14 @@ export class FotoGedaechtnis extends DurableObject {
     const m = new Map();
     for (let i = 0; i < urls.length; i += 90) {
       const part = urls.slice(i, i + 90);
-      if (part.length) for (const r of this.sql.exec(`SELECT u, k, q, von, t FROM foto WHERE u IN (${part.map(() => "?").join(",")})`, ...part)) m.set(r.u, r);
+      if (part.length) for (const r of this.sql.exec(`SELECT u, k, q, von, t, g FROM foto WHERE u IN (${part.map(() => "?").join(",")})`, ...part)) m.set(r.u, r);
     }
     return m;
   }
   /* «Foto liess sich nicht laden» kommt oft nur von einem überlasteten Bildserver: nach einem Tag nochmals versuchen */
   liesNeu(urls) { const m = this.lies(urls), alt = this.jetzt() - 864e5; for (const [u, r] of m) if (r.von === "unklar" && !(r.t > alt)) m.delete(u); return m; }
   merke(u, r) {
-    this.sql.exec("INSERT INTO foto(u, k, q, von, v, t) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(u) DO UPDATE SET k=excluded.k, q=excluded.q, von=excluded.von, v=excluded.v, t=excluded.t",
+    this.sql.exec("INSERT INTO foto(u, k, q, von, v, t) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(u) DO UPDATE SET k=excluded.k, q=excluded.q, von=excluded.von, v=excluded.v, t=excluded.t, g=NULL",
       u, r.k && r.k !== "x" ? r.k : null, r.q == null ? null : r.q, r.von, URTEIL_V, this.jetzt());
     const weg = this.sql.exec("DELETE FROM offen WHERE u=? RETURNING u", u).toArray().length;
     if (weg && this.nOffen != null) this.nOffen -= weg;
@@ -1385,7 +1403,7 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Ein Foto beurteilen: alle KIs im Team, die Cloudflare-Jury ist eine davon; null = kein Kontingent frei.
      Eine unbrauchbare Antwort zählt nicht als Stimme: dann kommt die nächste KI. */
-  async urteil(la, typ, img, u, start = 0) {
+  async urteil(la, typ, img, u, start = 0, nach = null) {
     /* Cloudflare entscheidet nur noch allein, wenn keine andere KI einen Schlüssel hat (sonst würde nie ein Foto fertig) */
     const andere = this.cfZu() || KI_LISTE.some(k => !k.eingestellt && k.url && (!k.secret || geheim(this.env, k)));
     if (!andere) { const v = await this.cfStimme(la, typ, img, u); return v ? { k: v.k === "x" ? null : v.k, q: v.q, von: "cf", n: v.n } : null; }
@@ -1393,11 +1411,12 @@ export class FotoGedaechtnis extends DurableObject {
        entscheidet eine dritte (Mehrheit); sagen drei etwas anderes, ist das Foto zu unklar und wird aussortiert.
        Ist nur eine KI frei, entscheidet sie nicht allein: das Foto wartet, ihre Stimme wird gemerkt und zählt beim nächsten Mal mit.
        Ausnahme: hat die bezahlte KI (allein: true) abgestimmt und ist keine andere mehr frei, entscheidet sie, damit kein Foto stundenlang wartet. */
-    const alt = u ? this.stimmenLesen(u) : [], stimmen = [...alt];
+    /* nach = Nachprüfung: Stimmen liegen bei der Nachprüfliste, die bezahlte KI macht nie mit */
+    const alt = nach ? (nach.st || []).slice(0, 2) : u ? this.stimmenLesen(u) : [], stimmen = [...alt];
     /* Team statt Rangliste: werden mehrere Fotos gleichzeitig geprüft, beginnt jedes bei einer anderen Gratis-KI (start).
        So arbeiten alle freien KIs parallel. Die bezahlte KI kommt zuletzt, damit das Guthaben lange reicht. */
     const gr = [CF_TEAM, ...KI_LISTE.filter(k => !k.allein)], o = ((Math.floor(start) % gr.length) + gr.length) % gr.length;
-    const reihe = [...gr.slice(o), ...gr.slice(0, o), ...KI_LISTE.filter(k => k.allein)];
+    const reihe = [...gr.slice(o), ...gr.slice(0, o), ...(nach ? [] : KI_LISTE.filter(k => k.allein))];
     let q = null;
     for (const ki of reihe) {
       if (stimmen.some(x => x.id === ki.id)) continue;
@@ -1411,9 +1430,12 @@ export class FotoGedaechtnis extends DurableObject {
       }
       stimmen.push({ k, id: ki.id });
       const gleich = stimmen.filter(x => x.k === k);
+      if (nach && gleich.length >= 2) return { k: k === "x" ? null : k, q: gleich.some(x => x.id === "cf") ? q : null, von: gleich.map(x => x.id).join("+"), n: stimmen.length };
+      if (nach && stimmen.length >= 3) return { k: null, q: null, von: "uneinig", n: stimmen.length };
       if (gleich.length >= 2) { this.zaehle(stimmen.length === 2 ? "rEinig" : "rDritte"); return { k: k === "x" ? null : k, q: gleich.some(x => x.id === "cf") ? q : null, von: gleich.map(x => x.id).join("+"), n: stimmen.length }; }
       if (stimmen.length >= 3) { this.zaehle("rUneinig"); return { k: null, q: null, von: "uneinig", n: stimmen.length }; }
     }
+    if (nach) { nach.st = stimmen.slice(0, 2); return null; }
     /* keine zweite KI mehr frei: die bezahlte KI entscheidet allein */
     const bz = stimmen.find(x => KI_LISTE.some(k => k.allein && k.id === x.id));
     if (bz) { this.zaehle("rAllein"); return { k: bz.k === "x" ? null : bz.k, q: null, von: bz.id, n: stimmen.length }; }
@@ -1526,7 +1548,19 @@ export class FotoGedaechtnis extends DurableObject {
     if (!alt) return { art: "ruhe" };
     const p = LISTE.find(x => x.la === alt.la) || { la: alt.la, typ: "" };
     this.versuch(p.la);
-    return { art: "suchen", la: p.la, typ: p.typ, wieder: true };
+    return { art: "suchen", la: p.la, typ: p.typ, wieder: true, wenig: this.gutZahl(p.la) < 12 };
+  }
+  gutZahl(la) { try { const c = JSON.parse(this.sql.exec("SELECT j FROM liste WHERE la=?", la).toArray()[0].j).c, m = this.lies(c.map(x => x.u)); return c.filter(x => (m.get(x.u) || {}).k).length; } catch (e) { return 0; } }
+  /* neue Funde zur Fotoliste einer Pflanze dazunehmen (höchstens 60). Wird es zu viel, fallen zuerst aussortierte, dann die schwächsten Fotos weg. Gibt die Zahl der neuen zurück. */
+  listeErgaenzen(la, w, cand) {
+    let alt = { w: "", c: [] }; try { alt = JSON.parse(this.sql.exec("SELECT j FROM liste WHERE la=?", la).toArray()[0].j); } catch (e) {}
+    const A = Array.isArray(alt.c) ? alt.c : [], da = new Set(A.map(x => x.u)), neu = (cand || []).filter(x => x && x.u && !da.has(x.u) && da.add(x.u)).slice(0, 24);
+    if (!A.length || !neu.length) { if (!A.length) this.listeMerken(la, w, cand); return neu.length; }
+    const m = this.lies(A.map(x => x.u)), wert = x => { const r = m.get(x.u); return !r || (r.von === "unklar" && !r.k) ? 1 : !r.k ? -9 : (x.o ? -2 : 0) + 2 + (r.q == null ? 1 : +r.q); };
+    const platz = 60 - neu.length, behalten = A.length <= platz ? A : [...A].sort((p, q) => wert(q) - wert(p)).slice(0, platz), B = new Set(behalten.map(x => x.u));
+    this.listeMerken(la, w || alt.w, [...A.filter(x => B.has(x.u)), ...neu]);
+    const S = this.json("nach_sum", { seit: this.jetzt(), n: 0, k: 0 }); S.neu = (+S.neu || 0) + neu.length; this.setze("nach_sum", JSON.stringify(S));
+    return neu.length;
   }
   /* Fertige Fotoliste je Pflanze. Gemerkt werden nur Kandidaten von den bekannten Foto-Seiten, mit kurzen Textfeldern. */
   listeMerken(la, w, cand) {
@@ -1573,13 +1607,11 @@ export class FotoGedaechtnis extends DurableObject {
     return { out, offen, t: row.t };
   }
   /* Kandidaten einer nachgeschlagenen Pflanze vormerken: nur Fotos, die noch kein Urteil haben (neu: Vorrang 1, Wiederholung: Vorrang 2).
-     Ein Foto ändert sich nicht, darum wird ein gutes Urteil nie nochmals gekauft. Ausnahme bei der Wiederholung: Urteile, die Cloudflare
-     früher allein gefällt hat, prüfen jetzt zwei KIs. */
+     Fotos mit Urteil kommen hier nie nochmals, die schaut die Nachprüfung an. */
   async vormerkenPflanze(la, typ, cand, wieder) {
     la = String(la || "").slice(0, 80); typ = String(typ || "").slice(0, 40);
     const us = [...new Set((Array.isArray(cand) ? cand : []).map(x => String(x && x.u || "")).filter(u => IMG_HOSTS.test(u)))];
     const mem = this.liesNeu(us);
-    if (wieder) for (const [u, r] of mem) if (r.von === "cf") mem.delete(u);
     let neu = 0;
     for (const u of us) if (!mem.has(u) && this.vormerken(u, la, typ, wieder ? 2 : 1)) neu++;
     const now = this.jetzt();
@@ -1608,6 +1640,61 @@ export class FotoGedaechtnis extends DurableObject {
       try { await p; } finally { this.laufend.delete(r.u); }
     }));
     return { geprueft, offen: this.anzahlOffen() };
+  }
+  /* ---- Nachprüfung: Die KIs schauen alte Fotos immer wieder an. So korrigieren bessere Modelle mit der Zeit frühere Fehler. ----
+     Sicherheit g: zwei einige KIs = 2, eine allein = 1. Bestätigt die Nachprüfung das Urteil, wächst g (bis 4). Widerspricht sie, sinkt g um 2;
+     bei 0 oder weniger gilt das neue Urteil. Ein mehrfach bestätigtes Urteil fällt also erst, wenn zwei Nachprüfungen hintereinander widersprechen. */
+  nachUrteil(alt, neu) {
+    const g = +alt.g > 0 ? +alt.g : /\+/.test(alt.von || "") ? 2 : 1, ak = alt.k || null, nk = neu.k || null;
+    if (neu.von === "uneinig") return { k: ak, q: alt.q, von: alt.von, g: Math.max(1, g - 0.5), neu: false };
+    if (ak === nk) return { k: ak, q: neu.q != null ? neu.q : alt.q, von: neu.von, g: Math.min(4, g + 1), neu: false };
+    return g - 2 > 0 ? { k: ak, q: alt.q, von: alt.von, g: g - 2, neu: false } : { k: nk, q: neu.q, von: neu.von, g: 2, neu: true };
+  }
+  /* Nachprüfliste füllen: die Pflanze, deren Fotos am längsten nicht nachgeprüft wurden */
+  nachListe() {
+    const now = this.jetzt(); if (+(this.wert("nach_pause") || 0) > now) return [];
+    const P = this.sql.exec("SELECT la, np FROM pflanze WHERE fertig=1").toArray().sort((a, b) => (+a.np || 0) - (+b.np || 0)).slice(0, 12);
+    for (const p of P) {
+      this.sql.exec("UPDATE pflanze SET np=? WHERE la=?", now, p.la);
+      let c = []; try { c = JSON.parse(this.sql.exec("SELECT j FROM liste WHERE la=?", p.la).toArray()[0].j).c || []; } catch (e) {}
+      const m = this.lies(c.map(x => x.u)), typ = (LISTE.find(x => x.la === p.la) || {}).typ || "";
+      const L = c.map(x => m.get(x.u)).filter(r => r && r.von !== "unklar" && r.von !== "weg" && r.t < now - NACH_ALT).sort((a, b) => a.t - b.t).map(r => ({ u: r.u, la: p.la, typ, n: 0 }));
+      if (L.length) { this.setze("nach_liste", JSON.stringify(L)); return L; }
+    }
+    /* die ganze Runde war in den letzten 12 Stunden dran und nichts ist alt genug: ein paar Stunden Ruhe */
+    if (!P.length || (+P[0].np || 0) > now - 12 * 36e5) this.setze("nach_pause", String(now + 4 * 36e5));
+    return [];
+  }
+  async nachschicht(nacht) {
+    if (this.nachLaeuft || this.anzahlOffen() > 0) return { art: "ruhe" };
+    /* ein Urteil braucht zwei KIs: ist nur eine frei, würde ihre Stimme verpuffen (ausser für Fotos, die schon eine haben) */
+    const frei = [...(this.cfZu() ? [] : ["cf"]), ...KI_LISTE.filter(k => !k.allein && !this.kiZu(k, false, true)).map(k => k.id)]; if (!frei.length) return { art: "ruhe" };
+    const z = this.zaehler(), rest = (nacht ? NACH_MAX : NACH_TAG) - (+z.np || 0); if (rest <= 0) return { art: "ruhe" };
+    this.nachLaeuft = true;
+    try {
+      let L = this.json("nach_liste", []); if (!Array.isArray(L) || !L.length) L = this.nachListe();
+      const geht = x => new Set([...(x.st || []).map(v => v.id), ...frei]).size >= 2;
+      const jetzt = L.filter(geht).slice(0, Math.min(8, rest)), dran = new Set(jetzt), bleibt = L.filter(x => !dran.has(x)); if (!jetzt.length) return { art: "ruhe" };
+      this.sub = 45 - jetzt.length;
+      let n = 0, korr = 0;
+      await Promise.all(jetzt.map(async (x, i) => {
+        const alt = this.lies([x.u]).get(x.u); if (!alt || this.laufend.has(x.u)) return;
+        let img = null; try { img = await getImg(x.u); } catch (e) {}
+        if (!img) { if (await fotoGibtsNicht(x.u)) { this.nachMerken(x, alt, { k: null, q: null, von: "weg", g: 1, neu: !!alt.k }); n++; if (alt.k) korr++; } return; }
+        let r = null; try { r = await this.urteil(x.la, x.typ, img, x.u, i, x); } catch (e) { this.fehler("Nachprüfung", e && e.message || e); }
+        /* inzwischen keine zweite KI mehr frei: Stimme behalten und später weiter, nach 6 Versuchen bleibt das alte Urteil */
+        if (!r) { if (++x.n < 6) bleibt.push(x); return; }
+        const neu = this.nachUrteil(alt, r); this.nachMerken(x, alt, neu); n++; if (neu.neu) korr++;
+      }));
+      this.setze("nach_liste", JSON.stringify(bleibt));
+      if (n) { this.zaehleViele({ np: n, npk: korr }); const S = this.json("nach_sum", { seit: this.jetzt(), n: 0, k: 0 }); S.n += n; S.k += korr; this.setze("nach_sum", JSON.stringify(S)); }
+      return { art: "nach", geprueft: n, korrigiert: korr, la: jetzt[0].la };
+    } finally { this.nachLaeuft = false; }
+  }
+  nachMerken(x, alt, r) {
+    this.sql.exec("UPDATE foto SET k=?, q=?, von=?, g=?, v=?, t=? WHERE u=?", r.k, r.q == null ? null : r.q, r.von, r.g, URTEIL_V, this.jetzt(), x.u);
+    if (!r.neu) return;
+    const L = this.json("nach_log", []); L.push({ t: this.jetzt(), la: x.la, a: alt.k || "", b: r.von === "weg" ? "weg" : r.k || "" }); this.setze("nach_log", JSON.stringify(L.slice(-12)));
   }
   /* Texte (Angaben ausfüllen, «Stimmt etwas nicht?»): Cloudflare läuft im Worker; hier wird gezählt,
      ein Cloudflare-Limit gemerkt und bei Limit die Reserve-KIs gefragt */
@@ -1734,7 +1821,7 @@ export class FotoGedaechtnis extends DurableObject {
     });
     const vv = verlauf.slice(-14);
     s.cf = { einheiten: +z.cfE || 0, kal: kal.k, kalN: kal.n, fotoN: vv.reduce((a, v) => a + (+v.cn || 0), 0) + (+z.cfFotoN || 0), fotoE: vv.reduce((a, v) => a + (+v.ce || 0), 0) + (+z.cfFotoE || 0) };
-    s.verlauf = verlauf; s.verlaufAlt = this.json("verlauf_alt", null); s.fehler = this.json("fehler", []); s.kontoMeld = this.json("konto_meld", []).filter(x => x && now - x.t < 14 * 864e5); s.kontoOk = this.json("konto_ok", {}); s.erinnerungen = this.sql.exec("SELECT COUNT(*) AS n FROM erinnerung").one().n; s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
+    s.verlauf = verlauf; s.verlaufAlt = this.json("verlauf_alt", null); s.fehler = this.json("fehler", []); s.kontoMeld = this.json("konto_meld", []).filter(x => x && now - x.t < 14 * 864e5); s.kontoOk = this.json("konto_ok", {}); s.nach = { ...this.json("nach_sum", {}), log: this.json("nach_log", []) }; s.erinnerungen = this.sql.exec("SELECT COUNT(*) AS n FROM erinnerung").one().n; s.laeufe = { nacht: this.json("lauf_nacht", null), tag: this.json("lauf_tag", null) };
     s.proben = this.proben().length; s.tests = { heute: +z.tests || 0, max: TEST_MAX };
     s.extra = t.extra || null;
     /* Secrets, die keiner KI gehören (nur die ersten 3 Buchstaben): hilft, wenn ein Name falsch geschrieben ist */
@@ -1809,7 +1896,7 @@ function systemSeite(s, nf) {
 <ol class="fluss" aria-label="Weg eines Fotos">
 <li><b>Suchen</b><span>Dein Browser holt freie Fotos mit Lizenz: Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist, Openverse.</span></li>
 <li><b>Prüfen</b><span>Die KIs schauen jedes Foto an: ganze Pflanze, Blatt, Blüte – oder raus. Keine entscheidet allein.</span></li>
-<li><b>Merken</b><span>Das Urteil wird gespeichert und gilt für Josuas und Nurias Seite. Jedes Foto wird nur einmal geprüft.</span></li>
+<li><b>Merken</b><span>Das Urteil wird gespeichert und gilt für Josuas und Nurias Seite. Später schauen die Gratis-KIs jedes Foto wieder an, etwa einmal im Monat, und korrigieren Fehler.</span></li>
 <li><b>Lernen</b><span>Nur brauchbare Fotos erscheinen im Steckbrief und bei «Foto → Namen». Fehlt eines, kannst du ein eigenes hinzufügen.</span></li>
 </ol>
 <p class="klein">Aussortiert werden Fotos, die nicht klar eine ganze Pflanze, ein Blatt oder eine Blüte zeigen, zum Beispiel Herbarbögen, Zeichnungen oder unscharfe Bilder.</p>
@@ -2237,7 +2324,7 @@ function standSeite(s, jetzt, test, wahl) {
   const L = s.laeufe || {}, lauf = (x, leer) => {
     if (!x || !z(x.t)) return [leer, ""];
     const was = x.art === "suchen" ? `${x.wieder ? "nochmals " : ""}nachgeschlagen: ${esc(x.la || "")}${x.fotos != null ? `, ${nf(x.fotos)} Fotos gefunden` : ""}${x.neu != null ? `, ${nf(x.neu)} neu` : ""}`
-      : x.art === "pruefen" ? `${nf(x.geprueft)} ${ein(x.geprueft, "Foto", "Fotos")} geprüft${x.offen != null ? `, ${nf(x.offen)} warten noch` : ""}` : "nichts zu tun (Ruhe)";
+      : x.art === "nach" ? `${nf(x.geprueft)} alte ${ein(x.geprueft, "Foto", "Fotos")} nachgeprüft (${esc(x.la || "")})${z(x.korrigiert) ? `, ${nf(x.korrigiert)} korrigiert` : ""}` : x.art === "pruefen" ? `${nf(x.geprueft)} ${ein(x.geprueft, "Foto", "Fotos")} geprüft${x.offen != null ? `, ${nf(x.offen)} warten noch` : ""}` : "nichts zu tun (Ruhe)";
     return [wann(x.t), was];
   };
   const [ln, lnw] = lauf(L.nacht, "noch nie"), [lt, ltw] = lauf(L.tag, "noch nie");
@@ -2257,7 +2344,7 @@ ${wert("Fehler bei Anfragen", nf(H.fehler), "", "danach springt eine andere KI e
 ${wert("Nachtschicht", ln, lnw, `heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")} geprüft`)}
 ${wert("Tagschicht", lt, ltw, "schlägt Pflanzen nach, ohne KI")}
 ${wert("Warteschlange", `${nf(s.offen)} ${ein(s.offen, "Foto", "Fotos")}`, wartend ? `bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")}` : "", "warten auf eine freie KI")}
-${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`, "jedes Foto wird nur einmal geprüft")}
+${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`, "wird laufend nachgeprüft")}
 </dl>`;
   /* Warteschlange nur zeigen, wenn etwas wartet */
   const F = (Array.isArray(s.fehler) ? s.fehler : []).filter(f => f && z(f.t) > jetzt - 24 * D).slice(-8).reverse();
@@ -2322,7 +2409,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   /* --- noch mehr Zahlen: Trends, Rekorde, Prognose, Zeitplan als Countdown und Karten mit Details --- */
   const X = s.extra || {}, XA = X.alter || {}, XP = X.pfl || {}, T1 = 864e5;
   const vor = ms => { const m = Math.max(0, Math.round((jetzt - ms) / 6e4)); return m < 60 ? `vor ${m} Min.` : m < 2880 ? `vor ${Math.round(m / 60)} Std.` : `vor ${Math.round(m / 1440)} Tagen`; };
-  const VL = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).concat([{ h: hit, a: H.angaben, p: H.pruefen, w: H.wahl, e: H.fehler, n: H.nacht }]), su = k => VL.reduce((a, v) => a + z(v && v[k]), 0);
+  const VL = (Array.isArray(s.verlauf) ? s.verlauf : []).slice(-13).concat([{ h: hit, a: H.angaben, p: H.pruefen, w: H.wahl, e: H.fehler, n: H.nacht, np: H.np, npk: H.npk }]), su = k => VL.reduce((a, v) => a + z(v && v[k]), 0);
   const balkenListe = (L, sum) => `<ul class="qbars">${L.map(([name, n, cls]) => `<li><div class="kz"><span><b>${esc(name)}</b></span><span>${nf(n)} · ${pz(n, sum)} %</span></div><div class="qb" role="img" aria-label="${esc(name)}: ${pz(n, sum)} Prozent"><i class="${cls || "gut"}" style="width:${Math.max(n ? 1 : 0, pz(n, sum))}%"></i></div></li>`).join("")}</ul>`;
   const fuss = t => t ? `<p class="k-u k-fuss">${t}</p>` : "";
   const leer = t => `<p class="ruhig">${t}</p>`;
@@ -2334,10 +2421,10 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   /* Wer entschieden hat */
   const vg = { cf: 0, zwei: 0, allein: 0, uneinig: 0, unklar: 0, andere: 0 }, stimmen = {};
   (Array.isArray(X.von) ? X.von : []).forEach(x => { const v = String(x && x.v || ""), n = z(x && x.n);
-    if (v === "cf") vg.cf += n; else if (v === "uneinig") vg.uneinig += n; else if (v === "unklar") vg.unklar += n;
+    if (v === "cf") vg.cf += n; else if (v === "uneinig") vg.uneinig += n; else if (v === "unklar" || v === "weg") vg.unklar += n;
     else if (v.includes("+")) { vg.zwei += n; v.split("+").forEach(id => { stimmen[id] = (stimmen[id] || 0) + n; }); } else if (KIF.includes(v)) { vg.allein += n; stimmen[v] = (stimmen[v] || 0) + n; } else vg.andere += n; });
   const vsum = Object.values(vg).reduce((a, b) => a + b, 0);
-  const vonK = vsum ? balkenListe([["Cloudflare allein (früher)", vg.cf], ["Zwei KIs einig", vg.zwei], ["Bezahlte KI allein", vg.allein], ["Drei KIs uneinig", vg.uneinig, "weg"], ["Foto liess sich nicht laden", vg.unklar, "weg"], ["Ältere Urteile", vg.andere, "alle"]].filter(x => x[1]), vsum)
+  const vonK = vsum ? balkenListe([["Cloudflare allein (früher)", vg.cf], ["Zwei KIs einig", vg.zwei], ["Bezahlte KI allein", vg.allein], ["Drei KIs uneinig", vg.uneinig, "weg"], ["Foto nicht ladbar oder gelöscht", vg.unklar, "weg"], ["Ältere Urteile", vg.andere, "alle"]].filter(x => x[1]), vsum)
     + fuss(Object.keys(stimmen).length ? "Stimmen der KIs: " + KIF.map(id => [id, stimmen[id] || 0]).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(KN(id))} <b>${nf(n)}</b>`).join(" · ") : "") : leer("Noch keine Urteile.");
   /* Warteschlange im Detail */
   const OF = Array.isArray(X.offen) ? X.offen : [], PN = ["Gerade geöffnet, kommt zuerst", "Neu nachgeschlagen", "Neue Fotos bekannter Pflanzen"], TN = { pflanze: "ganze Pflanze", blatt: "Blatt", bluete: "Blüte" };
@@ -2349,8 +2436,12 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   /* Pflanzen */
   const pflK = dlist([["Nachgeschlagen", `${nf(nach)} von ${nf(total)}`], ["Letzte 7 Tage", nf(XP.w)], ["Suche nach neuen Fotos fällig", nf(XP.faellig)], ["Zuletzt nachgeschlagen", z(XP.letzte) ? vor(z(XP.letzte)) : "–"]])
     + (HG.length ? `<p class="warn">Keine Fotos gefunden: ${esc(HG.map(x => x.la).join(", "))}. Die Suche versucht es nach 7 Tagen nochmals. Oft hilft ein genauerer lateinischer Name.</p>` : "");
+  /* Wird laufend besser: Nachprüfung alter Fotos und neue Uploads */
+  const NS = s.nach && typeof s.nach === "object" ? s.nach : {}, NL = (Array.isArray(NS.log) ? NS.log : []).filter(x => x && x.la).slice(-6).reverse(), WASN = { pflanze: "ganze Pflanze", blatt: "Blatt", bluete: "Blüte", weg: "Foto gelöscht", "": "aussortiert" };
+  const besserK = dlist([["Heute nachgeprüft", `${nf(H.np)} von ${nf(NACH_MAX)}`], ["Heute korrigiert", nf(H.npk)], ["Insgesamt nachgeprüft", nf(NS.n)], ["Insgesamt korrigiert", nf(NS.k)], ["Neue Uploads gefunden", nf(NS.neu)], ["Eine Runde durch alle Fotos", `ca. ${nf(Math.max(1, Math.ceil(geprueftAlle / NACH_MAX)))} Tage`]])
+    + (NL.length ? `<h3>Zuletzt korrigiert</h3><ul class="fehler">${NL.map(x => `<li><time>${esc(wann(z(x.t)))}</time><span><i>${esc(x.la)}</i>: ${WASN[x.a] || "?"} → ${WASN[x.b] || "?"}</span></li>`).join("")}</ul>` : `<p class="ruhig">${z(NS.n) ? "Bisher haben die KIs alle Urteile bestätigt." : "Beginnt, sobald kein neues Foto mehr wartet und die ersten Urteile 20 Tage alt sind."}</p>`);
   /* 14 Tage in Zahlen */
-  const vierzehn = dlist([["Fotos neu geprüft", nf(FT14.reduce((a, b) => a + b, 0))], ["Aus dem Gedächtnis", nf(su("h"))], ["Angaben ausgefüllt", nf(su("a"))], ["«Stimmt etwas nicht?»", nf(su("p"))], ["Karteikarten-Noten", nf(su("w"))], ["Nachtschicht geprüft", nf(su("n"))], ["Fehler bei Anfragen", nf(su("e"))], ["Noten gespeichert, gesamt", nf(X.wahl && X.wahl.n)]]);
+  const vierzehn = dlist([["Fotos neu geprüft", nf(FT14.reduce((a, b) => a + b, 0))], ["Aus dem Gedächtnis", nf(su("h"))], ["Angaben ausgefüllt", nf(su("a"))], ["«Stimmt etwas nicht?»", nf(su("p"))], ["Karteikarten-Noten", nf(su("w"))], ["Nachtschicht geprüft", nf(su("n"))], ["Fehler bei Anfragen", nf(su("e"))], ["Alte Fotos nachgeprüft", nf(su("np"))], ["Davon korrigiert", nf(su("npk"))], ["Noten gespeichert, gesamt", nf(X.wahl && X.wahl.n)]]);
   /* Die KIs insgesamt */
   const KS = Array.isArray(s.kis) ? s.kis.filter(Boolean) : [];
   const cfMon = (Array.isArray(s.verlauf) ? s.verlauf : []).filter(v => v && String(v.d).slice(0, 7) === new Date(jetzt).toISOString().slice(0, 7)).reduce((a, v) => a + z(v.cf), 0) + z(H.cf);
@@ -2409,6 +2500,7 @@ ${zutun}${dash}
 <article class="karte breit" id="pflanzen"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
 <ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul>` : ""}${pflK}</article>
+<article class="karte breit" id="besser"><h2>Wird laufend besser</h2><p class="h2-unter">Die Gratis-KIs schauen alte Fotos immer wieder an und korrigieren Fehler. So helfen auch neue, bessere Modelle bei den alten Fotos.</p><div id="besserliste" data-live>${besserK}</div></article>
 <article class="karte" id="konto-abgleich"><h2>Speichern ins Konto</h2><p class="h2-unter">Ob die Lernseiten Listen, Lernstand und Aussehen ins Konto speichern können.</p><div id="kontoliste" data-live>${kontoK}</div></article>
 <article class="karte"><h2>Fehler der letzten 24 Stunden</h2><p class="h2-unter">Die neusten zuerst.</p><div id="fehlerliste" data-live>${fehler}</div></article>
 <article class="karte"><h2 id="testen">Selber testen</h2><p class="h2-unter">Eine KI ein Foto oder eine Pflanze prüfen lassen und sehen, wie schnell sie antwortet.</p>${testForm}</article>
@@ -2434,7 +2526,7 @@ ${(a => a ? `<article class="karte">${a}</article>` : "")(aufrufeHtml(s.aufrufe,
 <li><b>Gemini darf allein entscheiden</b><span>Aber nur, wenn keine Gratis-KI mehr frei ist. Ein Foto kostet ca. 0.00014 $.</span></li>
 </ol><p class="klein">Angaben ausfüllen: Cloudflare und eine zweite KI. Felder, bei denen sie uneinig sind, bleiben leer. Mit «Fotos neu prüfen lassen» auf der Lernseite kannst du die Urteile einer Pflanze verwerfen.</p></article>
 <article class="karte" id="zeitplan"><h2>Zeitplan</h2><ol class="plan">${plan(`${uhr(d0 + 5 * D)}–${uhr(d0 + 19.75 * D)}`, "Alle 15 Minuten wird die nächste Pflanze nachgeschlagen.", h >= 5 && h < 20)}${plan(`${uhr(d0 + 4 * D)}–${uhr(d0 + 20.95 * D)}`, "Tagesprüfung: Jede Minute werden bis zu 8 wartende Fotos gleichzeitig geprüft, verteilt auf alle freien KIs.", h === 4 || h === 20)}${plan(`${uhr(d0 + 21 * D)}–${uhr(d0 + 24 * D)}`, "Nachtschicht: Die KI prüft die wartenden Fotos.", h >= 21)}${plan(uhr(d0 + 24 * D), "Das Tageslimit von Cloudflare beginnt neu.", false)}</ol>
-<p class="klein">Nach 30 Tagen sucht die Nachtschicht für jede Pflanze nach neuen Fotos. Nur neue Fotos gehen zur KI, gute Urteile bleiben.</p></article>
+<p class="klein">Nach 30 Tagen sucht die Nachtschicht für jede Pflanze die neusten Uploads. Wartet kein neues Foto, prüfen die Gratis-KIs alte Fotos nach: bis ${nf(NACH_MAX)} pro Tag, die Hälfte davon in der Nacht. Gemini macht dabei nie mit.</p></article>
 </div></details></section>
 <p class="stand">Stand: ${tag(z(s.zeit) || jetzt)}, ${uhr(z(s.zeit) || jetzt)}${U}. <a href="/api/fotos-stand">Neu laden</a>. <a href="/api/fotos-stand?json">Als JSON</a></p></main><script src="/ki-live.js" defer></script></body></html>`;
 }
@@ -2486,11 +2578,16 @@ export default {
     if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} if (r.offen > 0) return; } }
     const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
-      let c = null; try { c = await wkCands(a.la); } catch (e) {}
+      /* Wiederholung nach 30 Tagen: die neusten Uploads. Hat die Pflanze erst wenige gute Fotos, nochmals überall suchen. */
+      let c = null; try { c = a.wieder && !a.wenig ? await wkNeuste(a.la) : await wkCands(a.la); } catch (e) {}
       info.la = a.la; info.wieder = !!a.wieder; info.fotos = c && c.cand ? c.cand.length : 0;
       if (c && c.cand.length) { info.neu = (await st.vormerkenPflanze(a.la, a.typ, c.cand.map(x => ({ u: x.u })), a.wieder)).neu;
-        try { await st.listeMerken(a.la, c.wd && c.wd.wiki, c.cand); } catch (e) {} }
+        try { if (a.wieder) await st.listeErgaenzen(a.la, c.wd && c.wd.wiki, c.cand); else await st.listeMerken(a.la, c.wd && c.wd.wiki, c.cand); } catch (e) {} }
+      /* nichts Neues hochgeladen: trotzdem erst in 30 Tagen wieder suchen */
+      else if (a.wieder && c) await st.vormerkenPflanze(a.la, a.typ, [], true);
     } else if (a.art === "pruefen") { const r = await st.schicht(); info.geprueft = r.geprueft; info.offen = r.offen; }
+    /* sonst nichts zu tun: alte Fotos nachprüfen */
+    else { try { const r = await st.nachschicht(nacht); if (r.art === "nach") Object.assign(info, r); } catch (e) {} }
     try { await st.lauf(nacht, info); } catch (e) {}
   },
   async fetch(req, env, ctx) {

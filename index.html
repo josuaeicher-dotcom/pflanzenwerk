@@ -1798,10 +1798,10 @@ async function wkInatFlower(la){
   return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean).map(x=>({...x,z:1}));
 }
 /* 4b) alle iNaturalist-Fotos der Art (Forschungsqualität), ohne Organ: die KI ordnet sie zu */
-async function wkInatAll(la){
+async function wkInatAll(la,nach="votes"){
   const t=await wkJson(`${INAT}/taxa?q=${encodeURIComponent(la)}&is_active=true&per_page=5`);
   const tx=(t.results||[]).find(x=>fold(x.name)===fold(la))||(t.results||[]).find(x=>x.rank==="species"||x.rank==="hybrid");if(!tx)return [];
-  const r=await wkJson(`${INAT}/observations?taxon_id=${tx.id}&photos=true&quality_grade=research&photo_license=${INAT_LIC}&per_page=24&order_by=votes`);
+  const r=await wkJson(`${INAT}/observations?taxon_id=${tx.id}&photos=true&quality_grade=research&photo_license=${INAT_LIC}&per_page=24&order_by=${nach}`);
   return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean);
 }
 /* 2b) Fotos direkt im Commons-Ordner der Art (nicht nur in Unterordnern); Organ aus dem Dateinamen, sonst entscheidet die KI */
@@ -2075,7 +2075,11 @@ const wkLa=p=>{const la=p.la.replace(/[‘’"]/g,"'"),so=/'([^']+)'/.exec(la);r
 /* einmalig: früher gefundene Fotos für Sorten und Sortengruppen zeigten nur die Gattung oder die Art → neu holen */
 for(const k in WK){const la=k.split("|")[1]||"";if(!WK[k].s3&&(WK_ALIAS[wkNorm(la)]||wkSorten(la).length))delete WK[k]}
 async function wkHol(la,typ){return (await wkServer(la,typ))||wkLookup(la,typ)}
-function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key]))return Promise.resolve(WK[key]);
+/* Die KIs prüfen alte Fotos laufend nach. Damit Korrekturen auch hier ankommen: Listen vom Server nach 7 Tagen still erneuern (sofort zeigen, was da ist). */
+const WK_NEU=new Set();
+function wkErneuern(p){const key=p.id+"|"+p.la,o=WK[key];if(!o||!o.srv||Date.now()-o.t<7*864e5||WK_NEU.has(key)||navigator.onLine===false)return;WK_NEU.add(key);
+  wkServer(wkLa(p),p.typ).then(n=>{if(n){WK[key]=n;wkSave()}}).catch(()=>{})}
+function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key])){wkErneuern(p);return Promise.resolve(WK[key])}
   if(!WK_PROM.has(key))WK_PROM.set(key,wkHol(wkLa(p),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
   return WK_PROM.get(key)}
 async function wkFill(sec){
@@ -2083,7 +2087,7 @@ async function wkFill(sec){
   const p=plantOf(sec.dataset.wiki);if(!p)return;
   if(wkOff(p.id)){sec.hidden=true;sec.innerHTML="";return}
   const key=p.id+"|"+p.la;
-  if(wkFrisch(WK[key])){wkPaint(sec,p,WK[key]);return}
+  if(wkFrisch(WK[key])){wkErneuern(p);wkPaint(sec,p,WK[key]);return}
   try{await wkGet(p);wkRepaint(p)}
   catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten gerade nicht geladen werden (zu viele Anfragen oder keine Verbindung). Schliess und öffne den Steckbrief in ein paar Minuten nochmals.</p>`}
 }
