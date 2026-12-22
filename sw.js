@@ -1,12 +1,12 @@
 ﻿/* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird zuerst die neuste Version geholt; bei langsamem Netz startet nach 2 Sekunden die gespeicherte. */
-const CACHE = "pflanzen-v110";
+const CACHE = "pflanzen-v111";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 /* Lern-Erinnerung: die Seite legt hier ab, wie viele Pflanzen an welchem Tag wieder dran sind (bleibt auf dem Gerät) */
 const ERIN = "pk-erinnerung";
 
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.ico", "./favicon.svg", "./favicon-192.png", "./katalog.json"];
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.ico", "./favicon.svg", "./favicon-192.png", "./katalog.json", "./kulturfotos.json"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FOTO && k !== ERIN).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {

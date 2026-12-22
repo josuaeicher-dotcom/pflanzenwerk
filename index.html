@@ -334,6 +334,7 @@ h1,h2,h3{text-wrap:balance}
 .wkrow{margin:10px 0 14px}
 .wkhead{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
 .wkhead b{font-size:.95rem}
+.wkg figcaption{font-size:.74rem;color:var(--mute);margin-top:3px;text-align:center}
 .wkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:660px}
 .wkg+.wkg{margin-top:10px}.eigen{position:relative;margin:0}.eigen img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;outline:2px solid var(--accent);outline-offset:-2px}
 .efdel{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:1.2rem;line-height:1;cursor:pointer}
@@ -819,7 +820,7 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .pdt-r.ok b{color:var(--accent)}
 .pdt-r.bad b{color:var(--warn)}
 /* Abzeichen */
-.lzfoto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}.lzfoto figure{margin:0}.lzfoto img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--off)}.lzfb{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}.lzfb:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.lzfoto figcaption{font-size:.72rem;color:var(--mute);text-align:center;margin-top:3px}.lzfoto .qhint{grid-column:1/-1;margin:0}
+.lzfoto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}.lzfoto.v4{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:480px){.lzfoto.v4{grid-template-columns:repeat(2,minmax(0,1fr))}.lzfoto.v4 img{aspect-ratio:4/3}}.lzfoto figure{margin:0}.lzfoto img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--off)}.lzfb{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}.lzfb:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.lzfoto figcaption{font-size:.72rem;color:var(--mute);text-align:center;margin-top:3px}.lzfoto .qhint{grid-column:1/-1;margin:0}
 .fhero{margin:14px 0 4px}.fbig{display:flex;align-items:baseline;gap:10px}.fbig b{font-size:3rem;line-height:1;color:var(--accent)}.fbig span{color:var(--mute)}
 .fbar{display:block;height:10px;border-radius:99px;background:var(--off);overflow:hidden}.fbar.big{height:14px;margin:10px 0 6px}.fbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .fnums{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fnums.drei{grid-template-columns:repeat(3,1fr)!important;margin:4px 0 8px}.fnums li{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--surface)}.fnums b{display:block;font-size:1.4rem}.fnums span{font-size:.75rem;color:var(--mute)}
@@ -2096,15 +2097,16 @@ async function wkForm(p){
   if(wkOff(p.id)){box.innerHTML=`<h3>Fotos aus dem Internet</h3>${tog}<p class="fhint">Ausgeschaltet: Hier kommen keine Internet-Fotos, auch nicht nach späteren Updates. Deine eigenen Fotos bleiben.</p>`;bindTog();return}
   const key=p.id+"|"+p.la;let o=WK[key];
   if(!o){box.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos werden gesucht und geprüft …</p>`;
-    try{o=await wkGet(p)}catch(e){box.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden.</p>`;return}
+    try{o=(await Promise.all([wkGet(p),kfHolen()]))[0]}catch(e){box.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten nicht geladen werden.</p>`;return}
     if(cur!==p.id)return}
+  else if(!KF)kfHolen().then(()=>{if(KF&&cur===p.id)wkForm(p)});
   const safe=u=>/^https:\/\//.test(u||"")?esc(u):"#";
   const nh=(wkOvOf(p.id).h||[]).length;
   box.innerHTML=`<h3>Fotos aus dem Internet</h3>${tog}<p class="fhint">Ändern gilt sofort. Wähle bei jedem Foto die richtige Reihe oder lösche es.</p>`+
-    WK_KINDS.map(([k,lab])=>{const L=wkList(p,o,k);
-      return `<div class="wkfrow"><b>${lab} <span class="n">${L.length}</span></b>${L.length?`<div class="wkfg">${L.map(x=>`<figure><img src="${safe(x.u)}" alt="${esc(lab)} von ${esc(p.la)}" loading="lazy" referrerpolicy="no-referrer"><div class="figact"><select data-wkmv="${esc(x.u)}" aria-label="Reihe für dieses Foto">${WK_KINDS.map(([kk,ll])=>`<option value="${kk}"${kk===k?" selected":""}>${ll}</option>`).join("")}</select><button type="button" class="btn small danger" data-wkrm="${esc(x.u)}">Löschen</button></div></figure>`).join("")}</div>`:`<p class="gnone">Keine Fotos.</p>`}</div>`}).join("")+
+    WK_REIHEN.map(([k,lab])=>{const L=wkList(p,o,k);if(k==="kultur"&&!L.length)return "";
+      return `<div class="wkfrow"><b>${lab} <span class="n">${L.length}</span></b>${L.length?`<div class="wkfg">${L.map(x=>`<figure><img src="${safe(x.u)}" alt="${esc(lab)} von ${esc(p.la)}" loading="lazy" referrerpolicy="no-referrer"><div class="figact"><select data-wkmv="${esc(x.u)}" aria-label="Reihe für dieses Foto">${WK_REIHEN.map(([kk,ll])=>`<option value="${kk}"${kk===k?" selected":""}>${ll}</option>`).join("")}</select><button type="button" class="btn small danger" data-wkrm="${esc(x.u)}">Löschen</button></div></figure>`).join("")}</div>`:`<p class="gnone">Keine Fotos.</p>`}</div>`}).join("")+
     (nh?`<p><button type="button" class="linkbtn" data-wkback>Gelöschte Fotos zurückholen (${nh})</button></p>`:"");
-  box.querySelectorAll("[data-wkmv]").forEach(el=>el.onchange=()=>{wkoChange(p.id,"Foto verschoben",()=>{wkOvOf(p.id).m[el.dataset.wkmv]=el.value});toast("Foto verschoben nach «"+WK_KINDS.find(z=>z[0]===el.value)[1]+"»",1);wkRepaint(p);wkForm(p)});
+  box.querySelectorAll("[data-wkmv]").forEach(el=>el.onchange=()=>{wkoChange(p.id,"Foto verschoben",()=>{wkOvOf(p.id).m[el.dataset.wkmv]=el.value});toast("Foto verschoben nach «"+WK_REIHEN.find(z=>z[0]===el.value)[1]+"»",1);wkRepaint(p);wkForm(p)});
   box.querySelectorAll("[data-wkrm]").forEach(el=>el.onclick=()=>{wkoChange(p.id,"Foto gelöscht",()=>{wkOvOf(p.id).h.push(el.dataset.wkrm)});toast("Foto gelöscht",1);wkRepaint(p);wkForm(p)});
   bindTog();
   const back=box.querySelector("[data-wkback]");if(back)back.onclick=()=>{wkoChange(p.id,"gelöschte Fotos zurückgeholt",()=>{wkOvOf(p.id).h=[]});toast("Gelöschte Fotos sind wieder da",1);wkRepaint(p);wkForm(p)};
@@ -2464,6 +2466,24 @@ syncAi();
    Alles mit Fotograf und Lizenz. Eigene Korrekturen (verschieben/entfernen) in pk:wkov, wird mit dem Konto gespeichert. */
 const WK_KEY="pkc:wiki9",WK_DAYS=60,WK_N=3,WK_POOL=18,WK_CHECK=10;
 const WK_KINDS=[["pflanze","Ganze Pflanze"],["blatt","Blatt"],["bluete","Blüte"]];
+/* Kulturform: Fotos aus der Gärtnerei (Gewächshaus, Topf, Verkauf) und von Sorten, von Hand ausgesucht. Sie liegen in /kulturfotos.json (gebaut mit werkzeug/fotos/bauen.py)
+   und stehen im Steckbrief als erste Reihe. In derselben Datei: «weg» = Internet-Fotos, die bei dieser Pflanze falsch oder unbrauchbar sind, «um» = gehört in eine andere Reihe,
+   «nur» = Fotos der Art führen in die Irre (z. B. Wildkohl beim Blumenkohl), darum nur die Kulturfotos zeigen. */
+const WK_REIHEN=[["kultur","In der Gärtnerei"],...WK_KINDS],KF_L={g:"Gewächshaus",v:"Verkauf",t:"Topf",a:"Gärtnerei",b:"Garten",k:"Sorte",s:"Sorte"},KF_LG={g:"Anzucht",v:"Ernte",t:"Topf",a:"Gärtnerei",b:"Feld",k:"Sorte",s:"Sorte"};
+let KF=null,KFp=null;
+function kfHolen(){
+  if(KF||!/^https?:$/.test(location.protocol))return Promise.resolve();
+  return KFp||(KFp=fetch("/kulturfotos.json").then(r=>r.ok?r.json():r.status===404?{f:{}}:null).then(j=>{if(!j||!j.f)return;const m=x=>new Map(Object.entries(x||{}).map(([k,v])=>[ljNorm(k),v]));KF={f:m(j.f),weg:m(j.weg),um:m(j.um),nur:new Set((j.nur||[]).map(ljNorm))}}).catch(()=>{}).finally(()=>{KFp=null}))}
+/* gleiches Foto, auch wenn die Adresse anders aussieht (andere Grösse, anderer Server) */
+const kfDatei=u=>{const m=/\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?]+)/.exec(u||"");if(!m)return String(u||"").split("?")[0];try{return "c:"+decodeURIComponent(m[1])}catch(e){return "c:"+m[1]}};
+const kfHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,"0")};
+function kfListe(p){
+  if(!KF)return [];
+  let L=KF.f.get(ljNorm(p.la)),art=0;if(!L&&/['’‘]/.test(p.la)){L=KF.f.get(ljNorm(p.la.replace(/\s*['’‘].*$/,"")));art=1}
+  const W="https://upload.wikimedia.org/wikipedia/commons/",G=p.typ==="Kraut/Gemüse"?KF_LG:KF_L;
+  return (L||[]).map(([pf,br,a,l,kf])=>{const q=pf.split("/").map(encodeURIComponent).join("/"),n=q.split("/").pop(),gr=w=>br>w?W+"thumb/"+q+"/"+w+"px-"+n:W+q;
+    return {u:gr(500),b:gr(1280),a,l,d:"https://commons.wikimedia.org/wiki/File:"+n,s:"Wikimedia Commons",kf:kf[0],kl:G[kf[0]]||"Sorte",...(kf[1]?{nm:1}:{}),...(art?{o:1}:{})}})}
+const kfNur=p=>!!KF&&KF.nur.has(ljNorm(p.la));
 let WK={};try{WK=JSON.parse(localStorage.getItem(WK_KEY)||"{}")||{}}catch(e){WK={}}
 /* leeres Ergebnis («Kein passendes freies Foto») nicht 60 Tage behalten: nach einem Tag nochmals suchen */
 const wkLeer=o=>!o||!["pflanze","blatt","bluete"].some(r=>(o[r]||[]).length);
@@ -2746,16 +2766,20 @@ async function wkVerify(la,cand,typ){
 /* Liste je Reihe: eigene Korrekturen anwenden, Fotos der Sorte vor Fotos der Art, Fotografen abwechseln */
 function wkList(p,o,k){
   const ov=WKO[p.id]||{},hid=new Set(ov.h||[]),mv=ov.m||{};
-  let L=[];for(const [kk] of WK_KINDS)for(const x of ((o&&o[kk])||[]))if(!hid.has(x.u)&&(mv[x.u]||kk)===k)L.push(x);
+  let L=[];const kf=kfListe(p),K=kf.filter(x=>!hid.has(x.u)&&(mv[x.u]||"kultur")===k);
+  if(k!=="kultur"&&kfNur(p))return K;
+  const n=KF?ljNorm(p.la):"",weg=new Set(KF&&KF.weg.get(n)||[]),um=KF&&KF.um.get(n)||{},da=new Set(kf.map(x=>kfDatei(x.u)));
+  for(const [kk] of WK_KINDS)for(const x of ((o&&o[kk])||[])){if(hid.has(x.u))continue;let z=kk;if(KF){const dt=kfDatei(x.u);if(da.has(dt))continue;const h=kfHash(dt);if(weg.has(h))continue;z=um[h]||kk}if((mv[x.u]||z)===k)L.push(x)}
+  if(k==="kultur")return K.concat(L);
   const misch=M=>{const first=[],rest=[],who=new Set();for(const x of M){const a=fold(x.a);(who.has(a)?rest:first).push(x);who.add(a)}return first.concat(rest)};
-  return misch(L.filter(x=>!x.o)).concat(misch(L.filter(x=>x.o)));
+  return K.concat(misch(L.filter(x=>!x.o)),misch(L.filter(x=>x.o)));
 }
 /* Grosses Bild: feste Grösse, nichts springt */
 function wkBox(){let d=$("wkBox");if(d)return d;
   d=document.createElement("dialog");d.id="wkBox";d.className="wkbox";d.setAttribute("aria-label","Foto gross");
   d.innerHTML=`<div class="wkstage"><img alt=""></div><p class="wkcap"></p>
 <div class="wkbnav"><button type="button" class="btn" data-wb="prev" aria-label="Vorheriges Foto">‹</button><button type="button" class="btn" data-wb="next" aria-label="Nächstes Foto">›</button><a class="btn" target="_blank" rel="noopener" data-wb="src">Quelle</a><span class="wksp"></span><button type="button" class="btn primary" data-wb="close">Schliessen</button></div>
-<div class="wkfix"><span>Falsch eingeordnet?</span>${WK_KINDS.map(([k,l])=>`<button type="button" class="btn small" data-wb="mv" data-k="${k}">→ ${l}</button>`).join("")}<button type="button" class="btn small danger" data-wb="rm">Foto entfernen</button></div>`;
+<div class="wkfix"><span>Falsch eingeordnet?</span>${WK_REIHEN.map(([k,l])=>`<button type="button" class="btn small" data-wb="mv" data-k="${k}">→ ${l}</button>`).join("")}<button type="button" class="btn small danger" data-wb="rm">Foto entfernen</button></div>`;
   document.body.appendChild(d);
   d.addEventListener("click",e=>{const t=e.target.closest("[data-wb]");
     if(e.target===d||t&&t.dataset.wb==="close"){d.close();return}
@@ -2764,7 +2788,7 @@ function wkBox(){let d=$("wkBox");if(d)return d;
     if(t.dataset.wb==="next")wkShow(d._list,(d._i+1)%n,d._p);
     if(t.dataset.wb==="mv"||t.dataset.wb==="rm"){const x=d._list[d._i],p=d._p,rm=t.dataset.wb==="rm",k=t.dataset.k;
       wkoChange(p.id,rm?"Foto entfernt":"Foto verschoben",()=>{const ov=WKO[p.id]||(WKO[p.id]={h:[],m:{}});ov.h=ov.h||[];ov.m=ov.m||{};if(rm)ov.h.push(x.u);else ov.m[x.u]=k});
-      toast(rm?"Foto entfernt":"Foto verschoben nach «"+WK_KINDS.find(z=>z[0]===k)[1]+"»",1);d.close();wkRepaint(p)}});
+      toast(rm?"Foto entfernt":"Foto verschoben nach «"+WK_REIHEN.find(z=>z[0]===k)[1]+"»",1);d.close();wkRepaint(p)}});
   d.addEventListener("keydown",e=>{const n=d._list.length;if(e.key==="ArrowRight")wkShow(d._list,(d._i+1)%n,d._p);if(e.key==="ArrowLeft")wkShow(d._list,(d._i-1+n)%n,d._p)});
   return d}
 function wkShow(list,i,p){const d=wkBox(),x=list[i];d._list=list;d._i=i;d._p=p;
@@ -2791,13 +2815,14 @@ function wkPaint(sec,p,o){
   const safe=u=>/^https:\/\//.test(u||"")?esc(u):"#";
   sec._pg=sec._pg||{};const all=[];
   const ov=WKO[p.id]||{},nh=(ov.h||[]).length;
-  const rows=WK_KINDS.map(([k,lab])=>{
-    const L=wkList(p,o,k),pages=Math.max(1,Math.ceil(L.length/WK_N)),pg=(sec._pg[k]||0)%pages,S=L.slice(pg*WK_N,pg*WK_N+WK_N);
-    const cells=S.map(x=>{all.push({...x,k,cap:p.la+" – "+lab,alt:lab+" von "+p.la});return `<figure><button type="button" class="wkimg" data-wbi="${all.length-1}" title="Foto: ${esc(x.a)} · ${esc(x.l)} · ${esc(x.s)}" aria-label="${esc(lab)} von ${esc(p.la)} gross anzeigen"><img src="${safe(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button></figure>`}).join("");
+  const rows=WK_REIHEN.map(([k,lab])=>{
+    const L=wkList(p,o,k);if(k==="kultur"){if(!L.length)return "";if(L.some(x=>x.kf)&&!L.some(x=>"gvtak".includes(x.kf||"-")))lab="Sorten und im Garten"}else if(kfNur(p)&&!L.length&&!(EF.c[p.id]||[]).some(x=>x.k===k))return "";
+    const pages=Math.max(1,Math.ceil(L.length/WK_N)),pg=(sec._pg[k]||0)%pages,S=L.slice(pg*WK_N,pg*WK_N+WK_N);
+    const cells=S.map(x=>{const lb=x.kl||lab;all.push({...x,k,cap:p.la+" – "+lb,alt:lb+": "+p.la});return `<figure><button type="button" class="wkimg" data-wbi="${all.length-1}" title="Foto: ${esc(x.a)} · ${esc(x.l)} · ${esc(x.s)}" aria-label="${esc(lb)}: ${esc(p.la)} gross anzeigen"><img src="${safe(x.u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>${x.kl?`<figcaption>${esc(x.kl)}</figcaption>`:""}</figure>`}).join("");
     const own=wkNet()&&!fremd(p)?(EF.c[p.id]||[]).filter(x=>x.k===k):[];
     const ownH=own.map(x=>`<figure class="eigen"><img src="${efUrl(x)}" alt="Eigenes Foto: ${esc(lab)} von ${esc(p.la)}"><button type="button" class="efdel" data-efdel="${x.id}" aria-label="Eigenes Foto löschen" title="Löschen">×</button></figure>`).join("");
-    const addB=wkNet()&&window.indexedDB&&!fremd(p)?`<button type="button" class="linkbtn" data-efadd="${k}">+ Eigenes Foto</button>`:"";
-    return `<div class="wkrow"><div class="wkhead"><b>${lab}</b>${L.length>WK_N?`<button type="button" class="linkbtn" data-wkmore="${k}">Andere Fotos (${pg+1}/${pages})</button>`:""}${addB}</div>${own.length?`<div class="wkg">${ownH}</div>`:""}${S.length?`<div class="wkg">${cells}</div>`:own.length?"":`<p class="gnone">Kein passendes freies Foto gefunden.${addB?" Du kannst ein eigenes Foto hinzufügen (bleibt auf diesem Gerät).":""}</p>`}</div>`}).join("");
+    const addB=k!=="kultur"&&wkNet()&&window.indexedDB&&!fremd(p)?`<button type="button" class="linkbtn" data-efadd="${k}">+ Eigenes Foto</button>`:"";
+    return `<div class="wkrow"><div class="wkhead"><b>${lab}</b>${L.length>WK_N?`<button type="button" class="linkbtn" data-wkmore="${k}">Andere Fotos (${pg+1}/${pages})</button>`:""}${addB}</div>${own.length?`<div class="wkg">${ownH}</div>`:""}${S.length?`<div class="wkg">${cells}</div>`:own.length?"":!o?`<p class="gnone">${sec._fehl?"Konnte gerade nicht geladen werden (keine Verbindung?).":"Wird geladen …"}</p>`:`<p class="gnone">Kein passendes freies Foto gefunden.${addB?" Du kannst ein eigenes Foto hinzufügen (bleibt auf diesem Gerät).":""}</p>`}</div>`}).join("");
   sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}${wkNet()&&o?'<p class="wkneu"><button type="button" class="linkbtn" data-wkneu>Fotos neu prüfen lassen</button> <small>(wenn viele falsch einsortiert sind)</small></p>':""}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz. Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
   sec.querySelectorAll("[data-wbi]").forEach(b=>b.onclick=()=>wkShow(all,+b.dataset.wbi,p));
   sec.querySelectorAll("[data-wkmore]").forEach(b=>b.onclick=()=>{sec._pg[b.dataset.wkmore]=(sec._pg[b.dataset.wkmore]||0)+1;wkPaint(sec,p,o)});
@@ -2851,9 +2876,13 @@ async function wkFill(sec){
   const p=OE&&pVon(sec.dataset.wiki)||plantOf(sec.dataset.wiki);if(!p)return;
   if(wkOff(p.id)){sec.hidden=true;sec.innerHTML="";return}
   const key=p.id+"|"+p.la;
-  if(wkFrisch(WK[key])){wkErneuern(p);wkPaint(sec,p,WK[key]);return}
-  try{await wkGet(p);wkRepaint(p)}
-  catch(e){sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten gerade nicht geladen werden (zu viele Anfragen oder keine Verbindung). Schliess und öffne den Steckbrief in ein paar Minuten nochmals.</p>`}
+  if(wkFrisch(WK[key])){wkErneuern(p);wkPaint(sec,p,WK[key]);if(!KF)kfHolen().then(()=>{if(KF&&document.contains(sec))wkRepaint(p)});return}
+  /* die Kulturfotos sind sofort da: schon zeigen, während die andern noch geladen werden */
+  sec._fehl=0;const frueh=()=>{if(!wkFrisch(WK[key])&&!sec._fehl&&document.contains(sec)&&kfListe(p).length)wkPaint(sec,p,null)};
+  if(KF)frueh();else kfHolen().then(frueh);
+  try{await wkGet(p);await kfHolen();wkRepaint(p)}
+  catch(e){await kfHolen();sec._fehl=1;if(kfListe(p).length){wkPaint(sec,p,null);return}
+    sec.innerHTML=`<h3>Fotos aus dem Internet</h3><p class="gnone">Fotos konnten gerade nicht geladen werden (zu viele Anfragen oder keine Verbindung). Schliess und öffne den Steckbrief in ein paar Minuten nochmals.</p>`}
 }
 function wkScan(){document.querySelectorAll("#list .p.open [data-wiki]:not([data-done]), #pdt [data-wiki]:not([data-done]), #lzCard [data-wiki]:not([data-done])").forEach(sec=>{if(sec.offsetParent!==null)wkFill(sec)})}
 new MutationObserver(()=>{clearTimeout(wkScan.t);wkScan.t=setTimeout(wkScan,120)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open","aria-expanded","class"]});
@@ -5347,36 +5376,40 @@ function qBuild(cfg){
    Das gewählte Internet-Foto steht als «web» in der Frage: nach Pause oder Neuladen kommt dasselbe Foto wieder. ---- */
 const FF_KAPUTT=new Set();   /* Fotos, die sich in dieser Sitzung nicht laden liessen */
 const webSauber=x=>!!x&&typeof x==="object"&&typeof x.u==="string"&&/^https:\/\//.test(x.u)&&x.u.length<=600&&KIND_ID.includes(x.k)
-  ?{u:x.u,k:x.k,a:String(x.a||"").slice(0,80),l:String(x.l||"").slice(0,40),d:typeof x.d==="string"&&/^https:\/\//.test(x.d)?x.d.slice(0,600):"",...(x.o?{o:1}:{})}:null;
+  ?{u:x.u,k:x.k,a:String(x.a||"").slice(0,80),l:String(x.l||"").slice(0,40),d:typeof x.d==="string"&&/^https:\/\//.test(x.d)?x.d.slice(0,600):"",...(x.o?{o:1}:{}),...(KF_L[x.kf]?{kf:x.kf}:{})}:null;
 /* Kann diese Pflanze mit einem Foto gefragt werden? Nein, wenn sicher bekannt ist, dass es keines gibt, oder die Internet-Fotos ausgeschaltet sind. */
 function fotoKann(p,kinds){
   if(p.imgs.some(i=>!kinds||kinds.has(i.k)))return true;
   if(!wkNet()||wkOff(p.id))return false;
   const o=WK[p.id+"|"+p.la];
+  if(kfFragen(p,kinds,new Set()).length)return true;
   return !(o&&wkFrisch(o))||WK_KINDS.some(([k])=>(!kinds||kinds.has(k))&&wkList(p,o,k).length>0);
 }
+/* Kulturfotos für Fragen: ohne Bilder, auf denen der Name lesbar ist. Nahaufnahmen von Sorten gelten als Blüte. */
+const kfFragen=(p,kinds,nicht)=>wkList(p,null,"kultur").filter(x=>x.kf&&!x.nm&&!nicht.has(x.u)&&!FF_KAPUTT.has(x.u)&&(!kinds||kinds.has("pflanze")||"ks".includes(x.kf)&&kinds.has("bluete"))).slice(0,9);
 function fotoWahl(p,o,kinds,nicht){
   const nach={};
   for(const [k] of WK_KINDS)if(!kinds||kinds.has(k)){const L=wkList(p,o,k).filter(x=>!nicht.has(x.u)&&!FF_KAPUTT.has(x.u)).slice(0,6);if(L.length)nach[k]=L}
+  const kq=kfFragen(p,kinds,nicht);if(kq.length)nach.kultur=kq;
   /* gibt es Fotos genau dieser Sorte, dann nur diese */
   if(Object.values(nach).some(L=>L.some(x=>!x.o)))for(const k in nach){nach[k]=nach[k].filter(x=>!x.o);if(!nach[k].length)delete nach[k]}
   const ks=Object.keys(nach);if(!ks.length)return null;
   const k=ks[Math.floor(Math.random()*ks.length)],L=nach[k];
-  return webSauber(Object.assign({},L[Math.floor(Math.random()*L.length)],{k}));
+  return webSauber(Object.assign({},L[Math.floor(Math.random()*L.length)],{k:k==="kultur"?"pflanze":k}));
 }
 /* Foto für eine Frage holen; neu: ein anderes als bisher. null = es gibt keines (oder kein Internet) */
 async function fotoHol(it,p,kinds,neu){
   if(it.web&&!neu)return it.web;
   const alt=it.webAlt||(it.webAlt=[]);if(it.web&&!alt.includes(it.web.u))alt.push(it.web.u);
-  let o=null;try{o=await Promise.race([wkGet(p),new Promise((_,no)=>setTimeout(()=>no(new Error("Zeit")),12000))])}catch(e){o=null}
-  if(!o)return null;
+  let o=null;try{o=(await Promise.race([Promise.all([wkGet(p),kfHolen()]),new Promise((_,no)=>setTimeout(()=>no(new Error("Zeit")),12000))]))[0]}catch(e){o=null}
+  if(!o&&!kfListe(p).length)return null;
   let w=fotoWahl(p,o,kinds,new Set(alt));
   if(!w&&alt.length>1){it.webAlt=it.web?[it.web.u]:[];w=fotoWahl(p,o,kinds,new Set(it.webAlt))}   /* alle gesehen: wieder von vorne */
   if(w)it.web=w;
   return w;
 }
 const fotoVorab=(it,p,kinds)=>{if(it&&p&&it.mode==="foto"&&!it.img&&!it.web)fotoHol(it,p,kinds).then(w=>{if(w){const i=new Image();i.referrerPolicy="no-referrer";i.src=w.u}}).catch(()=>{})};
-const fotoArt=x=>KIND_L[x.k]||"Foto";
+const fotoArt=x=>KF_L[x.kf]||KIND_L[x.k]||"Foto";
 /* Aufbau der Foto-Frage. at: Attribut der Knöpfe (data-lz oder data-qz). Der Name der Pflanze steht nirgends, auch nicht im Alternativtext. */
 function fotoFrage(it,at){
   if(it.img)return `<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="ffz"><span>${fotoArt(it.img)}</span></p>`;
@@ -5399,8 +5432,11 @@ const FF_ERSATZ="Kein Foto da (kein Internet?). Darum fragt die Seite mit dem de
 
 /* Was auf einem Internet-Foto genauso richtig ist: Pflanzen der Liste, die unter demselben Namen Fotos haben
    (z. B. «Pelargonium Zonale-Gruppe» und «Pelargonium × hortorum»). Zeigt das Foto nur die Art (o), auch die Art und ihre anderen Sorten. */
+/* andere Pflanzen der Liste mit demselben Kulturfoto (z. B. «Fuchsia Cultivars» und «Fuchsia-Hybriden»); ohne u: mit irgendeinem gemeinsamen */
+const kfGleich=(p,u)=>{const S=u?new Set([kfDatei(u)]):new Set(kfListe(p).map(x=>kfDatei(x.u)));return S.size?ALL.filter(q=>!q.deleted&&q.id!==p.id&&kfListe(q).some(y=>S.has(kfDatei(y.u)))):[]};
 function fotoGleich(p,w){
   if(!w)return [p];
+  if(w.kf&&!w.o)return [p].concat(kfGleich(p,w.u));
   const so=x=>wkSorten(x.la).length>0,n=wkSuchName(p.la);
   if(so(p)&&!w.o)return [p];
   return [p].concat(ALL.filter(q=>!q.deleted&&q.id!==p.id&&wkSuchName(q.la)===n&&(w.o||!so(q))));
@@ -6135,7 +6171,7 @@ function tapOpts(it){
   const p=plantOf(it.id);if(!p)return [];
   const m=it.mode,seen=new Set([tapKey(p,m)]);
   if(m==="de")sameDe(p).forEach(q=>seen.add(tapKey(q,m)));
-  if(m==="foto")fotoGleich(p,{o:1}).forEach(q=>seen.add(tapKey(q,m)));   /* wäre auf dem Foto auch richtig: nie als falsche Antwort anbieten */
+  if(m==="foto")(kfNur(p)?[p]:fotoGleich(p,{o:1})).concat(kfGleich(p)).forEach(q=>seen.add(tapKey(q,m)));   /* wäre auf dem Foto auch richtig: nie als falsche Antwort anbieten */
   const lt=latTok(p.la),g=lt[0]||"",ep=lt[1]||"",fk=famKey(p.fam),dk=keyDe(p);
   /* nur das Grundwort des richtigen Namens (z. B. «Rose» bei «Hunds-Rose») wäre halb richtig: kommt nicht vor */
   const dw=qn(p.de).split(" ").filter(Boolean),base=dw.length>1?dw[dw.length-1]:"";
@@ -6163,21 +6199,21 @@ function lLevels(c,s){
   return Lr&&Lr.cfg.ans==="tap"?lv.filter(l=>l.k!=="b1"&&l.k!=="b2"):lv;
 }
 /* Fotos zur Lernfrage: je Art (ganze Pflanze, Blatt, Blüte) ein Foto, eigene zuerst, sonst aus dem Internet */
-function lFotos(p){
+function lFotos(p,fertig){
   const out=[],key=p.id+"|"+p.la,net=typeof wkNet==="function"&&wkNet();
+  if(net&&!wkOff(p.id)){const x=wkList(p,null,"kultur").find(x=>x.kf);if(x)out.push(Object.assign({},x,{k:"kultur",cap:p.la+" – "+x.kl,alt:x.kl}))}
   for(const [k,lab] of WK_KINDS){
     const own=(p.imgs||[]).find(i=>i.k===k);
     if(own){out.push({u:blobSrc(own.id),own:1,alt:lab});continue}
     const o=WK[key];
     if(o&&net&&!wkOff(p.id)){const x=wkList(p,o,k)[0];if(x)out.push(Object.assign({},x,{k,cap:p.la+" – "+lab,alt:lab}))}
   }
-  if(!out.length&&net&&!WK[key]&&!wkOff(p.id)){
-    const id=p.id,put=h=>{const el=document.getElementById("lzFoto");if(el&&el.dataset.id===id)el.outerHTML=h};
-    wkGet(p).then(()=>put(lFotos(p))).catch(()=>put(""));
-    return `<div class="lzfoto" id="lzFoto" data-id="${esc(id)}"><p class="qhint">Fotos werden geladen …</p></div>`}
-  if(!out.length)return "";
+  const laden=!fertig&&net&&!wkOff(p.id)&&(!KF||!WK[key]&&!out.some(x=>x.own));
+  if(laden){const id=p.id;
+    Promise.all([WK[key]?null:wkGet(p).catch(()=>null),kfHolen()]).then(()=>{const el=document.getElementById("lzFoto");if(el&&el.dataset.id===id)el.outerHTML=lFotos(p,1)})}
+  if(!out.length)return laden?`<div class="lzfoto" id="lzFoto" data-id="${esc(p.id)}"><p class="qhint">Fotos werden geladen …</p></div>`:"";
   const big=out.filter(x=>!x.own);LZF={L:big,p};
-  return `<div class="lzfoto" id="lzFoto" data-id="${esc(p.id)}">${out.map(x=>{const src=/^(https:|\/|blob:|data:)/.test(x.u)?esc(x.u):"#",img=`<img src="${src}" alt="${x.own?"Eigenes Foto: ":""}${esc(x.alt)}" referrerpolicy="no-referrer">`;
+  return `<div class="lzfoto${out.length===4?" v4":""}" id="lzFoto" data-id="${esc(p.id)}">${out.map(x=>{const src=/^(https:|\/|blob:|data:)/.test(x.u)?esc(x.u):"#",img=`<img src="${src}" alt="${x.own?"Eigenes Foto: ":""}${esc(x.alt)}" referrerpolicy="no-referrer">`;
     return `<figure>${x.own?img:`<button type="button" class="lzfb" data-lz="fbig" data-v="${big.indexOf(x)}" aria-label="${esc(x.alt)} gross anzeigen">${img.replace(/alt="[^"]*"/,'alt=""')}</button>`}<figcaption>${esc(x.alt)}</figcaption></figure>`}).join("")}</div>`;
 }
 let LZF=null;
@@ -7193,11 +7229,12 @@ async function kkAsk(p,ask){
   return null}
 async function kkPhotos(list,job,step){
   let picks={};try{picks=JSON.parse(localStorage.getItem(KK_PICK)||"{}")||{}}catch(e){picks={}}
-  const out=new Map();let neu=0,ki=0;
+  const out=new Map();let neu=0,ki=0;if(wkNet())await kfHolen();
   for(const p of list){
     if(job.stop)break;
     const r={};
     for(const [k] of WK_KINDS){const own=(p.imgs||[]).find(i=>i.k===k);if(own)r[k]=kkOwn(own)}
+    if(!r.pflanze&&wkNet()&&!wkOff(p.id)){const L=wkList(p,null,"kultur").filter(x=>x.kf&&!x.nm),x=[..."tavg"].map(c=>L.find(y=>y.kf===c)).find(Boolean);if(x)r.pflanze=x.u}
     const need=WK_KINDS.map(x=>x[0]).filter(k=>!r[k]);
     if(need.length&&!wkOff(p.id)&&wkNet()){
       const key=p.id+"|"+p.la;let o=wkFrisch(WK[key])||navigator.onLine===false?WK[key]||null:null;
@@ -7324,6 +7361,7 @@ async function offRun(list){
   go.disabled=true;let neu=0,skip=0,ok=0,bad=0,have=0,i=0;
   let c;try{c=await caches.open(OFF_C)}catch(e){msg.textContent="Auf diesem Gerät können keine Fotos gespeichert werden.";go.disabled=false;return}
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  await kfHolen();
   for(const p of list){
     if(job.stop)break;i++;
     const key=p.id+"|"+p.la;let o=wkFrisch(WK[key])||navigator.onLine===false?WK[key]||null:null;
@@ -7331,8 +7369,8 @@ async function offRun(list){
     if(!o&&navigator.onLine){o=await wkServer(wkLa(p),p.typ);if(o){WK[key]=o;wkSave()}}
     if(!o){if(neu>=40){skip++;continue}if(!navigator.onLine){msg.textContent="Keine Verbindung. Versuche es mit Internet nochmals.";break}
       neu++;try{o=await wkGet(p)}catch(e){o=WK[key]||null}}
-    if(!o)continue;
-    const urls=[];for(const [k] of WK_KINDS)for(const x of wkList(p,o,k).slice(0,WK_N))if(/^https:\/\//.test(x.u||""))urls.push(x.u);
+    if(!o&&!kfListe(p).length)continue;
+    const urls=[];for(const [k] of WK_REIHEN)for(const x of wkList(p,o,k).slice(0,WK_N))if(/^https:\/\//.test(x.u||""))urls.push(x.u);
     await Promise.all(urls.map(async u=>{try{if(await c.match(u,{ignoreVary:true})){have++;return}
       const r=await fetch(u,{mode:"cors",credentials:"omit"});if(r.ok){await c.put(u,r);ok++}else bad++}catch(e){bad++;if(e&&e.name==="QuotaExceededError")job.stop=job.voll=true}}));
     if(bar)bar.style.width=Math.round(i/list.length*100)+"%";
