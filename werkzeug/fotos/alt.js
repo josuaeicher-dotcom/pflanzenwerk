@@ -1,0 +1,13 @@
+/* Übersicht der Fotos, die die Seite heute zeigt: pro Pflanze die ersten 3 jeder Reihe (Ganze Pflanze | Blatt | Blüte), zwei Pflanzen pro Zeile. __blattA(von, n, seite) */
+(() => {
+  const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const reihe = L => { const M = N => { const first = [], rest = [], who = new Set(); for (const x of N) { const a = fold(x.a); (who.has(a) ? rest : first).push(x); who.add(a); } return first.concat(rest); }; return M(L.filter(x => !x.o)).concat(M(L.filter(x => x.o))); };
+  window.__alt = la => { const o = window.__F[la] && window.__F[la].out; if (!o) return null; return { pflanze: reihe(o.pflanze || []), blatt: reihe(o.blatt || []), bluete: reihe(o.bluete || []) }; };
+  window.__blattA = async (von, n = 20, seite = 0, opt = {}) => { let d = document.getElementById('__bl'); if (!d) { d = document.createElement('div'); d.id = '__bl'; document.body.appendChild(d); }
+    const W = opt.w || 81, je = opt.je || 3; d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;color:#000;overflow:hidden;font:12px/1.2 Arial;padding:3px;box-sizing:border-box;display:grid;grid-template-columns:repeat(' + (opt.sp || 2) + ',1fr);gap:2px 8px;align-content:start';
+    d.innerHTML = ''; const P = window.__N.slice(von, von + n);
+    for (const p of P) { const o = window.__alt(p.la), z = document.createElement('div'), t = document.createElement('div'); t.style.cssText = 'font-weight:700;white-space:nowrap;overflow:hidden'; t.textContent = window.__N.indexOf(p) + ' ' + p.la + ' · ' + p.de + (o ? ' · ' + o.pflanze.length + '/' + o.blatt.length + '/' + o.bluete.length : ' · KEINE LISTE'); z.append(t); const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:1px';
+      if (o) for (const [k, c] of [['pflanze', '#063'], ['blatt', '#06c'], ['bluete', '#a06']]) { const L = o[k].slice(seite * je, seite * je + je); for (let i = 0; i < je; i++) { const x = L[i], b = document.createElement('div'); b.style.cssText = `width:${W}px;height:${W}px;background:${x ? '#ccc' : '#f4f4f4'};border-top:3px solid ${c};box-sizing:border-box;overflow:hidden;flex:none` + (i === je - 1 ? ';margin-right:4px' : ''); if (x) { const im = new Image(); im.referrerPolicy = 'no-referrer'; im.style.cssText = 'width:100%;height:100%;object-fit:cover'; im.src = x.u; b.append(im); } r.append(b); } }
+      z.append(r); d.append(z); }
+    const im = [...d.querySelectorAll('img')]; await Promise.race([Promise.all(im.map(i => i.complete ? 1 : new Promise(z => { i.onload = i.onerror = z; }))), new Promise(z => setTimeout(z, opt.ms || 25000))]); return im.filter(i => !i.naturalWidth).length + ' von ' + im.length + ' fehlen'; };
+})();
