@@ -32,3 +32,18 @@ mit «Hast du schon», Suche, allen Filtern, Fotos und einem Schieber, der eine 
 - `werkzeug/test/t_affe.py [Schritte] [Saat] [Josua|Nuria|alle] [leer|voll|pw|oe]`: klickt zufällig herum und sucht JS-Fehler.
 - `werkzeug/helfer/ki_*`: KI-Übersicht lokal zeichnen und prüfen (gehören nach `/tmp/ki`, ohne den Vorsatz `ki_`).
 - Veröffentlichen: zuerst Josua (`git push origin HEAD:main`), dann Nuria. Nach 90 Sekunden Builds und Live-Seite prüfen.
+
+
+## Stand 22.12., 21:45 (Limit fast erreicht, weiter um 1 Uhr, Laptop dann offline)
+
+Live: Josua `1a8bf72` (sw v110), Nuria `310582e` (sw v107): Oeschberg-Liste raus, Konto speichert auf Cloudflare.
+Noch NICHT live: Reihe «In der Gärtnerei» (kulturfotos.json), Josua sw v111, Nuria sw v108. Liegt auf dem Zweig `zwischenstand-2026-12-22` in beiden Repos.
+
+Alle 464 Foto-Reihen sind angeschaut. Was noch raus muss, steht in `werkzeug/fotos/nachkontrolle.json`.
+
+1. `nachkontrolle.json` in `werkzeug/fotos/bauen.py` einbauen, `python3 werkzeug/fotos/bauen.py` (schreibt beide Repos). Callistephus hat danach keine Kulturfotos mehr (gewollt, beide waren unklar).
+2. `t_kultur` in `werkzeug/test/alle.sh`, beide Repos committen, voller Testlauf.
+3. Veröffentlichen: Josua, dann Nuria. Live-Prüfung ohne Browser: WebFetch auf `/sw.js?neu=N` und `/kulturfotos.json`.
+4. Steckbriefe `werkzeug/katalog/neu_*.txt` lesen (die ersten 12 Stauden sind gut), danach neu bauen.
+5. Doku: Liste aus und wie man sie einschaltet (`window.OE_AN`, `OE_AN` in ai_worker.py; Wunsch: Lehrjahr 1 und 2./3. getrennt, Pflanzengruppen oben direkt anklickbar), Konto-Speicher statt Firestore, Kulturfotos.
+6. Skill `pflanzen-angaben-ergaenzen` (Entwurf in /tmp/skill/neu/SKILL.md, Abschnitt «Gibt es den Steckbrief schon?» anpassen), aufräumen, Schluss-Liste an Josua.
