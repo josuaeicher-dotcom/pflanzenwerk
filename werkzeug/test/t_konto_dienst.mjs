@@ -75,6 +75,7 @@ r = await ruf('PATCH', K, { tok: t1, body: 'x' }); ok(r.status === 405, 'andere 
 const VZ = hol('verzeichnis').s; ok(Object.keys(VZ.m.get('leute')).length === 2 && !JSON.stringify([...VZ.m]).includes('anna1'), 'Verzeichnis zählt die Konten, ohne ihre Kennung zu speichern');
 VZ.m.set('leute', Object.fromEntries(Array.from({ length: 25 }, (_, i) => ['x' + i, 1]))); r = await ruf('PUT', K, { tok: t2, body: '{}' }); ok(r.status === 507 && ![...hol('ko-beat2').s.m.keys()].length, 'mehr als 25 Konten: neues wird abgelehnt und legt nichts an');
 r = await ruf('PUT', K, { tok: t1, body: '{"t":12}' }); ok(r.status === 200, 'bestehende Konten gehen weiter');
+hol('ko-' + UID).s.m.clear(); r = await ruf('PUT', K, { tok: tJ, body: '{}' }); ok(r.status === 200, 'Josuas eigenes Konto kommt immer hinein, auch wenn alle Plätze belegt sind');
 r = await ruf('DELETE', '*', { tok: t1 }); ok(r.status === 200 && !ST.m.size, 'Konto löschen: alles weg');
 r = await ruf('GET', K, { tok: t1 }); ok(r.status === 404 && (await r.json()).leer, 'danach wieder leer');
 console.log(fehler ? fehler + ' FEHLER' : 'ALLE OK'); process.exit(fehler ? 1 : 0);

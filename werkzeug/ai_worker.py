@@ -749,7 +749,7 @@ async function kontoApi(req, env) {
     const b = await req.arrayBuffer(); if (!b.byteLength) return nein(400, "invalid-argument"); if (b.byteLength > KO_DOK) return nein(413, "invalid-argument");
     const w = req.headers.get("x-wenn"), wenn = /^\d{1,15}$/.test(w || "") ? +w : null, max = PW_BESITZER.includes(uid) ? KO_BESITZER : KO_KONTO, z = req.headers.get("x-z") === "1";
     let r = await st.setz(k, b, z, wenn, max, false);
-    if (r.neu) { if (!(await verz().dabei(await summe()))) return nein(507, "resource-exhausted"); r = await st.setz(k, b, z, wenn, max, true); }
+    if (r.neu) { if (!(await verz().dabei(await summe())) && !PW_BESITZER.includes(uid)) return nein(507, "resource-exhausted"); r = await st.setz(k, b, z, wenn, max, true); }
     if (r.code) return nein({ aborted: 409, tag: 429, voll: 507 }[r.code], r.code === "aborted" ? "aborted" : "resource-exhausted");
     return Response.json({ v: r.v }, { headers: kopf });
   }
