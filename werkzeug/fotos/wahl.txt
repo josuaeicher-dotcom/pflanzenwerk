@@ -1,0 +1,430 @@
+# Nummer: Platz + Art (t Topf, g Gewächshaus/Trays, s Sorte/Blüte, b Beet/Garten, v Verkauf, n = Name lesbar, nicht im Quiz)
+0: 1s 3s 7s 9s 6b
+1: 6t 3s 4s 11s 2s 7s
+2: 1t 3s 0s 11s 5s 10s
+3: 3g 4g 1s 2s 0s 11s
+4: 2t 1s 4s
+5: 1s 3s 5s 8s 9s 11s
+6: 1s 3s 8b 4s
+7: 0gn 7b 3s 5s 10s 1s
+8: 10g 3t 7b 6t 0s 9t
+9: 5b 8s 2s 0s 11s
+10: 9g 2s 4s 5s 3s 7b
+11: 8t 4s 3s 1s 5s 2b
+12: 7g 4t 0s 1s 9b 3t
+13: 3s 4b 2s 10b 11b
+14: 9g 5t 7b 0s 2s
+15: 10g 5b 2s 1s 3s 6g
+16: 1b 2b
+17: 1t 3v
+18: 1g 8s 3s 10s 5tn
+20: 0tn 3s 5s 2s 8s 11b
+21: 7t 3s 9s 5s 0s
+22: 4s 5s 1b 11b
+23: 10b 4t 8t 6s 5s 11b
+24: 2b 1s 3s 4b
+25: 0s 1b 3b
+26: 6b 10b 0s 3s 7s 5s
+27: 8b 5b 3b 4b
+28: 5b 2s 1s 6s 10t 7s
+29: 7g 4t 0s 1s 9b 3t
+30: 0b 2s 1b
+31: 0b 8s 1s 7b 6s
+32: 0b 4s 8s 2s 10s 7s
+33: 11b 1s 0s
+35: 5b 8b 2b 0b 4b
+36: 0b 8s 1s 7b 6s
+37: 3s 6b 9s 10s 1s 8b
+38: 4t 10b 6b 7b 11b
+39: 2b 1b 9b 3b
+40: 0s 1s 2s
+41: 5b 2s 0s 6s 4s 7b
+42: 10g 1b 2b 3s 11b
+43: 0tn 1b
+44: 8b 5b 3b 4b
+45: 1t 3b 9b 5s 6s 2b
+46: 3b 4t 2s 11s 5b 0s
+47: 0s
+49: 11b 4t 2s 5s 6s 10s
+51: 9b 10b 0s 8s 1s
+52: 0s 1b
+# NACHSUCHE: 19 34 47 48 50
+53: 9b 10b 0s 5s 3s 11b
+54: 1s 3s 8b 4s
+55: 5b 8b 2b 0b 4b
+57: 0v 1b 5s 8s 10s
+58: 9b 10b 6b 7s
+59: 11b 1s 0s
+60: 10b 6b 8s 3s 5b
+61: 6b 0b 1b 5s 2b
+62: 5b 9b 10s 11s 6s
+63: 1b 9b 8v 2s 11b
+65: 1t 0t
+66: 0t 2s
+67: 11t 5t 9t 0t 10t 6s
+68: 7g 6g 5t 11t 10t 3t
+69: 2t 4t 3t 10t 1s
+70: 7t 5t 6t 8t 10t
+71: 2g 1t 3t 8t
+72: 6t 11t 3t 2s 8t
+73: 2g 1g 9g 8t 6t
+74: 6t 8t 5t 7s 11s 2t
+75: 0t
+76: 4t 2t 1b 0b 5t
+77: 8t 5t 6t 2g 1s 7s
+78: 9t 7t 0t 1g 3s 5s
+79: 9t 8t 1t 0g 3t 6t
+# NACHSUCHE: 56 64 66
+80: 7t 5b 2s 1s 10t 0s
+82: 2gn 3g 0s
+83: 2b 1b 3b
+84: 1g 0s 2b
+87: 5t 2t 3t 8g 10t
+89: 3t 0b 1b 2b
+91: 5t 6t 8t 10t 7t
+92: 9t 0g 7g 4s 6s 3s
+94: 7g 9b 0b 3t 10b
+95: 5s 2s 4s 1s 8s
+96: 4t 1g 6b 11s 0s 10tn
+97: 8t 11t 5g 3t 10b
+98: 0b 9b 3s 1s
+99: 2g 3g 5b 7s 6s 4s
+100: 9t 8t 3s 6s 1s 5s
+101: 9t 7t 0t 1g 3s 5s
+102: 6t 2s 3s
+103: 1t 4t 2t 3t 5b
+104: 8t 9t 3s 4b 7s
+106: 5b 0b 8b 6b 9b
+107: 0b
+108: 0b 1b 3s 2b
+109: 2t 3t 0b
+110: 5b 4s 7s 3s 2s 6s
+112: 0bn
+113: 6t 8t 9t 1t 10t
+114: 9t 8t 1t 10s 6s
+115: 8t 9t 7g 1b 4b 2b
+# NACHSUCHE: 81 85 86 88 90 93 95 105 110 111 112
+116: 1t 0g 3b 7s 5b
+117: 9b 5b 4g 11b 2b 1b
+118: 0b
+119: 4g 0s 1s 7b 8b 5b
+120: 2t 6b 4b
+121: 1b 0s
+122: 2b 1b
+123: 0g 1b 5s 4b 11s
+124: 6t 9t 1b 0b
+126: 0b 1b 3b 7b 11b
+127: 11g 3b 7s 2b
+128: 8t 5s 2s 0s 10t
+129: 7t 2t 0s 1s
+130: 8t 3b 6b 5b
+131: 10b 4t 8t 6s 5s 11b
+132: 10b 3s 5s 7s 8s 2s
+133: 7b 2b 3b
+134: 2b 3b
+135: 0b 1b
+136: 7t 5s 8s 4s 1s
+137: 0b
+138: 6t 1s 2s 11t
+140: 0b 1b 5b
+141: 6b 10b 5b 9g 0b
+142: 7t 0b 9s 1s 8b 5s
+145: 0b 7s 3s 8s 9t 1s
+147: 5b 10t 0b
+149: 10t 6t 3t 7t
+150: 3b 2b 1s 11t
+151: 1b 11s 0s
+# NACHSUCHE: 118 122 125 135 137 139 143 144 146 147 148
+153: 3b 2b 4s 5s 9s 0s
+154: 6t 10b 9s 4s
+156: 2g 7t 6t 5s 8t
+157: 0t 2t 8t 5b 9t
+158: 0s 1s
+159: 3t 7t 6t 2t 8b
+160: 7gn 2b 10b 11b
+161: 0s 1s
+162: 2t 0t 4t 6b
+163: 5t 10t 2g 6b 1b
+164: 9s 10s 11s 8s 3t
+165: 6b 5b 7s 8s 0s
+166: 10t 6t 3t 7t
+167: 4t 10t 2t 0t 7t
+168: 8t 4b 5b 0s 11b
+169: 8b 3b 5s 2s
+170: 1t 5t 2b 8t 3s
+172: 3t 10b 0s 6s 7s
+173: 5b 3b 7b
+174: 5b 3s 4s 7s 10s 6s
+175: 8b 7b 11t 9s 2s 0s
+176: 7t 3g 0s 2s 4s
+177: 6t 10t 9t 1b 0s 3b
+178: 0b 1s 10b
+179: 10t 4v 2s 8t 11t 6s
+180: 0t 2t 1t 4t
+181: 1t 11b 3b 8b
+182: 2b 5s 7s 11b 8s
+183: 2b 0b 4b 3b
+184: 0t 2s
+186: 0b 2s
+187: 0b
+# NACHSUCHE: 152 155 158 161 164 171 178 184 185
+188: 10b 8b 4s 7s 1b
+189: 3b 6b 9b 1b
+190: 0b 1s 10b
+191: 6t 10t 9t 1b 0s 3b
+192: 9b 8s 7t 4b
+193: 0b 3b 5s 8s 9b
+194: 0b
+195: 7t 3g 0s 2s 4s
+196: 9b
+197: 8s 6s 10s 7s 9s
+198: 0t 7b 1s 3s 4s
+199: 4b 9s 11s 5s
+200: 3g 10b 11s 8s
+201: 9t
+202: 0b
+203: 9b 11b 5b 1s 2s 4s
+205: 6b 1s 5s 11s 0tn
+206: 0b 2s 5b
+207: 4t 2t 7t 1t
+208: 10t 11t 0b 8b
+209: 3g 10t 0t 11t 5s
+210: 5t 3t 0b 4t
+212: 5t 2t 0b
+213: 0b 1s
+214: 0t 1b
+215: 1t 3b 7s 5b 0b
+216: 2t 1t 0t 5t 9b
+217: 7t 9t 10t 3b 5b
+218: 6g 11t 3b 4b 0b
+219: 3b 5b 6s 7s 8s
+220: 1t 0s
+221: 0t 1t
+222: 2tn 3t 0tn
+223: 2t 7t 4t 8b 5t
+# NACHSUCHE: 190 194 196 201 202 204 211 220 222
+224: 8t 7t 2t 5b
+225: 3t 1b 4s 9b 5s
+226: 0t 2b 6b
+228: 3b 0s 4s
+229: 9b 5s 8b 7s 0s
+230: 3b 4b 0g
+231: 2s 3s 0b
+232: 0b 4s 5s
+233: 1b 0b 2b 3b
+234: 2s
+235: 1g 2g 3s 4s 8s 5s
+236: 2b 1b 0b
+237: 1g 2b 5s 3s 9s
+239: 11g 6b 3t 0b
+240: 2t 1s 7s 10s
+241: 4t 0g 1t
+243: 7t 8b 1s 9b
+244: 9t 8b 10b 0b 3b
+246: 0s
+247: 7b 8b 9b 0v 2s
+248: 11t 3b 6s 8s 5b
+249: 2b 6s 7b 11b
+250: 5b 4s 1b 0b
+251: 2b 5b 1s 8s
+252: 1b 3b 0b
+253: 10t 8b 0s 11b 5s 3s
+254: 1b 2b 0b
+255: 0t 1tn 2s 4s 9s
+256: 2t 0b 1b
+257: 0s
+258: 5b 9b 1b 10b 4b
+259: 2b 0s 4s 3s
+# NACHSUCHE: 227 234 238 242 245 246
+260: 2b 7s 6s 0s
+261: 0b 1b 3b
+262: 0s
+263: 2s 0s 10s 4s 8b
+265: 0b 2b
+266: 10b 0s 6b 3b 4s
+267: 0b 4b
+269: 11t 5g 6t 8b 0b
+270: 2b 3b 4b 0b 1b
+271: 8b 6b 5t 1b 7s 3b
+273: 1gn 0b 4b 5s 3b
+274: 7b 6b 9b 1s 11b 3s
+275: 9t 8t 11s 7s 10s
+276: 2s 6s 7s 5s 11s 8s
+277: 2t 0s 4b 9b 3s 1t
+278: 5v 3t 1t 9b 4b
+279: 8b 9b 5b 3s 10s
+280: 7t 3t 5t 2b 10b 8tn
+281: 3s 2s 1b
+282: 8s 3b 1s
+283: 10b 1b 2b 0s
+284: 5b 11b 7b 10b 0s
+285: 3b 0b 8b
+286: 8b 7b 2s 5b 6b
+288: 4t 3t 5b 6s 10b
+289: 0t 8b 3s 6b
+290: 7b 8s 9s 11s
+291: 7t 1b 6s 9s 5b
+292: 9b 5s 7s 10b
+293: 0b 8b 3s 1s
+294: 9b 10b 6b 8b 5s
+295: 10t 11t 1b 8tn 2b
+296: 2b 4t 0b 7b
+297: 0s 2s 1s 11s
+298: 5g 3s 10s 4s 7b 1s
+299: 7b 6b 9b 1s 11b 3s
+300: 2b 5b 1s 8s
+301: 5b 4s 1b 0b
+302: 1b 2b 0b
+303: 9g 8g 2s 11s 3g
+304: 6g 5g 2s 3s 4s 0s
+305: 2s 1s 5s 6b 4s
+306: 5b 4s 9s 8b 0s
+307: 1b 0s 9b 5s 10s
+308: 5b 7b 6b 2s 10b 4s
+309: 4t 5b 3s 9s
+310: 11b 4b 3s
+311: 6b 5s 0s 7s
+312: 8b 9b 5b 3s 10s
+313: 0g 1t
+314: 1b 0b 6v 3s
+316: 7t 2b 3s 4s
+317: 5b 7b 1s 3s 10s 6s
+319: 9b 4b 5b 0b 10b
+320: 9b 3s 4s 8s 1s 5s
+321: 4b 6b 2t 0b
+322: 0g 1t 6b 5s
+323: 0b 9s 2s 4b
+324: 1b 4b 0b 5b
+325: 8b 1s 5s 7s 0b
+326: 0b
+327: 1b 0s
+328: 2g 0t 5s 7v 6s 1g
+330: 2t 3t 6b 4b 1b
+# NACHSUCHE: 303 304 315 318 326 329 331
+332: 10t 7t 8t 6t 4b
+333: 0b
+334: 5t 10t 7g 2t 8t 11t
+335: 10t 11t 8t 1b 7b
+336: 0t 2t 5t 3b
+337: 8g 4t 6t 3t 5b
+338: 9t 0t 6t 11b
+339: 10g 2t 11t 8b 3t
+340: 4b 2b 5b
+341: 2b 0b 1b
+343: 6t 7t 5b 1b
+344: 0b 1b
+345: 4t 6t 1b
+346: 3t 2t 1b
+347: 7b 1b 4v 3gn
+348: 0b 1t 6b 4g 9v
+349: 11b 7g 4g 3b 10t 8b
+350: 0v
+351: 10v 9b 4v 7g 0b
+352: 10b 11b
+353: 2b 4v 6b 5b
+359: 2b 7b 5g 1g 10v 6g
+360: 0b
+362: 3g 2b 5g 8v 4b 0g
+363: 2g 0g 4b 5b 9b
+364: 1g
+365: 1t 11g 6g 10g 5g
+366: 4g 9b
+367: 0g 1g 3g 9g
+# NACHSUCHE: 333 342 344 350 352 354 355 356 357 358 360 361 363 364 366 367
+368: 11g 4v 0s 6b
+369: 9b 8b 11b 3b
+370: 2b 1b 5b 0b
+371: 9b 8b 6b 10b 0b
+372: 2t 6b 0b 4b
+376: 4b 8b 2b 6b
+377: 1b 3b 0b
+378: 2b 5b 6b 3b
+379: 9b 5b 11b 1b
+380: 10b 1b 7b
+381: 2b 1b 5b 0b
+382: 5b 8b 4b 6s
+383: 3t 1b 0b
+384: 10t 7t 0t 5b
+386: 1b 0b 4b
+387: 1b 6t 10b 0b
+388: 3t 6b 1b 4b
+389: 0t
+390: 0b 2b 5b 6b
+391: 0b 1b
+392: 3t 11t 6b 8b 7b 2t
+394: 2t 0s 6b 8s
+395: 0b 5b 6b 2b 7t
+396: 6t 2t 7b 5b
+397: 9b 10s 2b 7b
+399: 9s 4s 3b 11b
+# NACHSUCHE: 368 375 385 397 401
+405: 3b 1b 0s 7b
+408: 4b 11s 5s 2s 6s
+409: 10b 7s 0s 11b 3s
+413: 1b 0s 2b
+414: 11b 8s 7b 3s
+415: 6b 5b 7s
+416: 5b 0b
+417: 3t 6t 4t 8t 1t 9s
+418: 2b 0b 4b
+419: 1b 5s 2b 7b
+420: 2t 0t 7t 5t 3b
+421: 1b 3b 4s 8b
+422: 4b 1s 11s
+424: 6b 5b 1b 3b
+425: 0b
+426: 8t 4s 5s 9s 3s
+428: 6b 2s 1s
+429: 5b 2b 7s 9s 10s
+430: 11b 7s 3s 4s 2s
+431: 8s 5s 6s
+432: 11s 1b 3s
+435: 7b 10b 5b 2s
+436: 6b 5b
+437: 1b 4b 0b
+438: 0b
+439: 2b 11b 6b 1b
+# NACHSUCHE: 406 410 423 427 431 434 438
+441: 6t 2t
+442: 4s 0b 9b 5s
+443: 0t 7s 11s 2b
+444: 6b 8s 4b
+445: 3b 1s 9b
+446: 8b 6s 0s 5b
+447: 3s 7s 6s 2b
+448: 4b 0s
+449: 0v
+450: 5b 7s 6b 10s
+451: 0s 1s
+452: 8b 3b 7b 10b 1b
+453: 6b 0b 4b 5b
+454: 7t 1s 10s 8s 11s 3s
+455: 10s 2b 9s
+456: 2g 0t 4s 10s 1g
+458: 0t
+460: 0g 5b 3b
+461: 6b 2b
+462: 6g 2b 0b
+463: 2b 0b 11b
+464: 5b 4b 1b
+465: 4t 7t 3b 5t 9t
+466: 8b 7b 2b
+467: 7b 0t 10t 4b
+468: 7g 3b 5g 2b
+470: 8t 5t 10g
+471: 5t 7t 2t 4t
+472: 4b 6b 2b
+475: 0t
+476: 4b 0b
+477: 10b 9b 8s 7b
+478: 3b 2b 6b
+479: 3s 4s 7b 2b
+480: 2b 11b 5b 3b
+481: 10b 2t 6b
+482: 3b 2t 1b
+483: 4b 5b 7b
+484: 9g 7g 8b 5b
+488: 0b 3s 1s
+490: 3g 4g 0g
+491: 1b 8b 5s 10b 9b 7b
+# NACHSUCHE: 449 457 489 458
