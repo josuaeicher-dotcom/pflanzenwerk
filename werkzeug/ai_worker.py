@@ -1236,9 +1236,10 @@ export class FotoGedaechtnis extends DurableObject {
   async arbeit(nacht) {
     const now = this.jetzt(), frei = !this.cfZu() || this.reserveFrei(), offen = this.anzahlOffen();
     if (nacht && frei && offen >= 8) return { art: "pruefen" };
-    const P = new Map(this.sql.exec("SELECT la, n, fertig, t, vt FROM pflanze").toArray().map(r => [r.la, r]));
     const geht = r => r.n < 3 || r.vt < now - 7 * 864e5;
-    if (offen < this.MAX_OFFEN) {
+    /* Gab es eben nichts zu suchen, erst in 10 Minuten wieder nachsehen (sonst läse das jede Minute alle Listen, fast 3 Mio. Zeilen am Tag). Ein neuer Wunsch beendet die Ruhe sofort. */
+    if (offen < this.MAX_OFFEN && !(this.sucheRuhe > now)) {
+      const P = new Map(this.sql.exec("SELECT la, n, fertig, t, vt FROM pflanze").toArray().map(r => [r.la, r]));
       const nimm = w => { this.sql.exec("DELETE FROM wunsch WHERE la=?", w.la); const r = P.get(w.la);
         if (r && r.fertig && this.sql.exec("SELECT 1 FROM liste WHERE la=?", w.la).toArray().length) return null;
         this.versuch(w.la); return { art: "suchen", la: w.la, typ: w.typ || "", wieder: false }; };
@@ -1252,6 +1253,7 @@ export class FotoGedaechtnis extends DurableObject {
       if (ohne) { this.versuch(ohne.la); return { art: "suchen", la: ohne.la, typ: ohne.typ, wieder: false }; }
       const w = this.sql.exec("SELECT la, typ FROM wunsch ORDER BY t LIMIT 1").toArray()[0];
       if (w) { const a = nimm(w); if (a) return a; }
+      this.sucheRuhe = now + 600e3;
     }
     if (!nacht || !frei) return { art: "ruhe" };
     if (offen > 0) return { art: "pruefen" };
@@ -1298,10 +1300,10 @@ export class FotoGedaechtnis extends DurableObject {
       const da = this.sql.exec("SELECT t FROM wunsch WHERE la=?", la).toArray()[0], now = this.jetzt();
       if (BEKANNT.has(la)) {   /* bekannte Pflanzen: ohne Tagesgrenze, und wer gerade nachfragt, kommt zuerst dran */
         const p = this.sql.exec("SELECT n, vt FROM pflanze WHERE la=?", la).toArray()[0];
-        if (!da && !(p && p.n >= 3 && p.vt > now - 7 * 864e5)) this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, BEKANNT.get(la), now);
+        if (!da && !(p && p.n >= 3 && p.vt > now - 7 * 864e5)) { this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, BEKANNT.get(la), now); this.sucheRuhe = 0; }
         else if (da && now - da.t > 600e3) this.sql.exec("UPDATE wunsch SET t=? WHERE la=?", now, la);
       } else if (!da && heute < 10 && this.sql.exec("SELECT la FROM wunsch").toArray().filter(x => !BEKANNT.has(x.la)).length < 40) {
-        this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, now); this.setze("wunsch_tag", tag + "|" + (heute + 1)); }
+        this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, now); this.setze("wunsch_tag", tag + "|" + (heute + 1)); this.sucheRuhe = 0; }
       /* Sorte noch nicht nachgeschlagen: solange die Fotos der Art zeigen (die Seite fragt morgen nochmals) */
       const m = /^(.+?)\s+'/.exec(la); if (m) row = this.sql.exec("SELECT j, t FROM liste WHERE la=?", m[1]).toArray()[0];
       if (!row) return { fehlt: true };
@@ -1455,7 +1457,7 @@ export class FotoGedaechtnis extends DurableObject {
       for (const la of new Set([...Object.keys(WK_ALIAS), ...Object.keys(WK_ZUERST), ...LISTE.map(x => x.la).filter(la => la.includes("'"))])) { this.sql.exec("DELETE FROM liste WHERE la=?", la); this.sql.exec("DELETE FROM pflanze WHERE la=?", la); }
       /* Arten, die nur noch mit ihrer Sorte in der Liste stehen: nicht mehr einzeln wiederholen (ihre Fotos bleiben als Reserve) */
       const inL = new Set(LISTE.map(x => x.la)); for (const x of LISTE) { const m = /^(.+?)\s+'/.exec(x.la); if (m && !inL.has(m[1])) this.sql.exec("DELETE FROM pflanze WHERE la=?", m[1]); }
-      this.setze("aufgeraeumt", "2"); this.standZuletzt = null; } catch (e) {}
+      this.setze("aufgeraeumt", "2"); this.standZuletzt = null; this.sucheRuhe = 0; } catch (e) {}
     if (this.wert("verlauf_alt_v") !== "2") try { this.verlaufNachzaehlen(); } catch (e) {}
     return true;
   }

@@ -125,6 +125,16 @@ ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fr
   d4.vormerken('https://upload.wikimedia.org/eins.jpg', 'Acer campestre', 'Baum', 1);
   await W.default.scheduled({ cron: '* 4-20 * * *' }, e4, { waitUntil() {} });
   ok(d4.sql.exec("SELECT k FROM foto WHERE u='https://upload.wikimedia.org/eins.jpg'").toArray().length === 1 && d4.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'nach dem Prüfen im gleichen Takt weitergesucht: ' + Q.la); }
+// ruhiger Tag (alles gefunden, nichts wartet): Gratis-Grenze sind 5 Mio. gelesene Zeilen pro Tag, also nicht jede Minute alle Listen neu lesen
+{ const d6 = neu(), e6 = envOf(d6), T0 = T; d6.setze('aufgeraeumt', '2'); d6.setze('verlauf_alt_v', '2'); alleFertig(d6, T); alleListen(d6, T);
+  let gelesen = 0; const ex = d6.sql.exec.bind(d6.sql); d6.sql.exec = (q, ...p) => { if (/ FROM (pflanze|liste)(?! WHERE la=)/.test(q)) gelesen += LISTE.length; return ex(q, ...p); };
+  for (let i = 0; i < 1440; i++) { T += 60e3; await W.default.scheduled({ cron: '* 4-20 * * *', scheduledTime: T }, e6, { waitUntil() {} }); }
+  ok(gelesen < 6e5, 'ruhiger Tag: nur ' + Math.round(gelesen / 1000) + "'000 Zeilen für die Suche gelesen");
+  const frag = la => W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la, typ: '' }) }), e6, { waitUntil() {} });
+  await d6.arbeit(false); await frag(KN[3]); let x = await d6.arbeit(false); ok(x.art === 'suchen' && x.la === KN[3], 'Ruhe endet sofort, wenn jemand eine neue Pflanze anschaut: ' + x.la);
+  d6.sql.exec("INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)", KN[3], T, T); d6.sql.exec("INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, '{}', ?)", KN[3], T);
+  ok((await d6.arbeit(false)).art === 'ruhe', 'danach wieder Ruhe'); await frag('Fremda planta'); x = await d6.arbeit(false); ok(x.la === 'Fremda planta', 'auch eine fremde Pflanze kommt gleich dran');
+  T = T0; }
 // schnelle Liste zählt nicht zur KI-Bremse
 { const zu = { ...env, KI_BREMSE: { limit: async () => ({ success: false }) } };
   const r2 = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev' }, body: JSON.stringify({ la: P1.la, typ: P1.typ }) }), zu, { waitUntil() {} });

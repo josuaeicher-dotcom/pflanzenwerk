@@ -113,3 +113,19 @@ Neu
 - Wiederholte Suche nach 30 Tagen: `wkNeuste` holt die neusten Uploads (Commons nach Datum, iNaturalist nach Datum), `listeErgaenzen` nimmt sie zur Liste dazu (höchstens 60).
 - Geräte erneuern Listen vom Server nach 7 Tagen still (`wkErneuern`), damit Korrekturen ankommen.
 - KI-Seite: Karte «Wird laufend besser» mit den letzten Korrekturen. Test `t_nachpruefung.mjs`.
+
+## Nachtrag 22.12. abends (Oeschberg-Liste, ruhiger Start, Zurück-Taste)
+Neu
+- **Oeschberg-Liste** als eigene Ansicht, Josuas 207 Pflanzen bleiben unverändert (siehe `weitermachen.md`). Tests `t_amtlich.py`, `t_oe_sync.js`.
+- **Merkmale** («Daran erkennst du sie») bei allen Pflanzen, **Rätsel des Tages** (`t_raetsel.py`), Serie-Retter in der Abend-Erinnerung.
+- **Zurück-Taste** schliesst das offene Fenster statt die Seite zu verlassen (`t_zurueck.py`).
+- Start ohne Springen: vorher verschob sich die Seite beim Laden (0.24 am Handy, 0.85 am Laptop), jetzt 0. Zeichnen der langen Liste am langsamen Handy 320–600 ms → 67–90 ms.
+Gefundene Fehler
+- Sorten mit Apostroph («Johnson's Blue», «Emerald 'n' Gold») wurden abgeschnitten.
+- Suche «ahorn» fand «Viola cornutA HORNveilchen» (Namen ohne Trennzeichen zusammengehängt). «× Heucherella» stand unter × statt H.
+- Voller Gerätespeicher: Änderungen gingen still verloren, jetzt kommt eine Meldung.
+- Design «Insel»: Knöpfe verdeckten den Konto-Knopf. Links im Inhaltsverzeichnis gedruckter Lerndokus gingen nicht.
+- Kasten «0 sicher, 0 unsicher» war halb so breit und abgeschnitten; Meldungen unten verdeckten Knöpfe offener Fenster.
+- Neophyten und geschützte Arten: falsche Hinweise bei einigen Pflanzen berichtigt (Anhang 2.1 und 2.2 der Freisetzungsverordnung).
+- KIs: Kreuzungen mit «x» und «×» waren doppelt; jede Minute wurden dieselben 8 Fotos geladen, auch wenn keine neue Stimme möglich war.
+- OneDrive-Link einer Lerndoku nach dem Neuladen: bleibt, auch wenn das Speichern ins Konto gerade klemmt (Test in `t_listen_fehler.js`).

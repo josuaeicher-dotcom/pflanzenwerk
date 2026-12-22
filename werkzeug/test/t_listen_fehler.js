@@ -62,10 +62,16 @@ const listen = async pg => JSON.parse(await lies(pg, "pk:lists") || "[]").map(l 
   await warte(H, 14000);
   const info = await H.evaluate(() => { kontoOpen(); return (document.getElementById("kontoInfo") || {}).textContent + " | " + ((document.getElementById("kStand") || {}).textContent || "") });
   ok(/Speichern ins Konto klappt gerade nicht/.test(info), "Handy sagt, dass das Speichern nicht klappt: " + info.slice(0, 200));
+  // (3) Seite neu laden, während das Speichern noch klemmt: nichts darf auf den alten Stand im Konto zurückfallen (Liste, OneDrive-Link einer Lerndoku)
+  const OD = "https://1drv.ms/w/c/abc123/EXyzTOKEN?e=Qw1", od = async pg => ((JSON.parse(await lies(pg, "pk:pw") || "{}").d || {}).topfen || {}).od || "";
+  await H.evaluate(u => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const o = pwLoad(); o.d.topfen = { ...(o.d.topfen || {}), od: u }; pwSave(o) }, OD);
+  await H.reload(); await warte(H, 4500);
+  ok((await listen(H)).includes("Neu am Handy") && await od(H) === OD, "neu geladen, obwohl das Speichern klemmt: Liste und OneDrive-Link sind noch da " + JSON.stringify([await listen(H), await od(H)]));
   FEHL.an = false;
   await H.evaluate(async () => { clearTimeout(syncTimer); await syncUp() }); await warte(H, 1000);
   await sync(L);
   ok((await listen(L)).includes("Neu am Handy"), "sobald es wieder geht, kommt die Liste auf den Laptop");
+  ok(await od(L) === OD, "auch der OneDrive-Link kommt nach");
   const info2 = await H.evaluate(() => { kontoOpen(); return document.getElementById("kontoInfo").textContent });
   ok(!/nicht ins Konto gespeichert/.test(info2), "Fehlerhinweis verschwindet wieder: " + info2.slice(0, 120));
   ok(!H.errs.length && !L.errs.length, "keine JS-Fehler " + H.errs.concat(L.errs).join(" | "));
