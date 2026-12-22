@@ -18,25 +18,31 @@ def kurz(la):
     la = re.sub(r"\s*'.*$", "", la)
     la = re.sub(r"\s+(var\.|subsp\.|ssp\.|f\.)\s.*$", "", la).strip()
     return la + (" '" + so.group(1).strip() + "'" if so else "")
+def gleich(la):
+    """«×» und «x» in Kreuzungen sind derselbe Name (Nurias Liste schreibt «x», Josuas «×»)"""
+    return re.sub(r"\s*×\s*|\s+x\s+", " ", la.lower()).strip()
 def liste(eigen, andere):
     """Alle Pflanzen beider Seiten (wie die Seite sie nachschlägt): zuerst die gemeinsamen, dann abwechselnd."""
     def norm(L):
         out, seen = [], set()
         for p in L:
             la = kurz(str(p.get("la") or ""))
-            if len(la) >= 3 and la not in seen:
-                seen.add(la); out.append({"la": la, "typ": str(p.get("typ") or "")})
+            if len(la) >= 3 and gleich(la) not in seen:
+                seen.add(gleich(la)); out.append({"la": la, "typ": str(p.get("typ") or "")})
         return out
     A, B = norm(eigen), norm(andere)
-    nb = {p["la"] for p in B}; na = {p["la"] for p in A}
-    gem = [p for p in A if p["la"] in nb]
-    ra = [p for p in A if p["la"] not in nb]; rb = [p for p in B if p["la"] not in na]
+    nb = {gleich(p["la"]) for p in B}; na = {gleich(p["la"]) for p in A}
+    gem = [p for p in A if gleich(p["la"]) in nb]
+    ra = [p for p in A if gleich(p["la"]) not in nb]; rb = [p for p in B if gleich(p["la"]) not in na]
     mix = []
     for i in range(max(len(ra), len(rb))):
         if i < len(ra): mix.append(ra[i])
         if i < len(rb): mix.append(rb[i])
     return gem + mix
 LISTE = liste(base_of(s), base_of(open(sys.argv[2], encoding="utf-8").read())) if len(sys.argv) > 2 else []
+if LISTE and os.path.exists("katalog.json"):   # fertige Steckbriefe, die auf keiner der beiden Seiten stehen: ganz am Schluss, damit auch sie geprüfte Fotos haben
+    da = {gleich(p["la"]) for p in LISTE}
+    LISTE += [p for p in liste(json.load(open("katalog.json", encoding="utf-8"))["p"], []) if gleich(p["la"]) not in da]
 NEUSTE = r'''
 /* Wiederholung: die neusten Uploads im Commons-Ordner (Art oder Sorte) und auf iNaturalist. So kommen mit der Zeit immer neue Fotos dazu. */
 async function wkNeuste(la) {
@@ -54,7 +60,9 @@ lookup = grab(r"const fold=[^\n]*\n") + grab(r"const WK_KEY=[^\n]*\n") + grab(r"
 const UA = "Pflanzenkenntnisse-Lernseite/1.0 (https://josua-eicher.pflanzenwerk.workers.dev)";
 async function wkJson(u) { for (let i = 0; i < 3; i++) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (r.ok) return r.json(); if (r.status !== 429 && r.status < 500) throw new Error(r.status); await new Promise(z => setTimeout(z, 1500 * (i + 1))); } throw new Error(429); }
 const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
-''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n"
+''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
+const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map(LISTE.map(x => [laGleich(x.la), x.la])), laKey = la => LA_WIE.get(laGleich(la)) || la;
+'''
 prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};") + "\n" + grab(r"/\*CHK-SHARED\*/.*?/\*/CHK-SHARED\*/")
 worker = 'import { DurableObject } from "cloudflare:workers";\n' + "const SEITE = " + json.dumps({"josua-eicher": "josua", "nuria-willi": "nuria"}.get(name, name)) + ";\n" + consts + "\n" + prompt + "\n" + lookup + r'''
 /* Gratis-Modelle von Cloudflare Workers AI, das stärkste zuerst. gpt-oss-120b kennt Pflanzen am besten (mit etwas Nachdenken: effort medium). */
@@ -1151,7 +1159,7 @@ export class FotoGedaechtnis extends DurableObject {
     try { return await p; } finally { this.laufend.delete(u); }
   }
   async pruefen(b) {
-    const la = String(b && b.la || "").trim().slice(0, 80), typ = String(b && b.typ || "").slice(0, 40);
+    const la = laKey(String(b && b.la || "").trim().slice(0, 80)), typ = String(b && b.typ || "").slice(0, 40);
     const list = Array.isArray(b && b.u) ? b.u.slice(0, 12).map(String) : [];
     const k = new Array(list.length).fill(null), q = new Array(list.length).fill(null);
     if (la.length < 3 || !list.length) return { k, q, n2: 0, hit: 0, offen: 0 };
@@ -1177,7 +1185,7 @@ export class FotoGedaechtnis extends DurableObject {
   }
   /* Karteikarten: unter 2–3 Fotos das beste wählen (Clef-Note), Noten gemerkt */
   async waehlen(b) {
-    const la = String(b && b.la || "").trim().slice(0, 80), items = Array.isArray(b && b.items) ? b.items.slice(0, 3) : [];
+    const la = laKey(String(b && b.la || "").trim().slice(0, 80)), items = Array.isArray(b && b.items) ? b.items.slice(0, 3) : [];
     if (la.length < 3 || !items.length) return { b: [], s: [] };
     let limit = false, rated = 0; const S = [];
     const best = await Promise.all(items.map(async (it, ii) => {
@@ -1261,7 +1269,7 @@ export class FotoGedaechtnis extends DurableObject {
   /* Steckbrief: fertige Fotoliste aus der gemerkten Liste und den Urteilen im Gedächtnis (gleiche Regeln wie auf der Seite).
      Unbekannte Pflanze: merken, der nächste Suchlauf sucht sie; die Seite sucht dann selber. */
   liste(b) {
-    const la = String(b && b.la || "").trim().slice(0, 80), typ = String(b && b.typ || "").slice(0, 40);
+    const la = laKey(String(b && b.la || "").trim().slice(0, 80)), typ = String(b && b.typ || "").slice(0, 40);
     if (la.length < 3 || !/^[\p{L}][\p{L}\p{M} .×x'’‘"()-]{2,79}$/u.test(la)) return { fehlt: true };
     let row = this.sql.exec("SELECT j, t FROM liste WHERE la=?", la).toArray()[0], nurArt = false;
     if (!row) {

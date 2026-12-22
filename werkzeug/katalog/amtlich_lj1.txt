@@ -1,0 +1,161 @@
+# Offizielle Liste Gärtner/in EFZ, 1. Lehrjahr (gilt in jeder Fachrichtung), Version 22_01. Gruppe|Name
+Zierpflanzen|Anthurium andraeanum
+Zierpflanzen|Asparagus densiflorus
+Zierpflanzen|Beaucarnea recurvata
+Zierpflanzen|Begonia Rex-Gruppe
+Zierpflanzen|Chlorophytum comosum
+Zierpflanzen|Dypsis lutescens
+Zierpflanzen|Chrysanthemum × grandiflorum
+Zierpflanzen|Cyclamen persicum
+Zierpflanzen|Dieffenbachia seguine
+Zierpflanzen|Dracaena fragrans
+Zierpflanzen|Dracaena reflexa var. angustifolia
+Zierpflanzen|Epipremnum aureum
+Zierpflanzen|Euphorbia pulcherrima
+Zierpflanzen|Ficus benjamina
+Zierpflanzen|Gerbera jamesonii
+Zierpflanzen|Hydrangea macrophylla
+Zierpflanzen|Kalanchoe blossfeldiana
+Zierpflanzen|Monstera deliciosa
+Zierpflanzen|Nephrolepis exaltata
+Zierpflanzen|Phalaenopsis Cultivars
+Zierpflanzen|Primula Cultivars
+Zierpflanzen|Rhododendron simsii
+Zierpflanzen|Schefflera arboricola
+Zierpflanzen|Spathiphyllum wallisii
+Zierpflanzen|Yucca elephantipes
+Wechselflor|Ageratum houstonianum
+Wechselflor|Alternanthera ficoidea
+Wechselflor|Antirrhinum majus
+Wechselflor|Argyranthemum frutescens
+Wechselflor|Begonia Semperflorens-Gruppe
+Wechselflor|Bellis perennis
+Wechselflor|Bidens ferulifolia
+Wechselflor|Brassica oleracea var. acephala
+Wechselflor|Calendula officinalis
+Wechselflor|Calluna vulgaris
+Wechselflor|Canna indica
+Wechselflor|Cleome hassleriana
+Wechselflor|Dahlia Cultivars
+Wechselflor|Echeveria elegans
+Wechselflor|Erysimum × allionii
+Wechselflor|Fuchsia Cultivars
+Wechselflor|Fuchsia fulgens
+Wechselflor|Gazania Cultivars
+Wechselflor|Helianthus annuus
+Wechselflor|Helichrysum petiolare
+Wechselflor|Impatiens Neuguinea-Gruppe
+Wechselflor|Impatiens walleriana
+Wechselflor|Lobelia erinus
+Wechselflor|Lobularia maritima
+Wechselflor|Myosotis sylvatica
+Wechselflor|Nicotiana × sanderae
+Wechselflor|Pelargonium Peltatum-Gruppe
+Wechselflor|Pelargonium Zonale-Gruppe
+Wechselflor|Petunia × atkinsiana
+Wechselflor|Pilea microphylla
+Wechselflor|Plectranthus forsteri
+Wechselflor|Rudbeckia hirta var. hirta
+Wechselflor|Salvia farinacea
+Wechselflor|Salvia splendens
+Wechselflor|Santolina chamaecyparissus
+Wechselflor|Sanvitalia procumbens
+Wechselflor|Senecio cineraria
+Wechselflor|Tagetes patula
+Wechselflor|Thunbergia alata
+Wechselflor|Verbena Cultivars
+Wechselflor|Viola cornuta
+Wechselflor|Viola × wittrockiana
+Wechselflor|Zinnia elegans
+Kübelpflanzen|Agave americana
+Kübelpflanzen|Brugmansia suaveolens
+Kübelpflanzen|Callistemon rugulosus
+Kübelpflanzen|Citrus sinensis
+Kübelpflanzen|Lantana camara
+Kübelpflanzen|Laurus nobilis
+Kübelpflanzen|Lycianthes rantonnetii
+Kübelpflanzen|Nerium oleander
+Kübelpflanzen|Solanum jasminoides
+Kübelpflanzen|Trachycarpus fortunei
+Stauden|Achillea filipendulina
+Stauden|Aconitum napellus
+Stauden|Alchemilla mollis
+Stauden|Allium schoenoprasum
+Stauden|Anemone × hybrida 'Honorine Jobert'
+Stauden|Aster Dumosus-Gruppe
+Stauden|Aubrieta Cultivars
+Stauden|Aurinia saxatilis
+Stauden|Brunnera macrophylla
+Stauden|Campanula persicifolia
+Stauden|Ceratostigma plumbaginoides
+Stauden|Convallaria majalis
+Stauden|Crocus vernus
+Stauden|Delphinium Pacific-Giant-Gruppe
+Stauden|Dicentra spectabilis
+Stauden|Echinacea purpurea
+Stauden|Galanthus nivalis
+Stauden|Geranium sanguineum
+Stauden|Hyacinthus orientalis
+Stauden|Iberis sempervirens
+Stauden|Lavandula angustifolia
+Stauden|Levisticum officinale
+Stauden|Liatris spicata
+Stauden|Melissa officinalis
+Stauden|Mentha × piperita
+Stauden|Narcissus Gruppen
+Stauden|Ocimum basilicum
+Stauden|Origanum vulgare
+Stauden|Paeonia Lactiflora-Gruppe
+Stauden|Petroselinum crispum
+Stauden|Phlox Paniculata-Gruppe
+Stauden|Polygonatum multiflorum
+Stauden|Rosmarinus officinalis
+Stauden|Rudbeckia fulgida 'Goldsturm'
+Stauden|Salvia officinalis
+Stauden|Sedum 'Herbstfreude'
+Stauden|Sedum floriferum 'Weihenstephaner Gold'
+Stauden|Thymus vulgaris
+Stauden|Tulipa Gruppen
+Stauden|Vinca minor
+Gehölze|Acer campestre
+Gehölze|Acer palmatum 'Atropurpureum'
+Gehölze|Amelanchier lamarckii
+Gehölze|Berberis thunbergii
+Gehölze|Betula pendula
+Gehölze|Buxus sempervirens
+Gehölze|Carpinus betulus
+Gehölze|Caryopteris × clandonensis
+Gehölze|Chamaecyparis obtusa 'Nana Gracilis'
+Gehölze|Clematis montana var. rubens
+Gehölze|Corylus avellana
+Gehölze|Crataegus laevigata
+Gehölze|Cytisus × praecox
+Gehölze|Erica carnea
+Gehölze|Fagus sylvatica
+Gehölze|Forsythia × intermedia
+Gehölze|Gaultheria procumbens
+Gehölze|Hamamelis × intermedia
+Gehölze|Hedera helix
+Gehölze|Hibiscus syriacus
+Gehölze|Jasminum nudiflorum
+Gehölze|Larix decidua
+Gehölze|Ligustrum vulgare
+Gehölze|Magnolia stellata
+Gehölze|Parthenocissus tricuspidata 'Veitchii'
+Gehölze|Phyllostachys aurea
+Gehölze|Picea abies
+Gehölze|Pinus mugo
+Gehölze|Potentilla fruticosa
+Gehölze|Prunus laurocerasus 'Caucasica'
+Gehölze|Rhododendron Catawbiense-Gruppe
+Gehölze|Rosa Gruppen
+Gehölze|Sambucus nigra
+Gehölze|Skimmia japonica
+Gehölze|Spiraea japonica 'Anthony Waterer'
+Gehölze|Syringa vulgaris 'Andenken an Ludwig Späth'
+Gehölze|Taxus baccata
+Gehölze|Thuja occidentalis 'Smaragd'
+Gehölze|Tilia cordata
+Gehölze|Viburnum lantana
+Gehölze|Weigela 'Bristol Ruby'
+Gehölze|Wisteria sinensis

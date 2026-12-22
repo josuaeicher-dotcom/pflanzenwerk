@@ -10,7 +10,8 @@ let fails = 0; const ok = (c, msg) => { if (!c) { fails++; console.log('FAIL', m
 if (!m) { console.log('FAIL LISTE fehlt im Worker'); console.log('FEHLER 1'); process.exit(1); }
 const LISTE = JSON.parse(m[1]);
 ok(LISTE.length > 100 && LISTE.every(p => p.la && typeof p.typ === 'string'), 'Liste beider Seiten im Worker: ' + LISTE.length);
-ok(new Set(LISTE.map(p => p.la)).size === LISTE.length, 'Liste ohne doppelte Namen');
+ok(new Set(LISTE.map(p => p.la.toLowerCase().replace(/\s*×\s*|\s+x\s+/g, ' ').trim())).size === LISTE.length, 'Liste ohne doppelte Namen (auch «×» und «x» gelten als gleich)');
+ok(LISTE.some(p => p.la === 'Pilea cadierei'), 'auch Pflanzen, die nur einen fertigen Steckbrief haben, bekommen geprüfte Fotos');
 ok(!LISTE.some(p => /[‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)) && LISTE.some(p => p.la === "Corylus avellana 'Contorta'") && LISTE.some(p => p.la === 'Corylus avellana'), 'Namen wie auf der Seite: mit Sorte, ohne var./subsp.');
 
 // ---- Ersatz für Dienste ----
@@ -72,6 +73,9 @@ r = await api({ la: 'Xus josuae', typ: 'Staude' });
 ok(r.j.fehlt && d.sql.exec("SELECT la FROM wunsch").toArray().some(x => x.la === 'Xus josuae'), 'eigene Pflanze: gemerkt für den nächsten Suchlauf');
 r = await api({ la: '<img src=x onerror=1>', typ: '' });
 ok(r.j.fehlt && !d.sql.exec("SELECT la FROM wunsch WHERE la LIKE '%<%'").toArray().length, 'Unsinn wird nicht gemerkt');
+{ const H = LISTE.find(p => / x /.test(p.la)); d.sql.exec('INSERT OR REPLACE INTO liste(la, j, t) VALUES(?, ?, ?)', H.la, row.j, now);
+  r = await api({ la: H.la.replace(' x ', ' × '), typ: H.typ }); ok(!r.j.fehlt && r.j.out && !d.sql.exec("SELECT 1 FROM wunsch WHERE la LIKE '%×%'").toArray().length, `«${H.la}» mit «×» geschrieben: gleiche Fotos, nichts doppelt gesucht`);
+  d.sql.exec('DELETE FROM liste WHERE la=?', H.la); }
 for (let i = 0; i < 15; i++) await api({ la: 'Spam planta ' + 'abcdefghijklmno'[i], typ: '' });
 ok(d.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n === 10, 'höchstens 10 neue Wünsche pro Tag (gegen Missbrauch)');
 d.sql.exec("DELETE FROM wunsch WHERE la LIKE 'Spam%'");

@@ -1,0 +1,265 @@
+# Offizielle Liste Gärtner/in EFZ Zierpflanzen, nur das 2. und 3. Lehrjahr (das 1. steht in amtlich_lj1.txt). Nummer|Name
+#Zierpflanzen
+1|Adiantum raddianum
+1496|Aechmea fasciata
+1497|Aeschynanthus radicans
+1509|Aglaonema commutatum
+1501|Alocasia sanderiana
+1644|Aloe vera
+1503|Alstroemeria Cultivars
+1652|Ananas comosus 'Variegata'
+1587|Anemone coronaria
+1506|Araucaria heterophylla
+1514|Aspidistra elatior
+1908|Asplenium nidus
+4|Begonia Elatior-Gruppe
+1399|Calathea crocata
+1532|Calathea makoyana
+0|Campanula portenschlagiana 'Get Me'
+1492|Capsicum annuum
+1661|Carex brunnea 'Variegata'
+1907|Ceropegia linearis subsp. woodii
+6|Chamaedorea elegans
+9|Cissus alata
+1524|Clivia miniata
+10|Codiaeum variegatum var. pictum
+414|Coffea arabica var. arabica
+1527|Cordyline fruticosa
+1528|Crassula ovata
+1530|Cryptanthus bivittatus
+1595|Cymbidium Cultivars
+1531|Cyperus alternifolius subsp. flabelliformis
+1913|Dianthus barbatus
+12|Dianthus caryophyllus
+1535|Dracaena braunii
+1657|Echinocactus grusonii
+1537|Euonymus japonicus
+1390|Euphorbia milii var. milii
+1539|Euphorbia trigona
+1391|Eustoma grandiflorum
+1540|Exacum affine
+1646|Fatsia japonica
+1541|Ficus binnendijkii
+426|Ficus elastica
+1542|Ficus lyrata
+2471|Ficus microcarpa 'Ginseng'
+19|Ficus pumila
+1543|Fittonia albivenis
+1397|Freesia Cultivars
+1901|Gladiolus Cultivars
+1546|Guzmania lingulata var. concolor
+2427|Haworthia attenuata var. attenuata
+1607|Hippeastrum Cultivars
+1906|Howea forsteriana
+1649|Hoya carnosa
+1648|Hoya linearis
+1548|Hypoestes phyllostachya
+1918|Iris × hollandica
+1610|Jasminum polyanthum
+1611|Kalanchoe beharensis
+1903|Mandevilla sanderi
+1614|Matthiola incana
+1555|Miltonia Cultivars
+1041|Muehlenbeckia complexa
+1556|Musa acuminata
+1558|Neoregelia carolinae 'Tricolor'
+1621|Oxalis tetraphylla
+1559|Pachira aquatica
+293|Papaver orientale
+1623|Paphiopedilum Cultivars
+436|Passiflora caerulea
+1392|Pelargonium Grandiflorum-Gruppe
+1624|Peperomia caperata
+1560|Peperomia obtusifolia
+1561|Pericallis × hybrida
+1625|Philodendron erubescens
+1904|Philodendron hederaceum var. hederaceum
+1563|Pilea cadierei
+1630|Platycerium bifurcatum var. bifurcatum
+1564|Plectranthus scutellarioides
+1566|Primula obconica
+1567|Pteris cretica
+1632|Ranunculus asiaticus
+1568|Rhapis excelsa
+1659|Rhipsalis baccifera
+28|Saintpaulia ionantha
+1914|Sansevieria trifasciata
+1569|Schefflera actinophylla
+1570|Schefflera elegantissima
+1571|Schlumbergera × buckleyi
+1572|Selaginella apoda
+1574|Sinningia Cultivars
+1636|Solanum pseudocapsicum
+1650|Stephanotis floribunda
+1576|Streptocarpus Cultivars
+1577|Syngonium podophyllum
+1654|Tillandsia cyanea
+1578|Tolmiea menziesii
+1640|Trachelium caeruleum
+792|Tradescantia fluminensis
+1656|Vriesea splendens
+1905|Zamioculcas zamiifolia
+1582|Zantedeschia elliottiana
+#Wechselflor
+57|Abutilon × hybridum
+1902|Acorus gramineus
+1499|Ajania pacifica
+1504|Amaranthus caudatus
+1515|Asteriscus maritimus
+63|Begonia Tuberhybrida-Gruppe
+1516|Brachyscome multifida
+1519|Calibrachoa Cultivars
+66|Callistephus chinensis
+0|Carex hachijoensis 'Evergold'
+1525|Cobaea scandens
+1526|Convolvulus sabatius
+465|Cosmos bipinnatus
+69|Cuphea ignea
+1534|Diascia Cultivars
+52|Erica gracilis
+1538|Euphorbia hypericifolia 'Diamond Frost'
+47|Fragaria × ananassa
+1545|Gentiana scabra
+663|Glechoma hederacea
+1926|Hebe × andersonii
+1547|Heliotropium arborescens
+1549|Ipomoea tricolor
+1550|Iresine herbstii
+1552|Lathyrus odoratus
+1553|Leucophyta brownii
+1554|Limonium sinuatum
+41|Lysimachia nummularia
+1557|Nemesia strumosa
+83|Osteospermum ecklonis
+1565|Portulaca grandiflora
+89|Ricinus communis
+95|Scaevola saligna
+2474|Sutera cordata
+1910|Tagetes erecta
+449|Tropaeolum majus
+1581|Xerochrysum bracteatum
+#Gemüse
+1490|Allium porrum
+1489|Apium graveolens
+1484|Beta vulgaris subsp. vulgaris
+1485|Beta vulgaris var. cicla
+1477|Brassica oleracea var. botrytis
+1479|Brassica oleracea var. capitata
+1483|Brassica oleracea var. gongylodes
+1478|Brassica oleracea var. italica
+1482|Brassica oleracea var. sabauda
+2470|Capsicum Grossum-Gruppe
+1487|Cichorium endivia
+1486|Cichorium intybus var. foliosum
+1493|Cucumis sativus
+1494|Cucurbita pepo
+2133|Foeniculum vulgare var. dulce
+1488|Lactuca sativa var. capitata
+2473|Lactuca sativa var. crispa
+1491|Lycopersicon esculentum var. esculentum
+1476|Solanum melongena
+1495|Valerianella locusta
+#Kübelpflanzen
+1890|Agapanthus praecox
+457|Bougainvillea glabra
+459|Camellia japonica
+1521|Cestrum elegans
+978|Chamaerops humilis
+1522|Citrus limon
+1679|Cupressus macrocarpa 'Goldcrest'
+1594|Cycas revoluta
+35|Ficus carica
+1398|Hibiscus rosa-sinensis
+687|Lagerstroemia indica
+434|Olea europaea subsp. europaea
+1442|Phoenix canariensis
+1562|Phormium tenax
+702|Pittosporum tobira
+703|Plumbago auriculata
+709|Punica granatum
+1573|Senna corymbosa
+1575|Strelitzia reginae
+1580|Washingtonia filifera
+#Stauden
+402|Achillea millefolium
+579|Aquilegia Cultivars
+101|Asplenium scolopendrium
+126|Aster novae-angliae
+127|Aster novi-belgii
+128|Astilbe Arendsii-Gruppe
+102|Athyrium filix-femina
+961|Bergenia 'Oeschberg'
+1219|Carex morrowii
+105|Cortaderia selloana
+139|Digitalis purpurea
+140|Doronicum orientale
+103|Dryopteris filix-mas
+106|Festuca glauca
+175|Fritillaria imperialis
+427|Gaura lindheimeri
+142|Gentiana acaulis
+144|Gypsophila paniculata
+145|Helenium Cultivars
+146|Helleborus niger
+147|Hemerocallis Cultivars
+54|Heuchera × brizoides
+286|Hosta sieboldiana
+148|Hypericum calycinum
+479|Imperata cylindrica 'Red Baron'
+150|Iris Germanica-Gruppe
+288|Lamiastrum galeobdolon 'Florentinum'
+152|Leontopodium alpinum
+153|Leucanthemum Superbum-Gruppe
+178|Leucojum vernum
+179|Lilium Gruppen
+155|Lupinus Cultivars
+156|Lysimachia punctata
+108|Miscanthus sinensis
+181|Muscari armeniacum
+169|Nymphaea Cultivars
+1070|Pennisetum alopecuroides 'Hameln'
+159|Physalis alkekengi var. franchetii
+161|Primula denticulata
+297|Pulsatilla vulgaris
+184|Scilla siberica
+55|Sedum sieboldii
+#Gehölze
+255|Abies alba
+389|Abies nordmanniana
+923|Acer palmatum 'Dissectum'
+199|Acer platanoides
+200|Acer pseudoplatanus
+201|Aesculus hippocastanum
+342|Callicarpa bodinieri var. giraldii
+1077|Clematis Cultivars
+209|Cornus mas
+417|Corylus avellana 'Contorta'
+466|Cotinus coggygria 'Royal Purple'
+217|Euonymus europaeus
+220|Fraxinus excelsior
+258|Ginkgo biloba
+1279|Ilex aquifolium 'Alaska'
+1609|Ilex verticillata
+259|Juniperus communis
+901|Juniperus procumbens 'Nana'
+225|Kolkwitzia amabilis
+226|Laburnum × watereri 'Vossii'
+193|Mahonia aquifolium
+2395|Malus domestica
+438|Perovskia atriplicifolia
+264|Picea pungens 'Koster'
+1326|Pinus nigra subsp. nigra
+268|Pinus sylvestris
+231|Platanus × hispanica
+233|Prunus cerasifera 'Woodii'
+236|Quercus robur
+237|Ribes sanguineum
+381|Rosa canina
+2396|Rubus idaeus
+243|Salix caprea
+245|Sorbus aucuparia
+248|Spiraea × vanhouttei
+1071|Vaccinium myrtillus
+740|Viburnum opulus 'Roseum'
+450|Viburnum tinus
+252|Viburnum × bodnantense

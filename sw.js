@@ -1,12 +1,12 @@
 ﻿/* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird zuerst die neuste Version geholt; bei langsamem Netz startet nach 2 Sekunden die gespeicherte. */
-const CACHE = "pflanzen-v108";
+const CACHE = "pflanzen-v109";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 /* Lern-Erinnerung: die Seite legt hier ab, wie viele Pflanzen an welchem Tag wieder dran sind (bleibt auf dem Gerät) */
 const ERIN = "pk-erinnerung";
 
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.ico", "./favicon.svg", "./favicon-192.png"];
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.ico", "./favicon.svg", "./favicon-192.png", "./katalog.json"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== FOTO && k !== ERIN).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
@@ -40,10 +40,14 @@ self.addEventListener("fetch", e => {
 /* Lern-Erinnerung: der Server schickt eine leere Nachricht, den Text schreibt das Gerät selber */
 async function erinnerung() {
   let o = {}; try { const r = await (await caches.open(ERIN)).match("./erinnerung.json"); if (r) o = await r.json(); } catch (e) {}
-  const d = new Date(), tag = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const d = new Date(), tag = iso(d), gestern = iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1));
   const F = o && o.dran && typeof o.dran === "object" ? o.dran : {}, letzt = Object.keys(F).sort().filter(k => k <= tag).pop(), n = Math.max(0, Math.floor(+F[letzt]) || 0);
   const pfl = n === 1 ? "1 Pflanze ist" : n + " Pflanzen sind";
+  /* Serie: gestern gelernt, heute noch nicht. Dann steht zuerst, was auf dem Spiel steht. */
+  const serie = o && o.serie && o.serie.bis === gestern ? Math.floor(+o.serie.n) || 0 : 0;
   const text = o.geuebt === tag ? (n ? `Heute hast du schon geübt. ${pfl} noch zum Auffrischen dran.` : "Heute hast du schon geübt. Es ist nichts mehr dran.")
+    : serie > 1 ? `Du hast ${serie} Tage am Stück gelernt. Üb heute kurz, dann geht die Serie weiter.${n ? ` ${pfl} wieder dran.` : ""}`
     : n ? `${pfl} heute wieder dran.` : "Fünf Minuten üben reichen schon.";
   return self.registration.showNotification("Pflanzen lernen", { body: text, icon: "./icon-192.png", badge: "./icon-192.png", tag: "lernen", lang: "de-CH" });
 }

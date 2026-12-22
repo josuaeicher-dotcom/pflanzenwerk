@@ -21,6 +21,7 @@ try:
     ok(pg.evaluate(ld,"https://upload.wikimedia.org/zz.jpg")=="fehler","offline: nicht gespeichertes Foto fehlt (richtig)")
     pg.reload();pg.wait_for_timeout(800);ok(pg.evaluate("()=>document.querySelectorAll('#list .p').length")>100,"Seite lädt offline mit allen Pflanzen")
     ok("pk-fotos" in pg.evaluate("async()=>await caches.keys()"),"Foto-Speicher vorhanden")
+    ok(pg.evaluate("async()=>(await katLaden()).L.length")>=515,"offline: fertige Steckbriefe da, Pflanzen lassen sich auch draussen dazutun")
     b.close()
 finally: pr.terminate()
 print("%d FEHLER"%len(fails) if fails else "ALLE OK")

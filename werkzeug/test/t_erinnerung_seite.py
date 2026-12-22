@@ -45,6 +45,8 @@ try:
         pg.evaluate("erMerken()"); pg.wait_for_timeout(150)
         o = pg.evaluate("(async()=>(await (await caches.open('pk-erinnerung')).match('./erinnerung.json')).json())()"); W = [o["dran"][k] for k in sorted(o["dran"])]
         ok(len(W) == 30 and W[0] == 2 and W[1] == 3 and W[29] == 3 and o["geuebt"] == sorted(o["dran"])[0], f"Zahlen für 30 Tage: heute 2, morgen 3 {W[:3]} {o['geuebt']}")
+        pg.evaluate("()=>{const t=n=>{const d=new Date();d.setDate(d.getDate()-n);return isoDay(d)};localStorage.setItem('pk:days',JSON.stringify([t(9),t(3),t(2),t(1)]))}"); pg.evaluate("erMerken()"); pg.wait_for_timeout(150)
+        sr = pg.evaluate("(async()=>[(await (await (await caches.open('pk-erinnerung')).match('./erinnerung.json')).json()).serie,(()=>{const d=new Date();d.setDate(d.getDate()-1);return isoDay(d)})()])()"); ok(sr[0] == {"n": 3, "bis": sr[1]}, f"Serie für die Nachricht: 3 Tage bis gestern {sr}")
         pg.click("#erProbe"); pg.wait_for_timeout(200); ok(post[-1].get("test") is True and "Verschickt" in pg.inner_text("#erMsg"), "Probe verschickt")
         # Antippen der Nachricht
         pg.evaluate("window.__brief({data:{auffrischen:1}})"); pg.wait_for_timeout(300)

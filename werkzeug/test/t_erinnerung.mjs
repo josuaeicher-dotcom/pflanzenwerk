@@ -55,6 +55,10 @@ for (const datei of ['sw.js', N + '/sw.js']) {
   daten = { dran: { '2026-12-22': 12, '2026-12-23': 14 }, geuebt: '' }; await los('push'); ok(gezeigt.at(-1).body === '12 Pflanzen sind heute wieder dran.', datei + ': nennt die Zahl von heute');
   daten = { dran: { '2026-12-20': 1 }, geuebt: '' }; await los('push'); ok(gezeigt.at(-1).body === '1 Pflanze ist heute wieder dran.', datei + ': Seite länger nicht offen: letzte bekannte Zahl, Einzahl richtig');
   daten = { dran: { '2026-12-22': 0 }, geuebt: '2026-12-22' }; await los('push'); ok(/schon geübt/.test(gezeigt.at(-1).body), datei + ': heute schon geübt');
+  daten = { dran: { '2026-12-22': 3 }, geuebt: '', serie: { n: 12, bis: '2026-12-21' } }; await los('push'); ok(gezeigt.at(-1).body === 'Du hast 12 Tage am Stück gelernt. Üb heute kurz, dann geht die Serie weiter. 3 Pflanzen sind wieder dran.', datei + ': gestern gelernt, heute noch nicht: Serie retten');
+  daten = { dran: {}, geuebt: '', serie: { n: 12, bis: '2026-12-20' } }; await los('push'); ok(!/am Stück/.test(gezeigt.at(-1).body), datei + ': Serie schon vorbei: kein falscher Alarm');
+  daten = { dran: {}, geuebt: '', serie: { n: 1, bis: '2026-12-21' } }; await los('push'); ok(!/am Stück/.test(gezeigt.at(-1).body), datei + ': ein einzelner Tag ist noch keine Serie');
+  daten = { dran: {}, geuebt: '2026-12-22', serie: { n: 13, bis: '2026-12-22' } }; await los('push'); ok(/schon geübt/.test(gezeigt.at(-1).body), datei + ': heute gelernt: Serie ist sicher');
   await los('notificationclick', { notification: { close() {} } }); ok(offen === './#auffrischen', datei + ': Antippen öffnet das Auffrischen');
   offen = null; fenster = [{ url: O + '/', postMessage: x => { brief = x; }, focus: async () => { fokus++; } }];
   await los('notificationclick', { notification: { close() {} } }); ok(!offen && fokus === 1 && brief.auffrischen === 1, datei + ': ist die Seite schon offen, wird sie gezeigt');
