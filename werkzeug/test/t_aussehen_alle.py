@@ -23,7 +23,7 @@ LAGE = r"""() => {
     const t = document.elementFromPoint(x, y); return !!t && (t === e || e.contains(t) || t.contains(e)) };
   const kb = document.getElementById('kontoBtn'); if (kb) kb.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const kr = sicht(kb);
   out.konto = !!kr && kr.left >= -1 && kr.right <= w + 1 && frei(kb);
-  const q = document.querySelector('#q, input[type=search]'); out.suche = frei(q);
+  const q = document.querySelector('#q, input[type=search]'); let su = frei(q); if (!su && q) { /* liegt sie nur unter der Leiste am unteren Rand: ein Stück scrollen reicht */ q.scrollIntoView({ block: 'center' }); su = frei(q) } out.suche = su;
   window.scrollTo(0, 0);
   const t = document.querySelector('header.hero h1, h1'); out.titel = !!sicht(t);
   // Knöpfe der Hauptreihe dürfen sich nicht überlappen
@@ -84,6 +84,11 @@ try:
                     pg.wait_for_timeout(250); pg.add_script_tag(content=AXE)
                     v = pg.evaluate(KONTRAST)
                     if v: kontrast.append(f"{f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")
+                    for wo, js in (("Offizielle Liste", "()=>{amtA.add('amt-1-2');amtOpen('1')}"), ("Rätsel", "()=>{lzClose();const o=rzHeute();o.x=null;o.t.v=[...rzErlaubt()].filter(w=>w.length===o.t.g.length&&w!==o.t.g).slice(0,3);rzSave(o);rzOpen()}")):
+                        pg.evaluate(js); pg.wait_for_timeout(420 if wo == "Rätsel" else 60)
+                        v = pg.evaluate(KONTRAST.replace("axe.run(document", "axe.run('#lern'"))
+                        if v: kontrast.append(f"{wo} {f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")
+                    pg.evaluate("lzClose()")
             ok(not kontrast, f"{name}: jede Farbe hell und dunkel gut lesbar " + json.dumps(kontrast[:8], ensure_ascii=False))
             # 3) jeder Hintergrund: Datei lädt, und Titel/Untertitel heben sich von der Grundfarbe des Hintergrunds ab
             # (axe sieht das Hintergrundbild nicht, darum hier selber gerechnet)

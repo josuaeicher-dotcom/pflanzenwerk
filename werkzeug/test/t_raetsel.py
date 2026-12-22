@@ -30,7 +30,7 @@ try:
         ctx = neu(); pg = seite(ctx)
         ctx2 = neu(1280); pg2 = seite(ctx2)
         g = frisch(pg); ok(g and g == frisch(pg2), f"{w} auf Handy und PC heute das gleiche Rätsel ({len(g)} Buchstaben)"); ctx2.close()
-        ok(f"hat {len(g)} Buchstaben" in pg.inner_text("#pdt .pdt-rz") and g.lower() not in pg.inner_text("#pdt .pdt-rz").lower(), f"{w} Einstieg bei der Pflanze des Tages, verrät nichts")
+        ok(f"{len(g)} Buchstaben" in pg.inner_text("#pdt .pdt-rz") and g.lower() not in pg.inner_text("#pdt .pdt-rz").lower(), f"{w} Einstieg bei der Pflanze des Tages, verrät nichts")
         ok(pg.evaluate("rzGat((plantOf(pdtLoad().id)||{}).la)") != g, f"{w} nie die Gattung der Pflanze des Tages")
         pg.click("#lernBtn"); pg.wait_for_timeout(150); ok(pg.locator('#lzCard [data-lz="raetsel"]').count() == 1, f"{w} Karte unter «Lernen»"); pg.click('#lzCard [data-lz="raetsel"]'); pg.wait_for_timeout(100)
         ok(pg.evaluate("lzView") == "raetsel" and pg.locator("#lzCard .rzr").count() == 6 and pg.locator("#lzCard .rzr.jetzt .rzc").count() == len(g) and pg.locator("#lzCard .rzh dt").count() == 0, f"{w} sechs Zeilen mit {len(g)} Feldern, am Anfang kein Hinweis")
@@ -58,7 +58,7 @@ try:
         ok(pg.evaluate("lzView==='raetsel'&&!$('lern').hidden&&rzLoad().t.v.length===5"), f"{w} nach dem Neuladen geht es am gleichen Ort weiter")
         tippe(pg, g); pg.wait_for_timeout(100); r = pg.evaluate("rzLoad().st")
         ok("Richtig, in 6 Versuchen" in pg.inner_text("#lzCard") and r == {"n": 1, "w": 1, "s": 1, "b": 1, "l": pg.evaluate(TAG, 0), "h": {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 1}}, f"{w} gelöst, Statistik stimmt {r}")
-        ok(pg.locator("#lzCard .rzp li").count() >= 1 and pg.locator("#lzCard .rzp small").count() >= 1 and "gelöst in 6" in pg.evaluate("$('pdt').textContent"), f"{w} zeigt die Pflanzen mit Merkmalen, Startseite weiss Bescheid")
+        ok(pg.locator("#lzCard .rzp li").count() >= 1 and pg.locator("#lzCard .rzp small").count() >= 1 and "Rätsel des Tages: gelöst" in pg.evaluate("$('pdt').textContent"), f"{w} zeigt die Pflanzen mit Merkmalen, Startseite weiss Bescheid")
         ok(pg.evaluate("localStorage.getItem('pk:days')") == tage, f"{w} zählt nicht als Lerntag")
         # Zusatz-Rätsel: eigene Runde, Statistik bleibt
         pg.click('#lzCard [data-lz="rzmehr"]'); pg.wait_for_timeout(60); g2 = frisch(pg)

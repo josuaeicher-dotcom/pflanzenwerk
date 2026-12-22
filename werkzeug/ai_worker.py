@@ -508,10 +508,11 @@ const KI_LISTE = [
     maxBild: 200, gleich: 1, tag: { anfragen: 72, tokens: 144000 }, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", limits: "Gratis-Stufe: 5000 Eingabe- und 1000 Ausgabe-Tokens pro Stunde (ca. 3 Fotos pro Stunde, also ca. 72 pro Tag), ohne Kreditkarte" },
   /* Gemini Flash-Lite: bezahlt mit Prepaid-Guthaben, sehr günstig und zuverlässig. Sparsam eingesetzt:
      kommt erst nach den Gratis-KIs dran (bestätigt eine Stimme oder entscheidet allein, wenn sonst keine frei ist),
-     macht nach jeder Anfrage abstand ms Pause und höchstens tagMax Anfragen pro Tag (ca. 0.10 $, 10 $ reichen ca. 3 Monate). */
+     macht nach jeder Anfrage abstand ms Pause (im Minutentakt für neue Fotos sind es bis BEZ_LAUF kurz hintereinander) und
+     höchstens tagMax Anfragen pro Tag (ca. 0.10 $, 10 $ reichen ca. 3 Monate). Beim Nachprüfen alter Fotos macht sie nie mit. */
   { id: "gemini", name: "Gemini (bezahlt)", secret: "GEMINI_API_KEY", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", bild: "gemini-2.5-flash-lite", text: "gemini-2.5-flash-lite", ersatz: "gemini-flash-lite-latest",
     allein: true, bezahlt: { inUSD: 0.10, outUSD: 0.40, guthaben: 10 }, tagMax: 700, abstand: 15e3, gleich: 1, tokFoto: 1400, link: "https://aistudio.google.com/app/apikey",
-    limits: "bezahlt mit Guthaben: ca. 0.10 $ pro 1 Mio. Eingabe-Tokens, ein Foto ca. 0.00014 $; höchstens 700 Anfragen pro Tag (ca. 0.10 $) und 15 Sekunden Pause zwischen zwei Anfragen, 10 $ reichen für ca. 70'000 Fotos" }
+    limits: "bezahlt mit Guthaben: ca. 0.10 $ pro 1 Mio. Eingabe-Tokens, ein Foto ca. 0.00014 $; höchstens 700 Anfragen pro Tag (ca. 0.10 $) und 3 pro Minute, 10 $ reichen für ca. 70'000 Fotos" }
 ];
 /* Rate-Limit-Header (x-ratelimit-*, ratelimit*) einer Antwort, gekürzt */
 function kiHeader(h) { const o = {}; if (h && h.forEach) h.forEach((v, k) => { if (/ratelimit/i.test(k) && Object.keys(o).length < 12) o[k.toLowerCase()] = String(v).slice(0, 40); }); return o; }
@@ -592,6 +593,8 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
 }
 /* Cloudflare-Neuronen: Workers AI meldet sie nicht. Darum zählt jeder Aufruf «Einheiten» (Clef/Scout 1, Qwen 1,5, Angaben 6, Prüfen 8),
    Neuronen = Einheiten × Faktor. Faktor zuerst geschätzt (35), gemessen sobald das Tageslimit erreicht wird (10'000 / Einheiten des Tages). */
+/* bezahlte KI im Minutentakt: so viele Fotos pro Durchgang, mit so viel Abstand (ms) */
+const BEZ_LAUF = 3, BEZ_ABSTAND = 4e3;
 const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FOTOS_PRO_PFLANZE = 12, ANGABEN_E = 6;
 const RESERVE_NAMEN = KI_LISTE.map(k => k.name.replace(/ \(.*\)/, "")).join(" → ");
 /* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
@@ -865,7 +868,7 @@ async function freigabe(req, env, pfad) {
 export class FotoGedaechtnis extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.sql = ctx.storage.sql; this.laufend = new Map(); this.busy = {}; this.MAX_OFFEN = 3000; this.MAX_NEU_TAG = 2000;
+    this.sql = ctx.storage.sql; this.laufend = new Map(); this.busy = {}; this.MAX_OFFEN = 3000; this.MAX_NEU_TAG = 2000; this.bezSlot = 0; this.bezZeit = 0; this.bezAbstand = BEZ_ABSTAND;
     for (const q of ["CREATE TABLE IF NOT EXISTS foto(u TEXT PRIMARY KEY, k TEXT, q REAL, von TEXT, v INTEGER, t INTEGER)",
       "CREATE TABLE IF NOT EXISTS offen(u TEXT PRIMARY KEY, la TEXT, typ TEXT, prio INTEGER, n INTEGER DEFAULT 0, t INTEGER)",
       "CREATE INDEX IF NOT EXISTS offen_prio ON offen(prio, t)",
@@ -993,13 +996,13 @@ export class FotoGedaechtnis extends DurableObject {
   }
   kiStand(id) { return this.json("ki_" + id, {}); }
   kiPause(id) { return +(this.wert(id + "_pause") || 0); }
-  kiZu(ki, text, ohneBusy) {
+  kiZu(ki, text, ohneBusy, ohneAbstand) {
     if (ki.eingestellt || !ki.url || (ki.secret && !geheim(this.env, ki)) || (text && ki.nurBild) || (!ohneBusy && (this.busy[ki.id] || 0) >= (ki.gleich || 1))) return true;
     /* Text- und Bildmodell haben eigene Grenzen: ein Text-Limit pausiert nur die Texte */
     if (this.kiPause(ki.id) > this.jetzt() || (text && this.kiPause(ki.id + "_t") > this.jetzt())) return true;
     if (ki.tagMax) { const z = this.zaehler(); if ((+z[ki.id] || 0) + (+z[ki.id + "_t"] || 0) >= ki.tagMax) return true; }
     /* bezahlte KI: kurze Pause zwischen zwei Anfragen, damit das Guthaben nicht in wenigen Tagen weg ist */
-    if (ki.abstand && this.jetzt() - (+this.wert(ki.id + "_letzt") || 0) < ki.abstand) return true;
+    if (ki.abstand && !ohneAbstand && this.jetzt() - (+this.wert(ki.id + "_letzt") || 0) < ki.abstand) return true;
     if (!text && this.sub != null && this.sub < 3) return true;
     if (ki.monat) { const s = this.kiStand(ki.id); if (s.m === this.heute().slice(0, 7) && (s.mn || 0) >= ki.monat.anfragen) return true; }
     return false;
@@ -1007,8 +1010,8 @@ export class FotoGedaechtnis extends DurableObject {
   reserveFrei() { return KI_LISTE.some(k => !this.kiZu(k, false, true)); }
   /* KI gerade mit einem anderen Foto beschäftigt: kurz warten statt überspringen (höchstens 20 Sekunden).
      So springt nicht gleich die nächste KI (oder die bezahlte) ein, nur weil eine Gratis-KI eine Sekunde lang besetzt ist. */
-  async platz(ki) { const g = ki.gleich || 1; for (let i = 0; i < 80 && (this.busy[ki.id] || 0) >= g; i++) await new Promise(r => setTimeout(r, 250));
-    if ((this.busy[ki.id] || 0) >= g || (ki.id === "cf" ? this.cfZu() : this.kiZu(ki, false, true))) return false;
+  async platz(ki, ohneAbstand) { const g = ki.gleich || 1; for (let i = 0; i < 80 && (this.busy[ki.id] || 0) >= g; i++) await new Promise(r => setTimeout(r, 250));
+    if ((this.busy[ki.id] || 0) >= g || (ki.id === "cf" ? this.cfZu() : this.kiZu(ki, false, true, ohneAbstand))) return false;
     this.busy[ki.id] = (this.busy[ki.id] || 0) + 1; return true; } /* Platz reserviert: nach der Anfrage wieder freigeben */
   /* eine Reserve-KI fragen, Header, Tokens und Pausen merken (2 geschriebene Zeilen pro Aufruf) */
   async kiRuf(ki, frage, img, maxTok) {
@@ -1019,7 +1022,7 @@ export class FotoGedaechtnis extends DurableObject {
     try {
       const a = await kiFrage(this.env, ki, frage, img, maxTok), s = this.kiStand(ki.id);
       if (s.m !== mo) { s.m = mo; s.mn = 0; }
-      s.mn = (s.mn || 0) + 1; s.grund = ""; s.t = now;
+      s.mn = (s.mn || 0) + 1; s.grund = ""; s.t = now; if (s.reihe) delete s.reihe;
       if (this.kiPause(ki.id) > now) this.setze(ki.id + "_pause", 0); /* klappt wieder (z. B. Gratis-Plan eingeschaltet): Pause sofort aufheben */
       if (Object.keys(a.hdr).length) { s.hdr = a.hdr; s.ht = now; }
       if (img) { s.n = (s.n || 0) + 1; s.tok = (s.tok || 0) + a.tok; }
@@ -1029,12 +1032,15 @@ export class FotoGedaechtnis extends DurableObject {
       this.zaehleViele({ [ki.id + (img ? "" : "_t")]: 1, [ki.id + (img ? "_tok" : "_ttok")]: a.tok });
       return a;
     } catch (e) {
-      const s = this.kiStand(ki.id); s.grund = e && e.grund || "Fehler"; s.ft = now;
+      const s = this.kiStand(ki.id); s.grund = e && e.grund || "Fehler"; s.ft = now; let pause = e && e.pauseMs || 10 * 60e3;
+      /* immer wieder am Minutenlimit (Z.ai fast den ganzen Tag): jedes Mal doppelt so lange warten, höchstens 15 Minuten. Klappt es, beginnt es von vorne.
+         Scheitern mehrere Anfragen gleichzeitig, zählt das nur einmal. */
+      if (img && s.grund === "Limit pro Minute") { if (!(this.kiPause(ki.id) > now)) s.reihe = Math.min(5, (s.reihe || 0) + 1); pause = Math.max(pause, Math.min(15 * 60e3, 60e3 * 2 ** ((s.reihe || 1) - 1))); }
       if (e && e.hdr && Object.keys(e.hdr).length) { s.hdr = e.hdr; s.ht = now; }
       this.setze("ki_" + ki.id, JSON.stringify(s));
       /* Text-Fehler mit Grenze pausieren nur die Texte; Schlüssel- und Netzfehler gelten für beides */
       const nurText = !img && /Tages|Monats|Minute/.test(e && e.grund || "");
-      this.setze(ki.id + (nurText ? "_t_pause" : "_pause"), now + (e && e.pauseMs || 10 * 60e3));
+      this.setze(ki.id + (nurText ? "_t_pause" : "_pause"), now + pause);
       /* bei 402, 4xx und 5xx die Antwort des Anbieters mitschreiben, damit man sieht, was los ist */
       const em = String(e && e.message || ""), ec = em.match(/ (40[0-9]|41\d|42[0-8]|5\d\d) (.+)$/);
       this.fehler("KI", ki.name + ": " + (e && e.grund || em || String(e)) + (ec && ec[2].trim() ? " – " + ec[2].trim().slice(0, 70) : ""));
@@ -1115,7 +1121,10 @@ export class FotoGedaechtnis extends DurableObject {
       let k = null;
       if (ki === CF_TEAM) { const v = await this.cfStimme(la, typ, img, u); if (!v) continue; k = v.k; q = v.q; }
       else {
-        if (this.kiZu(ki, false, true) || !(await this.platz(ki))) continue;
+        /* Minutentakt (schicht): die bezahlte KI nimmt mehrere Fotos nacheinander, jedes bekommt seinen Zeitpunkt zugeteilt */
+        const lauf = !!ki.allein && this.bezSlot > 0; if (this.kiZu(ki, false, true, lauf)) continue;
+        if (lauf) { this.bezSlot--; const t = Math.max(this.jetzt(), this.bezZeit, (+this.wert(ki.id + "_letzt") || 0) + this.bezAbstand), w = t - this.jetzt(); this.bezZeit = t + this.bezAbstand; if (w > 0) await new Promise(r => setTimeout(r, Math.min(w, 2e4))); }
+        if (!(await this.platz(ki, lauf))) continue;
         let a; try { a = await this.kiRuf(ki, ki.bildFrage ? ki.bildFrage(la, typ) : qText(la, typ), img, ki.maxBild || 20); } finally { this.busy[ki.id]--; }
         k = a && wkWord(a.text);
         if (!k) { if (a) { const s = this.kiStand(ki.id); s.grund = "unklare Antwort"; this.setze("ki_" + ki.id, JSON.stringify(s)); } continue; }
@@ -1313,9 +1322,24 @@ export class FotoGedaechtnis extends DurableObject {
   /* Tag: alle 5 Minuten wartende Fotos prüfen, wenn eine KI frei ist (die Gratis-Grenzen erneuern sich laufend, so bleibt nichts liegen) */
   async tagschicht() { if (!this.anzahlOffen() || (this.cfZu() && !this.reserveFrei())) return { art: "ruhe" }; const r = await this.schicht(); this.zaehle("tagGeprueft", r.geprueft || 0); return { art: "pruefen", ...r }; }
   /* Nacht und Tagesprüfung: bis 8 Fotos gleichzeitig aus der Warteschlange prüfen (jedes bei einer anderen KI beginnend); Bild 3-mal nicht ladbar oder Fehler → «unklar» */
+  /* welche wartenden Fotos kommen jetzt wirklich weiter? Nur die werden geladen (vorher jede Minute die gleichen 8, meist umsonst).
+     Zwei Stimmen braucht ein Foto: st = schon da, neu = Gratis-KIs, die jetzt frei sind und es noch nicht gesehen haben. Fehlt eine, springt für bez Fotos die bezahlte KI ein.
+     Ein Foto ganz ohne Stimme sammelt auch dann schon die erste. */
+  schichtWahl() {
+    const frei = [...(this.cfZu() ? [] : ["cf"]), ...KI_LISTE.filter(k => !k.allein && !this.kiZu(k, false, true)).map(k => k.id)];
+    let bez = KI_LISTE.some(k => k.allein && !this.kiZu(k, false, true, true)) ? BEZ_LAUF : 0; this.bezSlot = bez;
+    const L = [], allein = !KI_LISTE.some(k => !k.eingestellt && k.url && (!k.secret || geheim(this.env, k)));
+    for (const r of this.sql.exec("SELECT u, la, typ, n, st FROM offen ORDER BY prio, t LIMIT 80").toArray()) {
+      if (L.length >= 8) break;
+      let ids = []; try { ids = (JSON.parse(r.st || "[]") || []).map(x => x && x.id); } catch (e) {}
+      const neu = frei.filter(id => !ids.includes(id)).length;
+      if (neu && (ids.length + neu >= 2 || allein)) L.push(r); else if (bez > 0) { bez--; L.push(r); } else if (neu && !ids.length) L.push(r);
+    }
+    return L;
+  }
   async schicht() {
     if (this.cfZu() && !this.reserveFrei()) return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true };
-    const rows = this.sql.exec("SELECT u, la, typ, n FROM offen ORDER BY prio, t LIMIT 8").toArray();
+    const rows = this.schichtWahl(); if (!rows.length) { this.bezSlot = 0; return { geprueft: 0, offen: this.anzahlOffen(), ruhe: true }; }
     this.sub = 45 - rows.length;
     let geprueft = 0;
     await Promise.all(rows.map(async (r, i) => {
@@ -1331,6 +1355,7 @@ export class FotoGedaechtnis extends DurableObject {
       this.laufend.set(r.u, p);
       try { await p; } finally { this.laufend.delete(r.u); }
     }));
+    this.bezSlot = 0;
     return { geprueft, offen: this.anzahlOffen() };
   }
   /* ---- Nachprüfung: Die KIs schauen alte Fotos immer wieder an. So korrigieren bessere Modelle mit der Zeit frühere Fehler. ----
@@ -2267,7 +2292,7 @@ export default {
     const st = env.FOTOS.get(env.FOTOS.idFromName("alle"));
     try { await st.erinnern(); } catch (e) {}
     /* Minutentakt am Tag: zuerst wartende Fotos prüfen; ist nichts zu prüfen, eine Pflanze suchen (neue Pflanzen, fehlende Fotolisten) */
-    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} if (r.offen > 0) return; } }
+    if (controller.cron === TAG_PRUEFEN) { const r = await st.tagschicht(); if (r.art === "pruefen") { try { await st.lauf(false, { art: "pruefen", geprueft: r.geprueft, offen: r.offen }); } catch (e) {} if (r.offen >= 8) return; } }   /* fast leer: schon die nächste Pflanze suchen, damit nie eine Minute leer läuft */
     const nacht = controller.cron === "* 21-23 * * *", a = await st.arbeit(nacht), info = { art: a.art };
     if (a.art === "suchen") {
       /* Wiederholung nach 30 Tagen: die neusten Uploads. Hat die Pflanze erst wenige gute Fotos, nochmals überall suchen. */

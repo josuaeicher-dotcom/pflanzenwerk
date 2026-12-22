@@ -409,15 +409,16 @@ dd{margin:0;overflow-wrap:anywhere}
 .amtg .lis{margin:8px 0 6px;gap:0}html .amtz{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 0}.amtz>div:first-child{flex:1 1 180px}.amtz>div:last-of-type{flex:0 0 auto}.amtz small i{font-style:italic}
 .amtn{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:1px;min-height:32px;align-content:center}.amtn i{font:italic 500 1.02rem/1.25 var(--display);overflow-wrap:anywhere}.amtn span{font-size:.92rem;color:var(--mute)}
 .amtn:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}.amtz.auf .amtn i{color:var(--accent)}
-.amts{flex:1 1 100%;margin:4px 0 2px}.lbl.neu{background:var(--off);color:var(--mute)}
-.erk{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--off)}.erk b{display:block;font-size:.85rem;font-weight:600;color:var(--mute)}.erk p{margin:2px 0 0;overflow-wrap:anywhere}.erk+.merk{margin-top:8px}
+.amts{flex:1 1 100%;margin:4px 0 2px}.lbl.neu{background:var(--off);color:var(--mute2)}
+:root{--mute2:color-mix(in srgb,var(--ink) 76%,var(--off))}
+.erk{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--off)}.erk b{display:block;font-size:.85rem;font-weight:600;color:var(--mute2)}.erk p{margin:2px 0 0;overflow-wrap:anywhere}.erk+.merk{margin-top:8px}
 .rz{display:grid;gap:5px;margin:14px 0 4px;--z:min(46px,calc((100vw - 64px)/var(--n) - 5px),6vh)}
 .rzr{display:grid;grid-template-columns:repeat(var(--n),var(--z));gap:5px;justify-content:center}
 .rzc{box-sizing:border-box;display:grid;place-items:center;height:var(--z);border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:600 calc(var(--z)*.52)/1 var(--body)}
 .rzc.f{border-color:var(--mute)}.rzr.jetzt .rzc{border-color:var(--accent)}
 .rzc.o,.rzk .o{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .rzc.t,.rzk .t{background:color-mix(in srgb,#d99a00 26%,var(--bg));border:2px dashed #b07a00;color:var(--ink)}
-.rzc.n,.rzk .n{background:var(--off);border-color:transparent;color:var(--mute)}
+.rzc.n,.rzk .n{background:var(--off);border-color:transparent;color:var(--mute2)}
 .rzk{display:grid;gap:6px;margin:10px 0 4px;scroll-margin-bottom:84px;touch-action:manipulation;-webkit-user-select:none;user-select:none}.rzk>div{display:flex;gap:4px;justify-content:center}
 .rzk button{flex:1 1 0;max-width:46px;min-width:0;height:46px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:600 1rem/1 var(--body);cursor:pointer}
 .rzk button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.rzk .n{text-decoration:line-through}.rzk .weg{flex:1.5 1 0;max-width:70px}
@@ -426,7 +427,8 @@ dd{margin:0;overflow-wrap:anywhere}
 .rzfer{display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:1.1rem}.rzloes{margin:2px 0 0;font:italic 600 2rem/1.15 var(--display)}
 .rzp{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}.rzp li{padding:8px 0 0;border-top:1px solid var(--line)}.rzp span{color:var(--mute);margin-left:6px}.rzp small{display:block;font-size:.95rem;margin-top:2px}
 .rzst{margin-top:18px}.rzst ul{list-style:none;margin:6px 0 2px;padding:0;display:grid;gap:4px}.rzst li{display:grid;grid-template-columns:1em 1fr 2em;gap:8px;align-items:center;font-variant-numeric:tabular-nums}.rzst li i{height:14px;min-width:3px;border-radius:3px;background:var(--mute);opacity:.55}.rzst li.jetzt i{background:var(--accent);opacity:1}
-.pdt-rz{margin:2px 0 0}
+.pdt-rz{margin:0}.pdt-rz .linkbtn{margin-left:-4px}
+.pdt .erk,.pdt .merk{margin:0;padding:0;background:none;border:0}.pdt :is(.erk,.merk) :is(b,p){display:inline}.pdt :is(.erk,.merk) b{font:600 .95rem/1.4 var(--body);color:var(--ink)}.pdt :is(.erk,.merk) b::after{content:": "}.pdt .merk b.nh::before{content:"\A";white-space:pre}
 @media (max-width:520px){.rzh{grid-template-columns:max-content minmax(0,1fr)}}
 @media (max-height:700px){.rzk button{height:40px}}
 @media (prefers-reduced-motion:no-preference){.rzr.neu .rzc{animation:rzauf .34s backwards;animation-delay:calc(var(--i)*70ms)}.rzr.wack{animation:rzw .3s}@keyframes rzauf{from{transform:scaleY(0)}}@keyframes rzw{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}}
@@ -6447,7 +6449,7 @@ ${r.typed?`<p class="qhint">Deine Antwort: ${esc(r.typed)}</p>${spellHtml("la",r
     const t=new Date(pdtUnlock(o)),facts=rowsOf(p,k=>S.show.has(k)&&k!=="merk"&&k!=="erk"&&k!=="syn"&&k!=="lsyn");
     body=`<div class="pdt-n"><div><p class="pdt-la"><i>${esc(p.la)}</i></p><p class="pdt-de">${esc(p.de)}</p></div></div>
 ${erkBox(p)}${merkBox(p)}${pdtSteck(p,facts)}
-<p class="qhint">${ph==="late"||window.PK_ANSICHT?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Präg sie dir ein. Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite nach dem lateinischen Namen."}</p>`;
+<p class="qhint">${ph==="late"||window.PK_ANSICHT?"Schau sie dir gut an. Morgen kommt eine neue Pflanze.":"Um "+pad2(t.getHours())+":"+pad2(t.getMinutes())+" fragt dich die Seite ab."}</p>`;
   }
   el.hidden=false;el.innerHTML=head+body+rzZeile();
   if(focus){const f=el.querySelector(focus);if(f)try{f.focus()}catch(e){}}
@@ -6630,7 +6632,7 @@ function rzOpen(){
 /* Einstieg: Zeile in der «Pflanze des Tages» und Karte unter «Lernen» */
 const rzStand=c=>rzGel(c)?"gelöst in "+c.v.length+(c.v.length===1?" Versuch":" Versuchen"):"heute nicht erraten";
 function rzZeile(){const o=rzHeute();if(!o)return "";const c=o.t;
-  return `<p class="pdt-rz"><button type="button" class="linkbtn" data-pdt="raetsel">Rätsel des Tages: ${rzFertig(c)?rzStand(c):c.v.length?`noch ${RZ_MAX-c.v.length} Versuche`:`Welche Gattung hat ${c.g.length} Buchstaben?`}</button></p>`}
+  return `<p class="pdt-rz"><button type="button" class="linkbtn" data-pdt="raetsel">Rätsel des Tages: ${rzFertig(c)?rzGel(c)?"gelöst":"nicht erraten":c.v.length?`noch ${RZ_MAX-c.v.length} Versuche`:c.g.length+" Buchstaben"}</button></p>`}
 function rzKarte(){const o=rzHeute();if(!o)return "";const c=o.t,z=rzFertig(c);
   return `<div class="qbox"><b>Rätsel des Tages</b><p class="qhint">${z?rzStand(c)[0].toUpperCase()+rzStand(c).slice(1)+". Morgen kommt ein neues, Zusatz-Rätsel gibt es so viele du willst.":`Errate die Gattung mit ${c.g.length} Buchstaben. Nach jedem Versuch bekommst du einen Hinweis mehr.`}</p><div class="qrow"><button type="button" class="btn small" data-lz="raetsel">${z?"Noch ein Rätsel":c.v.length?"Weiterraten":"Rätsel lösen"}</button></div></div>`}
 /* Buchstabieren: nur Gattung und Art */
