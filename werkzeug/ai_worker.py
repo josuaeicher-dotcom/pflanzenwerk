@@ -1,6 +1,6 @@
 """Baut worker.js, wrangler.jsonc und .assetsignore für «Angaben automatisch ausfüllen» (Cloudflare Workers AI, Gratis-Kontingent).
 Aufruf: python3 werkzeug/ai_worker.py <worker-name>   (im Repo-Ordner, nach dem Bauen von index.html)"""
-import json, re, sys, os
+import glob, json, re, sys, os
 name = sys.argv[1]
 s = open("index.html", encoding="utf-8").read()
 def grab(pat):
@@ -40,9 +40,14 @@ def liste(eigen, andere):
         if i < len(rb): mix.append(rb[i])
     return gem + mix
 LISTE = liste(base_of(s), base_of(open(sys.argv[2], encoding="utf-8").read())) if len(sys.argv) > 2 else []
-if LISTE and os.path.exists("katalog.json"):   # fertige Steckbriefe, die auf keiner der beiden Seiten stehen: ganz am Schluss, damit auch sie geprüfte Fotos haben
+KATALOG = []
+if LISTE and os.path.exists("katalog.json"):
+    # Fertige Steckbriefe, die auf keiner der beiden Seiten stehen. 1. Lehrjahr und Zierpflanzen: ganz am Schluss von LISTE, damit auch sie geprüfte Fotos haben.
+    # Die vielen Pflanzen der anderen Fachrichtungen (KATALOG) erst, wenn jemand sie in seiner Liste hat; dann aber vor allem anderen.
     da = {gleich(p["la"]) for p in LISTE}
-    LISTE += [p for p in liste(json.load(open("katalog.json", encoding="utf-8"))["p"], []) if gleich(p["la"]) not in da]
+    spaeter = {gleich(kurz(z.split("|", 1)[0])) for f in glob.glob("werkzeug/katalog/neu_*.txt") if not f.endswith("neu_zier.txt") for z in open(f, encoding="utf-8") if "|" in z and not z.startswith("# ")}
+    rest = [p for p in liste(json.load(open("katalog.json", encoding="utf-8"))["p"], []) if gleich(p["la"]) not in da]
+    LISTE += [p for p in rest if gleich(p["la"]) not in spaeter]; KATALOG = [[p["la"], p["typ"]] for p in rest if gleich(p["la"]) in spaeter]
 NEUSTE = r'''
 /* Wiederholung: die neusten Uploads im Commons-Ordner (Art oder Sorte) und auf iNaturalist. So kommen mit der Zeit immer neue Fotos dazu. */
 async function wkNeuste(la) {
@@ -60,8 +65,8 @@ lookup = grab(r"const fold=[^\n]*\n") + grab(r"const WK_KEY=[^\n]*\n") + grab(r"
 const UA = "Pflanzenkenntnisse-Lernseite/1.0 (https://josua-eicher.pflanzenwerk.workers.dev)";
 async function wkJson(u) { for (let i = 0; i < 3; i++) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (r.ok) return r.json(); if (r.status !== 429 && r.status < 500) throw new Error(r.status); await new Promise(z => setTimeout(z, 1500 * (i + 1))); } throw new Error(429); }
 const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
-''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
-const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map(LISTE.map(x => [laGleich(x.la), x.la])), laKey = la => LA_WIE.get(laGleich(la)) || la;
+''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n/* fertige Steckbriefe der übrigen Fachrichtungen: Name -> Pflanzenart. Fotos dazu gibt es, sobald jemand die Pflanze hat */\nconst KATALOG = new Map(" + json.dumps(KATALOG, ensure_ascii=False) + ");\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
+const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map([...KATALOG.keys(), ...LISTE.map(x => x.la)].map(la => [laGleich(la), la])), typVon = la => (LISTE.find(x => x.la === la) || {}).typ || KATALOG.get(la) || "", laKey = la => LA_WIE.get(laGleich(la)) || la;
 '''
 prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};") + "\n" + grab(r"/\*CHK-SHARED\*/.*?/\*/CHK-SHARED\*/")
 worker = 'import { DurableObject } from "cloudflare:workers";\n' + "const SEITE = " + json.dumps({"josua-eicher": "josua", "nuria-willi": "nuria"}.get(name, name)) + ";\n" + consts + "\n" + prompt + "\n" + lookup + r'''
@@ -490,8 +495,8 @@ const PUSH_SEITE = { josua: "https://josua-eicher.pflanzenwerk.workers.dev", nur
 const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 /* Tag und Minute in der Schweiz (Sommer- und Winterzeit) */
 const chZeit = ms => { const T = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms).map(p => [p.type, p.value])); return { tag: `${T.year}-${T.month}-${T.day}`, min: +T.hour * 60 + +T.minute }; };
-/* wie viele dieser Pflanzen stehen in der Liste der beiden Seiten (ohne Wünsche und alte Namen) */
-const inListe = R => { const L = new Set(LISTE.map(x => x.la)); return L.size ? R.filter(x => L.has(x.la)).length : R.length; };
+/* wie viele dieser Pflanzen stehen in der Liste der beiden Seiten oder im Katalog (ohne fremde Wünsche und alte Namen) */
+const inListe = R => { const L = new Set([...LISTE.map(x => x.la), ...KATALOG.keys()]); return L.size ? R.filter(x => L.has(x.la)).length : R.length; };
 const KI_LISTE = [
   { id: "groq", name: "Groq", secret: "GROQ_API_KEY", schl: /gsk_[A-Za-z0-9]{20,}/, url: "https://api.groq.com/openai/v1/chat/completions", bild: "qwen/qwen3.8-27b", text: "openai/gpt-oss-120b",
     maxTok: "max_completion_tokens", extraBild: { reasoning_effort: "none", reasoning_format: "hidden" }, extraText: { reasoning_effort: "medium" }, gleich: 3,
@@ -878,7 +883,7 @@ export class FotoGedaechtnis extends DurableObject {
       /* fertige Fotoliste je Pflanze (Kandidaten mit Quelle und Fotograf), damit ein Steckbrief seine Fotos in einer Anfrage bekommt */
       "CREATE TABLE IF NOT EXISTS liste(la TEXT PRIMARY KEY, j TEXT, t INTEGER)",
       /* Pflanzen, die nicht in der Liste sind (eigene Pflanzen), aber angefragt wurden: werden beim nächsten Suchlauf gesucht */
-      "CREATE TABLE IF NOT EXISTS wunsch(la TEXT PRIMARY KEY, typ TEXT, t INTEGER)",
+      "CREATE TABLE IF NOT EXISTS wunsch(la TEXT PRIMARY KEY, typ TEXT, t INTEGER)", "CREATE INDEX IF NOT EXISTS wunsch_t ON wunsch(t)",
       /* Lern-Erinnerung: e = Adresse des Geräts beim Push-Dienst, s = Seite, zeit = Minuten seit Mitternacht (Schweiz), letzt = Tag der letzten Nachricht, f = Fehler in Folge */
       "CREATE TABLE IF NOT EXISTS erinnerung(e TEXT PRIMARY KEY, s TEXT, zeit INTEGER, letzt TEXT, f INTEGER DEFAULT 0, t INTEGER)"]) this.sql.exec(q);
     /* neu: gemerkte Stimmen pro wartendem Foto */
@@ -1233,6 +1238,11 @@ export class FotoGedaechtnis extends DurableObject {
     const P = new Map(this.sql.exec("SELECT la, n, fertig, t, vt FROM pflanze").toArray().map(r => [r.la, r]));
     const geht = r => r.n < 3 || r.vt < now - 7 * 864e5;
     if (offen < this.MAX_OFFEN) {
+      const nimm = w => { this.sql.exec("DELETE FROM wunsch WHERE la=?", w.la); const r = P.get(w.la);
+        if (r && r.fertig && this.sql.exec("SELECT 1 FROM liste WHERE la=?", w.la).toArray().length) return null;
+        this.versuch(w.la); return { art: "suchen", la: w.la, typ: w.typ || "", wieder: false }; };
+      /* zuerst Katalog-Pflanzen, die jemand gerade anschaut (die neuste Nachfrage zuerst). Fremde Namen warten höchstens 40, also genügen 41 Zeilen */
+      for (const w of this.sql.exec("SELECT la, typ FROM wunsch ORDER BY t DESC LIMIT 41").toArray()) if (KATALOG.has(w.la)) { const a = nimm(w); if (a) return a; }
       const neu = LISTE.find(p => { const r = P.get(p.la); return !r || (!r.fertig && geht(r)); });
       if (neu) { this.versuch(neu.la); return { art: "suchen", la: neu.la, typ: neu.typ, wieder: false }; }
       /* schon fertig gesuchte Pflanzen ohne fertige Fotoliste: Liste nachholen (nur unbekannte Fotos kommen zur KI) */
@@ -1240,14 +1250,13 @@ export class FotoGedaechtnis extends DurableObject {
       const ohne = LISTE.find(p => !L.has(p.la) && geht(P.get(p.la) || {}));
       if (ohne) { this.versuch(ohne.la); return { art: "suchen", la: ohne.la, typ: ohne.typ, wieder: false }; }
       const w = this.sql.exec("SELECT la, typ FROM wunsch ORDER BY t LIMIT 1").toArray()[0];
-      if (w) { this.sql.exec("DELETE FROM wunsch WHERE la=?", w.la); const r = P.get(w.la);
-        if (!r || !r.fertig || !this.sql.exec("SELECT 1 FROM liste WHERE la=?", w.la).toArray().length) { this.versuch(w.la); return { art: "suchen", la: w.la, typ: w.typ || "", wieder: false }; } }
+      if (w) { const a = nimm(w); if (a) return a; }
     }
     if (!nacht || !frei) return { art: "ruhe" };
     if (offen > 0) return { art: "pruefen" };
     const alt = this.sql.exec("SELECT la, n, vt FROM pflanze WHERE fertig=1 AND t < ? ORDER BY t", now - 30 * 864e5).toArray().find(geht);
     if (!alt) return { art: "ruhe" };
-    const p = LISTE.find(x => x.la === alt.la) || { la: alt.la, typ: "" };
+    const p = { la: alt.la, typ: typVon(alt.la) };
     this.versuch(p.la);
     return { art: "suchen", la: p.la, typ: p.typ, wieder: true, wenig: this.gutZahl(p.la) < 12 };
   }
@@ -1285,9 +1294,15 @@ export class FotoGedaechtnis extends DurableObject {
       /* höchstens 10 neue Wünsche pro Tag und 40 wartende: so kann niemand mit vielen Namen die KI leer laufen lassen */
       const tag = this.heute(), [wt, wn] = String(this.wert("wunsch_tag") || "").split("|");
       const heute = wt === tag ? +wn || 0 : 0;
-      if (heute < 10 && !LISTE.some(p => p.la === la) && (this.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n || 0) < 40
-        && !this.sql.exec("SELECT 1 FROM wunsch WHERE la=?", la).toArray().length) {
-        this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, this.jetzt()); this.setze("wunsch_tag", tag + "|" + (heute + 1)); }
+      if (!LISTE.some(p => p.la === la)) {
+        const da = this.sql.exec("SELECT t FROM wunsch WHERE la=?", la).toArray()[0], now = this.jetzt();
+        if (KATALOG.has(la)) {   /* bekannte Namen aus dem Katalog: ohne Tagesgrenze, und wer gerade nachfragt, kommt zuerst dran */
+          const p = this.sql.exec("SELECT n, vt FROM pflanze WHERE la=?", la).toArray()[0];
+          if (!da && !(p && p.n >= 3 && p.vt > now - 7 * 864e5)) this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, KATALOG.get(la), now);
+          else if (da && now - da.t > 600e3) this.sql.exec("UPDATE wunsch SET t=? WHERE la=?", now, la);
+        } else if (!da && heute < 10 && this.sql.exec("SELECT la FROM wunsch").toArray().filter(x => !KATALOG.has(x.la)).length < 40) {
+          this.sql.exec("INSERT INTO wunsch(la, typ, t) VALUES(?, ?, ?)", la, typ, now); this.setze("wunsch_tag", tag + "|" + (heute + 1)); }
+      }
       /* Sorte noch nicht nachgeschlagen: solange die Fotos der Art zeigen (die Seite fragt morgen nochmals) */
       const m = /^(.+?)\s+'/.exec(la); if (m) row = this.sql.exec("SELECT j, t FROM liste WHERE la=?", m[1]).toArray()[0];
       if (!row) return { fehlt: true };
@@ -1374,7 +1389,7 @@ export class FotoGedaechtnis extends DurableObject {
     for (const p of P) {
       this.sql.exec("UPDATE pflanze SET np=? WHERE la=?", now, p.la);
       let c = []; try { c = JSON.parse(this.sql.exec("SELECT j FROM liste WHERE la=?", p.la).toArray()[0].j).c || []; } catch (e) {}
-      const m = this.lies(c.map(x => x.u)), typ = (LISTE.find(x => x.la === p.la) || {}).typ || "";
+      const m = this.lies(c.map(x => x.u)), typ = typVon(p.la);
       const L = c.map(x => m.get(x.u)).filter(r => r && r.von !== "unklar" && r.von !== "weg" && r.t < now - NACH_ALT).sort((a, b) => a.t - b.t).map(r => ({ u: r.u, la: p.la, typ, n: 0 }));
       if (L.length) { this.setze("nach_liste", JSON.stringify(L)); return L; }
     }
@@ -1502,7 +1517,7 @@ export class FotoGedaechtnis extends DurableObject {
     const offen = this.sql.exec("SELECT prio, typ, COUNT(*) AS cnt, MIN(t) AS alt, SUM(n > 0) AS wieder FROM offen GROUP BY prio, typ").toArray().map(x => ({ p: N(x.prio), typ: String(x.typ || ""), n: N(x.cnt), alt: N(x.alt), wieder: N(x.wieder) }));
     const w = this.sql.exec("SELECT COUNT(*) AS cnt, COUNT(DISTINCT k) AS k FROM wahl").one();
     /* Pflanzen, zu denen nach drei Versuchen keine Fotos gefunden wurden (nächster Versuch nach 7 Tagen) */
-    const inL = typeof LISTE === "undefined" ? new Set() : new Set(LISTE.map(x => x.la));
+    const inL = typeof LISTE === "undefined" ? new Set() : new Set([...LISTE.map(x => x.la), ...KATALOG.keys()]);
     const haengt = this.sql.exec("SELECT la, vt FROM pflanze WHERE fertig=0 AND n >= 3 LIMIT 40").toArray().filter(x => inL.has(x.la)).map(x => ({ la: String(x.la), vt: N(x.vt) }));
     return { haengt, arten: Object.entries(arten).map(([k, n]) => ({ k, n })), von: Object.entries(von).map(([v, n]) => ({ v, n })),
       alter: { d: a.d, w: a.w, m: a.m, alt: a.alt, q: a.qn ? Math.round(a.qs / a.qn * 100) / 100 : null, qn: a.qn },
@@ -1523,11 +1538,12 @@ export class FotoGedaechtnis extends DurableObject {
       /* fertig = nachgeschlagen; wartend = davon Pflanzen, deren Fotos noch auf die KI warten */
       { const z0 = this.zaehler(); if (z0.gb !== f.a || z0.gn !== f.b) { z0.gb = f.a; z0.gn = f.b; this.setze("heute", JSON.stringify(z0)); } }
       t = this.standZuletzt = { zeit: now, quellen, fotos: f.a, unklar: f.b - f.a, fertig: inListe(this.sql.exec("SELECT la FROM pflanze WHERE fertig=1").toArray()),
+        dazu: this.sql.exec("SELECT la FROM pflanze UNION SELECT la FROM wunsch").toArray().filter(x => KATALOG.has(x.la)).length,
         wartend: c("SELECT COUNT(*) AS n FROM pflanze WHERE fertig=1 AND la IN (SELECT la FROM offen)") };
       try { t.extra = this.mehrZahlen(now, fz); } catch (e) { t.extra = null; }
     }
     const s = { zeit: t.zeit, quellen: t.quellen, fotos: t.fotos, unklar: t.unklar, offen: this.anzahlOffen(),
-      pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length },
+      pflanzen: { fertig: t.fertig, wartend: t.wartend, total: typeof LISTE === "undefined" ? 0 : LISTE.length + (+t.dazu || 0) },
       heute: this.zaehler(), cfLeer: this.wert("cf_leer") === this.heute(), cfPause: +(this.wert("cf_pause") || 0), groqPause: +(this.wert("groq_pause") || 0), groqSchluessel: !!this.env.GROQ_API_KEY, aufrufe: this.aufrufeLesen() };
     /* Zahlen für die KI-Übersicht: jede KI, Cloudflare-Messung, Verlauf, Fehler, letzte Läufe */
     const z = s.heute, mo = this.heute().slice(0, 7), verlauf = this.json("verlauf", []), kal = this.cfKal();

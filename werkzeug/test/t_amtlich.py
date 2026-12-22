@@ -30,13 +30,17 @@ try:
         if breite == 390:
             # ---- Daten
             r = pg.evaluate("""async()=>{const K=await katLaden(),O=LJ.flatMap(l=>l.G.flatMap(g=>g.N)),n=O.map(ljNorm),T=s=>/ß|\\u00a0|  |^\\s|\\s$/.test(s);
-              return {l1:ljStand('1').E.length,lz:ljStand('z').E.length,doppelt:n.filter((x,i)=>n.indexOf(x)!==i),ohne:O.filter(o=>!K.M.has(ljNorm(o))),
+              const N1=new Set(ljListe('1').G.flatMap(g=>g.N).map(ljNorm));
+              return {l1:ljStand('1').E.length,lz:ljStand('z').E.length,ls:ljStand('s').E.length,lg:ljStand('g').E.length,
+                doppelt:LJ.flatMap(l=>{const m=l.G.flatMap(g=>g.N).map(ljNorm);return m.filter((x,i)=>m.indexOf(x)!==i||l.k!=='1'&&N1.has(x))}),gross:LJ.flatMap(l=>l.G.filter(g=>g.N.length>110).map(g=>g.g)),
+                gleich:Object.entries(LJ_GLEICH).filter(([o,L])=>!n.includes(ljNorm(o))||!L.length).map(x=>x[0]),kv:K.h===KAT_V&&K.h.length===10,ohne:O.filter(o=>!K.M.has(ljNorm(o))),
                 kat:K.L.length,erk:K.L.filter(c=>!c.erk||c.erk.length<30||c.erk.length>190).map(c=>c.la),leer:K.L.filter(c=>!c.de&&!/kein gebräuchlicher deutscher Name/.test(c.bes)||!c.fam||!c.typ||!c.hoehe||!c.laub||!c.boden||!c.verw||!/^[SHA]{1,3}$/.test(c.st)).map(c=>c.la),
                 typ:K.L.filter(c=>!TYPEN.includes(c.typ)).map(c=>c.la),schreib:K.L.filter(c=>[c.la,c.de,c.fam,c.hoehe,c.laub,c.boden,c.verw,c.bes,c.erk,...c.syn].some(T)).map(c=>c.la),
                 ids:new Set(K.L.map(c=>c.id)).size,base:ALL.filter(p=>!p.erk).map(p=>p.la),x:/<|>/.test(JSON.stringify(K.L))}}""")
-            ok(r["l1"] == 160 and r["lz"] == 258 and not r["doppelt"], f"{w} offizielle Listen vollständig ({r['l1']} und {r['lz']}), nichts doppelt {r['doppelt'][:3]}")
+            ok([r["l1"], r["lz"], r["ls"], r["lg"]] == [160, 258, 463, 250] and not r["doppelt"], f"{w} offizielle Listen vollständig (1. Lehrjahr {r['l1']}, Zierpflanzen {r['lz']}, Stauden {r['ls']}, Garten- und Landschaftsbau {r['lg']}), nichts doppelt {r['doppelt'][:3]}")
+            ok(not r["gross"] and not r["gleich"] and r["kv"], f"{w} Gruppen höchstens 110 Pflanzen, keine Zuordnung ins Leere, Stand des Katalogs passt {r['gross']} {r['gleich'][:3]}")
             ok(not r["ohne"], f"{w} jede offizielle Pflanze hat einen fertigen Steckbrief {r['ohne'][:3]}")
-            ok(r["kat"] >= 515 and r["ids"] == r["kat"] and not r["leer"] and not r["typ"], f"{w} {r['kat']} Steckbriefe, alle Pflichtfelder ausgefüllt {r['leer'][:3]} {r['typ'][:3]}")
+            ok(r["kat"] >= 1005 and r["ids"] == r["kat"] and not r["leer"] and not r["typ"], f"{w} {r['kat']} Steckbriefe, alle Pflichtfelder ausgefüllt {r['leer'][:3]} {r['typ'][:3]}")
             ok(not r["erk"] and not r["base"], f"{w} überall Merkmale (30–190 Zeichen) {r['erk'][:3]} {r['base'][:3]}")
             ok(not r["schreib"] and not r["x"], f"{w} kein ß, keine doppelten Leerzeichen, kein HTML {r['schreib'][:3]}")
         # ---- Meine Listen: Karte oben
@@ -58,8 +62,8 @@ try:
         # eine Pflanze dazu, Rückgängig
         knopf("amtplus", o).click(); pg.wait_for_timeout(300); v2 = pg.evaluate(STAND)
         ok(v2["da"] == v["da"] + 1 and v2["alle"] == v["alle"] + 1 and "in deiner Liste" in pg.inner_text("#toast"), f"{w} «Dazu»: eine Pflanze mehr {v2}")
-        q = pg.evaluate("o=>{const p=ALL.find(p=>ljNorm(p.la)===ljNorm(o)&&!p.deleted);return p&&[p.base,p.erk.length>20,!!p.fam,p.typs.length>0,JSON.parse(localStorage.getItem('pk:ov'))[p.id].la]}", o)
-        ok(q and q[0] is False and q[1] and q[2] and q[3] and q[4], f"{w} mit vollem Steckbrief gespeichert {q}")
+        q = pg.evaluate("o=>{const p=ALL.find(p=>ljNorm(p.la)===ljNorm(o)&&!p.deleted);return p&&[p.base,p.erk.length>20,!!p.fam,p.typs.length>0,JSON.stringify(JSON.parse(localStorage.getItem('pk:ov'))[p.id])]}", o)
+        ok(q and q[0] is False and q[1] and q[2] and q[3] and q[4].startswith('{"kat":"') and len(q[4]) < 80, f"{w} mit vollem Steckbrief da, gespeichert nur als Verweis {q}")
         pg.click("#toast .tbtn"); pg.wait_for_timeout(300); v3 = pg.evaluate(STAND)
         ok(v3 == v, f"{w} «Rückgängig» nimmt sie wieder weg {v3}")
         # alle dazu, Rückgängig in einem Schritt, dann behalten
@@ -72,10 +76,24 @@ try:
         # 2. und 3. Lehrjahr
         pg.locator('input[name=lzAmtJ][value="2"]').evaluate("e=>e.click()"); pg.wait_for_timeout(200)
         ok("Zierpflanzen" in pg.inner_text("#lzCard .lead") and pg.evaluate("amtK") == "z", f"{w} 2. und 3. Lehrjahr")
+        # Fachrichtung wechseln: gemerkt, eigene Karte, Filter und Zeile im Steckbrief
+        ok(pg.evaluate("[store.get('pk:fach'),document.querySelectorAll('#fSp .chip').length]") == [None, 6], f"{w} ohne Wahl: keine Fachrichtung gemerkt, kein Filter dafür")
+        pg.click('#lzCard [data-lz="amtfach"][data-v="s"]'); pg.wait_for_timeout(200)
+        ok("Stauden" in pg.inner_text("#lzCard .lead") and pg.evaluate("[store.get('pk:fach'),document.activeElement.dataset.v]") == ["s", "s"] and pg.locator("#lzCard .amtg").count() == 7, f"{w} Fachrichtung Stauden: gemerkt, Fokus bleibt, 7 Gruppen")
+        ok("eine Gruppe nach der anderen" in pg.inner_text("#lzCard .amtx") and "primary" not in pg.locator('#lzCard [data-lz="amtalle"][data-v="amt-s"]').get_attribute("class"), f"{w} bei sehr vielen Fehlenden: Tipp, Gruppe für Gruppe")
+        g = pg.locator("#lzCard .amtg").nth(6); g.locator("summary").click(); pg.wait_for_timeout(100); g.locator('[data-lz="amtalle"]').click(); pg.wait_for_timeout(500)
+        r = pg.evaluate("()=>{const E=ljStand('s').E.filter(e=>e.g===6);return [E.length,E.filter(e=>e.p).length,ljListe('s').G[6].g]}"); ok(r[0] == r[1] > 40, f"{w} eine Gruppe dazu: {r}")
+        pg.click('#lzCard [data-lz="amtzu"]'); pg.wait_for_timeout(100)
+        ok(pg.locator("#lzCard .amtk").count() == 2 and "Stauden" in pg.locator("#lzCard .amtk").nth(1).inner_text() and pg.locator('#lzCard [data-lz="amt"][data-v="2"]').count() == 0, f"{w} «Meine Listen» zeigt jetzt auch die Fachrichtung")
+        pg.click('#lzCard [data-lz="close"]'); pg.evaluate("()=>{S.q='';document.querySelector('#fSp .chip[data-v=\"2\"]').click()}")
+        r = pg.evaluate("()=>[document.querySelector('#fSp .chip[data-v=\"2\"]').textContent,ljStand('s').ids.size,document.getElementById('count').textContent,ljVon(ALL.find(p=>p.la==='Vitex agnus-castus'))]")
+        ok(r[0] == "2./3. Lehrjahr Stauden" and r[2].startswith(str(r[1]) + " von") and r[3] == "2. und 3. Lehrjahr: Stauden", f"{w} Filter und Steckbrief nennen die Fachrichtung {r}")
+        pg.evaluate("()=>document.querySelector('#fSp .chip[data-v=\"2\"]').click()"); pg.evaluate("()=>amtOpen('z')"); pg.wait_for_timeout(200)
+        pg.click('#lzCard [data-lz="amtfach"][data-v="z"]'); pg.wait_for_timeout(150)
         d = pg.locator('input[name=lzAmtW][value="d"]')
         if d.count(): d.evaluate("e=>e.click()"); pg.wait_for_timeout(100)
         ok(pg.locator("#lzCard .amtg").count() >= 5 and "Lernen (" in pg.locator("#lzCard .amtg").first.text_content(), f"{w} «Hast du»: Gruppen mit «Lernen» und «Test»")
-        pg.click('#lzCard [data-lz="amtzu"]'); ok(pg.locator("#lzCard .amtk").count() == 1 and pg.evaluate("lzView") == "lists", f"{w} zurück zu den Listen")
+        pg.click('#lzCard [data-lz="amtzu"]'); ok(pg.locator("#lzCard .amtk").count() == 2 and pg.evaluate("lzView") == "lists", f"{w} zurück zu den Listen")
         # neu geladen: noch da. Gelöschte kommen mit den eigenen Änderungen zurück
         pg.reload(); pg.wait_for_timeout(700); ok(pg.evaluate(STAND)["da"] == 160, f"{w} nach dem Neuladen noch da")
         r = pg.evaluate("""async o=>{const p=ALL.find(p=>ljNorm(p.la)===ljNorm(o)),B=ALL.find(p=>p.base&&ljStand('1').ids.has(p.id)&&ljStand('1').E.some(e=>e.art==='='&&e.p.id===p.id));
@@ -147,7 +165,7 @@ try:
         ok(r[0] and r[1] and "Speicher" in r[2], f"{w} Speicher voll: klare Meldung, nichts verloren {r}")
         pg.evaluate("lzClose()")
         # ---- ohne Internet
-        OHNE["kat"] = True; pg.reload(); pg.wait_for_timeout(600); pg.click("#listBtn"); pg.click('#lzCard .amtk [data-lz="amt"][data-v="2"]'); pg.wait_for_timeout(300)
+        OHNE["kat"] = True; pg.reload(); pg.wait_for_timeout(600); pg.click("#listBtn"); pg.click('#lzCard .amtk [data-lz="amt"][data-v="z"]'); pg.wait_for_timeout(300)
         pg.locator('#lzCard [data-lz="amtalle"]').first.click(); pg.wait_for_timeout(300)
         ok("Internet" in pg.inner_text("#toast") and pg.locator('#lzCard [data-lz="amtalle"]').first.is_enabled(), f"{w} ohne Internet: verständliche Meldung, Knopf geht wieder")
         ok(not errs, f"{w} keine JS-Fehler {errs}")

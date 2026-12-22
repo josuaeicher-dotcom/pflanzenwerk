@@ -10,7 +10,7 @@ Macht drei Dinge, immer für beide Seiten gleich und beliebig oft wiederholbar:
 
 Quellen der Namen: Pflanzenlisten Gärtner/in EFZ (Gartenbauschule Oeschberg, Version 22_01). Übernommen sind nur die Namen;
 Steckbriefe und Merkmale sind eigene Texte."""
-import glob, json, os, re, sys, unicodedata
+import glob, hashlib, json, os, re, sys, unicodedata
 HIER = os.path.dirname(os.path.abspath(__file__))
 FELDER = ["la", "de", "syn", "fam", "typ", "tags", "hoehe", "farben", "bluete", "laub", "st", "boden", "verw", "bes", "erk"]
 # Praktisch die gleiche Pflanze unter anderem Namen: zählt als «hast du schon» (offizieller Name -> Namen in den Listen)
@@ -52,6 +52,14 @@ GLEICH = {
     "Leontopodium alpinum": ["Leontopodium nivale"],
     "Lycopersicon esculentum var. esculentum": ["Solanum lycopersicum"],
     "Sansevieria trifasciata": ["Dracaena trifasciata"],
+    "Anemone × hybrida": ["Anemone × hybrida 'Honorine Jobert'", "Eriocapitella japonica", "Eriocapitella hupehensis", "Anemone hupehensis", "Anemone japonica"],
+    "Bergenia Cultivars": ["Bergenia 'Oeschberg'", "Bergenia cordifolia", "Bergenia crassifolia"],
+    "Campanula portenschlagiana": ["Campanula portenschlagiana 'Get Me'"],
+    "Carex oshimensis 'Evergold'": ["Carex hachijoensis 'Evergold'"],
+    "Carex morrowii 'Variegata'": ["Carex morrowii"],
+    "Carlina acaulis subsp. simplex": ["Carlina acaulis"],
+    "Pennisetum alopecuroides": ["Pennisetum alopecuroides 'Hameln'"],
+    "Trollius europaeus 'Superbus'": ["Trollius europaeus"],
 }
 # Deutscher Hauptname wie in der offiziellen Liste; der alte bleibt als weiterer Name und zählt weiter als richtig
 DE_NEU = {"Dianthus barbatus": "Bart-Nelke", "Rosa canina": "Hunds-Rose", "Miscanthus sinensis": "Chinaschilf"}
@@ -120,7 +128,20 @@ def lies_amtlich():
         for f, i, z in zeilen(datei):
             if z.startswith("#"): gr = z[1:]; continue
             G.setdefault(gr, []).append(z.split("|", 1)[1])
-        aus.append((k, titel, list(G.items())))
+        aus.append((k, titel, [x for g, N in G.items() for x in geteilt(g, N)]))
+    return aus
+def geteilt(g, N, gross=110, ziel=70):
+    """Eine Gruppe mit mehr als «gross» Pflanzen wird nach Anfangsbuchstaben in etwa gleich grosse Teile zerlegt: «Stauden A bis C»."""
+    if len(N) <= gross: return [(g, N)]
+    B = {}
+    for la in sorted(N, key=lambda x: norm(x)): B.setdefault(norm(la)[0].upper(), []).append(la)
+    B = list(B.items()); teile = max(2, round(len(N) / ziel)); aus = []
+    while B:
+        soll = sum(len(x) for _, x in B) / teile; T = [B.pop(0)]
+        while B and teile > 1 and abs(sum(len(x) for _, x in T) + len(B[0][1]) - soll) <= abs(sum(len(x) for _, x in T) - soll): T.append(B.pop(0))
+        if teile == 1: T += B; B = []
+        teile = max(1, teile - 1)
+        aus.append((f"{g} {T[0][0]}" + (f" bis {T[-1][0]}" if len(T) > 1 else ""), [la for _, x in T for la in x]))
     return aus
 
 def main(pj, pn):
@@ -188,9 +209,21 @@ def main(pj, pn):
         for f in ("syn", "tags", "farben"):
             if not e[f]: del e[f]
         if e["bluete"] is None: del e["bluete"]
-    text = js({"v": 1, "p": kat})
+    # Auf den Seiten stehen Verweise auf diese ids ({kat:"id"}): eine id darf nie verschwinden
+    try: alt = {x["id"] for x in json.load(open(os.path.join(pj, "katalog.json"), encoding="utf-8"))["p"]}
+    except FileNotFoundError: alt = set()
+    assert alt <= ids, "Diese ids fehlen im neuen Katalog, es gibt aber vielleicht schon Verweise darauf: " + ", ".join(sorted(alt - ids))
+    stand = hashlib.sha1(js(kat).encode()).hexdigest()[:10]
+    text = js({"v": 1, "h": stand, "p": kat})
+    # Weitere lateinische Namen aus den eigenen Steckbriefen zählen auf der Seite auch als «hast du schon» (z. B. Hylotelephium spectabile)
+    GL = {k: list(v) for k, v in GLEICH.items() if norm(k) in alle}
+    for e in neu:
+        k = next((la for _, _, G in AM for _, N in G for la in N if norm(la) == norm(e["la"])), None)
+        if not k: continue
+        for s in e["syn"]:
+            if re.match(r"^[A-Z][a-z]+ (× )?[a-z]", s) and norm(s) not in alle and norm(s) not in {norm(x) for x in GL.get(k, [])}: GL.setdefault(k, []).append(s)
     # Block für die Seite: Listen als Texte, damit es klein bleibt
-    block = "const LJ_L=[" + ",".join(js([k, titel] + [[g, "|".join(N)] for g, N in G]) for k, titel, G in AM) + "];\nconst LJ_GLEICH=" + js({k: v for k, v in GLEICH.items() if norm(k) in alle}) + ";"
+    block = "const KAT_V=" + js(stand) + ";\nconst LJ_L=[" + ",".join(js([k, titel] + [[g, "|".join(N)] for g, N in G]) for k, titel, G in AM) + "];\nconst LJ_GLEICH=" + js(GL) + ";"
     for p in H:
         h = H[p]; _, a, b = base_von(h); h = h[:a] + js(B[p]) + h[b:]
         m = re.search(r"/\*LJ-DATEN\*/.*?/\*/LJ-DATEN\*/", h, re.S)

@@ -79,6 +79,23 @@ ok(r.j.fehlt && !d.sql.exec("SELECT la FROM wunsch WHERE la LIKE '%<%'").toArray
 for (let i = 0; i < 15; i++) await api({ la: 'Spam planta ' + 'abcdefghijklmno'[i], typ: '' });
 ok(d.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n === 10, 'höchstens 10 neue Wünsche pro Tag (gegen Missbrauch)');
 d.sql.exec("DELETE FROM wunsch WHERE la LIKE 'Spam%'");
+// Pflanzen der übrigen Fachrichtungen (fertige Steckbriefe): erst wenn jemand sie hat, dann ohne Tagesgrenze und vor allem anderen
+const KAT = new Map(JSON.parse(/const KATALOG = new Map\((\[.*?\])\);\n/s.exec(src)[1])), KN = [...KAT.keys()];
+ok(KN.length > 400 && !KN.some(la => LISTE.some(p => p.la === la)) && KN.every(la => KAT.get(la)), 'Katalog der übrigen Fachrichtungen im Worker: ' + KN.length + ', nichts doppelt');
+{ const dk = neu(), ek = envOf(dk), frag = la => W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la, typ: 'Quatsch' }) }), ek, { waitUntil() {} }).then(x => x.json());
+  const w = () => dk.sql.exec('SELECT la, typ, t FROM wunsch ORDER BY t').toArray(), T0 = T;
+  for (const la of KN.slice(0, 60)) { T += 1000; await frag(la); }
+  ok(w().length === 60 && w().every(x => x.typ === KAT.get(x.la)), 'Katalog-Pflanzen: keine Grenze pro Tag, Pflanzenart aus dem Katalog statt aus der Anfrage');
+  for (let i = 0; i < 12; i++) await frag('Fremda planta ' + 'abcdefghijkl'[i]);
+  ok(w().filter(x => /^Fremda/.test(x.la)).length === 10, 'fremde Namen weiterhin höchstens 10 pro Tag, auch wenn viele aus dem Katalog warten');
+  T += 700e3; await frag(KN[5]); const H = KN.find(la => / × /.test(la)); T += 1000; await frag(H.replace(' × ', ' x '));
+  ok(w().filter(x => x.la === H).length === 1 && !w().some(x => / x /.test(x.la)), '«x» statt «×» ist dieselbe Pflanze: ' + H);
+  const a1 = await dk.arbeit(false), a2 = await dk.arbeit(false);
+  ok(a1.la === H && a2.la === KN[5] && a1.typ === KAT.get(H) && !a1.wieder, 'was gerade angeschaut wird, kommt zuerst dran, noch vor dem Rest der Liste: ' + a1.la + ', ' + a2.la);
+  dk.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 3, 0, 0, ?)', KN[70], T); await frag(KN[70]);
+  ok(!w().some(x => x.la === KN[70]), 'dreimal nichts gefunden: 7 Tage Pause');
+  const st = await dk.stand(); ok(st.pflanzen.total === LISTE.length + 61 + (KN.indexOf(H) < 60 ? 0 : 1), 'Übersicht zählt Katalog-Pflanzen mit, sobald jemand sie hat: ' + st.pflanzen.total);
+  T = T0; }
 alleFertig(d, T);
 let a = await d.arbeit(false);
 ok(a.art === 'suchen' && a.la !== P1.la && !a.wieder, 'fertig gesuchte Pflanze ohne Liste wird nachgeholt (ohne alles neu zu prüfen): ' + a.la);

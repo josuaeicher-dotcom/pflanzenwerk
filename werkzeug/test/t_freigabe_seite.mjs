@@ -59,7 +59,7 @@ await J.pg.goto(BASE); await J.pg.waitForTimeout(800);
 await J.pg.evaluate(([id, png]) => {
   localStorage.setItem('pk:rundgang', 'fertig');
   localStorage.setItem('pk:lists', JSON.stringify([{ id: 'l1', name: 'ÜK Prüfung', ids: ['abies-alba', 'acer-rubrum'] }]));
-  localStorage.setItem('pk:ov', JSON.stringify({ 'neu-test1': { la: 'Xus josuae', de: 'Josuas Testpflanze', syn: [], fam: 'F', typ: 'Staude', tags: [], hoehe: '', farben: [], bluete: null, laub: '', st: 'S', boden: '', verw: '', bes: '', imgs: [{ id, k: 'pflanze' }] } }));
+  localStorage.setItem('pk:ov', JSON.stringify({ 'neu-test1': { la: 'Xus josuae', de: 'Josuas Testpflanze', syn: [], fam: 'F', typ: 'Staude', tags: [], hoehe: '', farben: [], bluete: null, laub: '', st: 'S', boden: '', verw: '', bes: '', imgs: [{ id, k: 'pflanze' }] }, 'acaena-buchananii': { kat: 'acaena-buchananii', de: 'Josuas Stachelnüsschen' } }));
   localStorage.setItem('pk:pw', JSON.stringify({ p: { 'topfen': ['abies-alba'] }, d: { topfen: { od: 'https://1drv.ms/w/c/abc123/EXyzGEHEIM?e=1' } }, v: { 'wyss-2026-12': 1 } }));
 }, [FOTO_ID, PNG]);
 await J.pg.reload(); await J.pg.waitForTimeout(1200);
@@ -106,6 +106,7 @@ ok(await B.pg.evaluate(() => !/1drv|GEHEIM/.test(localStorage.getItem('pk:pw') |
 ok(await B.pg.evaluate(() => localStorage.getItem('pk:eigen') === null), 'eigene Daten des Besuchers sind in der Ansicht nicht dabei');
 await B.pg.fill('#q', 'Xus'); await B.pg.waitForTimeout(400);
 ok(/Josuas Testpflanze/.test(await B.pg.textContent('#list')), 'Besucher sieht Josuas eigene Pflanze');
+ok(await B.pg.evaluate(() => { const p = ALL.find(x => x.la === 'Acaena buchananii'); return !!p && p.de === 'Josuas Stachelnüsschen' && !!p.laub; }), 'Besucher sieht auch Pflanzen aus dem Katalog (Verweis wird aufgelöst)');
 await B.pg.evaluate(() => { const c = [...document.querySelectorAll('#list .p')].find(x => /Xus/.test(x.textContent)); c && c.click(); }); await B.pg.waitForTimeout(1500);
 ok(await B.pg.evaluate(id => typeof IMGS !== 'undefined' && IMGS.has(id), FOTO_ID), 'Besucher sieht Josuas eigenes Foto (vom Server)');
 for (const id of ['lernBtn', 'quizBtn', 'addBtn', 'kontoBtn'])
