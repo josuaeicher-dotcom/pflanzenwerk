@@ -100,6 +100,11 @@ if (N && N.such) {
   const n3 = load(NEW, true)([], fx, verAgree), r = await n3.wkCands("Acer campestre 'Elsrijk'"), so = r.cand.filter(x => !x.o), t = x => decodeURIComponent(x.u);
   ok(so.length === 3 && so.every(x => /Elsrijk/.test(t(x))) && !so.some(x => /Strasse/.test(t(x))), 'Sorte: nur Fotos, deren Titel Gattung und Sorte nennt (oder im Ordner der Sorte liegen): ' + so.length);
   ok(['pflanze', 'blatt', 'bluete'].every(k => { const L = r.cand.filter(x => x.k === k), i = L.findIndex(x => x.o); return L.length <= 10 && (i < 0 || L.slice(i).every(x => x.o)); }), 'Fotos der Art füllen nur auf und sind markiert');
+  /* grosser Ordner: verteilt auswählen, Schnee zuletzt, Platz für Fotos der Art lassen */
+  const viele = Array.from({ length: 50 }, (_, i) => file(i, `File:Elsrijk ${String(i).padStart(2, '0')}${i % 5 === 0 ? ' in snow' : ''}.jpg`));
+  const n4 = load(NEW, true)([], u => u.includes(encodeURIComponent("Category:Acer campestre 'Elsrijk'")) ? pages(viele) : u.includes('generator=search') && decodeURIComponent(u).includes('"Elsrijk"') ? pages([]) : fixture(u), verAgree);
+  const r4 = await n4.wkCands("Acer campestre 'Elsrijk'"), s4 = r4.cand.filter(x => !x.o).map(t), nr = s4.map(x => +/Elsrijk (\d+)/.exec(x)[1]);
+  ok(s4.length === 24 && !s4.some(x => /snow/.test(x)) && Math.max(...nr) > 40 && Math.min(...nr) < 5 && r4.cand.some(x => x.o), 'grosser Ordner: 24 Fotos über den ganzen Ordner verteilt, ohne Schnee, dazu Fotos der Art');
   const o = await n3.wkLookup("Acer campestre 'Elsrijk'", 'Baum');
   ok(['pflanze', 'blatt', 'bluete'].every(k => { const i = o[k].findIndex(x => x.o); return i < 0 || o[k].slice(i).every(x => x.o); }), 'nach der KI-Prüfung: Sorte bleibt vor Art, auch bei tieferer Note');
 }

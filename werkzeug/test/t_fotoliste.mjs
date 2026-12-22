@@ -91,7 +91,7 @@ ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fr
   await W.default.scheduled({ cron: '* 4-20 * * *' }, e3, { waitUntil() {} });
   ok(d3.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'Minutentakt holt fehlende Fotoliste nach: ' + Q.la); }
 // nach dem Prüfen (nichts mehr offen) im gleichen Takt weitersuchen
-{ const d4 = neu(), e4 = envOf(d4); d4.setze('aufgeraeumt', '1'); alleFertig(d4, T); alleListen(d4, T); const Q = LISTE[9]; d4.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
+{ const d4 = neu(), e4 = envOf(d4); d4.setze('aufgeraeumt', '2'); alleFertig(d4, T); alleListen(d4, T); const Q = LISTE[9]; d4.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
   d4.vormerken('https://upload.wikimedia.org/eins.jpg', 'Acer campestre', 'Baum', 1);
   await W.default.scheduled({ cron: '* 4-20 * * *' }, e4, { waitUntil() {} });
   ok(d4.sql.exec("SELECT k FROM foto WHERE u='https://upload.wikimedia.org/eins.jpg'").toArray().length === 1 && d4.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'nach dem Prüfen im gleichen Takt weitergesucht: ' + Q.la); }
@@ -117,7 +117,7 @@ ok(fremd.status === 403, 'fremde Webseiten bekommen keine Liste');
   for (const la of ['Begonia Rex-Gruppe', 'Acer campestre']) d6.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', la, T, T);
   d6.setze('aufgeraeumt', ''); d6.merke(c[0].u, { k: 'blatt', q: 2, von: 'cf+groq' }); await d6.lauf(false, { art: 'ruhe' });
   const da = la => d6.sql.exec('SELECT 1 FROM liste WHERE la=?', la).toArray().length + d6.sql.exec('SELECT 1 FROM pflanze WHERE la=?', la).toArray().length;
-  ok(da('Begonia Rex-Gruppe') === 0 && da('Acer campestre') === 2 && d6.wert('aufgeraeumt') === '1' && d6.sql.exec('SELECT COUNT(*) AS n FROM foto').one().n === 1, 'Umstellung: Begonia Rex wird neu gesucht, Acer campestre und die Urteile bleiben'); }
+  ok(da('Begonia Rex-Gruppe') === 0 && da('Acer campestre') === 2 && d6.wert('aufgeraeumt') === '2' && d6.sql.exec('SELECT COUNT(*) AS n FROM foto').one().n === 1, 'Umstellung: Begonia Rex wird neu gesucht, Acer campestre und die Urteile bleiben'); }
 // Nurias Worker kennt den Weg auch
 if (fs.existsSync('../https-nuria-willi-pflanzenwerk/worker.js')) {
   const WN = await ladeWorker('../https-nuria-willi-pflanzenwerk/worker.js');

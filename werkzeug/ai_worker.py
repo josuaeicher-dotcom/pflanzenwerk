@@ -1314,12 +1314,12 @@ export class FotoGedaechtnis extends DurableObject {
   lauf(nacht, info) {
     this.setze(nacht ? "lauf_nacht" : "lauf_tag", JSON.stringify({ t: this.jetzt(), ...info }));
     /* einmalig: «nichts Brauchbares» war bei wenigen alten Urteilen als Art «x» gespeichert; hängende Pflanzen dürfen sofort nochmals */
-    if (this.wert("aufgeraeumt") !== "1") try { this.sql.exec("UPDATE foto SET k=NULL WHERE k='x'"); this.sql.exec("UPDATE pflanze SET n=0, vt=0 WHERE fertig=0");
+    if (this.wert("aufgeraeumt") !== "2") try { this.sql.exec("UPDATE foto SET k=NULL WHERE k='x'"); this.sql.exec("UPDATE pflanze SET n=0, vt=0 WHERE fertig=0");
       /* Sortengruppen, die bisher nur Fotos der Gattung hatten (z. B. alle Begonien dieselben): neu nachschlagen */
-      for (const la of new Set([...Object.keys(WK_ALIAS), ...Object.keys(WK_ZUERST)])) { this.sql.exec("DELETE FROM liste WHERE la=?", la); this.sql.exec("DELETE FROM pflanze WHERE la=?", la); }
+      for (const la of new Set([...Object.keys(WK_ALIAS), ...Object.keys(WK_ZUERST), ...LISTE.map(x => x.la).filter(la => la.includes("'"))])) { this.sql.exec("DELETE FROM liste WHERE la=?", la); this.sql.exec("DELETE FROM pflanze WHERE la=?", la); }
       /* Arten, die nur noch mit ihrer Sorte in der Liste stehen: nicht mehr einzeln wiederholen (ihre Fotos bleiben als Reserve) */
       const inL = new Set(LISTE.map(x => x.la)); for (const x of LISTE) { const m = /^(.+?)\s+'/.exec(x.la); if (m && !inL.has(m[1])) this.sql.exec("DELETE FROM pflanze WHERE la=?", m[1]); }
-      this.setze("aufgeraeumt", "1"); this.standZuletzt = null; } catch (e) {}
+      this.setze("aufgeraeumt", "2"); this.standZuletzt = null; } catch (e) {}
     if (this.wert("verlauf_alt_v") !== "2") try { this.verlaufNachzaehlen(); } catch (e) {}
     return true;
   }

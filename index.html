@@ -1805,9 +1805,9 @@ async function wkInatAll(la){
   return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean);
 }
 /* 2b) Fotos direkt im Commons-Ordner der Art (nicht nur in Unterordnern); Organ aus dem Dateinamen, sonst entscheidet die KI */
-async function wkCatFiles(cat){
+async function wkCatFiles(cat,n=30){
   if(!cat)return [];
-  const r=await wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit=30&gcmtitle="+encodeURIComponent("Category:"+cat));
+  const r=await wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit="+n+"&gcmtitle="+encodeURIComponent("Category:"+cat));
   return cmItems(r).filter(x=>!WK_BAD.test(x.t||"")).map(x=>({...x,k:wkKindOf(x.t||"")||""}));
 }
 /* 5) Openverse (u. a. Flickr): nur wenn der Bildtitel Art UND Organ nennt */
@@ -1843,12 +1843,15 @@ const WK_ZUERST={"Hylotelephium 'Herbstfreude'":[["Hylotelephium","Herbstfreude"
   "Lamiastrum galeobdolon 'Florentinum'":[["Lamium galeobdolon","Florentinum"],["Lamiastrum galeobdolon","Florentinum"]],"Carex hachijoensis 'Evergold'":[["Carex hachijoensis","Evergold"],["Carex oshimensis","Evergold"]],
   "Aster Dumosus-Gruppe":[["Aster","dumosus"]],"Fuchsia Cultivars":[["Fuchsia","hybrida"]],"Fuchsia-Hybriden":[["Fuchsia","hybrida"]],"Gladiolus Cultivars":[["Gladiolus","hortulanus"]]};
 const wkSorten=la=>{la=wkNorm(la);if(WK_ZUERST[la])return WK_ZUERST[la];const m=/^(.+?)\s+'([^']+)'/.exec(la);return m?[[m[1],m[2]]]:[]};
+const WK_KALT=/\b(snow|snowfall|ice|frost|winter|schnee|eis)\b/i;
 async function wkSorte(la){
   const P={pflanze:[],blatt:[],bluete:[]},seen=new Set();
   const L=(await Promise.all(wkSorten(la).map(async([art,so])=>{
-    const [ordner,such]=await Promise.all([/^[A-ZÄÖÜ]/.test(so)?wkCatFiles(`${art} '${so}'`).catch(()=>[]):[],
+    const [ordner,such]=await Promise.all([/^[A-ZÄÖÜ]/.test(so)?wkCatFiles(`${art} '${so}'`,50).catch(()=>[]):[],
       wkJson(CM+"&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch="+encodeURIComponent(`"${art}" "${so}" filetype:bitmap`)).then(j=>cmItems(j,so).filter(x=>fold(x.t).includes(fold(art.split(" ")[0])))).catch(()=>[])]);
-    return ordner.concat(such)}))).flat().filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,30);
+    /* aus einem grossen Ordner verteilt auswählen (sonst 20 Fotos vom gleichen Tag); Bilder mit Schnee und Eis zuletzt */
+    const o2=ordner.filter(x=>!WK_KALT.test(x.t||"")),jede=Math.max(1,o2.length/16),wahl=o2.filter((x,i)=>Math.floor(i/jede)!==Math.floor((i-1)/jede));
+    return such.filter(x=>!WK_KALT.test(x.t||"")).slice(0,12).concat(wahl,o2,such,ordner)}))).flat().filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,24);
   for(const x of L){const k=x.k||wkKindOf(x.t||"")||WK_KINDS.map(([kk])=>kk).sort((a,b)=>P[a].length-P[b].length)[0];P[k].push({...x,k})}
   return {n:L.length,pool:P};
 }
@@ -1874,7 +1877,7 @@ function wkMerge(a,b){
 async function wkCands(la){
   const [so,r]=await Promise.all([wkSorten(la).length?wkSorte(la).catch(()=>null):null,wkCandsArt(la)]);
   if(!so||!so.n)return r;
-  /* Fotos der Sorte zuerst; Fotos der Art füllen auf und tragen «o» (nur die Art, nicht die Sorte) */
+  /* Fotos der Sorte zuerst (höchstens 8 je Reihe); Fotos der Art füllen auf und tragen «o» (nur die Art, nicht die Sorte) */
   const art={};for(const [k] of WK_KINDS)art[k]=(r.pool[k]||[]).map(x=>({...x,o:1}));
   return wkMerge({wd:r.wd,pool:so.pool},{wd:r.wd,pool:art});
 }
@@ -4784,7 +4787,7 @@ function qBuild(cfg){
    Das gewählte Internet-Foto steht als «web» in der Frage: nach Pause oder Neuladen kommt dasselbe Foto wieder. ---- */
 const FF_KAPUTT=new Set();   /* Fotos, die sich in dieser Sitzung nicht laden liessen */
 const webSauber=x=>!!x&&typeof x==="object"&&typeof x.u==="string"&&/^https:\/\//.test(x.u)&&x.u.length<=600&&KIND_ID.includes(x.k)
-  ?{u:x.u,k:x.k,a:String(x.a||"").slice(0,80),l:String(x.l||"").slice(0,40),d:typeof x.d==="string"&&/^https:\/\//.test(x.d)?x.d.slice(0,600):""}:null;
+  ?{u:x.u,k:x.k,a:String(x.a||"").slice(0,80),l:String(x.l||"").slice(0,40),d:typeof x.d==="string"&&/^https:\/\//.test(x.d)?x.d.slice(0,600):"",...(x.o?{o:1}:{})}:null;
 /* Kann diese Pflanze mit einem Foto gefragt werden? Nein, wenn sicher bekannt ist, dass es keines gibt, oder die Internet-Fotos ausgeschaltet sind. */
 function fotoKann(p,kinds){
   if(p.imgs.some(i=>!kinds||kinds.has(i.k)))return true;
@@ -4834,12 +4837,21 @@ function fotoLaden(it,p,kinds,noch,fertig,ersatz){
 }
 const FF_ERSATZ="Kein Foto da (kein Internet?). Darum fragt die Seite mit dem deutschen Namen.";
 
+/* Was auf einem Internet-Foto genauso richtig ist: Pflanzen der Liste, die unter demselben Namen Fotos haben
+   (z. B. «Pelargonium Zonale-Gruppe» und «Pelargonium × hortorum»). Zeigt das Foto nur die Art (o), auch die Art und ihre anderen Sorten. */
+function fotoGleich(p,w){
+  if(!w)return [p];
+  const so=x=>wkSorten(x.la).length>0,n=wkSuchName(p.la);
+  if(so(p)&&!w.o)return [p];
+  return [p].concat(ALL.filter(q=>!q.deleted&&q.id!==p.id&&wkSuchName(q.la)===n&&(w.o||!so(q))));
+}
 /* Welche Felder gehören zu einer Frage (für Anzeige und Bewertung gleich) */
 function qSpec(it,cfg){
   const p=plantOf(it.id);if(!p)return null;
   const sp=[];
-  const latRow=()=>{const same=it.mode==="de"?sameDe(p):[p];return {k:"la",l:"Lateinischer Name",type:"text",ph:"Gattung und Art",ref:same.map(x=>x.la).join(" / "),sc:a=>Math.max(...same.map(x=>latScore(a,x.la,x.syn.concat(lsynNamen(x)))))}};
-  const deRow=()=>({k:"de",l:"Deutscher Name",type:"text",ph:"",ref:p.de,sc:a=>deScore(a,[p])});
+  const w=it.mode==="foto"&&!it.img?it.web:null,gl=fotoGleich(p,w),art=w&&w.o?wkSuchName(p.la):"";
+  const latRow=()=>{const same=it.mode==="de"?sameDe(p):gl;return {k:"la",l:"Lateinischer Name",type:"text",ph:"Gattung und Art",ref:same.map(x=>x.la).join(" / "),sc:a=>Math.max(...same.map(x=>latScore(a,x.la,x.syn.concat(lsynNamen(x)))),art?latScore(a,art,[]):0)}};
+  const deRow=()=>({k:"de",l:"Deutscher Name",type:"text",ph:"",ref:[...new Set(gl.map(x=>x.de).filter(Boolean))].join(" / "),sc:a=>deScore(a,gl)});
   if(it.mode==="de")sp.push(latRow());
   else if(it.mode==="foto"){sp.push(latRow());if(p.de)sp.push(deRow())}
   else{
@@ -5544,6 +5556,7 @@ function tapOpts(it){
   const p=plantOf(it.id);if(!p)return [];
   const m=it.mode,seen=new Set([tapKey(p,m)]);
   if(m==="de")sameDe(p).forEach(q=>seen.add(tapKey(q,m)));
+  if(m==="foto")fotoGleich(p,{o:1}).forEach(q=>seen.add(tapKey(q,m)));   /* wäre auf dem Foto auch richtig: nie als falsche Antwort anbieten */
   const lt=latTok(p.la),g=lt[0]||"",ep=lt[1]||"",fk=famKey(p.fam),dk=keyDe(p);
   /* nur das Grundwort des richtigen Namens (z. B. «Rose» bei «Hunds-Rose») wäre halb richtig: kommt nicht vor */
   const dw=qn(p.de).split(" ").filter(Boolean),base=dw.length>1?dw[dw.length-1]:"";

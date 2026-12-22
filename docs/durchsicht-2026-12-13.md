@@ -102,3 +102,4 @@ Neu
 - Lern-Erinnerung per Web Push (`/api/erinnerung`, Tabelle `erinnerung`, Cron ruft `erinnern()`). Der Schlüssel entsteht im Durable Object und
   bleibt dort. Die Nachricht ist leer, den Text schreibt der Service Worker aus dem Gerätespeicher `pk-erinnerung`. Tests `t_erinnerung.mjs`, `t_erinnerung_seite.py`.
 - KI-Seite gekürzt (12'600 → ca. 4'000 px am PC): Doppeltes weg, Einzelheiten in drei aufklappbaren Teilen; Speichern ins Konto zeigt den letzten Erfolg (einmal pro Tag und Gerät).
+- Foto-Frage: Zeigt das Foto auch eine andere Pflanze der Liste (gleicher Foto-Name) oder nur die Art, zählt dieser Name auch (`fotoGleich`); beim Antippen kommt er nie als falsche Antwort.

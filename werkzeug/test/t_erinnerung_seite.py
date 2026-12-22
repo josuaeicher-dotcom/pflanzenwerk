@@ -72,6 +72,14 @@ try:
         r = pg.evaluate("""()=>{const x=(u,a,o)=>({u:'https://upload.wikimedia.org/'+u,a,l:'CC',d:'',q:2,...(o?{o:1}:{})}),o={pflanze:[x('art1','A',1),x('s1','B'),x('s2','B')],blatt:[x('art2','C',1)],bluete:[]},p={id:'t',la:"X y 'Z'",imgs:[]};
           const L=wkList(p,o,'pflanze').map(x=>x.u.split('/').pop()),W=new Set();for(let i=0;i<40;i++)W.add(fotoWahl(p,o,null,new Set()).u.split('/').pop());return [L,[...W].sort()]}""")
         ok(r[0] == ["s1", "s2", "art1"], f"Steckbrief: Sorte vor Art {r[0]}"); ok(r[1] == ["s1", "s2"], f"Foto-Frage nimmt nur Fotos der Sorte {r[1]}")
+        # Foto-Frage: was auf dem Foto genauso stimmt, zählt als richtig und kommt nie als falsche Antwort
+        r = pg.evaluate("""()=>{const neu=(id,la,de)=>OV.set(id,{la,de,typ:'Beet-/Balkonpflanze',fam:'Geraniaceae'});neu('neu-a','Testia Zonale-Gruppe','Stehende');neu('neu-b','Pelargonium × hortorum','Balkon-Pelargonie');neu('neu-c','Pelargonium Zonale-Gruppe','Aufrechte');neu('neu-d',"Corylus avellana 'Xsorte'",'Drehhasel');merge();
+          const w=o=>({u:'https://upload.wikimedia.org/x.jpg',k:'blatt',a:'',l:'',d:'',...(o?{o:1}:{})}),sp=(id,o)=>Object.fromEntries(qSpec({id,mode:'foto',web:w(o)},L_SPEC).sp.map(f=>[f.k,f.sc]));
+          const z=sp('neu-c'),s1=sp('neu-d'),s2=sp('neu-d',1),tap=new Set();for(let i=0;i<30;i++)tapOpts({id:'neu-c',mode:'foto'}).forEach(x=>tap.add(x));
+          const R={zonale:z.la('Pelargonium hortorum'),zonaleDe:z.de('Balkon-Pelargonie'),falsch:z.la('Pelargonium peltatum'),sorte:s1.la('Corylus avellana'),art:s2.la('Corylus avellana'),ganz:s1.la("Corylus avellana Xsorte"),tap:tap.has('neu-b'),web:webSauber(w(1)).o,ohne:'o' in webSauber(w(0))};
+          ['neu-a','neu-b','neu-c','neu-d'].forEach(x=>OV.delete(x));merge();render();return R}""")
+        ok(r["zonale"] == 1 and r["zonaleDe"] == 1 and r["falsch"] == .5 and not r["tap"], f"Foto zeigt zwei Pflanzen der Liste: beide Namen richtig, nie als falsche Antwort {r}")
+        ok(r["sorte"] == .5 and r["art"] == 1 and r["ganz"] == 1 and r["web"] == 1 and not r["ohne"], "Foto nur von der Art: der Name der Art reicht; Foto der Sorte: Sorte gehört dazu")
         ok(pg.evaluate("""[["Acer palmatum 'Dissectum'","Acer palmatum 'Dissectum'"],["Clematis montana var. rubens","Clematis montana"],["Begonia Rex-Gruppe","Begonia Rex-Gruppe"],["Rosa ‘New Dawn’","Rosa 'New Dawn'"]].every(([a,b])=>wkLa({la:a})===b)"""), "Name für die Foto-Suche: mit Sorte, ohne var.")
         ok(not errs, f"keine Skript-Fehler {errs}")
         ctx.close()

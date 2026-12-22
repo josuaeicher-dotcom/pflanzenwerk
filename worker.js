@@ -242,9 +242,9 @@ async function wkInatAll(la){
   return (r.results||[]).map(o=>inPhoto((o.photos||[])[0],o.id)).filter(Boolean);
 }
 /* 2b) Fotos direkt im Commons-Ordner der Art (nicht nur in Unterordnern); Organ aus dem Dateinamen, sonst entscheidet die KI */
-async function wkCatFiles(cat){
+async function wkCatFiles(cat,n=30){
   if(!cat)return [];
-  const r=await wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit=30&gcmtitle="+encodeURIComponent("Category:"+cat));
+  const r=await wkJson(CM+"&generator=categorymembers&gcmtype=file&gcmlimit="+n+"&gcmtitle="+encodeURIComponent("Category:"+cat));
   return cmItems(r).filter(x=>!WK_BAD.test(x.t||"")).map(x=>({...x,k:wkKindOf(x.t||"")||""}));
 }
 /* 5) Openverse (u. a. Flickr): nur wenn der Bildtitel Art UND Organ nennt */
@@ -280,12 +280,15 @@ const WK_ZUERST={"Hylotelephium 'Herbstfreude'":[["Hylotelephium","Herbstfreude"
   "Lamiastrum galeobdolon 'Florentinum'":[["Lamium galeobdolon","Florentinum"],["Lamiastrum galeobdolon","Florentinum"]],"Carex hachijoensis 'Evergold'":[["Carex hachijoensis","Evergold"],["Carex oshimensis","Evergold"]],
   "Aster Dumosus-Gruppe":[["Aster","dumosus"]],"Fuchsia Cultivars":[["Fuchsia","hybrida"]],"Fuchsia-Hybriden":[["Fuchsia","hybrida"]],"Gladiolus Cultivars":[["Gladiolus","hortulanus"]]};
 const wkSorten=la=>{la=wkNorm(la);if(WK_ZUERST[la])return WK_ZUERST[la];const m=/^(.+?)\s+'([^']+)'/.exec(la);return m?[[m[1],m[2]]]:[]};
+const WK_KALT=/\b(snow|snowfall|ice|frost|winter|schnee|eis)\b/i;
 async function wkSorte(la){
   const P={pflanze:[],blatt:[],bluete:[]},seen=new Set();
   const L=(await Promise.all(wkSorten(la).map(async([art,so])=>{
-    const [ordner,such]=await Promise.all([/^[A-ZÄÖÜ]/.test(so)?wkCatFiles(`${art} '${so}'`).catch(()=>[]):[],
+    const [ordner,such]=await Promise.all([/^[A-ZÄÖÜ]/.test(so)?wkCatFiles(`${art} '${so}'`,50).catch(()=>[]):[],
       wkJson(CM+"&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch="+encodeURIComponent(`"${art}" "${so}" filetype:bitmap`)).then(j=>cmItems(j,so).filter(x=>fold(x.t).includes(fold(art.split(" ")[0])))).catch(()=>[])]);
-    return ordner.concat(such)}))).flat().filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,30);
+    /* aus einem grossen Ordner verteilt auswählen (sonst 20 Fotos vom gleichen Tag); Bilder mit Schnee und Eis zuletzt */
+    const o2=ordner.filter(x=>!WK_KALT.test(x.t||"")),jede=Math.max(1,o2.length/16),wahl=o2.filter((x,i)=>Math.floor(i/jede)!==Math.floor((i-1)/jede));
+    return such.filter(x=>!WK_KALT.test(x.t||"")).slice(0,12).concat(wahl,o2,such,ordner)}))).flat().filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,24);
   for(const x of L){const k=x.k||wkKindOf(x.t||"")||WK_KINDS.map(([kk])=>kk).sort((a,b)=>P[a].length-P[b].length)[0];P[k].push({...x,k})}
   return {n:L.length,pool:P};
 }
@@ -311,7 +314,7 @@ function wkMerge(a,b){
 async function wkCands(la){
   const [so,r]=await Promise.all([wkSorten(la).length?wkSorte(la).catch(()=>null):null,wkCandsArt(la)]);
   if(!so||!so.n)return r;
-  /* Fotos der Sorte zuerst; Fotos der Art füllen auf und tragen «o» (nur die Art, nicht die Sorte) */
+  /* Fotos der Sorte zuerst (höchstens 8 je Reihe); Fotos der Art füllen auf und tragen «o» (nur die Art, nicht die Sorte) */
   const art={};for(const [k] of WK_KINDS)art[k]=(r.pool[k]||[]).map(x=>({...x,o:1}));
   return wkMerge({wd:r.wd,pool:so.pool},{wd:r.wd,pool:art});
 }
@@ -1628,12 +1631,12 @@ export class FotoGedaechtnis extends DurableObject {
   lauf(nacht, info) {
     this.setze(nacht ? "lauf_nacht" : "lauf_tag", JSON.stringify({ t: this.jetzt(), ...info }));
     /* einmalig: «nichts Brauchbares» war bei wenigen alten Urteilen als Art «x» gespeichert; hängende Pflanzen dürfen sofort nochmals */
-    if (this.wert("aufgeraeumt") !== "1") try { this.sql.exec("UPDATE foto SET k=NULL WHERE k='x'"); this.sql.exec("UPDATE pflanze SET n=0, vt=0 WHERE fertig=0");
+    if (this.wert("aufgeraeumt") !== "2") try { this.sql.exec("UPDATE foto SET k=NULL WHERE k='x'"); this.sql.exec("UPDATE pflanze SET n=0, vt=0 WHERE fertig=0");
       /* Sortengruppen, die bisher nur Fotos der Gattung hatten (z. B. alle Begonien dieselben): neu nachschlagen */
-      for (const la of new Set([...Object.keys(WK_ALIAS), ...Object.keys(WK_ZUERST)])) { this.sql.exec("DELETE FROM liste WHERE la=?", la); this.sql.exec("DELETE FROM pflanze WHERE la=?", la); }
+      for (const la of new Set([...Object.keys(WK_ALIAS), ...Object.keys(WK_ZUERST), ...LISTE.map(x => x.la).filter(la => la.includes("'"))])) { this.sql.exec("DELETE FROM liste WHERE la=?", la); this.sql.exec("DELETE FROM pflanze WHERE la=?", la); }
       /* Arten, die nur noch mit ihrer Sorte in der Liste stehen: nicht mehr einzeln wiederholen (ihre Fotos bleiben als Reserve) */
       const inL = new Set(LISTE.map(x => x.la)); for (const x of LISTE) { const m = /^(.+?)\s+'/.exec(x.la); if (m && !inL.has(m[1])) this.sql.exec("DELETE FROM pflanze WHERE la=?", m[1]); }
-      this.setze("aufgeraeumt", "1"); this.standZuletzt = null; } catch (e) {}
+      this.setze("aufgeraeumt", "2"); this.standZuletzt = null; } catch (e) {}
     if (this.wert("verlauf_alt_v") !== "2") try { this.verlaufNachzaehlen(); } catch (e) {}
     return true;
   }

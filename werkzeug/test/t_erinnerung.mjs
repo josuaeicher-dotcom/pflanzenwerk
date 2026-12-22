@@ -7,7 +7,7 @@ import { neuesCtx } from './do_shim.mjs';
 const W = await ladeWorker();
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 let jetzt = Date.parse('2026-12-22T10:00:00Z'); Date.now = () => jetzt;   // 11:00 in der Schweiz
-const ctx = neuesCtx(), d = new W.FotoGedaechtnis(ctx, {}); d.setze('aufgeraeumt', '1');
+const ctx = neuesCtx(), d = new W.FotoGedaechtnis(ctx, {}); d.setze('aufgeraeumt', '2');
 const env = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d } }, O = 'https://josua-eicher.pflanzenwerk.workers.dev';
 const api = async (b, h = {}) => { const r = await W.default.fetch(new Request(O + '/api/erinnerung', b ? { method: 'POST', headers: { 'content-type': 'application/json', origin: O, 'sec-fetch-site': 'same-origin', ...h }, body: typeof b === 'string' ? b : JSON.stringify(b) } : { headers: { 'sec-fetch-site': 'same-origin' } }), env, { waitUntil() {} }); return { s: r.status, j: await r.json().catch(() => null) }; };
 const E = 'https://fcm.googleapis.com/fcm/send/abc:DEF-123_x', un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
