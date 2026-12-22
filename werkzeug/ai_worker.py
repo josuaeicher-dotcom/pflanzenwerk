@@ -2466,11 +2466,11 @@ cfg = {"name": name, "main": "worker.js", "compatibility_date": "2025-09-01",
        "ratelimits": [{"name": "KI_BREMSE", "namespace_id": "1001" if name == "josua-eicher" else "1002", "simple": {"limit": 60, "period": 60}}]}
 if name == HUB:
     cfg["assets"]["run_worker_first"].append("/pflanzenwerk/*")  # private Lerndokus: nur über den Worker (Zugangsprüfung), nie direkt
-    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}, {"name": "FREIGABE", "class_name": "Freigabe"}]}
-    cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}, {"tag": "v2", "new_sqlite_classes": ["Freigabe"]}]
+    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis"}, {"name": "FREIGABE", "class_name": "Freigabe"}, {"name": "KONTO", "class_name": "Konto"}]}
+    cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["FotoGedaechtnis"]}, {"tag": "v2", "new_sqlite_classes": ["Freigabe"]}, {"tag": "v3", "new_sqlite_classes": ["Konto"]}]
     cfg["triggers"] = {"crons": ["* 21-23 * * *", "*/15 5-19 * * *", "* 4-20 * * *"]}
 else:
-    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": HUB}, {"name": "FREIGABE", "class_name": "Freigabe"}]}
+    cfg["durable_objects"] = {"bindings": [{"name": "FOTOS", "class_name": "FotoGedaechtnis", "script_name": HUB}, {"name": "FREIGABE", "class_name": "Freigabe"}, {"name": "KONTO", "class_name": "Konto", "script_name": HUB}]}   # ein Konto-Speicher für beide Seiten
     cfg["migrations"] = [{"tag": "v1", "new_sqlite_classes": ["Freigabe"]}]   # eigene Freigabe (eigene Codes, eigene Daten)
 open("wrangler.jsonc", "w", encoding="utf-8").write(json.dumps(cfg, indent=2) + "\n")
 open(".assetsignore", "w").write("werkzeug\nworker.js\nwrangler.jsonc\n.git\n.gitignore\nLIESMICH.txt\n.assetsignore\ndocs\n.superpowers\n")

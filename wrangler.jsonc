@@ -34,6 +34,10 @@
       {
         "name": "FREIGABE",
         "class_name": "Freigabe"
+      },
+      {
+        "name": "KONTO",
+        "class_name": "Konto"
       }
     ]
   },
@@ -48,6 +52,12 @@
       "tag": "v2",
       "new_sqlite_classes": [
         "Freigabe"
+      ]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": [
+        "Konto"
       ]
     }
   ],
