@@ -84,8 +84,10 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   ok((t.match(/<script\b[^>]*>/gi) || []).join() === '<script src="/ki-live.js" defer>' && !/NaN|undefined/.test(t), 'nur das Live-Skript als Datei, kein Skript im Text, keine kaputten Zahlen');
   const csp = r.headers.get('content-security-policy') || '';
   ok(/default-src 'none'/.test(csp) && /frame-ancestors 'none'/.test(csp) && /script-src 'self'(;|$)/.test(csp) && !/unsafe-inline'[^;]*;?\s*connect/.test(csp) && !/script-src[^;]*unsafe/.test(csp), 'strenge CSP: Skripte nur als eigene Datei');
-  ok(t.includes('id="live" data-live') && (t.match(/class="kpi[ "]/g) || []).length === 13 && t.includes('<svg viewBox="0 0 1120 300" class="chart"'), 'Live-Statistik mit 13 Kacheln (davon 4 zum Zeitraum) und Verlauf-Diagramm');
-  ok(/Noch zu prüfen/.test(t) && /Alle Fotos geprüft/.test(t), 'Kacheln «Noch zu prüfen» und «Alle Fotos geprüft»');
+  ok(t.includes('id="live" data-live') && (t.match(/class="kpi[ "]/g) || []).length === 12 && t.includes('<svg viewBox="0 0 1120 300" class="chart"'), 'Live-Statistik mit 12 Kacheln (8 heute, 4 zum Zeitraum) und Verlauf-Diagramm');
+  const kachel = (h, k) => (h.match(new RegExp(`data-k="${k}">([\\s\\S]*?)</div>`)) || [])[1] || '';
+  ok(/>ca\. [\d’']+</.test(kachel(t, 'noch')) && /fertig ca\. am/.test(kachel(t, 'noch')), 'Kachel «Noch zu prüfen» nennt Zahl und Datum');
+  ok(/>1</.test(kachel(t, 'geprueft')) && />1</.test(kachel(t, 'brauchbar')), 'Kacheln zählen fertige Fotos, nicht Antworten der KIs');
   ok(r.headers.get('x-content-type-options') === 'nosniff' && r.headers.get('cache-control') === 'no-store' && /accept/i.test(r.headers.get('vary') || ''), 'nosniff, no-store, Vary: Accept');
 
   r = await hol('/api/fotos-stand?json');
@@ -146,7 +148,7 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   jetzt = t0; d.merke(U[0].u, { k: 'blatt', q: 3, von: 'cf' }); d.merke(U[1].u, { k: 'bluete', q: 3, von: 'cf' }); d.merke(U[2].u, { k: null, q: null, von: 'uneinig' });
   jetzt = t0 + 864e5; d.merke(U[3].u, { k: 'pflanze', q: 3, von: 'cf' });
   jetzt = Date.parse('2026-12-20T21:00:00Z');
-  ok(d.verlaufNachzaehlen() === 2 && d.lauf(false, { art: 'ruhe' }) && d.wert('verlauf_alt_v') === '1', 'alte Tage einmal aus dem Gedächtnis nachgezählt (2 Tage)');
+  ok(d.verlaufNachzaehlen() === 2 && d.lauf(false, { art: 'ruhe' }) && d.wert('verlauf_alt_v') === '2', 'alte Tage einmal aus dem Gedächtnis nachgezählt (2 Tage)');
   /* Verlauf mit 30 genauen Tagen bis gestern (20.11.–19.12.); 10. und 11.11. kennt nur das Gedächtnis */
   const v = []; for (let i = 30; i >= 1; i--) { const dd = new Date(jetzt - i * 864e5).toISOString().slice(0, 10); v.push({ d: dd, f: 10 + i, cf: 4, r: 6 + i, k_groq: 6 + i, h: 2, g: 100 + (30 - i) * 3 }); }
   d.setze('verlauf', JSON.stringify(v));
@@ -157,18 +159,19 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   const saeulen = h => ((h.match(/<svg viewBox="0 0 1120 300" class="chart" role="group" aria-label="Geprüfte Fotos[\s\S]*?<\/svg>/) || [''])[0].match(/<g class="tg/g) || []).length;
   ok(/zeit=alle#verlauf" aria-current="page">Alles/.test(t), 'ohne Wahl: «Alles» ist gewählt');
   ok(saeulen(t) === 41, 'Alles: vom 10.11. bis heute 41 Tage, je eine Säule (' + saeulen(t) + ')');
-  ok(/Di 10\.11\.: 3 Fotos geprüft, 3 ohne Aufteilung nach KI/.test(t), 'erster Tag (10.11.) ist da, nachgezählt: 3 Fotos');
-  const tab = (t.match(/<details class="tabelle">[\s\S]*?<\/details>/) || [''])[0];
-  ok((tab.match(/nachgezählt<\/small>/g) || []).length === 2 && /Tage vor dem 20\.11\.2026 sind aus dem Foto-Gedächtnis nachgezählt/.test(t), 'Tabelle und Hinweis: die 2 nachgezählten Tage sind markiert');
+  ok(/Di 10\.11\.: 3 Fotos geprüft, 2 brauchbar, 1 aussortiert\./.test(t), 'erster Tag (10.11.) ist da: 3 Fotos, davon 2 brauchbar');
+  const tab = (t.match(/<details class="tabelle"[^>]*>[\s\S]*?<\/details>/) || [''])[0];
+  ok(/<th scope="row">Di 10\.11\.<\/th><td>3<\/td><td>2<\/td><td>\d+<\/td><td>–<\/td>/.test(tab), 'Tabelle: am 10.11. gab es noch keine Zählung der KI-Antworten');
+  ok(/data-k="z-ges">[\s\S]*?>4</.test(t), 'Summe zählt Fotos (4), nicht die Antworten der KIs');
   ok((tab.match(/<tr( class="heute")?><th scope="row">/g) || []).length === 41 && /Alle Tage als Tabelle \(41\)/.test(tab), 'Tabelle: jeder Tag eine Zeile (41)');
   t = await hol('/api/fotos-stand?zeit=14');
   ok(saeulen(t) === 14 && /zeit=14#verlauf" aria-current="page">14 Tage/.test(t), '14 Tage: 14 Säulen, Wahl markiert');
-  ok(/Groq 19/.test(t) || /Groq 1\d/.test(t), 'Tooltip nennt die KIs mit Zahl');
+  ok(/Antworten der KIs pro Tag/.test(t) && /\d+ Antworten, Cloudflare[^,]* 4, Groq 1\d/.test(t), 'Antworten der KIs haben ein eigenes Diagramm mit den Zahlen je KI');
   t = await hol('/api/fotos-stand?zeit=30');
   ok(saeulen(t) === 30, '30 Tage: 30 Säulen');
   ok(/So wächst das Foto-Gedächtnis[\s\S]{0,4000}class="linie"/.test(t), 'Wachstumskurve ist da');
   /* langer Verlauf: 200 Tage → pro Woche */
-  const lang = []; for (let i = 200; i >= 1; i--) lang.push({ d: new Date(jetzt - i * 864e5).toISOString().slice(0, 10), f: 5, cf: 5, r: 0, h: 0 });
+  const lang = []; for (let i = 200; i >= 1; i--) lang.push({ d: new Date(jetzt - i * 864e5).toISOString().slice(0, 10), f: 5, cf: 5, r: 0, h: 0, fo: 3, fb: 2 });
   d.setze('verlauf', JSON.stringify(lang)); d.setze('verlauf_alt', JSON.stringify({ t: 0, tage: [] }));
   t = await hol('/api/fotos-stand?zeit=alle');
   const s = saeulen(t);
@@ -176,10 +179,15 @@ const urls = n => Array.from({ length: n }, (_, i) => ({ u: `https://upload.wiki
   t = await hol('/api/fotos-stand?zeit=quatsch');
   ok(/zeit=alle#verlauf" aria-current="page"/.test(t) && !/NaN|undefined|Infinity/.test(t), 'unbekannter Zeitraum: Alles, Seite heil');
   /* Tageswechsel: Verlauf wird nicht mehr auf 14 Tage gekürzt, Gesamtzahl kommt mit */
-  d.setze('verlauf', JSON.stringify(lang)); d.setze('heute', JSON.stringify({ d: '2026-12-20', cf: 7, gb: 123, gn: 150 }));
+  d.setze('verlauf', JSON.stringify(lang)); d.setze('heute', JSON.stringify({ d: '2026-12-20', cf: 7, fo: 4, fb: 3, gb: 123, gn: 150 }));
   jetzt = Date.parse('2026-12-21T00:10:00Z'); d.zaehler();
   const nv = d.json('verlauf', []);
-  ok(nv.length === 201 && nv[nv.length - 1].d === '2026-12-20' && nv[nv.length - 1].g === 123, 'Tageswechsel: alle Tage bleiben, Gesamtzahl brauchbarer Fotos gespeichert');
+  ok(nv.length === 201 && nv[nv.length - 1].d === '2026-12-20' && nv[nv.length - 1].g === 123 && nv[nv.length - 1].fo === 4 && nv[nv.length - 1].fb === 3, 'Tageswechsel: alle Tage bleiben, geprüfte Fotos und Gesamtzahl gespeichert');
+  /* Tag der Umstellung: vormittags nachgezählt (2), danach gezählt (4) → 6 */
+  d.setze('verlauf', '[]'); d.setze('verlauf_alt', JSON.stringify({ t: 0, tage: [{ d: '2026-12-21', n: 2, b: 1 }] })); d.setze('heute', JSON.stringify({ d: '2026-12-21', fo: 4, fb: 4 }));
+  jetzt += 120e3; d.z = null; d.heuteStand = null;
+  t = await (async () => { const d2 = new W.FotoGedaechtnis(ctx, {}); env.FOTOS = { idFromName: n => n, get: () => d2 }; return hol('/api/fotos-stand?zeit=alle'); })();
+  ok(/Heute: 6 Fotos geprüft, 5 brauchbar, 1 aussortiert\./.test(t), 'Tag der Umstellung: vorher nachgezählte und nachher gezählte Fotos zusammen');
   Date.now = echt;
 }
 

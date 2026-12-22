@@ -244,6 +244,10 @@ dd{margin:0;overflow-wrap:anywhere}
 .qname.deu{font-style:normal}
 .qkind{margin:0 0 2px;color:var(--mute);font-size:.88rem}
 .qimg{display:block;max-width:100%;max-height:min(55vh,420px);border-radius:12px;margin:10px auto 6px;object-fit:contain;background:var(--off)}
+.ffoto{min-height:min(40vh,300px);display:grid;place-items:center}.ffoto .qimg{min-height:min(40vh,300px)}
+.ffoto.warten{background:var(--off);border-radius:6px;margin:10px 0 6px}
+.ffz{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;align-items:center;margin:0 0 4px;color:var(--mute);font-size:.8rem;text-align:center}
+.ffz .linkbtn{min-height:44px;padding:0 6px}
 .qf{display:grid;gap:4px;margin:12px 0 0}
 .qf>label{font-weight:600;font-size:.9rem}
 .qf input[type=text],.qf select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
@@ -491,7 +495,7 @@ button.opt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .lzfoto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}.lzfoto figure{margin:0}.lzfoto img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--off)}.lzfb{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in;border-radius:10px}.lzfb:focus-visible{outline:3px solid var(--accent);outline-offset:2px}.lzfoto figcaption{font-size:.72rem;color:var(--mute);text-align:center;margin-top:3px}.lzfoto .qhint{grid-column:1/-1;margin:0}
 .fhero{margin:14px 0 4px}.fbig{display:flex;align-items:baseline;gap:10px}.fbig b{font-size:3rem;line-height:1;color:var(--accent)}.fbig span{color:var(--mute)}
 .fbar{display:block;height:10px;border-radius:99px;background:var(--off);overflow:hidden}.fbar.big{height:14px;margin:10px 0 6px}.fbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
-.fnums{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fnums li{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--surface)}.fnums b{display:block;font-size:1.4rem}.fnums span{font-size:.75rem;color:var(--mute)}
+.fnums{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fnums.drei{grid-template-columns:repeat(3,1fr)!important;margin:4px 0 8px}.fnums li{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;background:var(--surface)}.fnums b{display:block;font-size:1.4rem}.fnums span{font-size:.75rem;color:var(--mute)}
 @media (max-width:420px){.fnums{grid-template-columns:repeat(2,1fr)}}
 .fchart{width:100%;height:auto;display:block}.fc-grid{stroke:var(--line)}.fc-t{fill:var(--mute);font-size:9px}.fc-bar{fill:var(--accent-soft)}.fc-line{fill:none;stroke:var(--accent);stroke-width:2.5}.fc-dot{fill:var(--accent)}
 .fleg{font-size:.78rem;color:var(--mute);display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:6px 0 0}.fl-l{display:inline-block;width:16px;height:3px;background:var(--accent);border-radius:2px}.fl-b{display:inline-block;width:10px;height:10px;background:var(--accent-soft);border-radius:2px;margin-left:8px}
@@ -805,6 +809,16 @@ function hardList(){
     .sort((a,b)=>(m[a.id].s-m[b.id].s)||((m[b.id].w||0)-(m[a.id].w||0))||(m[b.id].n-m[a.id].n)||(m[b.id].t-m[a.id].t));
 }
 const isHard=(m,p)=>!!(m[p.id]&&m[p.id].s<3);
+/* ---- Auffrischen: Was sitzt, kommt in immer grösseren Abständen wieder dran, kurz bevor man es vergisst.
+   Tage bis zur nächsten Wiederholung nach der Serie 0 bis 5 (Serie 0 = zuletzt falsch). Gerechnet in ganzen Tagen. */
+const WDH=[1,1,3,7,21,60],WDH_MAX=20;   /* höchstens 20 pro Runde und Tag, damit es nie zu viel wird */
+const wdhIn=(e,tag)=>WDH[e.s]-Math.round((tag-dayStart(e.t))/864e5);   /* in so vielen Tagen; 0 oder weniger = heute dran */
+/* Pflanzen, die heute wieder dran sind: unsichere zuerst, dann die am längsten überfälligen */
+function wdhListe(m,nurSicher){
+  const h=dayStart(Date.now());
+  return ALL.filter(p=>!p.deleted&&m[p.id]&&m[p.id].t>0&&(!nurSicher||m[p.id].s>=3)&&wdhIn(m[p.id],h)<=0)
+    .sort((a,b)=>(m[a.id].s-m[b.id].s)||(wdhIn(m[a.id],h)/WDH[m[a.id].s]-wdhIn(m[b.id],h)/WDH[m[b.id].s])||(m[a.id].t-m[b.id].t));
+}
 /* ---- Lernplan bis zur Prüfung (nur auf diesem Gerät gespeichert) ---- */
 const PLAN_KEY="pk:plan";
 const dayStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x.getTime()};
@@ -816,25 +830,36 @@ function planInfo(){
   const m=statAll(),all=ALL.filter(p=>!p.deleted);
   const open=all.filter(p=>!(m[p.id]&&m[p.id].s>=3));
   const doneToday=all.filter(p=>m[p.id]&&m[p.id].t>=today).length;
-  const target=days>0?Math.min(60,Math.max(5,Math.ceil(open.length/days))):Math.min(30,Math.max(10,open.length));
-  return {date:pl.date,exam,days,open:open.length,total:all.length,doneToday,target,rest:Math.max(0,target-doneToday)};
+  const basis=days>0?Math.min(60,Math.max(open.length?5:0,Math.ceil(open.length/days))):Math.min(30,Math.max(open.length?10:0,open.length));
+  /* dazu die sicheren Pflanzen, die heute wieder dran sind (heute schon Aufgefrischte haben Serie 4 oder 5) */
+  const wdhDone=all.filter(p=>m[p.id]&&m[p.id].t>=today&&m[p.id].s>=4).length;
+  const wdh=Math.min(wdhListe(m,true).length,Math.max(0,WDH_MAX-wdhDone));
+  const rest=Math.max(0,basis-(doneToday-wdhDone))+wdh;
+  return {date:pl.date,exam,days,open:open.length,total:all.length,doneToday,wdh,target:basis+wdh+Math.min(wdhDone,WDH_MAX),rest};
 }
 const dateCH=iso=>{const [y,m,d]=iso.split("-");return +d+". "+MONLONG[+m-1]+" "+y};
 const MONLONG=["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 function planText(i){
   if(i.days<0)return "Die Prüfung am "+dateCH(i.date)+" ist vorbei. Setz ein neues Datum.";
   const when=i.days===0?"Heute ist Prüfung. Viel Erfolg!":i.days===1?"Prüfung ist morgen.":"Prüfung in "+i.days+" Tagen ("+dateCH(i.date)+").";
-  if(!i.open)return when+" Alle Pflanzen sind sicher. Wiederhole trotzdem ab und zu.";
-  return when+" Noch "+i.open+" von "+i.total+" Pflanzen nicht sicher.";
+  const w=i.wdh?" "+i.wdh+(i.wdh===1?" sichere Pflanze ist":" sichere Pflanzen sind")+" zum Auffrischen dran.":"";
+  if(!i.open)return when+" Alle Pflanzen sind sicher."+(w||" Heute ist nichts zum Auffrischen dran.");
+  return when+" Noch "+i.open+" von "+i.total+" Pflanzen nicht sicher."+w;
 }
 function renderPlanBar(){
   const el=$("planBar");if(!el)return;
   const i=planInfo();
-  if(!i||i.days<0){el.hidden=true;el.innerHTML="";return}
+  if(!i||i.days<0){
+    /* ohne Lernplan: nur zeigen, wenn Pflanzen wieder dran sind */
+    const n=wdhListe(statAll()).length;
+    el.hidden=!n;
+    el.innerHTML=n?`<div class="pb-t"><b>Heute wieder dran: ${n} ${n===1?"Pflanze":"Pflanzen"}</b><span>Kurz auffrischen, bevor du sie vergisst. Je besser eine Pflanze sitzt, desto seltener kommt sie.</span></div>
+<button type="button" class="btn primary small" id="wdhGo">Auffrischen (${Math.min(n,WDH_MAX)})</button>`:"";
+    return}
   const done=i.rest===0;
   el.hidden=false;
   el.innerHTML=`<div class="pb-t"><b>${done?"Tagesziel erreicht":"Heute: "+i.target+" Pflanzen üben"}</b><span>${esc(planText(i))} Heute geübt: ${i.doneToday}.</span></div>
-<div class="pb-bar" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="${i.target}" aria-valuenow="${Math.min(i.doneToday,i.target)}"><i style="width:${Math.min(100,Math.round(i.doneToday/i.target*100))}%"></i></div>
+<div class="pb-bar" role="progressbar" aria-label="Tagesziel" aria-valuemin="0" aria-valuemax="${i.target}" aria-valuenow="${Math.min(i.doneToday,i.target)}"><i style="width:${i.target?Math.min(100,Math.round(i.doneToday/i.target*100)):100}%"></i></div>
 <button type="button" class="btn ${done?"":"primary"} small" id="planGo">${done?"Extra-Runde":"Heute lernen ("+i.rest+")"}</button>`;
 }
 const S={q:"",typ:new Set(),flor:new Set(),vw:new Set(),st:new Set(),col:new Set(),mon:"",fam:"",hoe:"",lau:"",bod:"",sp:new Set(),sort:"la",learn:"",open:new Set(),edit:false,trash:false,show:new Set(SHOW_ID),peek:new Set()};
@@ -1013,7 +1038,7 @@ function rowsOf(p,vis){
   if(vis("lsyn")){const t=lsynTxt(p);if(t)rows.push(["Synonyme",t])}
   if(vis("merk")&&p.merk)rows.push(["Merkhilfe",p.merk]);
   if(vis("merk")){const nh=nameHelpTxt(p);if(nh)rows.push(["Name erklärt",nh])}
-  return rows;
+  return rows.filter(r=>String(r[1]||"").trim());   /* leere Angaben (z. B. bei eigenen Pflanzen) ergeben keine leere Zeile */
 }
 /* Merkhilfe nach einer Antwort (Lernen und Lerntest), nur wenn sie unter «Angaben» eingeschaltet ist */
 function merkBox(p){if(!p||!S.show.has("merk"))return "";const nh=nameHelp(p);if(!p.merk&&!nh.length)return "";
@@ -1278,8 +1303,8 @@ function setupForm(){
   mk($("f_flor"),FLOR_T.map(t=>({v:t,l:t})),FT);
   mk($("f_tags"),VERW.map(t=>({v:t,l:t})),FT);
   $("f_typ").onchange=refreshTyp2;
-  $("form").onsubmit=saveForm;$("cancelBtn").onclick=closeForm;
-  $("sheet").addEventListener("keydown",e=>{if(e.key==="Escape")closeForm()});
+  $("form").onsubmit=saveForm;$("cancelBtn").onclick=formAbbrechen;
+  $("sheet").addEventListener("keydown",e=>{if(e.key==="Escape")formAbbrechen()});
   $("fileIn").onchange=onFile;
 }
 /* Die Hauptart steht nicht noch einmal bei «Auch in diesen Pflanzenarten» */
@@ -1297,11 +1322,19 @@ function openForm(id){
   $("f_von").value=v.bluete?v.bluete[0]:"";$("f_bis").value=v.bluete?v.bluete[1]:"";
   $("f_laub").value=v.laub;FS.clear();[...v.st].forEach(c=>FS.add(c));syncChips($("f_st"),FS);
   $("f_boden").value=v.boden;$("f_verw").value=v.verw;$("f_bes").value=v.bes;$("f_merk").value=v.merk||"";
+  formStart=JSON.stringify(readForm());
   fm("");$("sheet").hidden=false;$("f_la").focus();
   $("f_la").oninput=()=>{if(cur)return;const q=fold($("f_la").value.trim());if(q.length<5){fm("");return}
     const d=ALL.find(x=>!x.deleted&&(fold(x.la)===q||lsynNamen(x).some(n=>fold(n)===q)));
     fm(d?(fold(d.la)===q?"Diese Pflanze gibt es schon: ":"Das ist ein Synonym von ")+d.la+(d.de?" ("+d.de+")":"")+". Du kannst sie trotzdem speichern.":"")};
   wkForm(p);
+}
+let formStart="";   /* Stand beim Öffnen: nur wenn etwas geändert ist, fragt «Abbrechen» nach */
+function formAbbrechen(){
+  const b=$("cancelBtn");
+  if(JSON.stringify(readForm())!==formStart&&!arm(b)){b.textContent="Änderungen verwerfen?";fm("Du hast etwas geändert und noch nicht gespeichert. Nochmals drücken verwirft es.",1);return}
+  if(b.dataset.armed){clearTimeout(+b.dataset.armed);delete b.dataset.armed;b.textContent=b.dataset.orig}
+  closeForm();
 }
 function closeForm(){$("sheet").hidden=true;cur=null}
 /* «Bearbeiten»: Fotos aus dem Internet verschieben oder löschen (gilt sofort, ohne Speichern) */
@@ -1385,7 +1418,7 @@ async function saveForm(e){
   if(old.deleted)doc.deleted=true;
   $("saveBtn").disabled=true;fm("Wird gespeichert …");
   try{await writeDoc(id,doc,b?"geändert":"neu hinzugefügt");S.open.add(id);closeForm();render();toast(fbUser?"Gespeichert, auch in deinem Konto.":"Gespeichert. Denk ab und zu an «Sicherung speichern» (oben rechts bei «Konto»).",1);syncBackup()}
-  catch(err){fm("Das Speichern hat nicht geklappt. "+(err&&err.message?err.message:"")+" Hast du Bearbeitungsrechte auf dieser Seite?",1)}
+  catch(err){fm("Das Speichern hat nicht geklappt. "+(err&&err.message?err.message:"")+" Ist der Speicher des Browsers voll oder ein privates Fenster offen?",1)}
   $("saveBtn").disabled=false;
 }
 async function shrink(file,max=1400){
@@ -1438,7 +1471,8 @@ window.editAction=async(act,id,btn)=>{
 };
 async function exportCsv(){
   if(!dl)return;
-  const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"';
+  /* beginnt ein Text mit = + - @, würde Excel ihn als Formel ausführen (z. B. aus einem geteilten Code): als Text kennzeichnen */
+  const q=s=>'"'+String(s==null?"":s).replace(/^(?=[=+\-@\t\r])/,"'").replace(/"/g,'""')+'"';
   const head=["Lateinischer Name","Deutscher Name","Weitere Namen","Familie","Pflanzenart","Wechselflor","Verwendung (Gruppen)","Wuchs","Blütenfarbe","Blütezeit","Laub","Standort","Boden","Verwendung","Besonderes","Synonyme"];
   const list=sorted(),withM=list.some(p=>p.merk);
   if(withM)head.push("Merkhilfe");
@@ -1465,7 +1499,8 @@ function zipFiles(files){
 }
 async function exportWord(){
   if(!dl)return;
-  const x=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  /* unsichtbare Steuerzeichen (z. B. aus kopiertem Text) machen eine Word-Datei kaputt */
+  const x=t=>String(t==null?"":t).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const run=(t,o)=>`<w:r>${o?`<w:rPr>${o}</w:rPr>`:""}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
   const list=sorted();
   const body=[`<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr>${run("Pflanzenkenntnisse")}</w:p>`,`<w:p>${run(list.length+" Pflanzen")}</w:p>`];
@@ -1789,10 +1824,34 @@ async function wkCommons(la,k){
   return cmItems(j,la.split(" ")[0]).filter(x=>wkKindOf(x.t.replace(/^File:/,""))===k);
 }
 /* Kandidaten je Reihe sammeln (ohne KI) – auch der Worker braucht das für die Nachtschicht */
-/* Name für die Fotosuche: Sortengruppen («Gazania Cultivars», «Begonia Semperflorens-Gruppe») → Gattung, Handelsnamen → gültiger Name */
-const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma"};
-const wkSuchName=la=>{la=String(la||"").replace(/\s+'[^']*'/g,"").replace(/\s+x\s+/g," × ").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
-  const m=la.match(/^([A-Z][a-z]+)\s+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
+/* Name für die Fotosuche. Sortengruppen, die wie eine bestimmte Art aussehen, brauchen deren Namen: sonst zeigen z. B. Hänge-Geranie und
+   aufrechte Geranie dieselben Gattungs-Fotos. Übrige Gruppen («Gazania Cultivars») → Gattung, Handelsnamen → gültiger Name. */
+const WK_ALIAS={"Monstera minima":"Rhaphidophora tetrasperma","Eriocapitella japonica":"Anemone hupehensis",
+  "Begonia Semperflorens-Gruppe":"Begonia cucullata","Begonia Rex-Gruppe":"Begonia rex","Begonia Elatior-Gruppe":"Begonia × hiemalis","Begonia Tuberhybrida-Gruppe":"Begonia × tuberhybrida",
+  "Pelargonium Peltatum-Gruppe":"Pelargonium peltatum","Pelargonium Zonale-Gruppe":"Pelargonium × hortorum","Phlox Paniculata-Gruppe":"Phlox paniculata","Phlox Subulata-Gruppe":"Phlox subulata",
+  "Impatiens Neuguinea-Gruppe":"Impatiens hawkeri","Verbena Cultivars":"Verbena × hybrida","Aster Dumosus-Gruppe":"Symphyotrichum dumosum","Iris Germanica-Gruppe":"Iris germanica",
+  "Paeonia Lactiflora-Gruppe":"Paeonia lactiflora","Delphinium Pacific-Giant-Gruppe":"Delphinium × cultorum","Rhododendron Catawbiense-Gruppe":"Rhododendron catawbiense",
+  "Astilbe Arendsii-Gruppe":"Astilbe × arendsii","Leucanthemum Superbum-Gruppe":"Leucanthemum × superbum","Capsicum Grossum-Gruppe":"Capsicum annuum","Sinningia Cultivars":"Sinningia speciosa",
+  "Clematis Cultivars":"Clematis × jackmanii","Primula Cultivars":"Primula vulgaris","Fuchsia Cultivars":"Fuchsia × hybrida","Fuchsia-Hybriden":"Fuchsia × hybrida","Gladiolus Cultivars":"Gladiolus × hortulanus",
+  "Hylotelephium 'Herbstfreude'":"Hylotelephium telephium","Sedum 'Herbstfreude'":"Hylotelephium telephium"};
+const wkNorm=la=>String(la||"").replace(/[‘’]/g,"'").replace(/\s+x\s+/g," × ").trim();
+const wkSuchName=la=>{la=wkNorm(la);if(WK_ALIAS[la])return WK_ALIAS[la];la=la.replace(/\s+'[^']*'/g,"").trim();if(WK_ALIAS[la])return WK_ALIAS[la];
+  const m=la.match(/^([A-Z][a-z]+)[\s-]+(?:Cultivars?|Hybriden?|Sorten|Gruppen|[A-Z][\w-]*-?Gruppe|[A-Z][\w-]*-Hybriden)$/);return m?m[1]:la};
+/* Sorten sehen oft ganz anders aus als die Art (Korkenzieher-Hasel, Schneeball 'Roseum', Schlitz-Ahorn). Darum zuerst Fotos genau dieser Sorte:
+   der Commons-Ordner «Art 'Sorte'» und Bilder, deren Titel Gattung und Sorte nennt. WK_ZUERST: andere Namen dafür, auch für Sortengruppen. */
+const WK_ZUERST={"Hylotelephium 'Herbstfreude'":[["Hylotelephium","Herbstfreude"],["Sedum","Autumn Joy"]],"Sedum 'Herbstfreude'":[["Hylotelephium","Herbstfreude"],["Sedum","Autumn Joy"]],
+  "Lamiastrum galeobdolon 'Florentinum'":[["Lamium galeobdolon","Florentinum"],["Lamiastrum galeobdolon","Florentinum"]],"Carex hachijoensis 'Evergold'":[["Carex hachijoensis","Evergold"],["Carex oshimensis","Evergold"]],
+  "Aster Dumosus-Gruppe":[["Aster","dumosus"]],"Fuchsia Cultivars":[["Fuchsia","hybrida"]],"Fuchsia-Hybriden":[["Fuchsia","hybrida"]],"Gladiolus Cultivars":[["Gladiolus","hortulanus"]]};
+const wkSorten=la=>{la=wkNorm(la);if(WK_ZUERST[la])return WK_ZUERST[la];const m=/^(.+?)\s+'([^']+)'/.exec(la);return m?[[m[1],m[2]]]:[]};
+async function wkSorte(la){
+  const P={pflanze:[],blatt:[],bluete:[]},seen=new Set();
+  const L=(await Promise.all(wkSorten(la).map(async([art,so])=>{
+    const [ordner,such]=await Promise.all([/^[A-ZÄÖÜ]/.test(so)?wkCatFiles(`${art} '${so}'`).catch(()=>[]):[],
+      wkJson(CM+"&generator=search&gsrnamespace=6&gsrlimit=40&gsrsearch="+encodeURIComponent(`"${art}" "${so}" filetype:bitmap`)).then(j=>cmItems(j,so).filter(x=>fold(x.t).includes(fold(art.split(" ")[0])))).catch(()=>[])]);
+    return ordner.concat(such)}))).flat().filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,30);
+  for(const x of L){const k=x.k||wkKindOf(x.t||"")||WK_KINDS.map(([kk])=>kk).sort((a,b)=>P[a].length-P[b].length)[0];P[k].push({...x,k})}
+  return {n:L.length,pool:P};
+}
 /* GBIF: Nummer der Art und alle Synonyme (einmal pro Name) */
 const WK_GB=new Map();
 function wkGbif(n){
@@ -1813,6 +1872,13 @@ function wkMerge(a,b){
   return {wd:a.wd&&(a.wd.wiki||a.wd.img)?a.wd:b.wd,pool,cand};
 }
 async function wkCands(la){
+  const [so,r]=await Promise.all([wkSorten(la).length?wkSorte(la).catch(()=>null):null,wkCandsArt(la)]);
+  if(!so||!so.n)return r;
+  /* Fotos der Sorte zuerst; Fotos der Art füllen auf und tragen «o» (nur die Art, nicht die Sorte) */
+  const art={};for(const [k] of WK_KINDS)art[k]=(r.pool[k]||[]).map(x=>({...x,o:1}));
+  return wkMerge({wd:r.wd,pool:so.pool},{wd:r.wd,pool:art});
+}
+async function wkCandsArt(la){
   let r=await wkCands0(la);if(r.cand.length>=WK_CHECK)return r;
   const n=wkSuchName(la);
   /* zu wenig: auch unter den Synonymen suchen (alte und andere Namen, z. B. Sedum sieboldii → Hylotelephium sieboldii) */
@@ -1863,7 +1929,7 @@ async function wkLookup(la,typ){
   let ver=null;try{ver=await wkVerify(la,cand,typ)}catch(e){ver=null}
   /* ohne KI-Prüfung (z. B. Tageslimit erreicht) nur 1 Tag merken, dann nochmals versuchen */
   const teil=!!(ver&&ver.offen>0);
-  const out={w:wd.wiki||"",t:ver&&!teil?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,s2:1,pflanze:[],blatt:[],bluete:[]};
+  const out={w:wd.wiki||"",t:ver&&!teil?Date.now():Date.now()-(WK_DAYS-1)*864e5,v:ver?1:0,s2:1,s3:1,pflanze:[],blatt:[],bluete:[]};
   const clean=({t,z,k,...x})=>x;
   cand.forEach((x,i)=>{const v=ver&&ver[i];
     if(v==="x")return;
@@ -1871,7 +1937,7 @@ async function wkLookup(la,typ){
     if(!ver)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve nur aus sicheren Quellen (Pl@ntNet-Organ, Commons-Ordner, iNaturalist «blüht») */
   /* geprüfte Fotos nach Qualitätsnote der KI (beste zuerst) */
-  for(const [k] of WK_KINDS){const L=out[k].map((x,i)=>[x,i]);L.sort((a,b)=>((b[0].q??-1)-(a[0].q??-1))||a[1]-b[1]);out[k]=L.map(a=>a[0])}
+  for(const [k] of WK_KINDS){const L=out[k].map((x,i)=>[x,i]);L.sort((a,b)=>((a[0].o||0)-(b[0].o||0))||((b[0].q??-1)-(a[0].q??-1))||a[1]-b[1]);out[k]=L.map(a=>a[0])}
   /* Teil-Ergebnis: Reihen mit zu wenig geprüften Fotos mit noch offenen Fotos aus sicheren Quellen auffüllen (morgen kommt das geprüfte Ergebnis) */
   if(teil)cand.forEach((x,i)=>{if(ver[i]==null&&x.z&&out[x.k].length<WK_N)out[x.k].push(clean(x))});
   /* ungeprüfte Reserve (sichere Quellen) nur, wenn gar keine KI-Prüfung möglich war: lieber weniger, dafür richtige Fotos */
@@ -1911,12 +1977,12 @@ async function wkVerify(la,cand,typ){
   }
   return null;
 }
-/* Liste je Reihe: eigene Korrekturen anwenden, Fotografen abwechseln */
+/* Liste je Reihe: eigene Korrekturen anwenden, Fotos der Sorte vor Fotos der Art, Fotografen abwechseln */
 function wkList(p,o,k){
   const ov=WKO[p.id]||{},hid=new Set(ov.h||[]),mv=ov.m||{};
   let L=[];for(const [kk] of WK_KINDS)for(const x of ((o&&o[kk])||[]))if(!hid.has(x.u)&&(mv[x.u]||kk)===k)L.push(x);
-  const first=[],rest=[],who=new Set();for(const x of L){const a=fold(x.a);(who.has(a)?rest:first).push(x);who.add(a)}
-  return first.concat(rest);
+  const misch=M=>{const first=[],rest=[],who=new Set();for(const x of M){const a=fold(x.a);(who.has(a)?rest:first).push(x);who.add(a)}return first.concat(rest)};
+  return misch(L.filter(x=>!x.o)).concat(misch(L.filter(x=>x.o)));
 }
 /* Grosses Bild: feste Grösse, nichts springt */
 function wkBox(){let d=$("wkBox");if(d)return d;
@@ -1937,7 +2003,7 @@ function wkBox(){let d=$("wkBox");if(d)return d;
   return d}
 function wkShow(list,i,p){const d=wkBox(),x=list[i];d._list=list;d._i=i;d._p=p;
   const img=d.querySelector("img");img.alt=x.alt||"Foto";img.onerror=()=>{if(img.src!==x.u)img.src=x.u};img.src=/^https:\/\//.test(x.b||x.u)?(x.b||x.u):"";
-  d.querySelector(".wkcap").textContent=`${x.cap||""} · ${i+1}/${list.length} · Foto: ${x.a} · ${x.l} · ${x.s}`;
+  d.querySelector(".wkcap").textContent=`${x.cap||""} · ${i+1}/${list.length} · Foto: ${x.a} · ${x.l} · ${x.s}${x.o?" · zeigt die Art, nicht genau diese Sorte":""}`;
   d.querySelector('[data-wb="src"]').href=/^https:\/\//.test(x.d)?x.d:"#";
   d.querySelectorAll('[data-wb="prev"],[data-wb="next"]').forEach(b=>b.disabled=list.length<2);
   d.querySelectorAll('[data-wb="mv"]').forEach(b=>b.hidden=b.dataset.k===x.k);
@@ -1999,10 +2065,12 @@ async function wkServer(la,typ){
     if(!r.ok)return null;const j=await r.json();const o=j&&j.out;
     if(!o||!WK_KINDS.every(([k])=>Array.isArray(o[k]))||wkAnz(o)<3)return null;
     /* noch nicht alles geprüft: nur 1 Tag merken, dann nochmals fragen */
-    o.t=j.offen>0?Date.now()-(WK_DAYS-1)*864e5:Date.now();o.s2=1;o.srv=1;return o}
+    o.t=j.offen>0?Date.now()-(WK_DAYS-1)*864e5:Date.now();o.s2=1;o.s3=1;o.srv=1;return o}
   catch(e){return null}finally{clearTimeout(to)}}
-/* Name für die Foto-Suche: ohne Sorte und ohne var./subsp. (gleich wie die Liste auf dem Server) */
-const wkLa=p=>p.la.replace(/\s*['‘’"].*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim();
+/* Name für die Foto-Suche: Art und Sorte, ohne var./subsp. (gleich wie die Liste auf dem Server) */
+const wkLa=p=>{const la=p.la.replace(/[‘’"]/g,"'"),so=/'([^']+)'/.exec(la);return la.replace(/\s*'.*$/,"").replace(/\s+(var\.|subsp\.|ssp\.|f\.)\s.*$/,"").trim()+(so?" '"+so[1].trim()+"'":"")};
+/* einmalig: früher gefundene Fotos für Sorten und Sortengruppen zeigten nur die Gattung oder die Art → neu holen */
+for(const k in WK){const la=k.split("|")[1]||"";if(!WK[k].s3&&(WK_ALIAS[wkNorm(la)]||wkSorten(la).length))delete WK[k]}
 async function wkHol(la,typ){return (await wkServer(la,typ))||wkLookup(la,typ)}
 function wkGet(p){const key=p.id+"|"+p.la;if(wkFrisch(WK[key]))return Promise.resolve(WK[key]);
   if(!WK_PROM.has(key))WK_PROM.set(key,wkHol(wkLa(p),p.typ).then(o=>{WK[key]=o;wkSave();return o}).finally(()=>WK_PROM.delete(key)));
@@ -2388,7 +2456,7 @@ async function abgleich(art){
       const t=Math.max(Date.now(),rt+1);
       return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu,halten:halten&&m.lokalNeu.length>0};
     });
-    syncFehlN=0;syncFehler="";syncNeuToken=false;kontoMelden(art,null);   /* das Konto hat geantwortet */
+    syncFehlN=0;syncFehler="";syncNeuToken=false;kontoMelden(art,null,!!(o&&o.doc));   /* das Konto hat geantwortet */
     if(fremd){
       /* dieses Gerät gehörte noch keinem oder einem anderen Konto: den Stand hier aufheben, dann den Stand des Kontos übernehmen */
       dClear();
@@ -2438,11 +2506,13 @@ const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailab
   :/invalid-argument|too large|exceeds/i.test(c)?"zu viele Daten für das Konto, Code invalid-argument"
   :c?"Fehler: "+c.slice(0,60):"unbekannter Fehler"};
 /* Fehler beim Abgleich auch dem Server melden (nur Code und kurzer Text, keine Daten), damit sie auf der KI-Übersicht stehen
-   und der Grund ohne Nachfragen sichtbar ist. Jede Meldung höchstens alle 10 Minuten; nach einem Fehler auch einmal «ok». */
+   und der Grund ohne Nachfragen sichtbar ist. Jede Meldung höchstens alle 10 Minuten. «ok» kommt nach einem Fehler und sonst einmal am Tag, wenn wirklich etwas im Konto gespeichert wurde. */
 const kMeldZeit={};let kMeldFehler=false;
-function kontoMelden(art,e){
+function kontoMelden(art,e,gespeichert){
   try{
-    const c=e?syncCode(e)||"fehler":"ok";if(!e&&!kMeldFehler)return;kMeldFehler=!!e;
+    const c=e?syncCode(e)||"fehler":"ok",tag=new Date().toISOString().slice(0,10);
+    if(!e&&!kMeldFehler){if(!gespeichert||localStorage.getItem("pkk:okTag")===tag)return;localStorage.setItem("pkk:okTag",tag)}
+    kMeldFehler=!!e;
     const k=c+"|"+art;if(Date.now()-(kMeldZeit[k]||0)<600e3)return;kMeldZeit[k]=Date.now();
     const m=e?String(e&&e.message||e).replace(/nutzer\/[^\s/'"]+/g,"nutzer/…").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,"…@…").slice(0,160):"";
     fetch("/api/konto-meldung",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({s:KONTO_DOK,a:art,c,m,on:navigator.onLine!==false}),keepalive:true}).catch(()=>{});
@@ -4286,7 +4356,7 @@ const SCHRITTE=[
     an(s){const p=$q("#list .p");if(p&&!p.classList.contains("open")){const h=p.querySelector(".head");if(h){h.click();s._auf=p}}},
     aus(s){const p=s._auf;if(p&&p.isConnected&&p.classList.contains("open")){const h=p.querySelector(".head");if(h)h.click()}s._auf=null}},
   {kap:"Lernen",ik:"bluete",el:()=>$i("pdt"),t:"Pflanze des Tages",x:"Jeden Tag eine Pflanze zum Einprägen. Am Abend fragt dich die Seite nach ihrem lateinischen Namen.",tipp:"«Heute ausblenden» versteckt sie bis morgen."},
-  {kap:"Lernen",ik:"lernen",kurz:1,el:()=>$i("lernBtn"),t:"Lernen",x:"Üben mit Wiederholung: Was du noch nicht kannst, kommt öfter dran, was sitzt, seltener. Du schreibst die Antwort, tippst sie an oder lässt dir vorlesen.",tipp:"Mit «Foto → Namen» lernst du die Pflanzen auch zu erkennen."},
+  {kap:"Lernen",ik:"lernen",kurz:1,el:()=>$i("lernBtn"),t:"Lernen",x:"Üben mit Wiederholung: Was du noch nicht kannst, kommt öfter dran. Was sitzt, kommt nach ein paar Tagen von selbst zum Auffrischen wieder, damit du es nicht vergisst.",tipp:"Mit «Foto → Namen» lernst du alle Pflanzen auch zu erkennen, wie an der Prüfung."},
   {kap:"Lernen",ik:"test",kurz:1,el:()=>$i("quizBtn"),t:"Lerntest",x:"Ein Test wie an der Prüfung, mit Punkten und Note. Danach kannst du nur die Fehler nochmals üben."},
   {kap:"Lernen",ik:"test",el:()=>$i("fortBtn"),t:"Fortschritt",x:"Wie viele Pflanzen du sicher kannst, dein Verlauf über die Wochen, der Lernkalender und bis wann du in deinem Tempo alle kannst."},
   {kap:"Lernen",ik:"liste",el:()=>$i("listBtn"),t:"Meine Listen",x:"Stell eigene Pflanzenlisten zusammen, zum Beispiel für die nächste Prüfung. Lernen und Lerntest gehen dann nur mit dieser Liste.",tipp:"Listen und Pflanzen teilst du mit einem Code, zum Beispiel per WhatsApp."},
@@ -4694,7 +4764,7 @@ function qPool(cfg){
   else base=ALL.filter(p=>!p.deleted);
   const kinds=new Set(cfg.kinds);
   if(cfg.mode==="de")return base.filter(p=>p.de);
-  if(cfg.mode==="foto")return base.filter(p=>p.imgs.some(i=>kinds.has(i.k)));
+  if(cfg.mode==="foto")return base.filter(p=>fotoKann(p,kinds));
   return base;
 }
 function qBuild(cfg){
@@ -4704,12 +4774,66 @@ function qBuild(cfg){
   const items=pickPlants(pool,n,cfg.scope==="pick"?"rand":cfg.prio).map(p=>{
     const photos=p.imgs.filter(i=>kinds.has(i.k));
     let mode=cfg.mode;
-    if(mode==="mix"){const av=["la"];if(p.de)av.push("de");if(photos.length)av.push("foto");mode=av[Math.floor(Math.random()*av.length)]}
+    if(mode==="mix"){const av=["la"];if(p.de)av.push("de");if(fotoKann(p,kinds))av.push("foto");mode=av[Math.floor(Math.random()*av.length)]}
     const img=mode==="foto"&&photos.length?photos[Math.floor(Math.random()*photos.length)]:null;
     return {id:p.id,mode,img:img?{id:img.id,k:img.k}:null,ans:{},ov:{},hints:0};
   });
   return {cfg:{mode:cfg.mode,fields:[...cfg.fields],kinds:[...cfg.kinds],n:cfg.n,scope:cfg.scope},items,i:0,done:false,t:Date.now(),hid:0,openR:[]};
 }
+/* ---- Foto-Fragen in Lernen und Lerntest: eigene Fotos aus dem Konto zuerst, sonst geprüfte Internet-Fotos und eigene Fotos auf diesem Gerät.
+   Das gewählte Internet-Foto steht als «web» in der Frage: nach Pause oder Neuladen kommt dasselbe Foto wieder. ---- */
+const FF_KAPUTT=new Set();   /* Fotos, die sich in dieser Sitzung nicht laden liessen */
+const webSauber=x=>!!x&&typeof x==="object"&&typeof x.u==="string"&&/^https:\/\//.test(x.u)&&x.u.length<=600&&KIND_ID.includes(x.k)
+  ?{u:x.u,k:x.k,a:String(x.a||"").slice(0,80),l:String(x.l||"").slice(0,40),d:typeof x.d==="string"&&/^https:\/\//.test(x.d)?x.d.slice(0,600):""}:null;
+/* Kann diese Pflanze mit einem Foto gefragt werden? Nein, wenn sicher bekannt ist, dass es keines gibt, oder die Internet-Fotos ausgeschaltet sind. */
+function fotoKann(p,kinds){
+  if(p.imgs.some(i=>!kinds||kinds.has(i.k)))return true;
+  if(!wkNet()||wkOff(p.id))return false;
+  const o=WK[p.id+"|"+p.la];
+  return !(o&&wkFrisch(o))||WK_KINDS.some(([k])=>(!kinds||kinds.has(k))&&wkList(p,o,k).length>0);
+}
+function fotoWahl(p,o,kinds,nicht){
+  const nach={};
+  for(const [k] of WK_KINDS)if(!kinds||kinds.has(k)){const L=wkList(p,o,k).filter(x=>!nicht.has(x.u)&&!FF_KAPUTT.has(x.u)).slice(0,6);if(L.length)nach[k]=L}
+  /* gibt es Fotos genau dieser Sorte, dann nur diese */
+  if(Object.values(nach).some(L=>L.some(x=>!x.o)))for(const k in nach){nach[k]=nach[k].filter(x=>!x.o);if(!nach[k].length)delete nach[k]}
+  const ks=Object.keys(nach);if(!ks.length)return null;
+  const k=ks[Math.floor(Math.random()*ks.length)],L=nach[k];
+  return webSauber(Object.assign({},L[Math.floor(Math.random()*L.length)],{k}));
+}
+/* Foto für eine Frage holen; neu: ein anderes als bisher. null = es gibt keines (oder kein Internet) */
+async function fotoHol(it,p,kinds,neu){
+  if(it.web&&!neu)return it.web;
+  const alt=it.webAlt||(it.webAlt=[]);if(it.web&&!alt.includes(it.web.u))alt.push(it.web.u);
+  let o=null;try{o=await Promise.race([wkGet(p),new Promise((_,no)=>setTimeout(()=>no(new Error("Zeit")),12000))])}catch(e){o=null}
+  if(!o)return null;
+  let w=fotoWahl(p,o,kinds,new Set(alt));
+  if(!w&&alt.length>1){it.webAlt=it.web?[it.web.u]:[];w=fotoWahl(p,o,kinds,new Set(it.webAlt))}   /* alle gesehen: wieder von vorne */
+  if(w)it.web=w;
+  return w;
+}
+const fotoVorab=(it,p,kinds)=>{if(it&&p&&it.mode==="foto"&&!it.img&&!it.web)fotoHol(it,p,kinds).then(w=>{if(w){const i=new Image();i.referrerPolicy="no-referrer";i.src=w.u}}).catch(()=>{})};
+const fotoArt=x=>KIND_L[x.k]||"Foto";
+/* Aufbau der Foto-Frage. at: Attribut der Knöpfe (data-lz oder data-qz). Der Name der Pflanze steht nirgends, auch nicht im Alternativtext. */
+function fotoFrage(it,at){
+  if(it.img)return `<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="ffz"><span>${fotoArt(it.img)}</span></p>`;
+  if(it.web)return `<div class="ffoto"><img class="qimg" src="${esc(it.web.u)}" alt="Pflanzenfoto zum Bestimmen" referrerpolicy="no-referrer"></div><p class="ffz"><span>${fotoArt(it.web)}${it.web.a?" · Foto: "+esc(it.web.a)+(it.web.l?", "+esc(it.web.l):""):""}</span><button type="button" class="linkbtn" ${at}="fneu">Anderes Foto</button></p>`;
+  return `<div class="ffoto warten" role="status"><p class="qkind">${wkNet()?"Foto wird geladen …":"Für diese Pflanze gibt es kein Foto."}</p></div>`;
+}
+/* kleines Foto in der Auflösung, hier mit Link zur Quelle */
+function fotoLoesung(it,p,h){
+  if(it.mode!=="foto")return "";
+  const st=`style="max-height:${h}px"`;
+  if(it.img)return `<img class="qimg" ${st} src="${blobSrc(it.img.id)}" alt="Foto: ${esc(p.la)}">`;
+  return it.web?`<img class="qimg" ${st} src="${esc(it.web.u)}" alt="Foto: ${esc(p.la)}" referrerpolicy="no-referrer"><p class="ffz"><span>${fotoArt(it.web)}${it.web.a?" · Foto: "+esc(it.web.a):""}</span>${it.web.d?`<a href="${esc(it.web.d)}" target="_blank" rel="noopener">Quelle</a>`:""}</p>`:"";
+}
+/* Nach dem Zeichnen einer Foto-Frage: Foto holen. Gibt es keines, wird mit dem deutschen Namen gefragt, damit die Runde weitergeht. */
+function fotoLaden(it,p,kinds,noch,fertig,ersatz){
+  if(it.mode!=="foto"||it.img||it.web||!wkNet())return;
+  fotoHol(it,p,kinds).then(w=>{if(!noch())return;if(w)fertig();else ersatz()}).catch(()=>{if(noch())ersatz()});
+}
+const FF_ERSATZ="Kein Foto da (kein Internet?). Darum fragt die Seite mit dem deutschen Namen.";
+
 /* Welche Felder gehören zu einer Frage (für Anzeige und Bewertung gleich) */
 function qSpec(it,cfg){
   const p=plantOf(it.id);if(!p)return null;
@@ -4756,7 +4880,7 @@ function qValid(o){
     const ans={},ov={};
     if(x.ans&&typeof x.ans==="object")for(const k of Object.keys(x.ans).slice(0,20))if(typeof x.ans[k]==="string")ans[k]=x.ans[k].slice(0,400);
     if(x.ov&&typeof x.ov==="object")for(const k of Object.keys(x.ov).slice(0,20))if(x.ov[k]===1)ov[k]=1;
-    items.push({id:x.id.slice(0,120),mode:x.mode,img:x.mode==="foto"?(cleanImgs([x.img])[0]||null):null,ans,ov,hints:Math.max(0,Math.min(HINT_MAX,Math.floor(+x.hints)||0))});
+    items.push({id:x.id.slice(0,120),mode:x.mode,img:x.mode==="foto"?(cleanImgs([x.img])[0]||null):null,web:x.mode==="foto"?webSauber(x.web):null,ers:x.ers===1?1:0,ans,ov,hints:Math.max(0,Math.min(HINT_MAX,Math.floor(+x.hints)||0))});
   }
   if(!items.length)return null;
   return {cfg,items,i:Number.isInteger(o.i)?Math.max(0,Math.min(items.length-1,o.i)):0,done:o.done===true,t:+o.t||Date.now(),hid:+o.hid||0,openR:[]};
@@ -4805,6 +4929,7 @@ function qArm(btn,txt){
 function qCfgNow(){return {mode:QC.mode,fields:[...QC.fields],kinds:[...QC.kinds],n:QC.n,scope:QC.scope,prio:QC.prio}}
 function fotoInfo(){
   const w=ALL.filter(p=>!p.deleted&&p.imgs.length);
+  if(wkNet())return "Die Fotos kommen aus dem Internet und sind von KIs geprüft"+(w.length?", eigene Fotos ("+w.length+(w.length===1?" Pflanze":" Pflanzen")+") kommen zuerst":"")+". Es braucht Internet.";
   if(!w.length)return "Noch keine Fotos vorhanden. Fotos lädst du in der geöffneten Pflanzenkarte hoch. Dafür musst du angemeldet sein.";
   return w.length+" Pflanzen haben Fotos ("+KINDS.map(k=>KIND_L[k[0]]+" "+ALL.filter(p=>!p.deleted&&p.imgs.some(i=>i.k===k[0])).length).join(", ")+").";
 }
@@ -4875,7 +5000,8 @@ function viewRun(){
   let q="";
   if(it.mode==="la")q=`<p class="qname">${esc(p.la)}</p><p class="qkind">Schreibe den deutschen Namen${s.sp.length>1?" und die Angaben":""}.</p>`;
   else if(it.mode==="de")q=`<p class="qname deu">${esc(p.de)}</p><p class="qkind">Schreibe den lateinischen Namen.</p>`;
-  else q=it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`:`<p class="qkind">Das Foto gibt es nicht mehr. Schreibe die Namen trotzdem, wenn du sie kennst.</p>`;
+  else q=fotoFrage(it,"data-qz")+`<p class="qkind">Schreibe den lateinischen${p.de?" und den deutschen":""} Namen.</p>`;
+  if(it.ers&&it.mode==="de")q+=`<p class="qhint">${FF_ERSATZ}</p>`;
   const lv=hintLevels(p,it.mode,new Set(s.sp.map(f=>f.k)));
   return `<h2 class="sr" id="qzTitle">Lerntest, Frage ${Q.i+1} von ${n}</h2>
 <div class="qhead"><span>Frage ${Q.i+1} von ${n} · ${MODE_L[it.mode]}</span><span class="qrow"><button class="btn small" data-qz="pause">Pause</button><button class="btn small danger" data-qz="abort">Abbrechen</button></span></div>
@@ -4897,7 +5023,7 @@ function viewResult(){
       const btn=w.ov?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Wertung zurücknehmen</button>`:(w.score<1?`<button class="btn small" data-qz="ov" data-i="${r.idx}" data-f="${w.k}">Als richtig werten</button>`:"");
       return `<div class="rf"><div class="rf-l">${esc(w.l)} <span class="lbl ${c}">${w.ov?"von dir als richtig gewertet":MARK[c][1]}</span></div><div class="rf-a"><small>Deine Antwort</small><span>${typed?esc(typed):"(leer)"}</span></div><div class="rf-r"><small>Richtig</small><span>${esc(w.ref)}</span></div>${w.k==="la"||w.k==="de"?spellHtml(w.k,typed,spRefs(w.k,r.p,r.it.mode)):""}${btn}</div>`;
     }).join("");
-    const img=r.it.mode==="foto"&&r.it.img?`<img class="qimg" style="max-height:180px" src="${blobSrc(r.it.img.id)}" alt="Foto: ${esc(r.p.la)}"><p class="qkind">Foto: ${KIND_L[r.it.img.k]}</p>`:"";
+    const img=open||r.it.img?fotoLoesung(r.it,r.p,180):r.it.web?`<div class="fflazy" data-ffl="${r.idx}"></div>`:"";
     return `<article class="rq ${cls}${open?" open":""}"><button class="rq-h" data-qz="tog" data-i="${r.idx}" aria-expanded="${open}"><span class="mk ${cls}" title="${MARK[cls][1]}">${MARK[cls][0]}<span class="sr"> ${MARK[cls][1]}</span></span><span class="rq-n"><i>${esc(r.p.la)}</i><small>${esc(r.p.de||"kein deutscher Name")} · ${MODE_L[r.it.mode]}${r.hints?" · "+r.hints+(r.hints>1?" Tipps":" Tipp"):""}</small></span><span class="rq-p">${fmtP(r.pts)} / ${r.max}</span></button><div class="rq-d">${r.hints?`<p class="qhint">Tipps benutzt: ${r.hints}${r.pen>0?" · "+fmtP(r.pen)+" Punkte abgezogen":" · kein Abzug, weil nichts richtig war"}</p>`:""}${img}${rows}${merkBox(r.p)}</div></article>`;
   }).join("");
   return `<h2 id="qzTitle">Ergebnis</h2>
@@ -4913,11 +5039,21 @@ function qzRender(focus){
   card.innerHTML=qzView==="run"?viewRun():qzView==="result"?viewResult():qzView==="pick"?pickHtml("qz"):viewSetup();
   if(qzView==="setup")qzSync();
   if(qzView==="pick")pickSync("qz");
+  if(qzView==="run"&&Q)qzFoto();
   /* Der Fokus bleibt immer im Dialog (sonst funktioniert Escape und die Tastatur nach dem Neuzeichnen nicht mehr) */
   let el=focus?card.querySelector(focus):null;
   if(!el){card.tabIndex=-1;el=card}
   try{el.focus({preventScroll:true})}catch(e){}
 }
+function qzFoto(){
+  const it=Q.items[Q.i],p=it&&plantOf(it.id),kinds=new Set(Q.cfg.kinds),mein=()=>qzOpen&&qzView==="run"&&Q&&Q.items[Q.i]===it;
+  if(!p)return;
+  fotoLaden(it,p,kinds,mein,()=>{qSave();qzRenderBehalten()},()=>{if(!p.de)return;it.mode="de";it.ers=1;it.ans={};qSave();qzRender("[data-f]")});
+  const nx=Q.items[Q.i+1];if(nx)fotoVorab(nx,plantOf(nx.id),kinds);
+}
+/* neu zeichnen, ohne den Text und die Stelle im Eingabefeld zu verlieren */
+function qzRenderBehalten(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.f,s=k&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
+  qzRender(k?`[data-f="${k}"]`:null);if(s)try{document.activeElement.setSelectionRange(s[0],s[1])}catch(e){}}
 function qzInert(on){const m=document.querySelector("main");if(m)m.inert=!!on}
 function qzShow(view,focus){
   qzView=view;qzRender(focus);$("quiz").scrollTop=0;
@@ -5000,6 +5136,8 @@ function qzClick(e){
     if(nb&&!nb.disabled)nb.focus();else{const f=$("qzCard").querySelector('[data-f],[data-qz="stc"]');if(f)f.focus()}
     return;
   }
+  if(a==="fneu"){const it=Q.items[Q.i],p=plantOf(it.id);if(!p)return;el.disabled=true;
+    fotoHol(it,p,new Set(Q.cfg.kinds),true).then(w=>{if(!(qzOpen&&qzView==="run"&&Q&&Q.items[Q.i]===it))return;if(w)qSave();else toast("Kein weiteres Foto gefunden.");qzRenderBehalten()});return}
   if(a==="prev")return qGo(-1);
   if(a==="next"){
     if(Q.i<Q.items.length-1)return qGo(1);
@@ -5011,7 +5149,8 @@ function qzClick(e){
   if(a==="tog"){
     const i=+el.dataset.i,at=Q.openR.indexOf(i);
     if(at>=0)Q.openR.splice(at,1);else Q.openR.push(i);
-    const art=el.closest(".rq");art.classList.toggle("open",at<0);el.setAttribute("aria-expanded",String(at<0));return;
+    const art=el.closest(".rq");art.classList.toggle("open",at<0);el.setAttribute("aria-expanded",String(at<0));
+    const lz=art.querySelector("[data-ffl]"),rit=Q.items[i];if(lz&&at<0&&rit&&plantOf(rit.id))lz.outerHTML=fotoLoesung(rit,plantOf(rit.id),180);return;
   }
   if(a==="ov"){
     const it=Q.items[+el.dataset.i],f=el.dataset.f;if(!it)return;
@@ -5062,6 +5201,8 @@ function setupQuiz(){
   card.addEventListener("input",qzInput);
   card.addEventListener("error",e=>{
     const t=e.target;if(!t||t.tagName!=="IMG")return;
+    if(qzView!=="run"){t.remove();return}   /* in der Auswertung ist ein fehlendes Foto kein Problem */
+    {const it=Q&&Q.items[Q.i];if(t.closest(".ffoto")&&it&&it.web){FF_KAPUTT.add(it.web.u);it.web=null;qzRenderBehalten();return}}
     const s=document.createElement("p");s.className="qkind nofoto";s.textContent="Das Foto lässt sich nicht laden. Schreibe die Namen, wenn du sie weisst, sonst lass die Felder leer.";t.replaceWith(s);
   },true);
   $("quiz").addEventListener("keydown",qzKey);
@@ -5072,7 +5213,7 @@ setupQuiz();
 
 /* ---- Lernmodus: Antwort sofort prüfen, falsche Pflanzen kommen wieder, bis alle richtig sind ---- */
 /* Fragen und Bewertung kommen aus dem Lerntest (qSpec), hier gibt es keine Punkte, nur richtig oder falsch. */
-const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und schreibst den deutschen."],["de","Deutsch → Latein","Du siehst den deutschen Namen und schreibst den lateinischen."],["foto","Foto → Namen","Du siehst ein Foto und schreibst beide Namen. Nur Pflanzen mit Foto."],["mix","Alles gemischt","Jede Pflanze wird auf eine zufällige Art gefragt."]];
+const LMODES=[["la","Latein → Deutsch","Du siehst den lateinischen Namen und schreibst den deutschen."],["de","Deutsch → Latein","Du siehst den deutschen Namen und schreibst den lateinischen."],["foto","Foto → Namen","Du siehst ein Foto und schreibst beide Namen, wie an der Prüfung vor der echten Pflanze. Mit «Anderes Foto» siehst du Blatt, Blüte oder die ganze Pflanze."],["mix","Alles gemischt","Jede Pflanze wird auf eine zufällige Art gefragt."]];
 const LMODE_L=Object.fromEntries(LMODES.map(m=>[m[0],m[1]]));
 const LNS=[5,10,20,30,50,"all"];
 const L_SPEC={fields:[]};   /* nur die Namen abfragen */
@@ -5115,7 +5256,7 @@ function lcLoad(){
 function lSave(){if(Lr)store.set("pk:learn",JSON.stringify(Lr));else store.del("pk:learn")}
 function lSaveSoon(){clearTimeout(lTimer);lTimer=setTimeout(lSave,400)}
 const lItemOk=x=>!!x&&typeof x==="object"&&typeof x.id==="string"&&["la","de","foto"].includes(x.mode)&&!!plantOf(x.id);
-const lItemClean=x=>({id:x.id.slice(0,120),mode:x.mode,img:x.mode==="foto"?(cleanImgs([x.img])[0]||null):null});
+const lItemClean=x=>({id:x.id.slice(0,120),mode:x.mode,img:x.mode==="foto"?(cleanImgs([x.img])[0]||null):null,web:x.mode==="foto"?webSauber(x.web):null,ers:x.ers===1?1:0});
 /* Alles aus dem Speicher wird geprüft und neu aufgebaut */
 function lValid(o){
   if(!o||typeof o!=="object"||!o.cfg||typeof o.cfg!=="object"||!LMODES.some(m=>m[0]===o.cfg.mode))return null;
@@ -5150,12 +5291,12 @@ function lPool(cfg){
   if(cfg.scope==="filter"){const t=S.trash;S.trash=false;try{base=ALL.filter(p=>!p.deleted&&visible(p))}finally{S.trash=t}}
   else base=ALL.filter(p=>!p.deleted);
   if(cfg.mode==="la"||cfg.mode==="de")return base.filter(p=>p.de);
-  if(cfg.mode==="foto")return base.filter(p=>p.imgs.length);
-  return base.filter(p=>p.de||p.imgs.length);
+  if(cfg.mode==="foto")return base.filter(p=>fotoKann(p));
+  return base.filter(p=>p.de||fotoKann(p));
 }
 function lItem(p,mode){
   let m=mode;
-  if(mode==="mix"){const av=[];if(p.de)av.push("la","de");if(p.imgs.length)av.push("foto");m=av[Math.floor(Math.random()*av.length)]||"la"}
+  if(mode==="mix"){const av=[];if(p.de)av.push("la","de");if(fotoKann(p))av.push("foto");m=av[Math.floor(Math.random()*av.length)]||"la"}
   const img=m==="foto"&&p.imgs.length?p.imgs[Math.floor(Math.random()*p.imgs.length)]:null;
   return {id:p.id,mode:m,img:img?{id:img.id,k:img.k}:null};
 }
@@ -5167,10 +5308,20 @@ let lzPlanEdit=false;
 function planStart(){
   const i=planInfo();if(!i)return;
   const m=statAll(),base=ALL.filter(p=>!p.deleted&&p.de);
-  let pool=base.filter(p=>!(m[p.id]&&m[p.id].s>=3));if(!pool.length)pool=base;
-  const n=Math.min(pool.length,i.rest||10);
+  const auf=i.rest?wdhListe(m,true).filter(p=>p.de).slice(0,i.wdh):[],auch=new Set(auf.map(p=>p.id));
+  let pool=base.filter(p=>!(m[p.id]&&m[p.id].s>=3));if(!pool.length&&!auf.length)pool=base;
+  const n=Math.min(pool.length,i.rest?i.rest-auf.length:10);
   lcSave();
-  Lr=lBuild({mode:LC.mode==="foto"?"la":LC.mode,n,scope:"all",prio:"weak",ans:"type"},pickPlants(pool,n,"weak"));
+  Lr=lBuild({mode:LC.mode,n:n+auf.length,scope:"all",prio:"weak",ans:"type"},shuffle(pickPlants(pool.filter(p=>!auch.has(p.id)),n,"weak").concat(auf)));
+  if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true;$("lern").hidden=false;qzInert(true)}
+  lNext();
+}
+/* «Auffrischen»: die Pflanzen, die heute wieder dran sind. Immer schriftlich, weil nur Geschriebenes für «sicher» zählt. */
+function wdhStart(){
+  const L=wdhListe(statAll()).filter(p=>LC.mode==="foto"?fotoKann(p):p.de||LC.mode==="mix"&&fotoKann(p)).slice(0,WDH_MAX);
+  if(!L.length){toast("Heute ist nichts mehr dran.");return}
+  lcSave();
+  Lr=lBuild({mode:LC.mode,n:L.length,scope:"all",prio:"weak",ans:"type"},shuffle(L));
   if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true;$("lern").hidden=false;qzInert(true)}
   lNext();
 }
@@ -5228,6 +5379,7 @@ function lAdvance(){
   Lr.tries[id]=(Lr.tries[id]||0)+1;Lr.tipps+=c.hints;
   /* Antippen: Fehler zählen für den Lernstand, richtige Antworten nicht («sicher» wird eine Pflanze nur beim Schreiben) */
   if(!(id in Lr.first)){Lr.first[id]=ok?(c.hints?2:1):0;if(!(ok&&Lr.cfg.ans==="tap"))statPut(id,ok,c.hints>0)}
+  if(!ok&&c.item.web){c.item.webAlt=[...(c.item.webAlt||[]),c.item.web.u];c.item.web=null}   /* kommt mit einem anderen Foto wieder */
   if(ok)Lr.done.push(id);else Lr.wrong.push(c.item);
   Lr.cur=null;
   lNext();
@@ -5250,7 +5402,10 @@ function lzQuick(){
 <p class="qhint">${hn} ${hn===1?"Pflanze ist":"Pflanzen sind"} noch unsicher. Ganz oben: ${h.slice(0,3).map(p=>"<i>"+esc(p.la)+"</i>").join(", ")}${hn>3?" …":""}</p>
 <div class="fg">${nums.map(n=>`<button type="button" class="chip big" data-lz="hard" data-v="${n}">Die ${n} schwierigsten</button>`).join("")}<button type="button" class="chip big" data-lz="hard" data-v="all">${nums.length?"Alle "+hn:hn===1?"Diese eine":"Alle "+hn}</button></div></div>`
   :`<div class="qbox"><b>Meine schwierigsten Pflanzen</b><p class="qhint">Hier erscheinen die Pflanzen, die du falsch hattest, sobald du ein paar Runden gelernt hast.</p></div>`;
-  return `<div class="lzq">${plan}${hard}</div>`;
+  const w=wdhListe(statAll()).length,auf=i&&!edit?"":`<div class="qbox"><b>${w?"Heute wieder dran: "+w+(w===1?" Pflanze":" Pflanzen"):"Auffrischen"}</b>
+<p class="qhint">${w?"Pflanzen, die du schon geübt hast. Was sitzt, kommt nach 7, 21 und 60 Tagen wieder, was noch wackelt, schon am nächsten Tag.":"Heute ist nichts dran. Was du übst, kommt hier von selbst wieder, bevor du es vergisst."}</p>
+${w?`<div class="qrow"><button type="button" class="btn primary" data-lz="wdh">Auffrischen (${Math.min(w,WDH_MAX)})</button></div>`:""}${PUB&&!erZeit()?`<p class="qhint"><button type="button" class="linkbtn" data-lz="erin">Jeden Tag daran erinnern lassen</button></p>`:""}</div>`;
+  return `<div class="lzq">${auf}${plan}${hard}</div>`;
 }
 function pickRowHtml(px,k){
   if(!LISTS.length)return `<div class="pickrow"><span>Du hast noch keine Liste.</span><button type="button" class="btn primary" data-${px}="lnew2">Neue Liste machen</button></div>`;
@@ -5438,9 +5593,8 @@ function lQuestion(c,p,tap){return lQuestion0(c,p,tap)+(c.item.mode!=="foto"&&LC
 function lQuestion0(c,p,tap){
   const it=c.item;
   if(it.mode==="la")return `<p class="qname">${esc(p.la)}</p><p class="qkind">${tap?"Welcher deutsche Name passt?":"Schreibe den deutschen Namen."}</p>`;
-  if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">${tap?"Welcher lateinische Name passt?":"Schreibe den lateinischen Namen."}</p>`;
-  return it.img?`<img class="qimg" src="${blobSrc(it.img.id)}" alt="Pflanzenfoto zum Bestimmen"><p class="qkind">${KIND_L[it.img.k]}. ${tap?"Welche Pflanze ist das?":"Schreibe den lateinischen"+(p.de?" und den deutschen":"")+" Namen."}</p>`
-    :`<p class="qkind">Das Foto gibt es nicht mehr. ${tap?"Wähle trotzdem, wenn du die Pflanze kennst.":"Schreibe die Namen, wenn du sie weisst."}</p>`;
+  if(it.mode==="de")return `<p class="qname deu">${esc(p.de)}</p><p class="qkind">${tap?"Welcher lateinische Name passt?":"Schreibe den lateinischen Namen."}</p>${it.ers?`<p class="qhint">${FF_ERSATZ}</p>`:""}`;
+  return fotoFrage(it,"data-lz")+`<p class="qkind">${tap?"Welche Pflanze ist das?":"Schreibe den lateinischen"+(p.de?" und den deutschen":"")+" Namen."}</p>`;
 }
 function lzAsk(){
   const c=Lr.cur,p=plantOf(c.item.id),s=qSpec(c.item,L_SPEC),tap=Lr.cfg.ans==="tap";
@@ -5467,7 +5621,7 @@ function lzFeedback(){
     const lab=st==="ok"?"Richtig!":c.skip?"Nicht gewusst":"Falsch";
     const m=c.item.mode;
     const prompt=m==="la"?`<p class="qname">${esc(p.la)}</p>`:m==="de"?`<p class="qname deu">${esc(p.de)}</p>`
-      :c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
+      :fotoLoesung(c.item,p,160);
     const opts=(c.opts||[]).map(id=>{const q=plantOf(id);if(!q)return "";
       const cl=id===c.item.id?"ok":id===c.pick?"bad":"dim";
       const mk=cl==="ok"?`<span class="mk ok" aria-hidden="true">✓</span><span class="sr">Richtig:</span>`:cl==="bad"?`<span class="mk bad" aria-hidden="true">✗</span><span class="sr">Deine Wahl, falsch:</span>`:`<span class="mk none" aria-hidden="true"></span>`;
@@ -5485,7 +5639,7 @@ ${nav}`;
     return `<div class="rf"><div class="rf-l">${esc(r.l)} <span class="lbl ${cl}">${r.ov?"von dir als richtig gewertet":MARK[cl][1]}</span></div>${c.skip?"":`<div class="rf-a"><small>Deine Antwort</small><span>${mine?esc(mine):"(leer)"}</span></div>`}<div class="rf-r"><small>Richtig</small><span>${esc(r.ref)}</span></div>${c.skip||(r.k!=="la"&&r.k!=="de")?"":spellHtml(r.k,mine,spRefs(r.k,p,c.item.mode))}</div>`;
   }).join("");
   const ovBtn=anyOv?`<button type="button" class="btn small" data-lz="ov">Wertung zurücknehmen</button>`:(wrongAny&&!c.skip?`<button type="button" class="btn small" data-lz="ov">Als richtig werten</button>`:"");
-  const img=c.item.mode==="foto"&&c.item.img?`<img class="qimg" style="max-height:160px" src="${blobSrc(c.item.img.id)}" alt="Foto: ${esc(p.la)}">`:"";
+  const img=fotoLoesung(c.item,p,160);
   return `<h2 class="sr" id="lzTitle">Ergebnis: ${lab}</h2>${lHead()}
 <div class="fbk ${st}" role="status"><span class="mk ${st}">${MARK[st][0]}</span><b>${lab}</b></div>
 ${again}
@@ -5512,12 +5666,21 @@ function lzRender(focus){
   if(lzView==="run"&&Lr&&Lr.cur&&Lr.cfg.ans==="tap"&&!(Lr.cur.opts&&Lr.cur.opts.length))Lr.cur.opts=tapOpts(Lr.cur.item);
   card.innerHTML=lzView==="hear"&&H?hView():lzView==="run"&&Lr&&Lr.cur?(Lr.cur.checked?lzFeedback():lzAsk()):lzView==="fort"?fortHtml():lzView==="done"?lzDone():lzView==="pick"?lzPick():lzView==="lists"?lzLists():lzSetup();
   {/* Fenstername für Screenreader: die Überschrift, die gerade da ist (im Fortschritt heisst sie fortT) */const lt=document.getElementById("lzTitle")?"lzTitle":document.getElementById("fortT")?"fortT":"lzTitle";$("lern").setAttribute("aria-labelledby",lt)}if(lzView==="setup")lzSync();
+  if(lzView==="run"&&Lr&&Lr.cur&&!Lr.cur.checked)lzFotoLaden();
   if(lzView==="pick")lzPickSync();
   /* Der Fokus bleibt immer im Dialog (sonst gehen Tastatur und Escape nach dem Neuzeichnen verloren) */
   let el=focus?card.querySelector(focus):null;
   if(!el){card.tabIndex=-1;el=card}
   try{el.focus({preventScroll:true})}catch(e){}
 }
+function lzFotoLaden(){
+  const c=Lr.cur,p=plantOf(c.item.id),mein=()=>lzOpen&&lzView==="run"&&Lr&&Lr.cur===c&&!c.checked;
+  if(!p)return;
+  fotoLaden(c.item,p,null,mein,()=>{lSave();lzRenderBehalten()},()=>{if(!p.de)return;c.item.mode="de";c.item.ers=1;c.ans={};c.opts=Lr.cfg.ans==="tap"?tapOpts(c.item):null;lSave();lzRender("[data-f],[data-lz=pick]")});
+  const nx=Lr.queue[0];if(nx)fotoVorab(nx,plantOf(nx.id),null);
+}
+function lzRenderBehalten(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.f,s=k&&a.selectionStart!=null?[a.selectionStart,a.selectionEnd]:null;
+  lzRender(k?`[data-f="${k}"]`:Lr&&Lr.cfg.ans==="tap"?"[data-lz=pick]":null);if(s)try{document.activeElement.setSelectionRange(s[0],s[1])}catch(e){}}
 function lzShow(view,focus){lzView=view;lzRender(focus);$("lern").scrollTop=0}
 function lzOpenDialog(){
   if(!lzOpen){lzFocusBack=document.activeElement;lzOpen=true}
@@ -5542,6 +5705,7 @@ function lzClick(e){
   if(a==="lnew"){PICK=new Set();LEDIT="";PICKQ.lz="";lzFrom="lists";lzShow("pick","#lzListName");return}
   if(a==="lshare"){const l=listOf(el.dataset.v);if(!l)return;shareOpen({ids:l.ids,list:l.name});return}
   if(a==="lshareown"){shPickOpen();return}
+  if(a==="erin"){erOpen();return}
   if(a==="limport"){importOpen();return}
   if(a==="lren"){const l=listOf(el.dataset.v);if(!l)return;const d=el.closest("li").firstElementChild,id="lren_"+l.id.replace(/[^a-z0-9_-]/gi,"");
     d.innerHTML=`<label for="${id}">Neuer Name</label><input type="text" class="lren" id="${id}" maxlength="60" autocomplete="off" value="${esc(l.name)}"><span class="qrow"><button type="button" class="btn small primary" data-lz="lrenok" data-v="${esc(l.id)}">Speichern</button><button type="button" class="btn small" data-lz="lrenweg" data-v="${esc(l.id)}">Abbrechen</button></span>`;
@@ -5562,11 +5726,12 @@ function lzClick(e){
   if(a==="hard"){
     const h=hardList(),n=el.dataset.v==="all"?h.length:Math.min(+el.dataset.v,h.length);if(!n)return;
     if(LC.ans==="hear"){lcSave();hStart(shuffle(h.slice(0,n)));return}
-    lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak",ans:LC.ans},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?p.imgs.length:LC.mode==="mix"?(p.de||p.imgs.length):p.de));
+    lcSave();Lr=lBuild({mode:LC.mode==="foto"||LC.mode==="mix"?LC.mode:LC.mode,n,scope:"all",prio:"weak",ans:LC.ans},shuffle(h.slice(0,n)).filter(p=>LC.mode==="foto"?fotoKann(p):LC.mode==="mix"?(p.de||fotoKann(p)):p.de));
     if(!Lr.total){Lr=null;const m=$("lzMsg");if(m)m.textContent="Für diese Art gibt es bei deinen schwierigen Pflanzen nichts zu fragen.";return}
     lNext();return;
   }
   if(a==="today")return planStart();
+  if(a==="wdh")return wdhStart();
   if(a==="plansave"){
     const v=($("lzDate")||{}).value||"";
     if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){const m=$("lzPlanMsg");if(m)m.textContent="Wähle zuerst das Datum der Prüfung.";return}
@@ -5594,6 +5759,8 @@ function lzClick(e){
     const c=Lr&&Lr.cur;if(!c||c.checked||Lr.cfg.ans!=="tap"||!(c.opts||[]).includes(el.dataset.v))return;
     c.pick=el.dataset.v;c.checked=true;c.skip=false;lSave();lzShow("run","[data-lz=next]");return;
   }
+  if(a==="fneu"){const c=Lr&&Lr.cur,p=c&&plantOf(c.item.id);if(!p)return;el.disabled=true;
+    fotoHol(c.item,p,null,true).then(w=>{if(!(lzOpen&&lzView==="run"&&Lr&&Lr.cur===c&&!c.checked))return;if(w)lSave();else toast("Kein weiteres Foto gefunden.");lzRenderBehalten()});return}
   if(a==="check")return lCheck(false);
   if(a==="skip")return lCheck(true);
   if(a==="ov"){
@@ -5646,13 +5813,16 @@ function setupLern(){
   lcLoad();pickLoad();listsLoad();
   $("lernBtn").onclick=lzOpenDialog;$("fortBtn").onclick=fortOpen;
   $("listBtn").onclick=lzOpenLists;
-  $("planBar").addEventListener("click",e=>{if(e.target.closest("#planGo"))planStart()});
+  $("planBar").addEventListener("click",e=>{if(e.target.closest("#planGo"))planStart();else if(e.target.closest("#wdhGo"))wdhStart()});
   const card=$("lzCard");
   card.addEventListener("click",lzClick);
   card.addEventListener("change",lzChange);
   card.addEventListener("input",lzInput);
   card.addEventListener("error",e=>{
     const t=e.target;if(!t||t.tagName!=="IMG")return;
+    {const fg=t.closest(".lzfoto figure");if(fg){fg.remove();return}}
+    if(lzView!=="run"||Lr&&Lr.cur&&Lr.cur.checked){t.remove();return}   /* in der Auflösung ist ein fehlendes Foto kein Problem */
+    if(t.closest(".ffoto")&&Lr&&Lr.cur&&Lr.cur.item.web){FF_KAPUTT.add(Lr.cur.item.web.u);Lr.cur.item.web=null;lzRenderBehalten();return}
     const s=document.createElement("p");s.className="qkind nofoto";s.textContent="Das Foto lässt sich nicht laden. Schreibe die Namen, wenn du sie weisst, sonst tippe auf «Weiss ich nicht».";t.replaceWith(s);
   },true);
   $("lern").addEventListener("keydown",lzKey);
@@ -5807,6 +5977,15 @@ function fortCal(v){
   return `<div class="fcal" role="img" aria-label="Lernkalender: an ${n} der letzten ${cells.length} Tage gelernt">${cells.join("")}</div>
 <p class="fleg">Weniger <i class="fk l0"></i><i class="fk l1"></i><i class="fk l2"></i><i class="fk l3"></i><i class="fk l4"></i> Mehr</p>`;
 }
+/* Was kommt wann wieder dran: heute, morgen und in den nächsten 7 Tagen */
+function fortWdh(m,pl){
+  const h=dayStart(Date.now()),T=pl.filter(p=>m[p.id]&&m[p.id].t>0).map(p=>wdhIn(m[p.id],h));
+  if(!T.length)return `<p class="qhint">Sobald du geübt hast, siehst du hier, wann welche Pflanzen wieder dran sind.</p>`;
+  const heute=T.filter(x=>x<=0).length,morgen=T.filter(x=>x===1).length,woche=T.filter(x=>x>1&&x<=7).length;
+  return `<ul class="fnums drei"><li><b>${heute}</b><span>heute dran</span></li><li><b>${morgen}</b><span>morgen</span></li><li><b>${woche}</b><span>in 2 bis 7 Tagen</span></li></ul>
+<p class="qhint">Je öfter du eine Pflanze richtig hast, desto länger ist die Pause: 1, 3, 7, 21 und dann 60 Tage.</p>
+${heute?`<button type="button" class="btn primary small" data-lz="wdh">Auffrischen (${Math.min(heute,WDH_MAX)})</button>`:""}`;
+}
 function fortHtml(){
   vlMark();
   const v=vlLoad(),m=statAll(),pl=ALL.filter(p=>!p.deleted),tot=pl.length,sure=p=>!!(m[p.id]&&m[p.id].s>=3);
@@ -5824,6 +6003,7 @@ function fortHtml(){
 <div class="fbar big" role="progressbar" aria-label="Pflanzen sicher" aria-valuemin="0" aria-valuemax="${tot}" aria-valuenow="${safe}"><i style="width:${pct}%"></i></div>
 <p class="qhint">${pct} % sicher · ${seen} schon geübt · ${tot-seen} noch neu. Sicher heisst: dreimal nacheinander auf Anhieb richtig.</p></section>
 <ul class="fnums"><li><b>${st}</b><span>${st===1?"Tag":"Tage"} Serie</span></li><li><b>${best}</b><span>beste Serie</span></li><li><b>${lt}</b><span>Lerntage</span></li><li><b>${wk}</b><span>Antworten in 7 Tagen</span></li></ul>
+<section class="ls" aria-labelledby="fsW"><h3 class="lsh" id="fsW">Wieder dran</h3>${fortWdh(m,pl)}</section>
 <section class="ls" aria-labelledby="fsV"><h3 class="lsh" id="fsV">Verlauf</h3>${fortChart(v,tot)}</section>
 <section class="ls" aria-labelledby="fsP"><h3 class="lsh" id="fsP">Prognose</h3><p class="fprog">${fortPrognose(v,safe,tot)}</p></section>
 <section class="ls" aria-labelledby="fsK"><h3 class="lsh" id="fsK">Lernkalender</h3>${fortCal(v)}</section>
@@ -6283,13 +6463,14 @@ async function kkPhotos(list,job,step){
     for(const [k] of WK_KINDS){const own=(p.imgs||[]).find(i=>i.k===k);if(own)r[k]=kkOwn(own)}
     const need=WK_KINDS.map(x=>x[0]).filter(k=>!r[k]);
     if(need.length&&!wkOff(p.id)&&wkNet()){
-      const key=p.id+"|"+p.la;let o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
+      const key=p.id+"|"+p.la;let o=wkFrisch(WK[key])||navigator.onLine===false?WK[key]||null:null;
       /* zuerst die fertige Liste vom Server (schnell): zählt nicht zu den 60 eigenen Suchen */
       if(!o&&navigator.onLine!==false){o=await wkServer(wkLa(p),p.typ);if(o){WK[key]=o;wkSave()}}
       if(!o&&neu<60&&navigator.onLine!==false){neu++;try{o=await wkGet(p)}catch(e){o=null}}
+      if(!o)o=WK[key]||null;   /* neue Suche ging nicht: lieber die bisherigen Fotos als keine */
       if(o){
         const ask=[];
-        for(const k of need){const L3=wkList(p,o,k).slice(0,3).filter(x=>/^https:\/\//.test(x.u||"")),u=L3.map(x=>x.u);if(!u.length)continue;
+        for(const k of need){const L0=wkList(p,o,k),L3=(L0.some(x=>!x.o)?L0.filter(x=>!x.o):L0).slice(0,3).filter(x=>/^https:\/\//.test(x.u||"")),u=L3.map(x=>x.u);if(!u.length)continue;
           const pk=p.la+"|"+k+"|"+u.join(" ");
           if(u.length===1)r[k]=u[0];
           else if(L3.some(x=>typeof x.q==="number")){let b=0;L3.forEach((x,i)=>{if((x.q??-1)>(L3[b].q??-1))b=i});r[k]=u[b]}else if(Number.isInteger(picks[pk])&&u[picks[pk]])r[k]=u[picks[pk]];else ask.push({k,u,pk})}
@@ -6408,20 +6589,92 @@ async function offRun(list){
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   for(const p of list){
     if(job.stop)break;i++;
-    const key=p.id+"|"+p.la;let o=WK[key]&&Date.now()-WK[key].t<WK_DAYS*864e5?WK[key]:null;
+    const key=p.id+"|"+p.la;let o=wkFrisch(WK[key])||navigator.onLine===false?WK[key]||null:null;
     /* zuerst die fertige Liste vom Server (schnell, ohne KI): zählt nicht zu den 40 eigenen Suchen */
     if(!o&&navigator.onLine){o=await wkServer(wkLa(p),p.typ);if(o){WK[key]=o;wkSave()}}
     if(!o){if(neu>=40){skip++;continue}if(!navigator.onLine){msg.textContent="Keine Verbindung. Versuche es mit Internet nochmals.";break}
-      neu++;try{o=await wkGet(p)}catch(e){o=null}}
+      neu++;try{o=await wkGet(p)}catch(e){o=WK[key]||null}}
     if(!o)continue;
     const urls=[];for(const [k] of WK_KINDS)for(const x of wkList(p,o,k).slice(0,WK_N))if(/^https:\/\//.test(x.u||""))urls.push(x.u);
     await Promise.all(urls.map(async u=>{try{if(await c.match(u,{ignoreVary:true})){have++;return}
-      const r=await fetch(u,{mode:"cors",credentials:"omit"});if(r.ok){await c.put(u,r);ok++}else bad++}catch(e){bad++;if(e&&e.name==="QuotaExceededError")job.stop=true}}));
+      const r=await fetch(u,{mode:"cors",credentials:"omit"});if(r.ok){await c.put(u,r);ok++}else bad++}catch(e){bad++;if(e&&e.name==="QuotaExceededError")job.stop=job.voll=true}}));
     if(bar)bar.style.width=Math.round(i/list.length*100)+"%";
     msg.textContent=`${i} von ${list.length} Pflanzen · ${ok+have} Fotos gespeichert`;
   }
   job.done=true;go.disabled=false;if($("offDel"))$("offDel").hidden=false;
-  msg.textContent=`Fertig: ${ok+have} Fotos sind auf diesem Gerät gespeichert${bad?`, ${bad} konnten nicht gespeichert werden`:""}.${skip?` ${skip} Pflanzen sind noch nicht gesucht: Tippe morgen nochmals auf «Fotos speichern».`:""}`;
+  msg.textContent=`${job.voll?"Der Speicher ist voll":"Fertig"}: ${ok+have} Fotos sind auf diesem Gerät gespeichert${bad?`, ${bad} konnten nicht gespeichert werden`:""}.${skip?` ${skip} Pflanzen sind noch nicht gesucht: Tippe morgen nochmals auf «Fotos speichern».`:""}`;
+}
+/* ---- Lern-Erinnerung: jeden Tag zur gewählten Zeit eine Nachricht auf dieses Gerät (Web Push, gratis). Freiwillig, gilt nur für dieses Gerät.
+   Der Server kennt nur die Geräte-Adresse und die Zeit. Wie viele Pflanzen dran sind, liegt auf dem Gerät und nur dort (Speicher «pk-erinnerung»). ---- */
+const ER_KEY="pkk:erinnerung",ER_C="pk-erinnerung",ER_ZEITEN=["06:30","07:00","12:00","16:00","17:00","18:00","19:00","20:00","21:00"];
+const ER_OK=()=>PUB&&"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const erZeit=()=>{const v=localStorage.getItem(ER_KEY);return ER_ZEITEN.includes(v)?v:""};
+const erMin=z=>+z.slice(0,2)*60+ +z.slice(3);
+/* für die nächsten 30 Tage ausrechnen, wie viele Pflanzen dann dran wären */
+async function erMerken(){
+  if(typeof caches==="undefined"||!erZeit())return;
+  const m=statAll(),h=dayStart(Date.now()),dran={},iso=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+  const E=ALL.filter(p=>!p.deleted&&m[p.id]&&m[p.id].t>0).map(p=>wdhIn(m[p.id],h));
+  for(let i=0;i<30;i++){const d=new Date(h);d.setDate(d.getDate()+i);dran[iso(d)]=E.filter(x=>x<=i).length}
+  const geuebt=ALL.some(p=>m[p.id]&&m[p.id].t>=h)?iso(h):"";
+  try{const c=await caches.open(ER_C);await c.put("./erinnerung.json",new Response(JSON.stringify({dran,geuebt}),{headers:{"content-type":"application/json"}}))}catch(e){}
+}
+const erSenden=b=>fetch("/api/erinnerung",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)});
+async function erAbo(neu){
+  const reg=await navigator.serviceWorker.ready;let a=await reg.pushManager.getSubscription();
+  if(a||!neu)return a;
+  const k=(await (await fetch("/api/erinnerung",{cache:"no-store"})).json()).k;
+  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uDec(k)});
+}
+async function erEin(zeit){
+  if(await Notification.requestPermission()!=="granted")throw new Error("Dieses Gerät erlaubt der Seite keine Nachrichten. Du kannst es in den Einstellungen des Browsers bei dieser Seite erlauben.");
+  const a=await erAbo(true),r=await erSenden({e:a.endpoint,an:true,zeit:erMin(zeit)});
+  if(!r.ok)throw new Error(r.status===429?"Im Moment sind zu viele Geräte angemeldet.":"Der Server hat die Erinnerung nicht angenommen. Versuch es später nochmals.");
+  localStorage.setItem(ER_KEY,zeit);await erMerken();
+}
+async function erAus(){
+  localStorage.removeItem(ER_KEY);
+  try{const a=await erAbo(false);if(a){await erSenden({e:a.endpoint,an:false}).catch(()=>{});await a.unsubscribe()}}catch(e){}
+  try{await caches.delete(ER_C)}catch(e){}
+}
+function erOpen(){
+  const d=shBox(),z=erZeit(),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1,app=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  const geht=ER_OK();
+  d.innerHTML=`<h2 id="shTitle">Lern-Erinnerung</h2>
+<p>Jeden Tag zur gleichen Zeit eine kurze Nachricht auf dieses Gerät, zum Beispiel «12 Pflanzen sind heute wieder dran». Antippen startet das Auffrischen.</p>
+${geht?`<div class="fld"><label for="erZ">Uhrzeit</label><select id="erZ">${ER_ZEITEN.map(t=>`<option${t===(z||"18:00")?" selected":""}>${t}</option>`).join("")}</select></div>
+<p class="qhint">Gespeichert werden nur die Geräte-Adresse für die Nachricht und die Uhrzeit, nicht was du lernst. Es kostet nichts.</p>`
+  :`<p class="qhint">${ios&&!app?"Auf dem iPhone und iPad geht das nur mit der Seite auf dem Home-Bildschirm: unten auf «Teilen» tippen, «Zum Home-Bildschirm» wählen, die Seite dort öffnen und hier nochmals einschalten.":"Dieser Browser kann leider keine Erinnerungen anzeigen. In Chrome, Edge, Firefox oder Safari geht es."}</p>`}
+<p class="qmsg" role="status" aria-live="polite" id="erMsg">${geht&&z?"Eingeschaltet: jeden Tag um "+z+" Uhr.":""}</p>
+<div class="qrow">${geht?`<button type="button" class="btn primary" id="erGo">${z?"Uhrzeit ändern":"Einschalten"}</button><button type="button" class="btn" id="erProbe"${z?"":" hidden"}>Probe schicken</button><button type="button" class="btn" id="erWeg"${z?"":" hidden"}>Ausschalten</button>`:""}<button type="button" class="btn" id="erZu">Schliessen</button></div>`;
+  $("erZu").onclick=()=>d.close();
+  if(geht){
+    const msg=$("erMsg"),tu=async(b,warte,fn)=>{b.disabled=true;msg.textContent=warte;try{msg.textContent=await fn()}catch(e){msg.textContent=e&&e.message&&!/Failed|NetworkError|abort/i.test(e.message)?e.message:"Das hat nicht geklappt. Bist du mit dem Internet verbunden?"}b.disabled=false};
+    const zeig=an=>{$("erProbe").hidden=$("erWeg").hidden=!an;$("erGo").textContent=an?"Uhrzeit ändern":"Einschalten"};
+    $("erGo").onclick=()=>tu($("erGo"),"Wird eingeschaltet …",async()=>{const t=$("erZ").value;await erEin(t);zeig(true);return "Eingeschaltet: jeden Tag um "+t+" Uhr. Mit «Probe schicken» siehst du gleich, ob es klappt."});
+    $("erProbe").onclick=()=>tu($("erProbe"),"Probe wird geschickt …",async()=>{await erMerken();const a=await erAbo(false);const r=a&&await erSenden({e:a.endpoint,test:true});
+      if(!r||!r.ok)throw new Error("Die Probe ging nicht. Schalte die Erinnerung aus und wieder ein.");return "Verschickt. Die Nachricht sollte in wenigen Sekunden kommen. Kommt nichts, sind Nachrichten auf diesem Gerät für den Browser ausgeschaltet."});
+    $("erWeg").onclick=()=>tu($("erWeg"),"Wird ausgeschaltet …",async()=>{await erAus();zeig(false);return "Ausgeschaltet."});
+  }
+  if(!d.open)d.showModal();
+}
+/* Antippen der Nachricht: gleich auffrischen; ist nichts dran, Lernen öffnen */
+function erStart(){
+  if(typeof lzOpen!=="undefined"&&lzOpen&&["run","hear"].includes(lzView)||typeof qzOpen!=="undefined"&&qzOpen||!$("sheet").hidden)return;   /* mitten im Lernen oder Bearbeiten: nichts wegnehmen */
+  if($("shBox")&&$("shBox").open)$("shBox").close();
+  if(wdhListe(statAll()).length)wdhStart();else if(!lzOpen)lzOpenDialog();
+}
+if(PUB&&"serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.auffrischen)erStart()});
+  const h=()=>{if(location.hash==="#auffrischen"){history.replaceState(null,"",location.pathname+location.search);setTimeout(erStart,300)}};
+  addEventListener("hashchange",h);h();
+  if(erZeit()){
+    setTimeout(erMerken,3000);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)erMerken()});
+    /* hat der Browser die Anmeldung erneuert oder verloren: höchstens einmal pro Tag still nachmelden */
+    setTimeout(async()=>{try{const t=new Date().toDateString();if(!ER_OK()||Notification.permission!=="granted"||localStorage.getItem("pkk:erTag")===t)return;
+      const a=await erAbo(true);if(a&&(await erSenden({e:a.endpoint,an:true,zeit:erMin(erZeit())})).ok)localStorage.setItem("pkk:erTag",t)}catch(e){}},8000);
+  }
 }
 /* ---- «Stimmt etwas nicht?»: Angabe melden, eine KI prüft sie; Meldungen kommen auf die Prüfliste ---- */
 const MELD_K="pk:meld";
@@ -6507,6 +6760,7 @@ async function shHash(){
   const t=$("tools");
   const k=document.createElement("button");k.type="button";k.id="kkBtn";k.className="btn small";k.textContent="Karteikarten drucken";k.onclick=kkOpen;t.appendChild(k);
   if(OFF_OK){const o=document.createElement("button");o.type="button";o.id="offBtn";o.className="btn small";o.textContent="Fotos für unterwegs";o.onclick=offOpen;t.appendChild(o)}
+  if(PUB){const o=document.createElement("button");o.type="button";o.id="erBtn";o.className="btn small";o.textContent="Lern-Erinnerung";o.onclick=erOpen;t.appendChild(o)}
   meldSync();
   setTimeout(()=>{shHash().catch(()=>{})},300);
   setTimeout(()=>{if(typeof pwVorgabe==="function")pwVorgabe()},1500);
@@ -6521,7 +6775,7 @@ async function shHash(){
   const druck=mk("mDruck","Drucken / Excel"),mehr=mk("mMehr","Mehr");
   const pD=druck.querySelector(".menu-p"),pM=mehr.querySelector(".menu-p");
   tools.append(druck,mehr);
-  const IN_D=["kkBtn","csvBtn","wordBtn"],IN_M=["offBtn","trashBtn","meldBtn"];
+  const IN_D=["kkBtn","csvBtn","wordBtn"],IN_M=["erBtn","offBtn","trashBtn","meldBtn"];
   function place(){
     IN_D.forEach(id=>{const b=$(id);if(b&&b.parentElement!==pD)pD.appendChild(b)});
     IN_M.forEach(id=>{const b=$(id);if(b&&b.parentElement!==pM)pM.appendChild(b)});

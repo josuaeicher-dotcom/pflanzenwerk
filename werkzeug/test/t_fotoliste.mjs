@@ -11,7 +11,7 @@ if (!m) { console.log('FAIL LISTE fehlt im Worker'); console.log('FEHLER 1'); pr
 const LISTE = JSON.parse(m[1]);
 ok(LISTE.length > 100 && LISTE.every(p => p.la && typeof p.typ === 'string'), 'Liste beider Seiten im Worker: ' + LISTE.length);
 ok(new Set(LISTE.map(p => p.la)).size === LISTE.length, 'Liste ohne doppelte Namen');
-ok(!LISTE.some(p => /['‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)), 'Namen wie auf der Seite gekürzt (ohne Sorte/var.)');
+ok(!LISTE.some(p => /[‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)) && LISTE.some(p => p.la === "Corylus avellana 'Contorta'") && LISTE.some(p => p.la === 'Corylus avellana'), 'Namen wie auf der Seite: mit Sorte, ohne var./subsp.');
 
 // ---- Ersatz für Dienste ----
 let ua = [], aiCalls = 0, kaputt = new Set();
@@ -91,7 +91,7 @@ ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fr
   await W.default.scheduled({ cron: '* 4-20 * * *' }, e3, { waitUntil() {} });
   ok(d3.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'Minutentakt holt fehlende Fotoliste nach: ' + Q.la); }
 // nach dem Prüfen (nichts mehr offen) im gleichen Takt weitersuchen
-{ const d4 = neu(), e4 = envOf(d4); alleFertig(d4, T); alleListen(d4, T); const Q = LISTE[9]; d4.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
+{ const d4 = neu(), e4 = envOf(d4); d4.setze('aufgeraeumt', '1'); alleFertig(d4, T); alleListen(d4, T); const Q = LISTE[9]; d4.sql.exec('DELETE FROM liste WHERE la=?', Q.la);
   d4.vormerken('https://upload.wikimedia.org/eins.jpg', 'Acer campestre', 'Baum', 1);
   await W.default.scheduled({ cron: '* 4-20 * * *' }, e4, { waitUntil() {} });
   ok(d4.sql.exec("SELECT k FROM foto WHERE u='https://upload.wikimedia.org/eins.jpg'").toArray().length === 1 && d4.sql.exec('SELECT 1 FROM liste WHERE la=?', Q.la).toArray().length === 1, 'nach dem Prüfen im gleichen Takt weitergesucht: ' + Q.la); }
@@ -104,6 +104,20 @@ ok(J2.c.length === 1 && J2.c[0].b === undefined && J2.c[0].a.length === 160, 'fr
 // fremde Webseite darf nicht fragen
 const fremd = await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://boese.example' }, body: '{"la":"Abies alba"}' }), env, { waitUntil() {} });
 ok(fremd.status === 403, 'fremde Webseiten bekommen keine Liste');
+/* Sorte, die noch nicht nachgeschlagen ist: solange die Fotos der Art, markiert, und morgen nochmals fragen */
+{ const d5 = neu(), e5 = envOf(d5), hol5 = la => W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la, typ: 'Strauch' }) }), e5, { waitUntil() {} }).then(x => x.json());
+  const c = [1, 2, 3].map(i => ({ u: `https://upload.wikimedia.org/art${i}.jpg`, k: 'blatt', z: 1 })); d5.listeMerken('Corylus avellana', '', c); c.forEach(x => d5.merke(x.u, { k: 'blatt', q: 2, von: 'cf+groq' }));
+  let j = await hol5("Corylus avellana 'Contorta'");
+  ok(j.out && j.out.blatt.length === 3 && j.out.blatt.every(x => x.o === 1) && j.offen > 0, 'Sorte ohne eigene Liste: Fotos der Art, als solche markiert, nur vorläufig');
+  d5.listeMerken("Corylus avellana 'Contorta'", '', [{ ...c[0], o: 1 }, { u: 'https://upload.wikimedia.org/sorte.jpg', k: 'blatt', z: 1 }]); d5.merke('https://upload.wikimedia.org/sorte.jpg', { k: 'blatt', q: 1, von: 'cf+groq' });
+  j = await hol5("Corylus avellana 'Contorta'");
+  ok(j.offen === 0 && /sorte/.test(j.out.blatt[0].u) && !j.out.blatt[0].o && j.out.blatt[1].o === 1, 'mit eigener Liste: Foto der Sorte zuerst, auch mit tieferer Note');
+  /* einmalige Umstellung: Sortengruppen mit Gattungs-Fotos werden neu gesucht, das Gedächtnis der Fotos bleibt */
+  const d6 = neu(); d6.listeMerken('Begonia Rex-Gruppe', '', c); d6.listeMerken('Acer campestre', '', c);
+  for (const la of ['Begonia Rex-Gruppe', 'Acer campestre']) d6.sql.exec('INSERT OR REPLACE INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', la, T, T);
+  d6.setze('aufgeraeumt', ''); d6.merke(c[0].u, { k: 'blatt', q: 2, von: 'cf+groq' }); await d6.lauf(false, { art: 'ruhe' });
+  const da = la => d6.sql.exec('SELECT 1 FROM liste WHERE la=?', la).toArray().length + d6.sql.exec('SELECT 1 FROM pflanze WHERE la=?', la).toArray().length;
+  ok(da('Begonia Rex-Gruppe') === 0 && da('Acer campestre') === 2 && d6.wert('aufgeraeumt') === '1' && d6.sql.exec('SELECT COUNT(*) AS n FROM foto').one().n === 1, 'Umstellung: Begonia Rex wird neu gesucht, Acer campestre und die Urteile bleiben'); }
 // Nurias Worker kennt den Weg auch
 if (fs.existsSync('../https-nuria-willi-pflanzenwerk/worker.js')) {
   const WN = await ladeWorker('../https-nuria-willi-pflanzenwerk/worker.js');

@@ -22,7 +22,9 @@ ok(d.json('konto_meld', []).length === 1, 'gleiche Meldung innerhalb einer Minut
 jetzt += 5 * 60e3;
 r = await melde({ s: 'pflanzen', a: 'first', c: 'ok' });
 m = d.json('konto_meld', []);
-ok(m.length === 2 && m[1].s === 'nuria' && m[1].c === 'ok', 'Nuria (KONTO_DOK «pflanzen») wird als «nuria» gespeichert, «ok» auch');
+ok(m.length === 1 && d.json('konto_ok', {}).nuria === jetzt, 'Nuria (KONTO_DOK «pflanzen»): «ok» ohne Fehler davor merkt nur die Zeit');
+await melde({ s: 'josua', a: 'up', c: 'ok' }); m = d.json('konto_meld', []);
+ok(m.length === 2 && m[1].c === 'ok' && d.json('konto_ok', {}).josua === jetzt, 'Josua: «ok» nach einem Fehler steht in der Liste');
 r = await melde({ s: 'josua', a: 'up', c: 'permission-denied' }, { origin: 'https://evil.example' });
 ok(r.status === 403, 'fremde Herkunft: 403');
 r = await melde({ s: 'jemand', a: 'up', c: 'x' });
@@ -37,9 +39,14 @@ d.standZuletzt = null;
 r = await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} });
 const h = await r.text();
 ok(/id="konto-abgleich"/.test(h) && /Speichern ins Konto/.test(h), 'KI-Übersicht hat die Karte «Speichern ins Konto»');
-ok(/Zuletzt hat das Speichern nicht geklappt: permission-denied/.test(h), 'KI-Übersicht nennt den letzten Fehler');
+ok(/Josua: Das Speichern klappt nicht: permission-denied/.test(h) && !/Nuria: Das Speichern klappt nicht/.test(h), 'KI-Übersicht nennt den offenen Fehler, nur bei Josua');
+ok(/data-k="konto">[\s\S]{0,120}Problem/.test(h), 'Kachel «Speichern ins Konto»: Problem');
+/* klappt es danach wieder, ist der Fehler nicht mehr offen */
+jetzt += 61e3; await melde({ s: 'josua', a: 'up', c: 'ok' }); d.standZuletzt = null;
+{ const g = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text();
+  ok(/Klappt\. Zuletzt gespeichert: Josua /.test(g) && /data-k="konto">[\s\S]{0,120}klappt/.test(g), 'nach «ok»: klappt, mit Zeit des letzten Speicherns'); }
 ok(!/<script>alert/.test(h), 'nichts Ungeprüftes auf der Seite');
 jetzt += 15 * 864e5; d.standZuletzt = null;
 r = await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} });
-ok(/Keine Probleme beim Speichern ins Konto/.test(await r.text()), 'nach 14 Tagen ohne Meldung: «Keine Probleme»');
+ok(/Klappt\. Zuletzt gespeichert: /.test(await r.text()), 'nach 14 Tagen: alte Fehler weg, letzter Erfolg steht da');
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);

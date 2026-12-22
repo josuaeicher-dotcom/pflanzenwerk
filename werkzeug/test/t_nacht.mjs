@@ -10,7 +10,7 @@ if (!m) { console.log('FAIL LISTE fehlt im Worker'); console.log('FEHLER 1'); pr
 const LISTE = JSON.parse(m[1]);
 ok(LISTE.length > 400 && LISTE.every(p => p.la && typeof p.typ === 'string'), 'Liste beider Seiten im Worker: ' + LISTE.length);
 ok(new Set(LISTE.map(p => p.la)).size === LISTE.length, 'Liste ohne doppelte Namen');
-ok(!LISTE.some(p => /['‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)), 'Namen wie auf der Seite gekürzt (ohne Sorte/var.)');
+ok(!LISTE.some(p => /[‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)), 'Namen wie auf der Seite: ohne var./subsp.');
 
 // ---- Ersatz für Dienste ----
 let ua = [], aiCalls = 0, kaputt = new Set();
@@ -75,17 +75,20 @@ aiCalls = 0; a = await d.arbeit(true);
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
 ok(a.art === 'ruhe' && aiCalls === 0 && offen(d) === 10, 'Kontingent leer: Ruhe');
 
-// 6) Wiederholung nach 30 Tagen: neu nachschlagen, gemerkte Fotos neu beurteilen
+// 6) Wiederholung nach 30 Tagen: neu nachschlagen. Gute Urteile bleiben, nur Urteile von Cloudflare allein (früher) werden nochmals geprüft
 d = neu(); const X = LISTE[3];
 alleFertig(d, T, [X.la]);
 d.sql.exec('INSERT INTO pflanze(la, n, fertig, t, vt) VALUES(?, 0, 1, ?, ?)', X.la, T - 31 * 864e5, T - 31 * 864e5);
 d.sql.exec('INSERT OR IGNORE INTO liste(la, j, t) VALUES(?, ?, ?)', X.la, '{"w":"","c":[]}', T - 31 * 864e5);
 const altU = 'https://upload.wikimedia.org/thumb/' + encodeURIComponent('File:' + X.la + ' leaf 1.jpg') + '/480px-x.jpg';
 d.merke(altU, { k: 'bluete', q: 1, von: 'cf' }); d.sql.exec('UPDATE foto SET t=? WHERE u=?', T - 31 * 864e5, altU);
+const gutU = 'https://upload.wikimedia.org/thumb/' + encodeURIComponent('File:' + X.la + ' leaf 2.jpg') + '/480px-x.jpg';
+d.merke(gutU, { k: 'pflanze', q: 2, von: 'groq+cf' }); d.sql.exec('UPDATE foto SET t=? WHERE u=?', T - 31 * 864e5, gutU);
 a = await d.arbeit(true);
 ok(a.art === 'suchen' && a.la === X.la && a.wieder === true, 'Wiederholung: älteste Pflanze, wieder');
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
-ok(d.sql.exec('SELECT prio FROM offen WHERE u=?', altU).toArray()[0]?.prio === 2, 'gemerktes Foto wieder in Warteschlange (Priorität 2)');
+ok(d.sql.exec('SELECT prio FROM offen WHERE u=?', altU).toArray()[0]?.prio === 2, 'altes Urteil von Cloudflare allein: wieder in der Warteschlange (Priorität 2)');
+ok(d.sql.exec('SELECT prio FROM offen WHERE u=?', gutU).toArray().length === 0, 'gutes Urteil von zwei KIs: wird nicht nochmals geprüft');
 await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} }); await W.default.scheduled(NACHT, envOf(d), { waitUntil() {} });
 const f = d.sql.exec('SELECT k, t FROM foto WHERE u=?', altU).one();
 ok(f.k === 'blatt' && f.t === T, 'Foto neu beurteilt (Blatt, heute)');

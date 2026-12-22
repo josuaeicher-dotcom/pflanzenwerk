@@ -32,7 +32,7 @@ globalThis.fetch = f0;
 const p = e.kiPause('cheapllm') - T;
 ok(p > 0 && p <= 2 * 60e3, 'abgelehntes Foto: CheapLLM nur ca. 1 Minute Pause (' + Math.round(p / 1e3) + ' s)');
 ok(/422/.test(e.kiStand('cheapllm').grund), 'Grund nennt den Fehlercode 422');
-{ const html = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(); ok(!/So richtest du die Schlüssel ein/.test(html), 'Schlüssel-Anleitung von der Übersicht entfernt'); ok(/So arbeiten die KIs zusammen/.test(html) && /zwei dasselbe sagen/.test(html) && /Groq → Z\.ai/.test(html), 'Übersicht erklärt die Zusammenarbeit und die Reihenfolge'); }
+{ const html = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(); ok(!/So richtest du die Schlüssel ein/.test(html), 'Schlüssel-Anleitung von der Übersicht entfernt'); ok(/So entscheiden die KIs/.test(html) && /Zwei müssen einig sein/.test(html) && /Groq → Z\.ai/.test(html), 'Übersicht erklärt die Zusammenarbeit und die Reihenfolge'); }
 { /* nicht erreichbar: echter Grund steht da; eigenes Teilanfragen-Limit pausiert die KI nicht */
   const g = new W.FotoGedaechtnis(neuesCtx(), { GROQ_API_KEY: 'g' }), f1 = globalThis.fetch, gq = { id: 'groq', name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', secret: 'GROQ_API_KEY', bild: 'b', text: 't' };
   globalThis.fetch = async () => { throw new Error('Too many subrequests.'); };
@@ -68,7 +68,7 @@ ok(/422/.test(e.kiStand('cheapllm').grund), 'Grund nennt den Fehlercode 422');
   ok(wm && wm.n === 2 && wm.b === 1 && pn && pn.n === 1 && st.fotos === 2 && st.unklar === 1, 'Fotos nach Quelle gezählt (Wikimedia 2, davon 1 brauchbar; Pl@ntNet 1)');
   const env2 = { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => g } };
   const h = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env2, { waitUntil() {} })).text();
-  ok(/Systemübersicht/.test(h) && /Wikimedia Commons/.test(h) && /Pl@ntNet/.test(h), 'Übersicht zeigt Foto-Quellen');
+  ok(/Der Weg eines Fotos/.test(h) && /Wikimedia Commons/.test(h) && /Pl@ntNet/.test(h), 'Übersicht zeigt Foto-Quellen');
   ok(/GBIF/.test(h) && /gpt-oss-120b/.test(h) && /deepseek-v4.1-flash-1017/.test(h) && /llama-4-scout/i.test(h), 'Übersicht zeigt Steckbrief-Quellen und welches Modell was macht');
   ok(/class="fluss"/.test(h) && /50\s?%/.test(h) && /Llama 4 Scout/.test(h) && /DeepSeek V4.1 Flash/.test(h) && /title="deepseek-v4.1-flash-1017"/.test(h), 'besser: Datenfluss, Anteil brauchbar in %, lesbare Modellnamen (genaue Kennung im Tooltip)');
 }

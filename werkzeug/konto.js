@@ -60,7 +60,7 @@ async function abgleich(art){
       const t=Math.max(Date.now(),rt+1);
       return {doc:{data:m.data,t,kt:m.kt,v:2},data:m.data,t,kt:m.kt,lokalNeu:m.lokalNeu,halten:halten&&m.lokalNeu.length>0};
     });
-    syncFehlN=0;syncFehler="";syncNeuToken=false;kontoMelden(art,null);   /* das Konto hat geantwortet */
+    syncFehlN=0;syncFehler="";syncNeuToken=false;kontoMelden(art,null,!!(o&&o.doc));   /* das Konto hat geantwortet */
     if(fremd){
       /* dieses Gerät gehörte noch keinem oder einem anderen Konto: den Stand hier aufheben, dann den Stand des Kontos übernehmen */
       dClear();
@@ -110,11 +110,13 @@ const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailab
   :/invalid-argument|too large|exceeds/i.test(c)?"zu viele Daten für das Konto, Code invalid-argument"
   :c?"Fehler: "+c.slice(0,60):"unbekannter Fehler"};
 /* Fehler beim Abgleich auch dem Server melden (nur Code und kurzer Text, keine Daten), damit sie auf der KI-Übersicht stehen
-   und der Grund ohne Nachfragen sichtbar ist. Jede Meldung höchstens alle 10 Minuten; nach einem Fehler auch einmal «ok». */
+   und der Grund ohne Nachfragen sichtbar ist. Jede Meldung höchstens alle 10 Minuten. «ok» kommt nach einem Fehler und sonst einmal am Tag, wenn wirklich etwas im Konto gespeichert wurde. */
 const kMeldZeit={};let kMeldFehler=false;
-function kontoMelden(art,e){
+function kontoMelden(art,e,gespeichert){
   try{
-    const c=e?syncCode(e)||"fehler":"ok";if(!e&&!kMeldFehler)return;kMeldFehler=!!e;
+    const c=e?syncCode(e)||"fehler":"ok",tag=new Date().toISOString().slice(0,10);
+    if(!e&&!kMeldFehler){if(!gespeichert||localStorage.getItem("pkk:okTag")===tag)return;localStorage.setItem("pkk:okTag",tag)}
+    kMeldFehler=!!e;
     const k=c+"|"+art;if(Date.now()-(kMeldZeit[k]||0)<600e3)return;kMeldZeit[k]=Date.now();
     const m=e?String(e&&e.message||e).replace(/nutzer\/[^\s/'"]+/g,"nutzer/…").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,"…@…").slice(0,160):"";
     fetch("/api/konto-meldung",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({s:KONTO_DOK,a:art,c,m,on:navigator.onLine!==false}),keepalive:true}).catch(()=>{});

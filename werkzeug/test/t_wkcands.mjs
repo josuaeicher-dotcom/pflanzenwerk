@@ -53,7 +53,7 @@ function load(src, isNew) {
   } else {
     code = src.slice(src.indexOf('const wkWho='), src.indexOf('/* Prüfen, was ein Foto zeigt')).replace(/async function wkJson\(u\)\{[^\n]*\n/, '');
   }
-  return new Function('__calls', '__fix', '__ver', PRELUDE + code + '\nreturn {wkCands:typeof wkCands==="function"?wkCands:null,wkLookup};');
+  return new Function('__calls', '__fix', '__ver', PRELUDE + code + '\nreturn {wkCands:typeof wkCands==="function"?wkCands:null,wkLookup,such:typeof wkSuchName==="undefined"?null:wkSuchName,sorten:typeof wkSorten==="undefined"?null:wkSorten};');
 }
 
 let calls = [];
@@ -84,8 +84,24 @@ for (const [name, ver] of [['mit Prüfung', verAgree], ['ohne Prüfung', () => n
   const n2 = load(NEW, true)([], fixture, ver), o2 = load(OLD, false)([], fixture, ver);
   const a = strip(await o2.wkLookup('Acer campestre', 'Baum')), b = strip(await n2.wkLookup('Acer campestre', 'Baum'));
   /* s2 = Merkzeichen «mit der neuen Suche gesucht» (seit 6.12.: alte Ergebnisse mit wenigen Fotos werden einmal neu gesucht) */
-  ok(b.s2 === 1, 'neues Ergebnis trägt das Merkzeichen s2 ' + name); delete b.s2;
+  ok(b.s2 === 1 && b.s3 === 1, 'neues Ergebnis trägt die Merkzeichen s2 und s3 ' + name); delete b.s2; delete b.s3;
   ok(JSON.stringify(a) === JSON.stringify(b), 'wkLookup findet dieselben Fotos wie vorher ' + name);
+}
+/* Sorten und Sortengruppen: nicht mehr die Fotos der ganzen Gattung */
+if (N && N.such) {
+  const S = N.such;
+  ok(S("Pelargonium Peltatum-Gruppe") === 'Pelargonium peltatum' && S("Pelargonium Zonale-Gruppe") === 'Pelargonium × hortorum', 'Hänge-Geranie und aufrechte Geranie suchen verschiedene Fotos');
+  ok(new Set(['Semperflorens', 'Rex', 'Elatior', 'Tuberhybrida'].map(x => S(`Begonia ${x}-Gruppe`))).size === 4, 'vier Begonien-Gruppen, vier verschiedene Namen');
+  ok(S('Fuchsia-Hybriden') === 'Fuchsia × hybrida' && S('Petunia-Hybriden') === 'Petunia' && S('Gazania Cultivars') === 'Gazania' && S('Begonia Xy-Gruppe') === 'Begonia', 'Hybriden mit Bindestrich, übrige Gruppen → Gattung');
+  ok(S("Acer palmatum 'Dissectum'") === 'Acer palmatum' && S('Laburnum x watereri ‘Vossii’') === 'Laburnum × watereri', 'Art ohne Sorte, x wird ×');
+  ok(JSON.stringify(N.sorten("Corylus avellana 'Contorta'")) === '[["Corylus avellana","Contorta"]]' && !N.sorten('Acer campestre').length && N.sorten("Sedum 'Herbstfreude'").length === 2, 'Sorte erkannt, Art ohne Sorte nicht');
+  const fx = u => u.includes(encodeURIComponent("Category:Acer campestre 'Elsrijk'")) ? pages([file(1, "File:Acer campestre 'Elsrijk' tree.jpg"), file(2, 'File:Elsrijk 2.jpg')])
+    : u.includes('generator=search') && decodeURIComponent(u).includes('"Elsrijk"') ? pages([file(1, "File:Acer campestre 'Elsrijk' leaf.jpg"), file(2, 'File:Acer campestre leaf 1.jpg'), file(3, 'File:Elsrijk Strasse.jpg')]) : fixture(u);
+  const n3 = load(NEW, true)([], fx, verAgree), r = await n3.wkCands("Acer campestre 'Elsrijk'"), so = r.cand.filter(x => !x.o), t = x => decodeURIComponent(x.u);
+  ok(so.length === 3 && so.every(x => /Elsrijk/.test(t(x))) && !so.some(x => /Strasse/.test(t(x))), 'Sorte: nur Fotos, deren Titel Gattung und Sorte nennt (oder im Ordner der Sorte liegen): ' + so.length);
+  ok(['pflanze', 'blatt', 'bluete'].every(k => { const L = r.cand.filter(x => x.k === k), i = L.findIndex(x => x.o); return L.length <= 10 && (i < 0 || L.slice(i).every(x => x.o)); }), 'Fotos der Art füllen nur auf und sind markiert');
+  const o = await n3.wkLookup("Acer campestre 'Elsrijk'", 'Baum');
+  ok(['pflanze', 'blatt', 'bluete'].every(k => { const i = o[k].findIndex(x => x.o); return i < 0 || o[k].slice(i).every(x => x.o); }), 'nach der KI-Prüfung: Sorte bleibt vor Art, auch bei tieferer Note');
 }
 console.log(fails ? 'FEHLER ' + fails : 'ALLE OK');
 process.exit(fails ? 1 : 0);

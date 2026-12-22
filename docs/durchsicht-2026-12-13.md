@@ -81,3 +81,24 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Offen: Warum Firestore heute ablehnte, ist noch nicht belegt (ein Login im eingebauten Browser lief ab). Die Meldungen auf der
   KI-Übersicht zeigen den Code. Bei permission-denied die Regeln in der Firebase-Konsole prüfen:
   match /nutzer/{uid}/{dok=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }
+
+## Nachtrag 22.12. (Josua: «optimiere alles, suche Fehler, baue ein, was gut ist»)
+Gefundene Fehler
+- **Falsche Fotos bei Sortengruppen und Sorten.** `wkSuchName` machte aus «Begonia Rex-Gruppe», «Begonia Elatior-Gruppe» usw. nur «Begonia»:
+  vier Begonien, zwei Geranien und zwei Phloxe hatten genau dieselben Fotos (live geprüft). Und die Seite liess Sorten beim Suchen ganz weg
+  (Korkenzieher-Hasel zeigte normale Hasel). Neu: `WK_ALIAS` (Gruppe → passende Art), `wkSorte` (Commons-Ordner «Art 'Sorte'» und Titel-Suche),
+  Fotos der Art füllen nur auf und tragen `o:1`. Die LISTE im Worker führt Sorten einzeln. Einmalige Umstellung im Gedächtnis: Schlüssel `aufgeraeumt`.
+  Geräte holen betroffene Pflanzen neu (Merkzeichen `s3`).
+- «Fuchsia-Hybriden» wurde wegen des Bindestrichs nie gefunden (hing 8 Tage).
+- KI-Seite zählte Antworten der KIs als «geprüfte Fotos» (23'447 statt 11'954). Neu Zähler `fo`/`fb` pro Tag, Tage davor nachgezählt (`verlauf_alt_v` 2).
+  Am Tag der Umstellung ergänzen sich beide Zahlen.
+- Art «x» zählte als brauchbar; «489 von 488 Pflanzen»; fertiges Datum trotz leerer Warteschlange; Cohere 525 übrig trotz Monatslimit; Gemini 10 $ und 20 $.
+- Nach 30 Tagen wären alle 11'954 Fotos nochmals zur KI gegangen. Neu nur neue Fotos und alte Urteile von Cloudflare allein (`von='cf'`).
+- Groq meldet 100 Anfragen pro Tag (nicht 1000): die Seite nimmt jetzt die gemeldete Grenze.
+- Bearbeiten: «Abbrechen» und Esc verwarfen Eingaben ohne Nachfrage. Excel-Datei: Texte mit = + - @ wurden Formeln. Word-Datei: Steuerzeichen machten sie kaputt.
+Neu
+- «Foto → Namen» mit den geprüften Internet-Fotos (vorher brauchte es eigene Fotos, es gab keine). Test `t_fotofrage.py`.
+- «Auffrischen»: Geübtes kommt nach 1, 3, 7, 21 und 60 Tagen wieder dran (`WDH`, `wdhListe`). Test `t_heute.py`.
+- Lern-Erinnerung per Web Push (`/api/erinnerung`, Tabelle `erinnerung`, Cron ruft `erinnern()`). Der Schlüssel entsteht im Durable Object und
+  bleibt dort. Die Nachricht ist leer, den Text schreibt der Service Worker aus dem Gerätespeicher `pk-erinnerung`. Tests `t_erinnerung.mjs`, `t_erinnerung_seite.py`.
+- KI-Seite gekürzt (12'600 → ca. 4'000 px am PC): Doppeltes weg, Einzelheiten in drei aufklappbaren Teilen; Speichern ins Konto zeigt den letzten Erfolg (einmal pro Tag und Gerät).
