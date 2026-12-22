@@ -30,8 +30,8 @@ html[data-ansicht] #pwBearb,html[data-ansicht] #pwNeu,html[data-ansicht] #pwSchr
 #ansBand{position:relative;z-index:60;overflow-anchor:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 16px;background:var(--accent,#2e5d3a);color:var(--accent-ink,#fff);font-size:.95rem;line-height:1.4}
 #ansBand b{font-weight:700}#ansBand button{background:transparent;color:inherit;border:1.5px solid currentColor;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;min-height:40px}
 #ansBand button:focus-visible{outline:3px solid currentColor;outline-offset:2px}
-</style><script>window.PW_LISTE="/pflanzenwerk/liste.json";</script><script>window.PK_API="/api/angaben";</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin><script>
+</style><script>window.PW_LISTE="/pflanzenwerk/liste.json";</script><script>window.PK_API="/api/angaben";/* Oeschberg-Liste: seit dem 22.12.2026 auf Wunsch nicht mehr auf der Seite (Knopf, Rundgang, Zeile im Steckbrief, Filter). Alles ist noch da, siehe docs/weitermachen.md */window.OE_AN=window.OE_AN===true;</script><script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin><script>
 /* Aussehen vom letzten Mal sofort setzen, bevor etwas gezeichnet wird: sonst blitzt beim Öffnen kurz das Standard-Aussehen auf. Gemerkt wird es am Schluss der Seite (pkc:au, nur auf diesem Gerät). */
 (()=>{const r=document.documentElement;if(r.dataset.ansicht)return;let o=null;try{o=JSON.parse(localStorage.getItem("pkc:au")||"null")}catch(e){}
 const d=o&&o.d&&typeof o.d==="object"?o.d:{au:"feldbuch",nav:"rechts",liste:"raster2",breite:"voll",titel:"normal",suche:"normal"};
@@ -1119,7 +1119,7 @@ html .btn.konto,html .hero .row .btn.konto{background:var(--accent)!important;co
     <button class="btn" id="listBtn">Meine Listen</button>
     <button class="btn" id="famBtn">Familien</button>
     <button class="btn" id="pwBtn">Pflanzenwerk</button>
-    <button class="btn" id="oeBtn" aria-pressed="false">Oeschberg-Liste</button>
+    <button class="btn" id="oeBtn" aria-pressed="false" hidden>Oeschberg-Liste</button>
   </div>
   <button class="btn konto" id="kontoBtn">Konto</button>
 </header>
@@ -1715,7 +1715,7 @@ function rowsOf(p,vis){
   if(vis("erk"))rows.push(["Merkmale",p.erk]);
   if(vis("grp"))rows.push(["Gruppe",groupsOf(p).join(", ")]);
   if(vis("fam"))rows.push(["Familie",p.fam]);
-  if(vis("grp")){const l=ljVon(p);if(l)rows.push(["Oeschberg-Liste",l])}
+  if(window.OE_AN&&vis("grp")){const l=ljVon(p);if(l)rows.push(["Oeschberg-Liste",l])}
   if(vis("hoehe"))rows.push(["Wuchs",p.hoehe]);
   if(vis("bluete"))rows.push(["Blüte",(p.farben.length?colText(p)+", ":"")+monthText(p)]);
   if(vis("laub"))rows.push(["Laub",p.laub]);
@@ -1880,7 +1880,7 @@ function setupUI(){
   chips($("fVw"),withBreaks(VERW,VERW_BREAK),S.vw,"vw");
   chips($("fSt"),Object.keys(ST).map(k=>({v:k,l:ST[k]})),S.st);
   chips($("fCol"),Object.keys(COL).map(k=>({v:k,l:COL[k][1],c:COL[k][0]})),S.col);
-  chips($("fSp"),[{v:"h",l:"schwierig für mich"},{v:"k",l:"lerne ich noch"},{v:"1",l:"1. Lehrjahr"},{v:"g",l:"giftig"},{v:"n",l:"Neophyt (invasiv)"},{v:"q",l:"Angabe unsicher (?)"},{v:"f",l:"mit Foto"}],S.sp);
+  chips($("fSp"),[{v:"h",l:"schwierig für mich"},{v:"k",l:"lerne ich noch"}].concat(window.OE_AN?[{v:"1",l:"1. Lehrjahr"}]:[],[{v:"g",l:"giftig"},{v:"n",l:"Neophyt (invasiv)"},{v:"q",l:"Angabe unsicher (?)"},{v:"f",l:"mit Foto"}]),S.sp);
   MON.forEach((m,i)=>{const o=document.createElement("option");o.value=i+1;o.textContent=m;$("fMon").appendChild(o)});
   const opt=(id,list)=>{const el=$(id);list.forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;el.appendChild(o)})};
   opt("fHoe",[["1","bis 30 cm"],["2","30–100 cm"],["3","1–3 m"],["4","über 3 m"]]);
@@ -1919,7 +1919,7 @@ function setupUI(){
   $("reset").onclick=()=>{window.PW_FILTER=null;oeDa="";oeK.clear();S.typ.clear();S.flor.clear();S.vw.clear();S.st.clear();S.col.clear();S.sp.clear();S.mon=S.fam=S.hoe=S.lau=S.bod="";["fMon","fFam","fHoe","fLau","fBod"].forEach(id=>{$(id).value=""});document.querySelectorAll("#filters .chip").forEach(c=>c.setAttribute("aria-pressed","false"));render()};
   try{const pf=JSON.parse(store.get("pk:prefs")||"{}");if(["la","de","typ"].includes(pf.sort)){S.sort=pf.sort;$("fSort").value=pf.sort}if(["de","la"].includes(pf.learn)){S.learn=pf.learn;$("fLearn").value=pf.learn;document.body.dataset.learn=pf.learn}}catch(e){}
   $("list").addEventListener("click",onList);
-  $("oeBtn").onclick=()=>oeAuf(!OE);$("oeZu").onclick=()=>oeAuf(false);
+  $("oeBtn").hidden=!window.OE_AN;$("oeBtn").onclick=()=>oeAuf(!OE);$("oeZu").onclick=()=>oeAuf(false);
   $("list").addEventListener("click",e=>{if(e.target.closest("[data-oenochmal]")){OE=false;oeAuf(true,1)}});
   $("oeBand").addEventListener("click",e=>{const b=e.target.closest("[data-oe]");if(!b)return;const v=b.dataset.v;
     if(b.dataset.oe==="lern"){listeLernen("amt-neu");return}
@@ -3182,8 +3182,8 @@ async function pkAllesErsetzen(data,grund){
 }
 /* einmal beim Laden: höchstens alle 6 Stunden den Stand dieses Geräts aufheben */
 setTimeout(()=>{pkStaendeGeraet().then(a=>{if(!a[0]||Date.now()-a[0].t>6*3600e3)pkStandMerken("auto")})},4000);
-/* ---- Konto (Firebase): Anmelden mit E-Mail und Passwort, alles wird online im Konto gespeichert und auf allen Geräten gleich gehalten.
-   Gespeichert wird ein Dokument nutzer/{uid}/daten/pflanzen mit allen Einträgen «pk:…» dieses Browsers.
+/* ---- Konto: Anmelden mit E-Mail und Passwort (Firebase), alles wird online im Konto gespeichert und auf allen Geräten gleich gehalten.
+   Gespeichert wird ein Dokument daten/pflanzen mit allen Einträgen «pk:…» dieses Browsers, beim eigenen Dienst (/api/konto).
    Ohne Internet oder ohne Anmeldung läuft die Seite wie bisher nur auf dem Gerät. ---- */
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
@@ -3213,12 +3213,61 @@ const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.get
    «Meine Listen», die Einstellungen davor und der Fortschritt zählen nicht: dort wird nach dem Neuladen dieselbe Ansicht wieder geöffnet. */
 const beschaeftigt=()=>(typeof lzOpen!=="undefined"&&lzOpen&&["run","hear","pick"].includes(lzView))||(typeof qzOpen!=="undefined"&&qzOpen&&qzView==="run")||!$("sheet").hidden;
 function ansichtMerken(){try{const v=typeof lzOpen!=="undefined"&&lzOpen?"lz:"+lzView:typeof qzOpen!=="undefined"&&qzOpen?"qz:"+qzView:"";v?sessionStorage.setItem("pkk:ansicht",v):sessionStorage.removeItem("pkk:ansicht")}catch(e){}}
+/* ---- Speicher des Kontos: eigener Dienst /api/konto (Klasse «Konto» im Worker) statt Firestore. doc, getDoc, setDoc … heissen und arbeiten wie dort,
+   damit der Rest der Seite gleich bleibt. Der Inhalt geht gepackt hin und her (etwa fünfmal kleiner). ---- */
+const kdFehler=(code,text)=>Object.assign(new Error(text||code),{code}),kdKann=typeof CompressionStream==="function"&&typeof DecompressionStream==="function";
+const KD_CODE={400:"invalid-argument",401:"unauthenticated",403:"permission-denied",409:"aborted",413:"invalid-argument",429:"resource-exhausted",507:"resource-exhausted"};
+const kdZeit=ms=>typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined;
+async function kdRuf(art,ref,body,kopf,mehr){
+  const u=FB&&FB.auth.currentUser||fbUser;if(!u||u.uid!==ref.uid)throw kdFehler("unauthenticated","nicht angemeldet");
+  const n=body?body.byteLength||body.length:0;let r;
+  const headers=Object.assign({authorization:"Bearer "+await u.getIdToken()},kopf);
+  /* keepalive: eine kleine Änderung kommt auch noch an, wenn man die Seite gleich danach schliesst */
+  try{r=await fetch("/api/konto?k="+encodeURIComponent(ref.k)+(mehr||""),{method:art,headers,body,cache:"no-store",keepalive:n>0&&n<2e4,signal:kdZeit(2e4+n/20)})}catch(e){throw kdFehler("unavailable","keine Verbindung zum Konto")}
+  if(r.ok||art==="GET"&&r.status===404)return r;
+  throw kdFehler(KD_CODE[r.status]||"unavailable","Konto-Dienst "+r.status);
+}
+async function kdPack(o){const s=JSON.stringify(o);if(!kdKann||s.length<800)return [s,"0"];return [await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(),"1"]}
+const kdLies=async r=>JSON.parse(r.headers.get("x-z")==="1"?await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text():await r.text());
+const KD={
+  doc:(db,...p)=>({uid:String(p[1]),k:p.slice(2).map(String).join("/")}),
+  async getDoc(ref){
+    const r=await kdRuf("GET",ref,undefined,undefined,kdKann?"":"&auf=1");
+    if(r.status!==404){const d=await kdLies(r);return {exists:()=>true,data:()=>d,v:+r.headers.get("x-v")||0}}
+    const alt=await kdAlt(ref);if(alt){try{await KD.setDoc(ref,alt,0)}catch(e){if(e.code!=="aborted")throw e}return KD.getDoc(ref)}
+    return {exists:()=>false,data:()=>undefined,v:0};
+  },
+  /* wenn = erwartete Fassung (0 = gibt es noch nicht); ohne wird einfach geschrieben */
+  async setDoc(ref,o,wenn){const [b,z]=await kdPack(o);await kdRuf("PUT",ref,b,Object.assign({"x-z":z},wenn==null?{}:{"x-wenn":String(wenn)}))},
+  async deleteDoc(ref){await kdRuf("DELETE",ref)},
+  async allesWeg(uid){await kdRuf("DELETE",{uid,k:"*"})},
+  /* lesen, rechnen, schreiben: Hat inzwischen ein anderes Gerät gespeichert, beginnt es von vorne. So überschreiben sich zwei Geräte nie. */
+  async runTransaction(db,fn){
+    for(let i=0;;i++){
+      const V=new Map(),neu=[],r=await fn({get:async ref=>{const s=await KD.getDoc(ref);V.set(ref.k,s.v);return s},set:(ref,o)=>{neu.push([ref,o])}});
+      try{for(const [ref,o] of neu)await KD.setDoc(ref,o,V.get(ref.k));return r}
+      catch(e){if(e.code!=="aborted"||i>=5)throw e;await new Promise(z=>setTimeout(z,120+Math.random()*400))}
+    }
+  }
+};
+/* Umzug: Fehlt etwas im neuen Speicher, einmal im alten nachsehen (Firestore, nur lesen). Google lässt den Dienst für das Projekt zurzeit nicht zu;
+   gibt es ihn je wieder her, kommt so jedes alte Stück von selbst herüber. Nach dem ersten Nein wird bis zum nächsten Laden nicht mehr gefragt. */
+let kdAltZu=false;
+const kdWert=w=>"stringValue" in w?w.stringValue:"integerValue" in w?+w.integerValue:"doubleValue" in w?+w.doubleValue:"booleanValue" in w?w.booleanValue:"mapValue" in w?kdFelder(w.mapValue.fields):"arrayValue" in w?(w.arrayValue.values||[]).map(kdWert):null;
+const kdFelder=f=>Object.fromEntries(Object.entries(f||{}).map(([k,w])=>[k,kdWert(w)]));
+async function kdAlt(ref){
+  if(kdAltZu)return null;
+  try{
+    const u=FB.auth.currentUser||fbUser,r=await fetch("https://firestore.googleapis.com/v1/projects/"+FB_CONFIG.projectId+"/databases/(default)/documents/nutzer/"+ref.uid+"/"+ref.k.split("/").map(encodeURIComponent).join("/")+"?key="+FB_CONFIG.apiKey,{headers:{authorization:"Bearer "+await u.getIdToken()},signal:kdZeit(6000)});
+    if(r.status===404)return null;if(!r.ok){kdAltZu=true;return null}
+    const o=kdFelder((await r.json()).fields);return Object.keys(o).length?o:null;
+  }catch(e){kdAltZu=true;return null}
+}
 const kontoRef=()=>FB.doc(FB.db,"nutzer",fbUser.uid,"daten",KONTO_DOK);
-/* Stand im Konto lesen und schreiben, wenn möglich als Transaktion: zwei Geräte gleichzeitig überschreiben sich nicht */
-async function kontoTx(fn){
+/* Stand im Konto lesen und schreiben als Transaktion: zwei Geräte gleichzeitig überschreiben sich nicht */
+function kontoTx(fn){
   const ref=kontoRef();
-  if(FB.runTransaction)return FB.runTransaction(FB.db,async tx=>{const s=await tx.get(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)tx.set(ref,o.doc);return o});
-  const s=await FB.getDoc(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)await FB.setDoc(ref,o.doc);return o;
+  return FB.runTransaction(FB.db,async tx=>{const s=await tx.get(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)tx.set(ref,o.doc);return o});
 }
 /* Abgleich: Gerät und Konto zusammenführen (pkMerge, wie Git). art: "up" nach einer Änderung, "down" wenn die Seite sichtbar wird, "first" nach dem Laden */
 async function abgleich(art){
@@ -3286,7 +3335,7 @@ async function abgleich(art){
 }
 /* Fehler beim Speichern ins Konto nicht verschweigen (sonst fehlen Listen auf dem anderen Gerät, ohne dass man es merkt) */
 let syncFehlN=0,syncFehler="";
-const syncCode=e=>String(e&&(e.code||e.name)||"").replace(/^firestore\//,"").slice(0,40);
+const syncCode=e=>String(e&&(e.code||e.name)||"").slice(0,40);
 const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailable|network|offline|failed to fetch/i.test(c)||navigator.onLine===false?"keine Internetverbindung"
   :/unauth/i.test(c)?"die Anmeldung beim Konto ist abgelaufen, Code unauthenticated"
   :/permission/i.test(c)?"das Konto nimmt gerade nichts an, Code permission-denied"
@@ -3466,18 +3515,9 @@ async function kontoClick(e){
       catch(err){kDelLink="";say("Der Link ist abgelaufen oder schon gebraucht. Schick dir eine neue E-Mail.");return}
       kDelLink="";
       say("Konto wird gelöscht …");clearTimeout(syncTimer);syncDirty=false;
-      const uid=u.uid,fs=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"fotos"));
-      for(const d of fs.docs)await FB.deleteDoc(d.ref);
-      /* hochgeladene Lerndokus (Pflanzenwerk): zuerst die Teile, dann das Dokument */
-      const pd=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"pwdocs"));
-      for(const d of pd.docs){let n=0;try{n=+((d.data&&d.data())||{}).n||0}catch(e){}const did=d.id||String(d.ref).split("/").pop();
-        for(let i=0;i<Math.min(n,40);i++)await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs",did,"teile",String(i)));
-        await FB.deleteDoc(d.ref)}
+      await FB.allesWeg(u.uid);
       try{indexedDB.deleteDatabase("pw")}catch(e){}
-      for(const x of await kontoVersionen())await FB.deleteDoc(vDok(x.t)).catch(()=>{});
-      await FB.deleteDoc(vIndex()).catch(()=>{});
       try{indexedDB.deleteDatabase("pksync")}catch(e){}
-      await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten",KONTO_DOK));
       kAbmelden=true;await FB.deleteUser(u);
       kForget(em.toLowerCase());
       syncKeys().forEach(k=>localStorage.removeItem(k));["pk:uid","pk:syncT","pk:undo"].forEach(k=>localStorage.removeItem(k));
@@ -3642,9 +3682,9 @@ async function kontoStart(){
   setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
   try{
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
-    const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
+    const [A,U]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js")]);
     const app=A.initializeApp(FB_CONFIG);
-    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,collection:S.collection,getDocs:S.getDocs,runTransaction:S.runTransaction,
+    FB={auth:U.getAuth(app),db:true,...KD,
       reauthenticateWithCredential:U.reauthenticateWithCredential,EmailAuthProvider:U.EmailAuthProvider,deleteUser:U.deleteUser,
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut,sendSignInLinkToEmail:U.sendSignInLinkToEmail,isSignInWithEmailLink:U.isSignInWithEmailLink};
     fbReady=true;
@@ -3744,7 +3784,7 @@ function fotoGate(){assets=fbUser?fotoAssets:null;render()}
 
 /* ---- Pflanzenwerk: Lerndokus (Handlungskompetenzen) lesen und jeder Lerndoku die Pflanzen zuordnen, mit denen man gearbeitet hat.
    Lerndokus von der Seite: window.PW_LISTE (liste.json, beim Bauen aus Word umgewandelt). Eigene Lerndokus: Word-Datei hochladen,
-   wird im Browser umgewandelt und bereinigt, gespeichert auf dem Gerät (IndexedDB) und im Konto (Firestore nutzer/{uid}/pwdocs).
+   wird im Browser umgewandelt und bereinigt, gespeichert auf dem Gerät (IndexedDB) und im Konto (pwdocs/…).
    Zuordnung im Schlüssel pk:pw = {p:{docId:[Pflanzen-id]}, d:{docId:{name,herkunft,own,t,od}}} (wird wie alles «pk:» mit dem Konto abgeglichen).
    Vorschläge (Text-Treffer oder zwei KIs) werden nur angezeigt: hinzugefügt wird erst, wenn man es bestätigt. ---- */
 const PW_FARBEN=[["std","Normal",""],["rot","Rot","#c62828"],["orange","Orange","#e06c00"],["gruen","Grün","#2e7d32"],["blau","Blau","#1565c0"],["violett","Violett","#7b3fb5"],["grau","Grau","#757575"]];
@@ -3825,7 +3865,7 @@ async function pwIdbRun(mode,fn){const db=await pwIdb();return new Promise((res,
 const pwIdbGet=id=>pwIdbRun("readonly",s=>s.get(id)).catch(()=>null);
 const pwIdbPut=o=>pwIdbRun("readwrite",s=>s.put(o));
 const pwIdbDel=id=>pwIdbRun("readwrite",s=>s.delete(id)).catch(()=>{});
-/* ---- und im Konto (Firestore): in Teilen, weil ein Dokument höchstens 1 MB gross sein darf ---- */
+/* ---- und im Konto: in Teilen, so kommt auch eine grosse Lerndoku mit schlechtem Netz durch ---- */
 const pwFs=()=>typeof fbUser!=="undefined"&&fbUser&&typeof FB!=="undefined"&&FB&&FB.db?fbUser.uid:"";
 const pwFsDoc=(uid,id,i)=>i==null?FB.doc(FB.db,"nutzer",uid,"pwdocs",id):FB.doc(FB.db,"nutzer",uid,"pwdocs",id,"teile",String(i));
 async function pwFsPut(id,o){
@@ -4729,7 +4769,7 @@ const AAU=[["feldbuch","Feldbuch","rechts","raster2","voll","normal","normal"],[
 const AFE=[["nav","Menü",[["oben","Oben"],["mitte","Mittig"],["links","Links"],["rechts","Rechts"],["dock","Dock unten"],["insel","Insel oben"]]],["konto","Konto",[["oben","Oben rechts"],["menue","In der Menüreihe"]]],["titel","Titel",[["normal","Normal"],["gross","Gross"],["mitte","Mittig"],["klein","Klein"]]],["suche","Suche",[["normal","Normal"],["gross","Gross"],["unten","Unten"]]],["liste","Pflanzen",[["liste","Liste"],["kompakt","Kompakt"],["gross","Grosse Karten"],["raster2","2 Spalten"],["raster3","3 Spalten"],["galerie","Galerie"]]],["breite","Breite",[["schmal","Schmal"],["breit","Breit"],["voll","Ganz breit"]]]];
 /* Reihenfolge im Fenster «Selber anpassen» und kurze Erklärung je Feld */
 const AEI=[["nav","Wo stehen die Knöpfe?","Lernen, Lerntest, Meine Listen und so weiter."],["liste","Wie sehen die Pflanzen aus?","Als Liste, als Karten oder als Raster mit mehreren Spalten."],["konto","Wo ist der Konto-Knopf?",""],["suche","Wie ist die Suche?","«Unten» ist praktisch auf dem Handy, dort erreicht der Daumen sie gut."],["titel","Wie gross ist der Titel?",""],["breite","Wie breit ist die Seite?","Gilt nur auf grossen Bildschirmen."]];
-const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["fortBtn","Fortschritt"],["listBtn","Meine Listen"],["famBtn","Familien"],["pwBtn","Pflanzenwerk"],["oeBtn","Oeschberg-Liste"]];
+const AKN=[["lernBtn","Lernen"],["quizBtn","Lerntest"],["fortBtn","Fortschritt"],["listBtn","Meine Listen"],["famBtn","Familien"],["pwBtn","Pflanzenwerk"]].concat(window.OE_AN?[["oeBtn","Oeschberg-Liste"]]:[]);
 const aIds=r=>r&&r.length?r.concat(AKN.map(x=>x[0]).filter(id=>!r.includes(id))):AKN.map(x=>x[0]);
 const AFK=["nav","liste","breite","titel","suche"];
 const aLesen=()=>{let v={};try{v=JSON.parse(localStorage.getItem(AK)||"{}")||{}}catch(e){}
@@ -5946,7 +5986,7 @@ ${w?`<div class="qrow"><button type="button" class="btn primary" data-lz="wdh">A
 }
 function pickRowHtml(px,k){
   /* zuerst die Listen, die von selbst entstehen, dann die eigenen */
-  const alle=["amt-neu","amt-1"].map(amtListe).filter(l=>l&&l.ids.length).concat(LISTS);
+  const alle=(window.OE_AN?["amt-neu","amt-1"]:["amt-neu"]).map(amtListe).filter(l=>l&&l.ids.length).concat(LISTS);
   if(!alle.length)return `<div class="pickrow"><span>Du hast noch keine Liste.</span><button type="button" class="btn primary" data-${px}="lnew2">Neue Liste machen</button></div>`;
   const nsel=alle.filter(x=>LSEL.has(x.id)).length,li=listIds(),nu=ALL.filter(p=>!p.deleted&&li.has(p.id)).length,cfg=px==="qz"?QC:LC,na=listAnz(cfg.ln,nu);
   return `<div class="lsub"><b>Welche Listen?</b> <span class="qhint" style="margin:0">Du kannst mehrere antippen.</span><div class="lists" role="group" aria-label="Meine Listen">${alle.map(x=>`<button type="button" class="chip big" data-${px}="plist" data-v="${esc(x.id)}" aria-pressed="${LSEL.has(x.id)}">${esc(x.name)} <span class="n">${listN(x)}</span></button>`).join("")}</div>
@@ -6068,7 +6108,7 @@ function lzLists(){
   const noch=amtListe("amt-neu");
   return `<h2 id="lzTitle">Meine Listen</h2>
 <p class="lead">Stell dir eigene Listen zusammen, zum Beispiel «Bäume» oder «Woche 3». Danach übst du sie mit einem Tipp: «Lernen» zum Üben, «Test» mit Note. Bei jeder Liste kannst du die Pflanzen ändern, sie umbenennen oder löschen.</p>
-${noch.ids.length?`<ul class="lis"><li class="li"><div><b>Lerne ich noch</b><small>${noch.ids.length} ${noch.ids.length===1?"Pflanze":"Pflanzen"} aus der Oeschberg-Liste, noch nicht sicher</small></div><div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="amt-neu">Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="amt-neu">Test</button></div></li></ul>`:""}
+${noch.ids.length?`<ul class="lis"><li class="li"><div><b>Lerne ich noch</b><small>${noch.ids.length} ${noch.ids.length===1?"Pflanze":"Pflanzen"} neu dazugekommen, noch nicht sicher</small></div><div class="qrow"><button type="button" class="btn small primary" data-lz="lgo" data-v="amt-neu">Lernen</button><button type="button" class="btn small" data-lz="ltest" data-v="amt-neu">Test</button></div></li></ul>`:""}
 ${LISTS.length?`<ul class="lis">${rows}</ul>`:`<p class="empty">Noch keine Liste. Tipp auf «Neue Liste» und kreuz die Pflanzen an.</p>`}
 <div class="qnav"><button type="button" class="btn primary" data-lz="lnew">Neue Liste</button><button type="button" class="btn" data-lz="limport">Übernehmen</button><button type="button" class="btn" data-lz="lshareown">Pflanzen teilen</button><button type="button" class="btn" data-lz="close">Schliessen</button></div>`;
 }

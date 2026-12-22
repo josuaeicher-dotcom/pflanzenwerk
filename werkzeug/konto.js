@@ -1,5 +1,5 @@
-/* ---- Konto (Firebase): Anmelden mit E-Mail und Passwort, alles wird online im Konto gespeichert und auf allen Geräten gleich gehalten.
-   Gespeichert wird ein Dokument nutzer/{uid}/daten/pflanzen mit allen Einträgen «pk:…» dieses Browsers.
+/* ---- Konto: Anmelden mit E-Mail und Passwort (Firebase), alles wird online im Konto gespeichert und auf allen Geräten gleich gehalten.
+   Gespeichert wird ein Dokument daten/pflanzen mit allen Einträgen «pk:…» dieses Browsers, beim eigenen Dienst (/api/konto).
    Ohne Internet oder ohne Anmeldung läuft die Seite wie bisher nur auf dem Gerät. ---- */
 const FB_CONFIG={apiKey:"AIzaSyDgPxhL884NxdPLVLLufr8NJ_WcyyLmqYs",authDomain:"pflanzenwerk-2e630.firebaseapp.com",projectId:"pflanzenwerk-2e630",storageBucket:"pflanzenwerk-2e630.firebasestorage.app",messagingSenderId:"940006008937",appId:"1:940006008937:web:df9eab89ac8ddf6789daf8"};
 const FB_V="10.12.2";
@@ -29,12 +29,61 @@ const lokalDaten=()=>{const d={};syncKeys().forEach(k=>{const v=localStorage.get
    «Meine Listen», die Einstellungen davor und der Fortschritt zählen nicht: dort wird nach dem Neuladen dieselbe Ansicht wieder geöffnet. */
 const beschaeftigt=()=>(typeof lzOpen!=="undefined"&&lzOpen&&["run","hear","pick"].includes(lzView))||(typeof qzOpen!=="undefined"&&qzOpen&&qzView==="run")||!$("sheet").hidden;
 function ansichtMerken(){try{const v=typeof lzOpen!=="undefined"&&lzOpen?"lz:"+lzView:typeof qzOpen!=="undefined"&&qzOpen?"qz:"+qzView:"";v?sessionStorage.setItem("pkk:ansicht",v):sessionStorage.removeItem("pkk:ansicht")}catch(e){}}
+/* ---- Speicher des Kontos: eigener Dienst /api/konto (Klasse «Konto» im Worker) statt Firestore. doc, getDoc, setDoc … heissen und arbeiten wie dort,
+   damit der Rest der Seite gleich bleibt. Der Inhalt geht gepackt hin und her (etwa fünfmal kleiner). ---- */
+const kdFehler=(code,text)=>Object.assign(new Error(text||code),{code}),kdKann=typeof CompressionStream==="function"&&typeof DecompressionStream==="function";
+const KD_CODE={400:"invalid-argument",401:"unauthenticated",403:"permission-denied",409:"aborted",413:"invalid-argument",429:"resource-exhausted",507:"resource-exhausted"};
+const kdZeit=ms=>typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined;
+async function kdRuf(art,ref,body,kopf,mehr){
+  const u=FB&&FB.auth.currentUser||fbUser;if(!u||u.uid!==ref.uid)throw kdFehler("unauthenticated","nicht angemeldet");
+  const n=body?body.byteLength||body.length:0;let r;
+  const headers=Object.assign({authorization:"Bearer "+await u.getIdToken()},kopf);
+  /* keepalive: eine kleine Änderung kommt auch noch an, wenn man die Seite gleich danach schliesst */
+  try{r=await fetch("/api/konto?k="+encodeURIComponent(ref.k)+(mehr||""),{method:art,headers,body,cache:"no-store",keepalive:n>0&&n<2e4,signal:kdZeit(2e4+n/20)})}catch(e){throw kdFehler("unavailable","keine Verbindung zum Konto")}
+  if(r.ok||art==="GET"&&r.status===404)return r;
+  throw kdFehler(KD_CODE[r.status]||"unavailable","Konto-Dienst "+r.status);
+}
+async function kdPack(o){const s=JSON.stringify(o);if(!kdKann||s.length<800)return [s,"0"];return [await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(),"1"]}
+const kdLies=async r=>JSON.parse(r.headers.get("x-z")==="1"?await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text():await r.text());
+const KD={
+  doc:(db,...p)=>({uid:String(p[1]),k:p.slice(2).map(String).join("/")}),
+  async getDoc(ref){
+    const r=await kdRuf("GET",ref,undefined,undefined,kdKann?"":"&auf=1");
+    if(r.status!==404){const d=await kdLies(r);return {exists:()=>true,data:()=>d,v:+r.headers.get("x-v")||0}}
+    const alt=await kdAlt(ref);if(alt){try{await KD.setDoc(ref,alt,0)}catch(e){if(e.code!=="aborted")throw e}return KD.getDoc(ref)}
+    return {exists:()=>false,data:()=>undefined,v:0};
+  },
+  /* wenn = erwartete Fassung (0 = gibt es noch nicht); ohne wird einfach geschrieben */
+  async setDoc(ref,o,wenn){const [b,z]=await kdPack(o);await kdRuf("PUT",ref,b,Object.assign({"x-z":z},wenn==null?{}:{"x-wenn":String(wenn)}))},
+  async deleteDoc(ref){await kdRuf("DELETE",ref)},
+  async allesWeg(uid){await kdRuf("DELETE",{uid,k:"*"})},
+  /* lesen, rechnen, schreiben: Hat inzwischen ein anderes Gerät gespeichert, beginnt es von vorne. So überschreiben sich zwei Geräte nie. */
+  async runTransaction(db,fn){
+    for(let i=0;;i++){
+      const V=new Map(),neu=[],r=await fn({get:async ref=>{const s=await KD.getDoc(ref);V.set(ref.k,s.v);return s},set:(ref,o)=>{neu.push([ref,o])}});
+      try{for(const [ref,o] of neu)await KD.setDoc(ref,o,V.get(ref.k));return r}
+      catch(e){if(e.code!=="aborted"||i>=5)throw e;await new Promise(z=>setTimeout(z,120+Math.random()*400))}
+    }
+  }
+};
+/* Umzug: Fehlt etwas im neuen Speicher, einmal im alten nachsehen (Firestore, nur lesen). Google lässt den Dienst für das Projekt zurzeit nicht zu;
+   gibt es ihn je wieder her, kommt so jedes alte Stück von selbst herüber. Nach dem ersten Nein wird bis zum nächsten Laden nicht mehr gefragt. */
+let kdAltZu=false;
+const kdWert=w=>"stringValue" in w?w.stringValue:"integerValue" in w?+w.integerValue:"doubleValue" in w?+w.doubleValue:"booleanValue" in w?w.booleanValue:"mapValue" in w?kdFelder(w.mapValue.fields):"arrayValue" in w?(w.arrayValue.values||[]).map(kdWert):null;
+const kdFelder=f=>Object.fromEntries(Object.entries(f||{}).map(([k,w])=>[k,kdWert(w)]));
+async function kdAlt(ref){
+  if(kdAltZu)return null;
+  try{
+    const u=FB.auth.currentUser||fbUser,r=await fetch("https://firestore.googleapis.com/v1/projects/"+FB_CONFIG.projectId+"/databases/(default)/documents/nutzer/"+ref.uid+"/"+ref.k.split("/").map(encodeURIComponent).join("/")+"?key="+FB_CONFIG.apiKey,{headers:{authorization:"Bearer "+await u.getIdToken()},signal:kdZeit(6000)});
+    if(r.status===404)return null;if(!r.ok){kdAltZu=true;return null}
+    const o=kdFelder((await r.json()).fields);return Object.keys(o).length?o:null;
+  }catch(e){kdAltZu=true;return null}
+}
 const kontoRef=()=>FB.doc(FB.db,"nutzer",fbUser.uid,"daten",KONTO_DOK);
-/* Stand im Konto lesen und schreiben, wenn möglich als Transaktion: zwei Geräte gleichzeitig überschreiben sich nicht */
-async function kontoTx(fn){
+/* Stand im Konto lesen und schreiben als Transaktion: zwei Geräte gleichzeitig überschreiben sich nicht */
+function kontoTx(fn){
   const ref=kontoRef();
-  if(FB.runTransaction)return FB.runTransaction(FB.db,async tx=>{const s=await tx.get(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)tx.set(ref,o.doc);return o});
-  const s=await FB.getDoc(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)await FB.setDoc(ref,o.doc);return o;
+  return FB.runTransaction(FB.db,async tx=>{const s=await tx.get(ref);const o=fn(s.exists()?s.data()||{}:null);if(o&&o.doc)tx.set(ref,o.doc);return o});
 }
 /* Abgleich: Gerät und Konto zusammenführen (pkMerge, wie Git). art: "up" nach einer Änderung, "down" wenn die Seite sichtbar wird, "first" nach dem Laden */
 async function abgleich(art){
@@ -102,7 +151,7 @@ async function abgleich(art){
 }
 /* Fehler beim Speichern ins Konto nicht verschweigen (sonst fehlen Listen auf dem anderen Gerät, ohne dass man es merkt) */
 let syncFehlN=0,syncFehler="";
-const syncCode=e=>String(e&&(e.code||e.name)||"").replace(/^firestore\//,"").slice(0,40);
+const syncCode=e=>String(e&&(e.code||e.name)||"").slice(0,40);
 const syncGrund=e=>{const c=String(e&&(e.code||e.message)||"");return /unavailable|network|offline|failed to fetch/i.test(c)||navigator.onLine===false?"keine Internetverbindung"
   :/unauth/i.test(c)?"die Anmeldung beim Konto ist abgelaufen, Code unauthenticated"
   :/permission/i.test(c)?"das Konto nimmt gerade nichts an, Code permission-denied"
@@ -282,18 +331,9 @@ async function kontoClick(e){
       catch(err){kDelLink="";say("Der Link ist abgelaufen oder schon gebraucht. Schick dir eine neue E-Mail.");return}
       kDelLink="";
       say("Konto wird gelöscht …");clearTimeout(syncTimer);syncDirty=false;
-      const uid=u.uid,fs=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"fotos"));
-      for(const d of fs.docs)await FB.deleteDoc(d.ref);
-      /* hochgeladene Lerndokus (Pflanzenwerk): zuerst die Teile, dann das Dokument */
-      const pd=await FB.getDocs(FB.collection(FB.db,"nutzer",uid,"pwdocs"));
-      for(const d of pd.docs){let n=0;try{n=+((d.data&&d.data())||{}).n||0}catch(e){}const did=d.id||String(d.ref).split("/").pop();
-        for(let i=0;i<Math.min(n,40);i++)await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"pwdocs",did,"teile",String(i)));
-        await FB.deleteDoc(d.ref)}
+      await FB.allesWeg(u.uid);
       try{indexedDB.deleteDatabase("pw")}catch(e){}
-      for(const x of await kontoVersionen())await FB.deleteDoc(vDok(x.t)).catch(()=>{});
-      await FB.deleteDoc(vIndex()).catch(()=>{});
       try{indexedDB.deleteDatabase("pksync")}catch(e){}
-      await FB.deleteDoc(FB.doc(FB.db,"nutzer",uid,"daten",KONTO_DOK));
       kAbmelden=true;await FB.deleteUser(u);
       kForget(em.toLowerCase());
       syncKeys().forEach(k=>localStorage.removeItem(k));["pk:uid","pk:syncT","pk:undo"].forEach(k=>localStorage.removeItem(k));
@@ -458,9 +498,9 @@ async function kontoStart(){
   setTimeout(()=>{if(!authDa){authDa=true;kontoInfo();if(kWarte){kWarte=false;kontoOpen()}}},12000);
   try{
     const base="https://www.gstatic.com/firebasejs/"+FB_V+"/";
-    const [A,U,S]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js"),import(base+"firebase-firestore.js")]);
+    const [A,U]=await Promise.all([import(base+"firebase-app.js"),import(base+"firebase-auth.js")]);
     const app=A.initializeApp(FB_CONFIG);
-    FB={auth:U.getAuth(app),db:S.getFirestore(app),doc:S.doc,getDoc:S.getDoc,setDoc:S.setDoc,deleteDoc:S.deleteDoc,collection:S.collection,getDocs:S.getDocs,runTransaction:S.runTransaction,
+    FB={auth:U.getAuth(app),db:true,...KD,
       reauthenticateWithCredential:U.reauthenticateWithCredential,EmailAuthProvider:U.EmailAuthProvider,deleteUser:U.deleteUser,
       signInWithEmailAndPassword:U.signInWithEmailAndPassword,createUserWithEmailAndPassword:U.createUserWithEmailAndPassword,sendPasswordResetEmail:U.sendPasswordResetEmail,signOut:U.signOut,sendSignInLinkToEmail:U.sendSignInLinkToEmail,isSignInWithEmailLink:U.isSignInWithEmailLink};
     fbReady=true;

@@ -1,21 +1,14 @@
 /* Test: Abmelden und wieder Anmelden. Das Aussehen (Hintergrund) und die Listen müssen danach wieder da sein,
    die Anzeige muss zum Anmelde-Stand passen, und wenn das Konto nicht erreichbar ist, darf beim Abmelden nichts verloren gehen.
-   Konto (Firestore) und Anmeldung (Firebase Auth) sind nachgebaut; die Anmeldung bleibt über das Neuladen erhalten.
+   Konto (/api/konto) und Anmeldung (Firebase Auth) sind nachgebaut; die Anmeldung bleibt über das Neuladen erhalten.
    Aufruf: node werkzeug/test/t_abmelden.js <url> */
 const { chromium } = require("playwright");
 const URL = process.argv[2] || "http://127.0.0.1:8841/index.html";
 const DB = {};
-let ANGEMELDET = true, SPERRE = "";   /* SPERRE: "" | "schreiben" | "alles" (Firestore lehnt ab wie bei abgelaufenen Regeln) */
-const FS = `const call=(n,...a)=>window["__"+n](...a);
-const sperre=async w=>{const s=await call("sperre");if(s==="einmal"){await call("setzeSperre","");const e=new Error("Request had invalid authentication credentials.");e.code="unauthenticated";throw e}if(s==="alles"||(s==="schreiben"&&w)){const e=new Error("Missing or insufficient permissions.");e.code="permission-denied";throw e}};
-export function getFirestore(){return {}}export function doc(db,...p){return p.join("/")}export function collection(db,...p){return p.join("/")}
-export async function getDoc(k){await sperre(false);const v=await call("get",k);return {exists:()=>v!==null,data:()=>v,id:k.split("/").pop(),ref:k}}
-export async function setDoc(k,v){await sperre(true);await call("set",k,JSON.parse(JSON.stringify(v)))}
-export async function deleteDoc(k){await sperre(true);await call("del",k)}
-export async function getDocs(c){await sperre(false);const a=await call("list",c);return {docs:a.map(([k,v])=>({id:k.split("/").pop(),ref:k,data:()=>v}))}}
-export async function runTransaction(db,fn){const p=[];const r=await fn({get:getDoc,set:(k,v)=>p.push([k,v])});for(const [k,v] of p)await setDoc(k,v);return r}`;
+let ANGEMELDET = true, SPERRE = "";   /* SPERRE: "" | "schreiben" | "alles" (der Konto-Dienst lehnt ab) | "einmal" (Anmelde-Schlüssel abgelaufen) */
+const konto = require("./konto_mock.js")(DB, { sperre: m => { if (SPERRE === "einmal") { SPERRE = ""; return 401; } return SPERRE === "alles" || (SPERRE === "schreiben" && m !== "GET") ? 403 : 0; } });
 const AUTH = `const call=(n,...a)=>window["__"+n](...a);
-let cb=null;const u={uid:"u1",email:"a@test.ch",getIdToken:async()=>"x"};
+let cb=null;const u={uid:"u1",email:"a@test.ch",getIdToken:async()=>"tok-u1"};
 export function getAuth(){return {currentUser:null}}
 export function onAuthStateChanged(a,f){cb=f;call("ist").then(i=>setTimeout(()=>f(i?u:null),0))}
 export async function signOut(){await call("setze",false);cb&&cb(null)}
@@ -26,19 +19,14 @@ export async function sendPasswordResetEmail(){}export function isSignInWithEmai
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if (!c) fails++; };
 async function geraet(b, name, vorher) {
   const ctx = await b.newContext({ serviceWorkers: "block", viewport: { width: 1100, height: 860 } });
-  await ctx.exposeFunction("__get", k => (k in DB ? JSON.parse(JSON.stringify(DB[k])) : null));
-  await ctx.exposeFunction("__set", (k, v) => { DB[k] = v; });
-  await ctx.exposeFunction("__del", k => { delete DB[k]; });
-  await ctx.exposeFunction("__list", c => Object.entries(DB).filter(([k]) => k.startsWith(c + "/") && !k.slice(c.length + 1).includes("/")));
-  await ctx.exposeFunction("__sperre", () => SPERRE);
-  await ctx.exposeFunction("__setzeSperre", v => { SPERRE = v; });
   await ctx.exposeFunction("__ist", () => ANGEMELDET);
   await ctx.exposeFunction("__setze", v => { ANGEMELDET = v; });
   if (vorher) await ctx.addInitScript(vorher);
-  await ctx.route("**/*", r => {
+  await ctx.route("**/*", async r => {
+    if (await konto(r)) return;
     const u = r.request().url();
     if (u.includes("gstatic.com/firebasejs/")) {
-      const js = u.endsWith("firebase-firestore.js") ? FS : u.endsWith("firebase-auth.js") ? AUTH : "export function initializeApp(c){return {c}}";
+      const js = u.endsWith("firebase-auth.js") ? AUTH : "export function initializeApp(c){return {c}}";
       return r.fulfill({ status: 200, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: js });
     }
     if (u.includes("/api/")) return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });

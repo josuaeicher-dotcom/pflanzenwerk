@@ -22,6 +22,7 @@ try:
     for name, url in PAGES.items():
         w = name + ":"
         ctx = b.new_context(service_workers="block", viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce")
+        ctx.add_init_script("window.OE_AN=true")   # die Oeschberg-Liste ist zurzeit ausgeschaltet, der Test schaltet sie ein
         ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
         ctx.add_init_script("localStorage.getItem('pk:rundgang')||localStorage.setItem('pk:rundgang','fertig2')")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:200]))

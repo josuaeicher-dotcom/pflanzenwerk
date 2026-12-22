@@ -42,6 +42,7 @@ try:
         for name, url in PAGES.items():
             if NUR and name not in NUR: continue
             ctx = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+            ctx.add_init_script("window.OE_AN=true")   # die Oeschberg-Liste ist zurzeit ausgeschaltet, der Test schaltet sie ein
             ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else r.abort())
             pg = ctx.new_page(); errs = []
             pg.on("pageerror", lambda e: errs.append(str(e)[:160]))

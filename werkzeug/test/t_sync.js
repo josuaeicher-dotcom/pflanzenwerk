@@ -1,32 +1,23 @@
 /* Test: zwei Geräte (eigene Browser-Profile) mit demselben Konto ändern gleichzeitig. Nichts darf verloren gehen.
-   Das Konto (Firestore) ist nachgebaut und von beiden Geräten geteilt. Dazu: ältere Stände wiederherstellen.
+   Das Konto (/api/konto) ist nachgebaut und von beiden Geräten geteilt. Dazu: ältere Stände wiederherstellen.
    Aufruf: node werkzeug/test/t_sync.js <url> */
 const { chromium } = require("playwright");
 const URL = process.argv[2] || "http://127.0.0.1:8841/index.html";
 const DB = {};
-const FS = `const call=(n,...a)=>window["__"+n](...a);
-export function getFirestore(){return {}}export function doc(db,...p){return p.join("/")}export function collection(db,...p){return p.join("/")}
-export async function getDoc(k){const v=await call("get",k);return {exists:()=>v!==null,data:()=>v,id:k.split("/").pop(),ref:k}}
-export async function setDoc(k,v){await call("set",k,JSON.parse(JSON.stringify(v)))}
-export async function deleteDoc(k){await call("del",k)}
-export async function getDocs(c){const a=await call("list",c);return {docs:a.map(([k,v])=>({id:k.split("/").pop(),ref:k,data:()=>v}))}}
-export async function runTransaction(db,fn){const p=[];const r=await fn({get:getDoc,set:(k,v)=>p.push([k,v])});for(const [k,v] of p)await setDoc(k,v);return r}`;
-const AUTH = `let cb=null;const u={uid:"u1",email:"a@test.ch",getIdToken:async()=>"x"};
+const AUTH = `let cb=null;const u={uid:"u1",email:"a@test.ch",getIdToken:async()=>"tok-u1"};
 export function getAuth(){return {currentUser:u}}export function onAuthStateChanged(a,f){cb=f;setTimeout(()=>f(u),0)}
 export async function signOut(){}export async function signInWithEmailAndPassword(){return {user:u}}export async function createUserWithEmailAndPassword(){return {user:u}}
 export const EmailAuthProvider={credential:()=>({}),credentialWithLink:()=>({})};export async function reauthenticateWithCredential(){}export async function deleteUser(){}
 export async function sendPasswordResetEmail(){}export function isSignInWithEmailLink(){return false}export async function sendSignInLinkToEmail(){}export async function updatePassword(){}`;
+const konto = require("./konto_mock.js")(DB);
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if (!c) fails++; };
 async function geraet(b, name) {
   const ctx = await b.newContext({ serviceWorkers: "block", viewport: { width: 1100, height: 860 } });
-  await ctx.exposeFunction("__get", k => (k in DB ? JSON.parse(JSON.stringify(DB[k])) : null));
-  await ctx.exposeFunction("__set", (k, v) => { DB[k] = v; });
-  await ctx.exposeFunction("__del", k => { delete DB[k]; });
-  await ctx.exposeFunction("__list", c => Object.entries(DB).filter(([k]) => k.startsWith(c + "/") && !k.slice(c.length + 1).includes("/")));
-  await ctx.route("**/*", r => {
+  await ctx.route("**/*", async r => {
+    if (await konto(r)) return;
     const u = r.request().url();
     if (u.includes("gstatic.com/firebasejs/")) {
-      const js = u.endsWith("firebase-firestore.js") ? FS : u.endsWith("firebase-auth.js") ? AUTH : "export function initializeApp(c){return {c}}";
+      const js = u.endsWith("firebase-auth.js") ? AUTH : "export function initializeApp(c){return {c}}";
       return r.fulfill({ status: 200, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: js });
     }
     if (u.includes("/api/")) return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
@@ -90,6 +81,7 @@ const sync = async pg => { await pg.evaluate(async () => { clearTimeout(syncTime
     const a = await pwVerAlle("testdoku"); return { n: a.length, html: a[0] ? await pwVerHtml("testdoku", a[0].q, a[0].t) : "" };
   });
   ok(v.n >= 1 && /Erste Fassung/.test(v.html), `Lerndoku: vorherige Fassung als Version aufgehoben (${v.n})`);
+  for (let i = 0; i < 30 && !DB["nutzer/u1/pwdocs/vi~testdoku"]; i++) await new Promise(z => setTimeout(z, 100));   /* das geht im Hintergrund */
   ok(Object.keys(DB).some(k => /pwdocs\/v~testdoku~\d+$/.test(k)) && DB["nutzer/u1/pwdocs/vi~testdoku"], "Lerndoku-Version auch im Konto");
   ok(!A.errs.length && !Bg.errs.length, "keine JS-Fehler " + A.errs.concat(Bg.errs).slice(0, 3).join(" | "));
   await b.close();

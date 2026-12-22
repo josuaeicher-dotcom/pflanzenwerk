@@ -16,11 +16,9 @@ const assert = (c, m) => { if (!c) throw new Error(m || "assert"); };
 const FB_MOCK = {
   "firebase-app.js": "export function initializeApp(c){return {c}}",
   "firebase-auth.js": `let cb=null,u=null;export function getAuth(){return {}};export function onAuthStateChanged(a,f){cb=f;setTimeout(()=>f(u),0)}
-export async function signInWithEmailAndPassword(a,m,p){if(p!=="geheim1")throw {code:"auth/invalid-credential"};u={uid:"u1",email:m};window.__fbsign=1;cb&&cb(u);return {user:u}}
-export async function createUserWithEmailAndPassword(a,m,p){u={uid:"u1",email:m};cb&&cb(u);return {user:u}}
-export async function sendPasswordResetEmail(){}export async function signOut(){u=null;cb&&cb(null)}`,
-  "firebase-firestore.js": `const D=window.__fsdb||(window.__fsdb={});export function getFirestore(){return {}}export function doc(db,...p){return p.join("/")}
-export async function getDoc(k){return {exists:()=>k in D,data:()=>D[k]}}export async function setDoc(k,v){D[k]=JSON.parse(JSON.stringify(v));window.__fsset=(window.__fsset||0)+1}export async function deleteDoc(k){delete D[k]}`
+export async function signInWithEmailAndPassword(a,m,p){if(p!=="geheim1")throw {code:"auth/invalid-credential"};u={uid:"u1",email:m,getIdToken:async()=>"tok-u1"};window.__fbsign=1;cb&&cb(u);return {user:u}}
+export async function createUserWithEmailAndPassword(a,m,p){u={uid:"u1",email:m,getIdToken:async()=>"tok-u1"};cb&&cb(u);return {user:u}}
+export async function sendPasswordResetEmail(){}export async function signOut(){u=null;cb&&cb(null)}`
 };
 (async () => {
   const browser = await chromium.launch();
@@ -54,7 +52,9 @@ export async function getDoc(k){return {exists:()=>k in D,data:()=>D[k]}}export 
   page.on("pageerror", e => errors.push("pageerror: " + e.message));
   page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push("console: " + m.text()); });
   let apiCalls = { angaben: 0, fotos: 0 };
+  const DB = {}, konto = require("./konto_mock.js")(DB);
   await page.route("**/*", async route => {
+    if (await konto(route)) return;
     const u = new URL(route.request().url());
     if (u.origin === ORIGIN) {
       if (u.pathname === "/api/angaben") { apiCalls.angaben++; return route.fulfill({ json: { la: "Geranium psilostemon", de: "Armenischer Storchschnabel", syn: [], fam: "Geraniaceae (Storchschnabelgewächse)", typ: "Staude", tags: ["Bodendecker"], hoehe: "30–40 cm × 40–60 cm", farben: ["rosa"], bluete: [5, 7], laub: "Halbimmergrün, aromatisch", st: "SHA", boden: "Trocken bis frisch", verw: "Bodendecker", bes: "Sehr robust" } }); }

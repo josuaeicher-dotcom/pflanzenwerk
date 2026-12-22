@@ -68,6 +68,7 @@ with sync_playwright() as p:
             for art in ([ART] if ART else ["leer", "voll", "pw", "oe"]):
                 rnd = random.Random(f"{SAAT}-{name}-{art}")
                 ctx = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, reduced_motion="reduce")
+                if ART == "oe": ctx.add_init_script("window.OE_AN=true")
                 def route(r):
                     u = r.request.url
                     if u.startswith("http://127.0.0.1"):

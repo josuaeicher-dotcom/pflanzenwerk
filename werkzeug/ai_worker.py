@@ -41,12 +41,13 @@ def liste(eigen, andere):
     return gem + mix
 LISTE = liste(base_of(s), base_of(open(sys.argv[2], encoding="utf-8").read())) if len(sys.argv) > 2 else []
 KATALOG = []
+OE_AN = False   # Oeschberg-Liste auf der Seite? Seit dem 22.12.2026 nicht mehr (Josua): Die KIs sollen sich um die Pflanzen beider Lernseiten kümmern (siehe window.OE_AN in index.html)
 if LISTE and os.path.exists("katalog.json"):
-    # Fertige Steckbriefe, die auf keiner der beiden Seiten stehen. Was auf der Oeschberg-Liste steht (1. Lehrjahr, Zierpflanzen, Stauden), hängt am Schluss von LISTE:
-    # Dazu suchen und prüfen die KIs die Fotos nach und nach im Hintergrund. Der Rest (KATALOG, Garten- und Landschaftsbau) kommt erst dran, wenn jemand eine Pflanze davon anschaut.
+    # Fertige Steckbriefe, die auf keiner der beiden Seiten stehen (KATALOG): Fotos dazu gibt es erst, wenn jemand eine davon dazutut und anschaut.
+    # Ist die Oeschberg-Liste auf der Seite, hängen ihre Pflanzen (1. Lehrjahr, Zierpflanzen, Stauden) am Schluss von LISTE und werden nach und nach im Hintergrund geprüft.
     da, kat = {gleich(p["la"]) for p in LISTE}, json.load(open("katalog.json", encoding="utf-8"))["p"]
     amtlich = {gleich(z.rstrip("\n").split("|", 1)[1]) for n in ("lj1", "zier", "stauden") for z in open(f"werkzeug/katalog/amtlich_{n}.txt", encoding="utf-8") if "|" in z and not z.startswith("#")}
-    oesch = {gleich(kurz(p["la"])) for p in kat if any(gleich(x) in amtlich for x in [p["la"]] + p.get("am", []))}
+    oesch = {gleich(kurz(p["la"])) for p in kat if any(gleich(x) in amtlich for x in [p["la"]] + p.get("am", []))} if OE_AN else set()
     rest = [p for p in liste(kat, []) if gleich(p["la"]) not in da]
     LISTE += [p for p in rest if gleich(p["la"]) in oesch]; KATALOG = [[p["la"], p["typ"]] for p in rest if gleich(p["la"]) not in oesch]
 NEUSTE = r'''
@@ -66,7 +67,7 @@ lookup = grab(r"const fold=[^\n]*\n") + grab(r"const WK_KEY=[^\n]*\n") + grab(r"
 const UA = "Pflanzenkenntnisse-Lernseite/1.0 (https://josua-eicher.pflanzenwerk.workers.dev)";
 async function wkJson(u) { for (let i = 0; i < 3; i++) { const r = await fetch(u, { headers: { "user-agent": UA, "api-user-agent": UA } }); if (r.ok) return r.json(); if (r.status !== 429 && r.status < 500) throw new Error(r.status); await new Promise(z => setTimeout(z, 1500 * (i + 1))); } throw new Error(429); }
 const wkStrip = h => String(h || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'").replace(/\s+/g, " ").trim().slice(0, 80);
-''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n/* weitere fertige Steckbriefe (Garten- und Landschaftsbau): Name -> Pflanzenart. Fotos dazu gibt es, sobald jemand die Pflanze anschaut */\nconst KATALOG = new Map(" + json.dumps(KATALOG, ensure_ascii=False) + ");\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
+''' + grab(r"/\*WK-LOOKUP\*/.*?/\*/WK-LOOKUP\*/") + NEUSTE + "\nconst LISTE = " + json.dumps(LISTE, ensure_ascii=False) + ";\n/* weitere fertige Steckbriefe: Name -> Pflanzenart. Fotos dazu gibt es, sobald jemand die Pflanze anschaut */\nconst KATALOG = new Map(" + json.dumps(KATALOG, ensure_ascii=False) + ");\n" + r'''/* «×» und «x» in Kreuzungen sind derselbe Name: im Gedächtnis läuft alles unter der Schreibweise der Liste */
 const laGleich = s => String(s).toLowerCase().replace(/\s*×\s*|\s+x\s+/g, " ").trim(), LA_WIE = new Map([...KATALOG.keys(), ...LISTE.map(x => x.la)].map(la => [laGleich(la), la])), BEKANNT = new Map([...KATALOG, ...LISTE.map(x => [x.la, x.typ])]), typVon = la => BEKANNT.get(la) || "", laKey = la => LA_WIE.get(laGleich(la)) || la;
 '''
 prompt = grab(r"/\*AI-SHARED\*/.*?/\*/AI-SHARED\*/") + "\n" + grab(r"const WK_VQ=la=>`.*?`;") + "\n" + grab(r"const WK_TN=\{.*?\};") + "\n" + grab(r"const wkQ=\(la,typ\)=>[^\n]*;") + "\n" + grab(r"const wkWord=t=>\{.*?\};") + "\n" + grab(r"/\*CHK-SHARED\*/.*?/\*/CHK-SHARED\*/")
@@ -275,16 +276,19 @@ const PW_PROJEKT = "pflanzenwerk-2e630", PW_BESITZER = ["oOIIjFSQWzRNFCUQQB5MEmV
 const PW_PRIVAT = /^\/pflanzenwerk\/(liste\.json$|[^/]+\/)/;
 let PW_KEYS = null, PW_KEYS_T = 0;
 const pwB64 = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
-async function pwSchluessel() {
-  if (PW_KEYS && Date.now() - PW_KEYS_T < 36e5) return PW_KEYS;
+async function pwSchluessel(neu) {
+  if (!neu && PW_KEYS && Date.now() - PW_KEYS_T < 36e5) return PW_KEYS;
   const r = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
-  const j = await r.json(); PW_KEYS = Array.isArray(j && j.keys) ? j.keys : []; PW_KEYS_T = Date.now(); return PW_KEYS;
+  const j = await r.json(), L = Array.isArray(j && j.keys) ? j.keys : []; if (!L.length) throw new Error("keine Schlüssel von Google");
+  PW_KEYS = L; PW_KEYS_T = Date.now(); return PW_KEYS;
 }
 async function pwTokenPruefen(tok) {
   const t = String(tok || "").split("."); if (t.length !== 3 || tok.length > 4000) return null;
   const td = x => JSON.parse(new TextDecoder().decode(pwB64(x))), kopf = td(t[0]), daten = td(t[1]);
   if (kopf.alg !== "RS256") return null;
-  const jwk = (await pwSchluessel()).find(k => k.kid === kopf.kid); if (!jwk) return null;
+  let jwk = (await pwSchluessel()).find(k => k.kid === kopf.kid);
+  if (!jwk && Date.now() - PW_KEYS_T > 6e4) jwk = (await pwSchluessel(true)).find(k => k.kid === kopf.kid);   /* Google hat gewechselt */
+  if (!jwk) return null;
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, pwB64(t[2]), new TextEncoder().encode(t[0] + "." + t[1]));
   const jetzt = Date.now() / 1000;
@@ -688,6 +692,70 @@ function kiRechnung(s, jetzt) {
 }
 /* Cloudflare als Teammitglied in der Reihe der KIs (bis 4 Fotos gleichzeitig) */
 const CF_TEAM = { id: "cf", name: "Cloudflare", gleich: 4 };
+/* ---- Konto-Speicher: Listen, Lernstand, Aussehen, eigene Fotos und Lerndokus der angemeldeten Person. Ein Durable Object pro Konto («ko-<uid>», in Josuas
+   Worker; Nurias Seite benutzt dieselbe Klasse), die uid kommt nur aus dem geprüften Firebase-Schlüssel. Vorher lag das in Firestore: Google liess den
+   Dienst für das Projekt nicht mehr zu, und alle Änderungen blieben auf dem Gerät. Die Anmeldung selber (E-Mail, Passwort) macht weiterhin Firebase.
+   Der Inhalt kommt gepackt vom Browser und wird hier nie geöffnet. Jede Änderung bekommt eine neue Fassung v; schreiben mit x-wenn geht nur, wenn sie
+   noch stimmt, so überschreiben sich zwei Geräte nicht. «verzeichnis» zählt die Konten (nur Prüfsummen), damit niemand den Gratis-Speicher (5 GB) füllt. ---- */
+const KO_TEIL = 1.5e6, KO_DOK = 12e6, KO_KONTO = 15e7, KO_BESITZER = 9e8, KO_DOKS = 2500, KO_TAG = 6000, KO_KONTEN = 25;
+const KO_PFAD = /^(?:daten|fotos|pwdocs)\/[A-Za-z0-9_~-]{1,120}(?:\/teile\/\d{1,2})?$/;
+export class Konto extends DurableObject {
+  async hol(k) {
+    const m = await this.ctx.storage.get("d:" + k); if (!m) return { v: 0, leer: !(await this.ctx.storage.get("summe")) };
+    const K = Array.from({ length: m.n }, (_, i) => "t:" + k + ":" + i), T = await this.ctx.storage.get(K), b = new Uint8Array(m.b); let p = 0;
+    for (const x of K) { const t = T.get(x); if (!t) return { v: 0 }; b.set(t, p); p += t.byteLength; }
+    return { v: m.v, z: m.z, b };
+  }
+  /* wenn = erwartete Fassung (0 = gibt es noch nicht, null = egal), max = so viele Bytes darf das Konto belegen, darf = im Verzeichnis eingetragen */
+  async setz(k, buf, z, wenn, max, darf) {
+    const da = await this.ctx.storage.get("summe"); if (!da && !darf) return { neu: true };
+    const S = da || { b: 0, n: 0, f: 0, tag: "", w: 0 }, alt = await this.ctx.storage.get("d:" + k), b = new Uint8Array(buf), tag = new Date().toISOString().slice(0, 10);
+    if (wenn != null && wenn !== (alt ? alt.v : 0)) return { code: "aborted" };
+    if (S.tag !== tag) { S.tag = tag; S.w = 0; } if (S.w >= KO_TAG) return { code: "tag" };
+    const mehr = b.byteLength - (alt ? alt.b : 0); if ((mehr > 0 && S.b + mehr > max) || (!alt && S.n >= KO_DOKS)) return { code: "voll" };
+    const n = Math.ceil(b.byteLength / KO_TEIL), o = {}; for (let i = 0; i < n; i++) o["t:" + k + ":" + i] = b.slice(i * KO_TEIL, (i + 1) * KO_TEIL);
+    S.b += mehr; S.f++; S.w++; if (!alt) S.n++; o["d:" + k] = { v: S.f, n, b: b.byteLength, z: z ? 1 : 0, t: Date.now() }; o.summe = S;
+    await this.ctx.storage.put(o);
+    if (alt && alt.n > n) await this.ctx.storage.delete(Array.from({ length: alt.n - n }, (_, i) => "t:" + k + ":" + (n + i)));
+    return { v: S.f };
+  }
+  async weg(k) {
+    const alt = await this.ctx.storage.get("d:" + k), S = await this.ctx.storage.get("summe"); if (!alt || !S) return;
+    S.b -= alt.b; S.n--; await this.ctx.storage.put("summe", S);
+    await this.ctx.storage.delete(["d:" + k, ...Array.from({ length: alt.n }, (_, i) => "t:" + k + ":" + i)]);
+  }
+  async allesWeg() { await this.ctx.storage.deleteAll(); }
+  /* nur in «verzeichnis»: neues Konto eintragen, falls noch Platz ist */
+  async dabei(h) { const L = (await this.ctx.storage.get("leute")) || {}; if (L[h]) return true; if (Object.keys(L).length >= KO_KONTEN) return false; L[h] = Date.now(); await this.ctx.storage.put("leute", L); return true; }
+  async austragen(h) { const L = (await this.ctx.storage.get("leute")) || {}; if (L[h]) { delete L[h]; await this.ctx.storage.put("leute", L); } }
+}
+async function kontoApi(req, env) {
+  const kopf = { "cache-control": "no-store" }, nein = (status, code, mehr) => Response.json({ code, ...mehr }, { status, headers: kopf });
+  if (!env.KONTO) return nein(503, "unavailable");
+  const m = /^Bearer (\S+)$/.exec(req.headers.get("authorization") || ""); if (!m) return nein(401, "unauthenticated");
+  try { await pwSchluessel(); } catch (e) { return nein(503, "unavailable"); }
+  let uid = null; try { uid = await pwTokenPruefen(m[1]); } catch (e) {}
+  if (!uid || !/^[A-Za-z0-9]{1,128}$/.test(uid)) return nein(401, "unauthenticated");
+  const q = new URL(req.url).searchParams, k = q.get("k") || "", st = env.KONTO.get(env.KONTO.idFromName("ko-" + uid)), alles = k === "*" && req.method === "DELETE";
+  if (!alles && !KO_PFAD.test(k)) return nein(400, "invalid-argument");
+  const verz = () => env.KONTO.get(env.KONTO.idFromName("verzeichnis")), summe = async () => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("konto|" + uid)))].slice(0, 10).map(b => b.toString(16).padStart(2, "0")).join("");
+  if (req.method === "GET") {
+    const r = await st.hol(k); if (!r.b) return nein(404, "not-found", { leer: !!r.leer });
+    const auf = !!r.z && q.has("auf");   /* Browser, die nicht selber auspacken können */
+    return new Response(auf ? new Response(r.b).body.pipeThrough(new DecompressionStream("gzip")) : r.b, { headers: { ...kopf, "content-type": "application/octet-stream", "x-v": String(r.v), "x-z": r.z && !auf ? "1" : "0" } });
+  }
+  if (req.method === "PUT") {
+    if (+(req.headers.get("content-length") || 0) > KO_DOK) return nein(413, "invalid-argument");
+    const b = await req.arrayBuffer(); if (!b.byteLength) return nein(400, "invalid-argument"); if (b.byteLength > KO_DOK) return nein(413, "invalid-argument");
+    const w = req.headers.get("x-wenn"), wenn = /^\d{1,15}$/.test(w || "") ? +w : null, max = PW_BESITZER.includes(uid) ? KO_BESITZER : KO_KONTO, z = req.headers.get("x-z") === "1";
+    let r = await st.setz(k, b, z, wenn, max, false);
+    if (r.neu) { if (!(await verz().dabei(await summe()))) return nein(507, "resource-exhausted"); r = await st.setz(k, b, z, wenn, max, true); }
+    if (r.code) return nein({ aborted: 409, tag: 429, voll: 507 }[r.code], r.code === "aborted" ? "aborted" : "resource-exhausted");
+    return Response.json({ v: r.v }, { headers: kopf });
+  }
+  if (req.method === "DELETE") { if (alles) { await st.allesWeg(); await verz().austragen(await summe()); } else await st.weg(k); return Response.json({ ok: true }, { headers: kopf }); }
+  return nein(405, "invalid-argument");
+}
 /* ---- Freigabe-Code: wer angemeldet ist, erstellt einen 6-stelligen Code (1 Tag bis 1 Monat gültig, wählbar). Wer ihn eingibt,
    sieht diesen Stand, nur lesen. Die Seite schickt den Stand (die abgeglichenen «pk:»-Einträge), eigene Fotos und eigene Lerndokus
    hierher; der Besucher bekommt nur diese Kopie. Gespeichert im Durable Object «Freigabe»: eine Instanz pro Konto (Josuas Konto auf
@@ -1593,7 +1661,7 @@ ${zeile("Pro Foto", k.tokFoto ? `ca. ${nf(k.tokFoto)} Tokens` : "")}${zeile("Gle
 ${zeile("Schlüssel", k.secret ? (st.schluessel ? "eingetragen" : "fehlt noch") : "keiner nötig")}${zeile("Bisher", `${nf(st.n)} Anfragen, ${nf(st.tok)} Tokens`)}${zeile("Status", e(r.status || ""))}</dl>
 ${k.link ? `<a class="sb-l" href="${e(k.link)}">${e(k.link.replace(/^https:\/\//, "").split("/")[0])}</a>` : ""}</li>`; }).join("");
   const tech = [
-    ["Lernseite", "eine einzige Seite, die auch ohne Internet geht (Service Worker); die Steckbriefe der Oeschberg-Liste lädt sie erst, wenn man sie öffnet"],
+    ["Lernseite", "eine einzige Seite, die auch ohne Internet geht (Service Worker); fertige Steckbriefe für weitere Pflanzen lädt sie erst, wenn man sie braucht"],
     ["Server", "Cloudflare Worker, Gratis-Plan: 100'000 Aufrufe pro Tag und 10 Millisekunden Rechenzeit pro Aufruf"],
     ["Foto-Gedächtnis", "ein Durable Object mit eigener SQLite-Datenbank, eines für Josuas und Nurias Seite zusammen"],
     ["Tabelle «foto»", `${nf(z(s.fotos) + z(s.unklar))} gespeicherte Urteile`],
@@ -2232,7 +2300,7 @@ ${zutun}${dash}
 <section class="unten" id="unten"><div class="karten">
 <article class="karte breit" id="pflanzen"><h2>Pflanzen</h2><p class="satz">${satz}</p>${wartend ? `<p class="unter">Bei ${nf(wartend)} ${ein(wartend, "Pflanze", "Pflanzen")} warten noch Fotos auf die KI.</p>` : ""}
 ${total ? `<div class="schale" role="img" aria-label="Anzuchtplatte: ${nf(fertig)} fertig, ${nf(wartend)} mit wartenden Fotos, ${nf(rest)} noch nicht dran">${topf(fertig, "f")}${topf(wartend, "w")}${topf(rest, "")}${mulden}</div>
-<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul><p class="klein">Gezählt sind beide Lernseiten und die ganze Oeschberg-Liste. Schaut jemand eine Pflanze an, kommt sie als Nächste dran.</p>` : ""}${pflK}</article>
+<ul class="legende"><li><i class="f"></i>${nf(fertig)} fertig geprüft</li><li><i class="w"></i>${nf(wartend)} mit wartenden Fotos</li><li><i></i>${nf(rest)} noch nicht dran</li></ul><p class="klein">Gezählt sind die Pflanzen beider Lernseiten. Schaut jemand eine Pflanze an, kommt sie als Nächste dran.</p>` : ""}${pflK}</article>
 <article class="karte breit" id="besser"><h2>Wird laufend besser</h2><p class="h2-unter">Die Gratis-KIs schauen alte Fotos immer wieder an und korrigieren Fehler. So helfen auch neue, bessere Modelle bei den alten Fotos.</p><div id="besserliste" data-live>${besserK}</div></article>
 <article class="karte" id="konto-abgleich"><h2>Speichern ins Konto</h2><p class="h2-unter">Ob die Lernseiten Listen, Lernstand und Aussehen ins Konto speichern können.</p><div id="kontoliste" data-live>${kontoK}</div></article>
 <article class="karte"><h2>Fehler der letzten 24 Stunden</h2><p class="h2-unter">Die neusten zuerst.</p><div id="fehlerliste" data-live>${fehler}</div></article>
@@ -2338,11 +2406,13 @@ export default {
       /* Drosselung pro Gerät (IP): ein Mensch auf der Seite kommt nie auf 60 KI-Anfragen pro Minute, ein Skript schon.
          So kann niemand die Gratis-Kontingente leeren. Fehlt die Drosselung (z. B. lokal), läuft alles wie vorher. */
       /* die fertige Fotoliste ist nur ein schnelles Nachschauen (ohne KI): nicht bremsen */
-      if (req.method !== "GET" && env.KI_BREMSE && url.pathname !== "/api/fotos-liste") {
+      /* der Konto-Speicher ebenfalls nicht: er braucht keine KI und hat eigene Grenzen (eine grosse Lerndoku kommt in vielen Teilen) */
+      if (req.method !== "GET" && env.KI_BREMSE && url.pathname !== "/api/fotos-liste" && url.pathname !== "/api/konto") {
         try { const { success } = await env.KI_BREMSE.limit({ key: req.headers.get("cf-connecting-ip") || "?" });
           if (!success) return new Response("Zu viele Anfragen. Bitte eine Minute warten.", { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } }); } catch (e) {}
       }
     }
+    if (url.pathname === "/api/konto") { try { return await kontoApi(req, env); } catch (e) { return Response.json({ code: "unavailable" }, { status: 503, headers: { "cache-control": "no-store" } }); } }
     if (url.pathname === "/api/fotos-pruefen" && req.method === "POST") return fotosApi(env, "pruefen", req);
     if (url.pathname === "/api/fotos-liste" && req.method === "POST") return fotosApi(env, "liste", req);
     /* Stand: Browser bekommt die Seite, Programme JSON (?json erzwingt JSON) */

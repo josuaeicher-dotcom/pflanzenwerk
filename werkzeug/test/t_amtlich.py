@@ -23,7 +23,8 @@ try:
       for breite in (390, 1280):
         w = f"{name} {breite}px:"
         OHNE["kat"] = False
-        ctx = b.new_context(service_workers="block", viewport={"width": breite, "height": 860}, timezone_id="Europe/Zurich"); ctx.route("**/*", route)
+        ctx = b.new_context(service_workers="block", viewport={"width": breite, "height": 860}, timezone_id="Europe/Zurich"); ctx.add_init_script("window.OE_AN=true")   # die Oeschberg-Liste ist zurzeit ausgeschaltet, der Test schaltet sie ein
+        ctx.route("**/*", route)
         ctx.add_init_script("localStorage.getItem('pk:rundgang')||localStorage.setItem('pk:rundgang','fertig2')")
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
         pg.goto(url); pg.wait_for_timeout(800)

@@ -11,7 +11,6 @@ if (!m) { console.log('FAIL LISTE fehlt im Worker'); console.log('FEHLER 1'); pr
 const LISTE = JSON.parse(m[1]);
 ok(LISTE.length > 100 && LISTE.every(p => p.la && typeof p.typ === 'string'), 'Liste beider Seiten im Worker: ' + LISTE.length);
 ok(new Set(LISTE.map(p => p.la.toLowerCase().replace(/\s*×\s*|\s+x\s+/g, ' ').trim())).size === LISTE.length, 'Liste ohne doppelte Namen (auch «×» und «x» gelten als gleich)');
-ok(LISTE.some(p => p.la === 'Pilea cadierei'), 'auch Pflanzen, die nur einen fertigen Steckbrief haben, bekommen geprüfte Fotos');
 ok(!LISTE.some(p => /[‘’"]|\s(var\.|subsp\.|ssp\.|f\.)\s/.test(p.la)) && LISTE.some(p => p.la === "Corylus avellana 'Contorta'") && LISTE.some(p => p.la === 'Corylus avellana'), 'Namen wie auf der Seite: mit Sorte, ohne var./subsp.');
 
 // ---- Ersatz für Dienste ----
@@ -79,14 +78,14 @@ ok(r.j.fehlt && !d.sql.exec("SELECT la FROM wunsch WHERE la LIKE '%<%'").toArray
 for (let i = 0; i < 15; i++) await api({ la: 'Spam planta ' + 'abcdefghijklmno'[i], typ: '' });
 ok(d.sql.exec("SELECT COUNT(*) AS n FROM wunsch").toArray()[0].n === 10, 'höchstens 10 neue Wünsche pro Tag (gegen Missbrauch)');
 d.sql.exec("DELETE FROM wunsch WHERE la LIKE 'Spam%'");
-// Die Oeschberg-Liste wird im Hintergrund geprüft; der Rest des Katalogs erst, wenn jemand eine Pflanze anschaut, dann ohne Tagesgrenze und vor allem anderen
+// Pflanzen mit fertigem Steckbrief, die auf keiner Seite stehen: Fotos erst, wenn jemand eine anschaut, dann ohne Tagesgrenze und vor allem anderen
 const KAT = new Map(JSON.parse(/const KATALOG = new Map\((\[.*?\])\);\n/s.exec(src)[1])), KN = [...KAT.keys()];
-ok(KN.length >= 90 && !KN.some(la => LISTE.some(p => p.la === la)) && KN.every(la => KAT.get(la)), 'übrige Steckbriefe im Worker: ' + KN.length + ', nichts doppelt');
-{ const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[×x]\s+/g, '').replace(/\s+(var\.|subsp\.|f\.)\s.*$/, ''), in1 = new Set(LISTE.map(x => norm(x.la))), kat = JSON.parse(fs.readFileSync('katalog.json', 'utf8')).p;
+ok(KN.length >= 480 && LISTE.length < 510 && KAT.has('Pilea cadierei') && !KN.some(la => LISTE.some(p => p.la === la)) && KN.every(la => KAT.get(la)), 'übrige Steckbriefe im Worker: ' + KN.length + ', nichts doppelt');
+{ const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[×x]\s+/g, '').replace(/\s+(var\.|subsp\.|f\.)\s.*$/, ''), in1 = new Set([...LISTE.map(x => x.la), ...KN].map(norm)), kat = JSON.parse(fs.readFileSync('katalog.json', 'utf8')).p;
   const namen = new Map(kat.flatMap(x => [x.la, ...(x.am || [])].map(n => [n, x.la])));
   const amt = ['lj1', 'zier', 'stauden'].map(n => fs.readFileSync('werkzeug/katalog/amtlich_' + n + '.txt', 'utf8')).join('\n').split('\n').filter(z => z.includes('|') && !z.startsWith('#')).map(z => z.slice(z.indexOf('|') + 1).trim());
   const ohne = amt.filter(n => !in1.has(norm(n)) && !in1.has(norm(namen.get(n) || '')));
-  ok(amt.length > 850 && !ohne.length, 'alle ' + amt.length + ' Namen der Oeschberg-Liste stehen in der Warteliste der KIs ' + ohne.slice(0, 5)); }
+  ok(amt.length > 850 && !ohne.length, 'alle ' + amt.length + ' Namen der Oeschberg-Liste kennt der Dienst (falls er eine dazutut) ' + ohne.slice(0, 5)); }
 { const dl = neu(), Q = LISTE[LISTE.length - 1]; const w0 = () => dl.sql.exec('SELECT la FROM wunsch').toArray().map(x => x.la);
   await W.default.fetch(new Request('https://josua-eicher.pflanzenwerk.workers.dev/api/fotos-liste', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://josua-eicher.pflanzenwerk.workers.dev', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ la: Q.la, typ: '' }) }), envOf(dl), { waitUntil() {} });
   const a0 = await dl.arbeit(false), a1 = await dl.arbeit(false);

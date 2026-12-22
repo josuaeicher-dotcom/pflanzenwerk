@@ -1,6 +1,6 @@
 /* ---- Pflanzenwerk: Lerndokus (Handlungskompetenzen) lesen und jeder Lerndoku die Pflanzen zuordnen, mit denen man gearbeitet hat.
    Lerndokus von der Seite: window.PW_LISTE (liste.json, beim Bauen aus Word umgewandelt). Eigene Lerndokus: Word-Datei hochladen,
-   wird im Browser umgewandelt und bereinigt, gespeichert auf dem Gerät (IndexedDB) und im Konto (Firestore nutzer/{uid}/pwdocs).
+   wird im Browser umgewandelt und bereinigt, gespeichert auf dem Gerät (IndexedDB) und im Konto (pwdocs/…).
    Zuordnung im Schlüssel pk:pw = {p:{docId:[Pflanzen-id]}, d:{docId:{name,herkunft,own,t,od}}} (wird wie alles «pk:» mit dem Konto abgeglichen).
    Vorschläge (Text-Treffer oder zwei KIs) werden nur angezeigt: hinzugefügt wird erst, wenn man es bestätigt. ---- */
 const PW_FARBEN=[["std","Normal",""],["rot","Rot","#c62828"],["orange","Orange","#e06c00"],["gruen","Grün","#2e7d32"],["blau","Blau","#1565c0"],["violett","Violett","#7b3fb5"],["grau","Grau","#757575"]];
@@ -81,7 +81,7 @@ async function pwIdbRun(mode,fn){const db=await pwIdb();return new Promise((res,
 const pwIdbGet=id=>pwIdbRun("readonly",s=>s.get(id)).catch(()=>null);
 const pwIdbPut=o=>pwIdbRun("readwrite",s=>s.put(o));
 const pwIdbDel=id=>pwIdbRun("readwrite",s=>s.delete(id)).catch(()=>{});
-/* ---- und im Konto (Firestore): in Teilen, weil ein Dokument höchstens 1 MB gross sein darf ---- */
+/* ---- und im Konto: in Teilen, so kommt auch eine grosse Lerndoku mit schlechtem Netz durch ---- */
 const pwFs=()=>typeof fbUser!=="undefined"&&fbUser&&typeof FB!=="undefined"&&FB&&FB.db?fbUser.uid:"";
 const pwFsDoc=(uid,id,i)=>i==null?FB.doc(FB.db,"nutzer",uid,"pwdocs",id):FB.doc(FB.db,"nutzer",uid,"pwdocs",id,"teile",String(i));
 async function pwFsPut(id,o){

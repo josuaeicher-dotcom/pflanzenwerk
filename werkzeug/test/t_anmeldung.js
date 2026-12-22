@@ -6,9 +6,9 @@ const { chromium } = require("playwright");
 const URL = process.argv[2] || "http://127.0.0.1:8841/index.html";
 const MOCK = {
   "firebase-app.js": "export function initializeApp(c){return {c}}",
-  "firebase-auth.js": `const S=sessionStorage,acc=()=>JSON.parse(S.getItem("__acc")||"{}");let cb=null;const cur=()=>JSON.parse(S.getItem("__u")||"null");
+  "firebase-auth.js": `const S=sessionStorage,acc=()=>JSON.parse(S.getItem("__acc")||"{}");let cb=null;const mit=u=>u&&{...u,getIdToken:async()=>"tok-"+encodeURIComponent(u.uid)},cur=()=>mit(JSON.parse(S.getItem("__u")||"null"));
 export function getAuth(){return {get currentUser(){return cur()}}};export function onAuthStateChanged(a,f){cb=f;setTimeout(()=>f(cur()),0)}
-const setU=u=>{S.setItem("__u",JSON.stringify(u));cb&&cb(u)};
+const setU=u=>{S.setItem("__u",JSON.stringify(u));cb&&cb(mit(u))};
 export async function createUserWithEmailAndPassword(a,m,p){const A=acc();if(A[m])throw {code:"auth/email-already-in-use"};A[m]=p;S.setItem("__acc",JSON.stringify(A));const u={uid:"uid_"+m,email:m};setU(u);return {user:u}}
 export async function signInWithEmailAndPassword(a,m,p){if(acc()[m]!==p)throw {code:"auth/invalid-credential"};const u={uid:"uid_"+m,email:m};setU(u);return {user:u}}
 export const EmailAuthProvider={credential:(m,p)=>({m,p}),credentialWithLink:(m,l)=>({m,l})};
@@ -16,18 +16,17 @@ export async function reauthenticateWithCredential(u,c){if(!u||u.email!==c.m)thr
 export async function sendSignInLinkToEmail(a,m,s){S.setItem("__link",s.url+"&oobCode="+encodeURIComponent(m))}
 export function isSignInWithEmailLink(a,h){return /oobCode=/.test(h)}
 export async function deleteUser(u){const A=acc();delete A[u.email];S.setItem("__acc",JSON.stringify(A));setU(null)}
-export async function sendPasswordResetEmail(){}export async function signOut(){setU(null)}`,
-  "firebase-firestore.js": `const S=sessionStorage,D=()=>JSON.parse(S.getItem("__db")||"{}");export function getFirestore(){return {}}export function doc(db,...p){return p.join("/")}
-export async function getDoc(k){const d=D();return {exists:()=>k in d,data:()=>d[k]}}export async function setDoc(k,v){const d=D();d[k]=JSON.parse(JSON.stringify(v));S.setItem("__db",JSON.stringify(d))}export function collection(db,...p){return p.join("/")}export async function getDocs(c){return {docs:Object.keys(D()).filter(k=>k.startsWith(c+"/")).map(k=>({ref:k}))}}export async function deleteDoc(k){const d=D();delete d[k];S.setItem("__db",JSON.stringify(d))}`
+export async function sendPasswordResetEmail(){}export async function signOut(){setU(null)}`
 };
+const DB = {}, dienst = require("./konto_mock.js")(DB);
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if (!c) fails++; };
 (async () => {
   const b = await chromium.launch(), ctx = await b.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 860 } });
-  await ctx.route("**/*", r => { const u = r.request().url(); for (const [n, js] of Object.entries(MOCK)) if (u.includes("gstatic.com/firebasejs/") && u.endsWith(n)) return r.fulfill({ status: 200, contentType: "text/javascript", body: js });
+  await ctx.route("**/*", async r => { if (await dienst(r)) return; const u = r.request().url(); for (const [n, js] of Object.entries(MOCK)) if (u.includes("gstatic.com/firebasejs/") && u.endsWith(n)) return r.fulfill({ status: 200, contentType: "text/javascript", body: js });
     return u.startsWith("http://127.0.0.1") ? r.continue() : r.fulfill({ status: 404, body: "" }); });
   const pg = await ctx.newPage(), errs = []; pg.on("pageerror", e => errs.push(String(e).slice(0, 200))); pg.on("dialog", d => d.accept());
   const konto = async () => { if (!(await pg.isVisible("#konto"))) await pg.click("#kontoBtn"); await pg.waitForSelector("#konto:not([hidden])"); };
-  const K = "pk:testkonto", db = async () => JSON.stringify(JSON.parse(await pg.evaluate(() => sessionStorage.getItem("__db") || "{}")));
+  const K = "pk:testkonto", db = async () => JSON.stringify(DB);
   await pg.goto(URL); await pg.waitForTimeout(1500);
   await pg.evaluate(() => localStorage.setItem("pk:rundgang", "fertig"));
   await konto(); await pg.fill("#kMail", "j@test.ch"); await pg.fill("#kPw", "geheim12"); await pg.click('[data-k="new"]'); await pg.waitForTimeout(1500);
@@ -47,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok " : "FAIL ") + m); if
   await pg.fill("#kPw", "geheim12"); await pg.click('[data-k="in"]'); await pg.waitForTimeout(3000);
   ok(/✓/.test(await pg.textContent("#kontoBtn")), "wieder angemeldet");
   ok(await pg.evaluate(k => JSON.parse(localStorage.getItem(k) || "{}").v === 2, K), "Änderung von ohne Anmeldung ist noch auf dem Gerät");
-  const imKonto = await pg.evaluate(k => { const d = JSON.parse(sessionStorage.getItem("__db") || "{}"); const e = Object.entries(d).find(([p]) => /daten\/[a-z]+$/.test(p)); return e ? JSON.parse(e[1].data[k] || "{}").v : null; }, K);
+  const imKonto = (k => { const e = Object.entries(DB).find(([p]) => /daten\/[a-z]+$/.test(p)); return e ? JSON.parse(e[1].data[k] || "{}").v : null; })(K);
   ok(imKonto === 2, "Änderung von ohne Anmeldung ist im Konto (Konto hat v=" + imKonto + ")");
   ok(!(await pg.evaluate(() => { const b = document.getElementById("anmeldBand"); return !!b && b.offsetParent !== null; })), "Hinweis ist weg, sobald angemeldet");
   // «Später» blendet den Hinweis aus
