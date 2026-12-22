@@ -1,0 +1,17 @@
+/* Zweite Runde: eigene Suchwörter pro Pflanze (nachsuche.json: { Pflanze: ["Suchwörter", "K:Kategorie", …] }). Ergebnis in window.__H2, ohne Vorauswahl nach Name, dafür in der Reihenfolge der Suche. */
+(() => {
+  const S = window.__S2 = { fertig: 0, alle: 0, ende: false }, H = window.__H2 = window.__H2 || {};
+  const API = 'https://commons.wikimedia.org/w/api.php?format=json&origin=*&action=query&', INFO = '&prop=imageinfo&iiprop=url|extmetadata|size|mime&iiurlwidth=500&iiextmetadatafilter=Artist|LicenseShortName|ImageDescription|Categories';
+  const el = document.createElement('div'), txt = h => { el.innerHTML = String(h || ''); return el.textContent.replace(/\s+/g, ' ').trim(); }, warte = ms => new Promise(z => setTimeout(z, ms));
+  const WEG = /catalog|cyclop|encyclop|magazine|illustrat|blanco|köhler|stamp|painting|herbari|microform|curtis|\bmap\b|diagram|drawing|engraving|\(\d{9,}\)\.jpe?g$.*\b1[89]\d\d\b|\b1[89]\d\d\b.*\(\d{9,}\)|virus|mildew|botrytis|aphid|thrip|caterpillar|butterfl|hummingbird|\bmoth\b|beetle|logo|recipe|soup|dish\b|MHNT|muséum/i;
+  const OKLIZ = /^(cc0|cc[- ]by|public domain|pd|no restrictions|attribution|fal|copyrighted free use)/i;
+  async function hol(p) { for (let i = 0; i < 5; i++) { try { const r = await fetch(API + p); if (r.ok) return await r.json(); await warte(r.status === 429 ? 6000 * (i + 1) : 1500); } catch (e) { await warte(2000); } } return {}; }
+  async function eine(la, Q) { const M = new Map(); let nr = 0;
+    for (const q of Q) { const j = await hol(/^K:/.test(q) ? 'generator=categorymembers&gcmtype=file&gcmlimit=60&gcmtitle=' + encodeURIComponent('Category:' + q.slice(2)) + INFO : 'generator=search&gsrnamespace=6&gsrlimit=24&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap') + INFO);
+      for (const p of Object.values(j.query && j.query.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0))) { const ii = p.imageinfo && p.imageinfo[0]; if (!ii || !/jpe?g|webp/i.test(ii.mime || '') || ii.width < 600 || ii.height < 400 || M.has(p.title)) continue; const m = ii.extmetadata || {}, l = txt(m.LicenseShortName && m.LicenseShortName.value), d = txt(m.ImageDescription && m.ImageDescription.value).slice(0, 220);
+        if (!OKLIZ.test(l) || WEG.test(p.title + ' ' + d)) continue; M.set(p.title, { t: p.title.replace(/^File:/, ''), u: ii.thumburl, a: txt(m.Artist && m.Artist.value).slice(0, 80), l, d, w: ii.width, h: ii.height, q, r: (p.index || 99) + 100 * nr }); } nr++; }
+    /* reihum aus jeder Suche, damit keine die andern verdrängt */
+    const nach = Q.map(q => [...M.values()].filter(x => x.q === q)), out = []; for (let i = 0; nach.some(L => L.length > i); i++) for (const L of nach) if (L[i]) out.push(L[i]); H[la] = out; }
+  window.__ernte2 = async (O, gleich = 4) => { const L = Object.entries(O); S.alle = L.length; S.fertig = 0; S.ende = false; let i = 0; await Promise.all(Array.from({ length: gleich }, async () => { while (i < L.length) { const [la, Q] = L[i++]; if (!H[la]) try { await eine(la, Q); } catch (e) {} S.fertig++; } })); S.ende = true; };
+  window.__K2 = async (namen, s = 0, je = 24, zeilen = 2) => await window.__blatt(namen.flatMap(la => { const L = window.__H2[la] || []; return Array.from({ length: zeilen }, (_, z) => ({ t: z ? '' : la + ' · ' + L.length, p: L.slice(s + z * 12, s + z * 12 + 12).map((x, i) => ({ u: x.u.replace(/\/\d+px-/, '/250px-'), n: s + z * 12 + i })) })).filter(z => z.p.length); }), { w: 125, h: 109 });
+})();
