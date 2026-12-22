@@ -1946,7 +1946,7 @@ code{font:600 .92em/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backg
 .ring circle{fill:none;stroke-width:4.5}.ring-g{stroke:var(--leer)}.ring-v{stroke:var(--accent);stroke-linecap:round}
 .kpi.neu{border-color:var(--accent)}
 @media (prefers-reduced-motion:no-preference){.kpi.neu{animation:neu 2.6s ease-out}@keyframes neu{0%{background:color-mix(in srgb,var(--accent) 22%,var(--paper))}100%{background:var(--paper)}}}
-.karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:12px}
+.karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:12px}
 .karte{border:1px solid var(--line);border-radius:18px;background:var(--paper);padding:16px 16px 14px;min-width:0}.karte.breit{grid-column:1/-1}
 .verlauf-teil .karten+.karten{margin-top:12px}
 .karte h3{margin:0;font:600 1.02rem/1.3 var(--body)}.k-u{margin:2px 0 12px;color:var(--mute);font-size:.86rem}
