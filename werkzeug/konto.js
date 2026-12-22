@@ -490,7 +490,7 @@ if(!window.PK_ANSICHT){kontoInfo();kontoStart()}
 })();
 try{if(sessionStorage.getItem("pkk:gone")){sessionStorage.removeItem("pkk:gone");setTimeout(()=>toast("Dein Konto ist gelöscht."),400)}}catch(e){}
 /* nach dem Neuladen wegen eines Abgleichs dieselbe Ansicht wieder öffnen */
-try{const a=sessionStorage.getItem("pkk:ansicht");if(a){sessionStorage.removeItem("pkk:ansicht");setTimeout(()=>{try{if(a==="lz:lists"||a==="lz:amt")lzOpenLists();else if(a==="lz:fort"){const b=$("fortBtn");if(b)b.click()}else if(a.startsWith("lz:")){const b=$("lernBtn");if(b)b.click()}else if(a.startsWith("qz:")){const b=$("quizBtn");if(b)b.click()}}catch(e){}},300)}}catch(e){}
+try{const a=sessionStorage.getItem("pkk:ansicht");if(a){sessionStorage.removeItem("pkk:ansicht");setTimeout(()=>{try{if(a==="lz:lists"||a==="lz:amt")lzOpenLists();else if(a==="lz:raetsel")rzOpen();else if(a==="lz:fort"){const b=$("fortBtn");if(b)b.click()}else if(a.startsWith("lz:")){const b=$("lernBtn");if(b)b.click()}else if(a.startsWith("qz:")){const b=$("quizBtn");if(b)b.click()}}catch(e){}},300)}}catch(e){}
 try{if(sessionStorage.getItem("pkk:neu")){sessionStorage.removeItem("pkk:neu");setTimeout(()=>toast("Änderungen von deinem anderen Gerät übernommen."),400)}}catch(e){}
 try{const w=sessionStorage.getItem("pkk:wieder");if(w){sessionStorage.removeItem("pkk:wieder");setTimeout(()=>toast("Stand vom "+standZeit(+w)+" wiederhergestellt. Der vorherige ist unter «Ältere Stände» aufgehoben."),400)}}catch(e){}
 try{if(sessionStorage.getItem("pkk:open")){sessionStorage.removeItem("pkk:open");setTimeout(kontoOpen,300)}}catch(e){}

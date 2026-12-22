@@ -33,6 +33,13 @@ function pkMergeWert(l,b,r,lokalNeuer,tiefe,ohneB){
   }
   return lokalNeuer?l:r;
 }
+/* Was die Seite jeden Tag von selbst anlegt (Pflanze des Tages, Rätsel): hier zählt nicht die neuere Zeit, sondern wo schon geantwortet wurde.
+   Sonst löschte das erste Öffnen am Laptop, was man am Handy schon gelöst hatte. */
+const PK_TAG={
+  "pk:pdt":(l,r)=>{if(l.d!==r.d)return String(l.d)>String(r.d)?l:r;if(!l.res!==!r.res)return l.res?l:r;const x=(+l.t0||0)<=(+r.t0||0)?l:r;return Object.assign({},x,{hid:!!(l.hid||r.hid)})},
+  "pk:raetsel":(l,r)=>{const z=x=>(String(x.t||"").split(":")[1]||"").split(",").filter(Boolean).length,o=l.d!==r.d?(String(l.d)>String(r.d)?l:r):z(l)>=z(r)?l:r,n=x=>x.st&&+x.st.n||0;
+    return Object.assign({},o,{alt:[...new Set([...(r.alt||[]),...(l.alt||[])])].slice(-40),st:n(l)>=n(r)?l.st:r.st})}
+};
 /* L, B, R: {Schlüssel: Text}; lt, rt: {Schlüssel: Zeit}. Ergebnis: data, kt (Zeiten), lokalNeu (Schlüssel, die dieses Gerät neu bekommt), kontoNeu */
 function pkMerge(L,B,R,lt,rt){
   L=L||{};R=R||{};lt=lt||{};rt=rt||{};const ohneB=!B;B=B||{};
@@ -43,6 +50,7 @@ function pkMerge(L,B,R,lt,rt){
     if(l===r)v=l;
     else if(!ohneB&&l===b)v=r;
     else if(!ohneB&&r===b)v=l;
+    else if(PK_TAG[k]&&pkIstObj(pkJson(l))&&pkIstObj(pkJson(r)))v=JSON.stringify(PK_TAG[k](pkJson(l),pkJson(r)));
     else{
       const jl=pkJson(l),jr=pkJson(r),jb=ohneB?undefined:pkJson(b);
       /* ohne Grundstand (erstes Anmelden auf diesem Gerät, auch nach dem Abmelden): bei Widersprüchen gilt das Konto.

@@ -56,4 +56,14 @@ ok(r.data["pk:lists"] && r.lokalNeu.includes("pk:lists"), "erstes Anmelden: List
 r = M({ "pk:lists": J([{ id: "g1", name: "Vor dem Anmelden", ids: ["q"] }]) }, null, { "pk:lists": J([{ id: "l1", name: "Bäume", ids: ["a"] }]) }, { "pk:lists": 900 }, { "pk:lists": 100 });
 const gl = JSON.parse(r.data["pk:lists"]);
 ok(gl.length === 2 && gl.some(l => l.id === "g1") && gl.some(l => l.id === "l1") && r.kontoNeu, "erstes Anmelden: Liste vom Gerät kommt dazu, Konto-Listen bleiben " + r.data["pk:lists"]);
+// Pflanze des Tages und Rätsel legt die Seite jeden Tag von selbst an: das erste Öffnen am Laptop darf nicht löschen, was am Handy schon gelöst ist
+{ const gest = J({ d: "2026-12-21", id: "a", t0: 1, hid: false, res: { ok: true } }), handy = { d: "2026-12-22", id: "b", t0: 1000, hid: false, res: { ok: true, typed: "x" } }, laptop = { d: "2026-12-22", id: "c", t0: 1800, hid: false, res: null };
+  const P = (l, r, b, lt, rt) => JSON.parse(M({ "pk:pdt": J(l) }, b === null ? null : { "pk:pdt": b || gest }, { "pk:pdt": J(r) }, { "pk:pdt": lt || 1800 }, { "pk:pdt": rt || 1700 }).data["pk:pdt"]);
+  ok(P(laptop, handy).id === "b" && P(laptop, handy).res.ok && P(handy, laptop).id === "b" && P(laptop, handy, null).id === "b", "Pflanze des Tages: am Handy beantwortet bleibt beantwortet, egal welches Gerät zuletzt geöffnet wurde");
+  ok(P({ ...laptop, hid: true }, { ...handy, res: null }).id === "b" && P({ ...laptop, hid: true }, { ...handy, res: null }).hid === true, "Pflanze des Tages: noch offen: die zuerst gezeigte gilt, ausgeblendet bleibt ausgeblendet");
+  ok(P({ ...handy, d: "2026-12-21" }, laptop, J({ d: "2026-12-20", id: "z" })).d === "2026-12-22", "Pflanze des Tages: der neuere Tag gewinnt");
+  const R = (l, r) => JSON.parse(M({ "pk:raetsel": J(l) }, { "pk:raetsel": J({ d: "2026-12-21", t: "ROSA:ROSA", x: "", alt: ["ROSA"], st: { n: 1, w: 1 } }) }, { "pk:raetsel": J(r) }, { "pk:raetsel": 1800 }, { "pk:raetsel": 1700 }).data["pk:raetsel"]);
+  let z = R({ d: "2026-12-22", t: "BETULA:", x: "", alt: ["ROSA", "BETULA"], st: { n: 1, w: 1 } }, { d: "2026-12-22", t: "ABIES:PICEA,ABIES", x: "", alt: ["ROSA", "ABIES"], st: { n: 2, w: 2 } });
+  ok(z.t === "ABIES:PICEA,ABIES" && z.st.n === 2 && J([...z.alt].sort()) === J(["ABIES", "BETULA", "ROSA"]), "Rätsel: am Handy gelöst bleibt gelöst, mit Statistik " + J(z));
+  z = R({ d: "2026-12-22", t: "BETULA:", x: "", alt: [], st: { n: 1 } }, { d: "2026-12-20", t: "ABIES:ABIES", x: "", alt: [], st: { n: 4 } }); ok(z.d === "2026-12-22" && z.st.n === 4, "Rätsel: neuer Tag, aber die höhere Statistik bleibt"); }
 console.log(fails ? fails + " FEHLER" : "ALLE OK"); process.exit(fails ? 1 : 0);
