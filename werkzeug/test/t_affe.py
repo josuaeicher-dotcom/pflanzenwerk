@@ -1,6 +1,6 @@
 """Affen-Test: drückt, tippt und blättert zufällig (aber wiederholbar, mit Saat) wie ein ungeduldiger Mensch und meldet JS-Fehler, «undefined» im Text,
 kaputte Speicher-Einträge, doppelte ids, hängende Fenster, seitliches Scrollen und langsame Klicks. Nur Knöpfe, die man wirklich treffen kann.
-Aufruf: python3 werkzeug/test/t_affe.py [Schritte=300] [Saat=1] [Josua|Nuria|alle] [leer|voll|pw]"""
+Aufruf: python3 werkzeug/test/t_affe.py [Schritte=300] [Saat=1] [Josua|Nuria|alle] [leer|voll|pw|oe]"""
 import json, random, re, sys, time
 import pfade
 from playwright.sync_api import sync_playwright
@@ -47,7 +47,7 @@ TEXTE = ["Acer", "acer campestre", "a", "  ", "0", "-1", "Rose", "'\"`", "<img s
 
 def saeen(pg, art):
     """Startzustand: leer = wie neu, voll = mit Lernstand, eigenen Listen, eigenen Pflanzen, Änderungen, pw = Pflanzenwerk mit eigenen Lerndokus"""
-    if art == "leer": return
+    if art in ("leer", "oe"): return
     pg.evaluate(r"""(art)=>{
       const D=86400000,T=Date.now(),ids=ALL.map(p=>p.id),L={},sel=[];
       ids.slice(0,160).forEach((id,i)=>{L[id]=i%3?'ok':'no';if(i%4===0)sel.push(id)});
@@ -65,7 +65,7 @@ with sync_playwright() as p:
     try:
         for name, url in PAGES.items():
             if WER not in ("alle", name): continue
-            for art in ([ART] if ART else ["leer", "voll", "pw"]):
+            for art in ([ART] if ART else ["leer", "voll", "pw", "oe"]):
                 rnd = random.Random(f"{SAAT}-{name}-{art}")
                 ctx = b.new_context(viewport={"width": 390, "height": 844}, service_workers="block", has_touch=True, reduced_motion="reduce")
                 def route(r):
@@ -80,15 +80,16 @@ with sync_playwright() as p:
                 errs, spur, funde, lang = [], [], {}, []
                 pg.on("pageerror", lambda e: errs.append("JS: " + (e.stack or str(e))[:300]))
                 pg.on("console", lambda m: m.type == "error" and not re.search(r"net::ERR|Failed to load resource|firebase|gstatic|googleapis|503", m.text) and errs.append("Konsole: " + m.text[:200]))
-                pg.goto(url + ("#pflanzenwerk" if art == "pw" else "")); pg.wait_for_timeout(1200); saeen(pg, art)
-                t0 = time.time(); taps = leer = 0
+                start = url + ("#oeschberg" if art == "oe" else ""); pg.goto(start); pg.wait_for_timeout(1200); saeen(pg, art)
+                if art == "pw": pg.evaluate("$('pwBtn').click()"); pg.wait_for_timeout(500)
+                t0 = time.time(); taps = leer = 0; eigene = None
                 def merk(was):
                     k = re.sub(r"\d+", "#", was)[:110]
                     if k not in funde: funde[k] = (was, list(spur[-7:]))
                 for s in range(N):
                     w = rnd.random(); t1 = time.time()
                     try:
-                        if not pg.url.startswith("http") or pg.evaluate("location.protocol") != "http:": spur.append("Seite verlassen, wieder geöffnet"); pg.goto(url); pg.wait_for_timeout(600); leer = 0
+                        if not pg.url.startswith("http") or pg.evaluate("location.protocol") != "http:": spur.append("Seite verlassen, wieder geöffnet"); pg.goto(start); pg.wait_for_timeout(600); leer = 0
                         if w < .03: spur.append("neu laden"); pg.reload(); pg.wait_for_timeout(500)
                         elif w < .055: spur.append("zurück"); pg.evaluate("history.back()"); pg.wait_for_timeout(250)
                         elif w < .13:
@@ -117,6 +118,8 @@ with sync_playwright() as p:
                         if re.search(r"Execution context|navigat|Target page|detached", str(e)): pg.wait_for_timeout(700); continue
                         merk("Treiber: " + str(e)[:160]); pg.wait_for_timeout(300); continue
                     for f in r["F"]: merk(f)
+                    if eigene is not None and abs(r["n"] - eigene) > 1 and "Übernehmen" not in " ".join(spur[-3:]): merk(f"eigene Liste springt von {eigene} auf {r['n']}")
+                    eigene = r["n"]
                     if errs:
                         for e in errs: merk(e)
                         errs.clear()

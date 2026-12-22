@@ -1111,7 +1111,7 @@ async function pwWechsel(e){
 function pwZeigen(pid){
   const p=ALL.find(x=>x.id===pid);if(!p)return;$("pwBox").close();oeWeg();
   const q=$("q");if(q){q.value=p.la;q.dispatchEvent(new Event("input",{bubbles:true}))}
-  setTimeout(()=>{S.open.add(pid);render();const a=document.querySelector('#list .p[data-id="'+CSS.escape(pid)+'"]');if(a)a.scrollIntoView({behavior:"smooth",block:"start"})},250);
+  setTimeout(()=>{S.open.add(pid);render();listeFertig();const a=document.querySelector('#list .p[data-id="'+CSS.escape(pid)+'"]');if(a)a.scrollIntoView({behavior:"smooth",block:"start"})},250);
 }
 /* im Steckbrief: in welchen Lerndokus kommt die Pflanze vor? */
 window.PW_CARD=p=>{
@@ -1123,4 +1123,4 @@ window.PW_CARD=p=>{
 };
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pw-open]");if(b){e.preventDefault();pwOpen(b.dataset.pwOpen)}});
 window.pwOpen=pwOpen;
-{const f=$("famBtn");if(f&&!$("pwBtn")){const b=document.createElement("button");b.type="button";b.className="btn";b.id="pwBtn";b.textContent="Pflanzenwerk";f.after(b);b.onclick=()=>pwOpen()}}
+{const f=$("famBtn");let b=$("pwBtn");if(f&&!b){b=document.createElement("button");b.type="button";b.className="btn";b.id="pwBtn";b.textContent="Pflanzenwerk";f.after(b)}if(b)b.onclick=()=>pwOpen()}

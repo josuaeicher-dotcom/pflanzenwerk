@@ -66,18 +66,19 @@ try:
         kn("k", "1"); kn("k", "z"); pg.fill("#q", "ahorn"); pg.wait_for_timeout(200)
         ok(pg.locator("#list .p").count() >= 6 and pg.evaluate("[...document.querySelectorAll('#list .p .la')].every(x=>/^Acer|acerina/.test(x.textContent))"), f"{w} suchen «ahorn»: {Z()}, kein «cornutA HORNveilchen»")
         pg.fill("#q", "xyzq"); pg.wait_for_timeout(200); ok("Keine Pflanze gefunden" in pg.inner_text("#list") and pg.locator("#list .katneu").count() == 0, f"{w} Unsinn gesucht: klare Meldung"); pg.fill("#q", ""); pg.wait_for_timeout(200)
-        r2 = pg.evaluate("()=>{const c=document.querySelector('#fTyp .chip[data-v=\"Baum\"]'),n=+c.querySelector('.n').textContent;c.click();const g=document.querySelectorAll('#list .p').length,f=[...$('fFam').options].length;$('reset').click();return [n,g,f,document.querySelectorAll('#list .p').length]}")
+        # die Zahlen an den Filtern werden erst gerechnet, wenn das Feld offen ist; lange Listen kommen in Portionen (listeFertig zeichnet den Rest sofort)
+        r2 = pg.evaluate("()=>{const zu=$('filters').hidden;if(zu)$('fbtn').click();const c=document.querySelector('#fTyp .chip[data-v=\"Baum\"]'),n=+c.querySelector('.n').textContent,z=()=>{listeFertig();return document.querySelectorAll('#list .p').length};c.click();const g=z(),f=[...$('fFam').options].length;$('reset').click();const r=[n,g,f,z()];if(zu)$('fbtn').click();return r}")
         ok(r2[0] == r2[1] > 10 and r2[2] > 90 and r2[3] == 819, f"{w} die normalen Filter gelten auch hier: Baum {r2[0]}, {r2[2] - 1} Familien")
         # ---- Karte einer Pflanze, die man nicht hat
         o = pg.evaluate("()=>{const p=oeListe().find(p=>!p.oe.hab&&p.typ==='Staude');return p.oe.o}")
-        karte = pg.locator("#list .p").nth(pg.evaluate("o=>[...document.querySelectorAll('#list .p')].findIndex(x=>x.dataset.oe===o)", o)); karte.locator(".head").click(); pg.wait_for_timeout(200)
+        karte = pg.locator("#list .p").nth(pg.evaluate("o=>{listeFertig();return [...document.querySelectorAll('#list .p')].findIndex(x=>x.dataset.oe===o)}", o)); karte.locator(".head").click(); pg.wait_for_timeout(200)
         t = karte.inner_text(); ok("Merkmale" in t and "Oeschberg-Liste" in t and "Bearbeiten" not in t and "Löschen" not in t and "Stimmt etwas nicht" not in t and "Eigenes Foto" not in t, f"{w} Steckbrief von {o}: alles da, nichts zum Bearbeiten")
         # ---- alles ausser den Schiebern drücken: an der eigenen Liste ändert sich nichts
         n = pg.evaluate("""()=>{let n=0;const B=[...document.querySelectorAll('#oeBand button,.bar button,#filters button,#vpanel button')].filter(b=>b.id!=='oeZu'&&b.dataset.oe!=='lern');for(const b of B){if(b.isConnected){b.click();n++}}
           for(const p of [...document.querySelectorAll('#list .p')].slice(0,12))for(const b of p.querySelectorAll('button:not([data-act="oe"]):not([data-act="edit"]):not([data-act="share"]):not([data-act="melden"])')){b.click();n++}$('reset').click();$('vAll').click();$('filters').hidden=true;$('vpanel').hidden=true;return n}"""); pg.wait_for_timeout(150)
         ok(n > 80 and pg.evaluate("JSON.stringify([ALL,localStorage.getItem('pk:ov')||'{}'])") == vorher, f"{w} {n} Knöpfe gedrückt: die eigene Liste ist genau gleich geblieben ({v['alle']} Pflanzen)")
         # ---- Schieber: holen, Rückgängig, wieder holen, wieder herausnehmen
-        sch = lambda o: pg.locator("#list .p").nth(pg.evaluate("o=>[...document.querySelectorAll('#list .p')].findIndex(x=>x.dataset.oe===o)", o)).locator('[data-act="oe"]')
+        sch = lambda o: pg.locator("#list .p").nth(pg.evaluate("o=>{listeFertig();return [...document.querySelectorAll('#list .p')].findIndex(x=>x.dataset.oe===o)}", o)).locator('[data-act="oe"]')
         ok(sch(o).get_attribute("role") == "switch" and sch(o).get_attribute("aria-checked") == "false" and o in sch(o).get_attribute("aria-label"), f"{w} Schieber ist für Vorlesehilfen angeschrieben")
         sch(o).click(); pg.wait_for_timeout(250); v2 = pg.evaluate(STAND)
         ok(v2["alle"] == v["alle"] + 1 and sch(o).get_attribute("aria-checked") == "true" and pg.evaluate("document.activeElement.dataset.act") == "oe" and "in deiner Liste" in pg.inner_text("#toast"), f"{w} Schieber an: eine Pflanze mehr {v2}")
@@ -92,7 +93,7 @@ try:
         ok(a == [[True, "meins"]] and b2 == [[False, "meins"]], f"{w} eigene Merkhilfe geht beim Herausnehmen nicht verloren {a} {b2}")
         # ähnliche Pflanze unter anderem Namen: angeschrieben, und diese lässt sich trotzdem holen
         r = pg.evaluate("()=>{const p=oeListe().find(p=>p.oe.hab&&!p.oe.gl);return p&&[p.oe.o,p.oe.hab.la]}")
-        i = pg.evaluate("o=>[...document.querySelectorAll('#list .p')].findIndex(x=>x.dataset.oe===o)", r[0]); t = pg.locator("#list .p").nth(i).text_content(); ok("Hast du als " + r[1] in t and "Diese auch" in t, f"{w} gleiche Pflanze unter anderem Namen: {r}")
+        i = pg.evaluate("o=>{listeFertig();return [...document.querySelectorAll('#list .p')].findIndex(x=>x.dataset.oe===o)}", r[0]); t = pg.locator("#list .p").nth(i).text_content(); ok("Hast du als " + r[1] in t and "Diese auch" in t, f"{w} gleiche Pflanze unter anderem Namen: {r}")
         # ---- zurück: eigene Liste mit Marke, Filter, eigener Liste zum Lernen
         pg.click("#oeZu"); pg.wait_for_timeout(350)
         ok(Z() == f"{v['alle'] + 1} von {v['alle'] + 1} Pflanzen" and pg.evaluate("location.hash") == "" and pg.locator("#pdt").is_visible() and pg.locator("#list .pill.lern").count() == 1 and pg.evaluate("document.activeElement.id") == "oeBtn", f"{w} zurück: eigene Liste, die geholte ist mit «lerne ich noch» angeschrieben")

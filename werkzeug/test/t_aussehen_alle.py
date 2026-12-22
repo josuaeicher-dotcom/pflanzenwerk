@@ -61,6 +61,8 @@ try:
                 pg.evaluate("v=>{localStorage.setItem('pk:aussehen',JSON.stringify(Object.assign({fb:1},v)))}", v)
             def farbe(f, dunkel):
                 pg.evaluate("([f,d])=>{localStorage.setItem('pk:farbe',f);localStorage.setItem('pk:theme',d?'dark':'light')}", [f, dunkel])
+            def neu(ms):   # neu laden und warten, bis die Seite steht
+                pg.reload(); pg.wait_for_function("()=>document.documentElement.hasAttribute('data-da')&&document.querySelector('#list .p')"); pg.wait_for_timeout(ms)
             # 1) jede Vorlage auf zwei Breiten (Standardfarbe)
             probleme = []
             for W, H in ((390, 844), (1280, 860)):
@@ -68,30 +70,31 @@ try:
                 for a in au:
                     for k in ("oben", "menue"):
                         if a == "eigen": continue
-                        setze({"au": a, **({"k": "menue"} if k == "menue" else {})}); pg.reload(); pg.wait_for_timeout(500)
+                        setze({"au": a, **({"k": "menue"} if k == "menue" else {})}); neu(200)
                         l = pg.evaluate(LAGE)
                         f = [x for x, v in (("scrollt seitlich", l["scroll"]), ("Konto nicht frei", not l["konto"]), ("Suche verdeckt", not l["suche"]), ("Titel fehlt", not l["titel"])) if v]
                         if l["ueber"]: f.append("überlappt " + ",".join(l["ueber"]))
                         if f: probleme.append(f"{a}/{k} {W}: " + "; ".join(f))
                         if k == "oben":   # die Oeschberg-Liste in jeder Vorlage: nichts steht über, der Schieber ist ganz auf der Karte und lässt sich treffen
-                            pg.evaluate("oeAuf(true,1)"); pg.wait_for_function("document.querySelectorAll('#list .p').length>800")
+                            pg.evaluate("oeAuf(true,1)"); pg.wait_for_function("document.querySelectorAll('#list [data-act=oe]').length>9")
                             r = pg.evaluate("""()=>{const w=document.documentElement.clientWidth,s=document.querySelector('#list [data-act=oe]');s.scrollIntoView({block:'center'});const q=s.querySelector('i').getBoundingClientRect(),k=s.closest('.p').getBoundingClientRect(),t=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2),z=$('oeZu').getBoundingClientRect(),u=document.elementFromPoint(z.left+z.width/2,z.top+z.height/2);
                               return [document.documentElement.scrollWidth>w+2?'scrollt seitlich':'',t&&t.closest('[data-act=oe]')?'':'Schieber verdeckt',q.right<=k.right-4&&q.left>=k.left?'':'Schieber ragt aus der Karte',u===$('oeZu')?'':'«Zu meinen Pflanzen» verdeckt'].filter(Boolean)}""")
                             if r: probleme.append(f"{a} {W} Oeschberg-Liste: " + "; ".join(r))
             ok(not probleme, f"{name}: alle Vorlagen sauber auf Handy und Laptop " + json.dumps(probleme[:8], ensure_ascii=False))
             # 2) jede Farbe hell und dunkel: Lesbarkeit
             pg.set_viewport_size({"width": 390, "height": 844}); kontrast = []
+            # Neu laden braucht es nur einmal, Farbe und Hell/Dunkel schalten im Betrieb um. Zwölf Karten reichen: alle sehen gleich aus, und axe rechnet pro Karte
+            setze({"au": "feldbuch"}); neu(300); pg.add_script_tag(content=AXE)
             for f in fw:
                 for d in (False, True):
-                    setze({"au": "feldbuch"})
-                    pg.evaluate("()=>{}"); pg.reload(); pg.wait_for_timeout(300)
                     pg.evaluate("([f,d])=>{const b=[...document.querySelectorAll('.farbwahl .fw button')].find(x=>(x.dataset.f||'')===f);b&&b.click();const t=document.documentElement.dataset.theme==='dark';if(t!==d){const s=document.getElementById('themeBtn')||document.querySelector('[data-theme-toggle],#dark');s?s.click():(document.documentElement.dataset.theme=d?'dark':'light')}}", [f, d])
-                    pg.wait_for_timeout(250); pg.add_script_tag(content=AXE)
+                    pg.wait_for_timeout(250)
+                    pg.evaluate("()=>{listeFertig();[...document.querySelectorAll('#list .p')].slice(12).forEach(e=>e.remove());[...document.querySelectorAll('#list .letter')].slice(3).forEach(e=>e.remove())}")
                     v = pg.evaluate(KONTRAST)
                     if v: kontrast.append(f"{f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")
                     # Oeschberg-Liste: Titel, Leiste und ein paar Karten in jedem Zustand (hast du, hast du als, Schieber aus und an)
                     pg.evaluate("()=>{oeAuf(true,1)}"); pg.wait_for_function("()=>KAT&&oeListe().length>800")
-                    pg.evaluate("""()=>{const L=oeListe(),x=[L.find(p=>p.oe.gl),L.find(p=>p.oe.hab&&!p.oe.gl),L.find(p=>!p.oe.hab)],an=Object.assign({},L.find(p=>!p.oe.hab&&p!==x[2]));
+                    pg.evaluate("""()=>{listeRest=null;const L=oeListe(),x=[L.find(p=>p.oe.gl),L.find(p=>p.oe.hab&&!p.oe.gl),L.find(p=>!p.oe.hab)],an=Object.assign({},L.find(p=>!p.oe.hab&&p!==x[2]));
                       OV.set(an.id,{kat:an.id});an.oe=Object.assign({},an.oe,{gl:true,hab:an});NOCH=new Set([an.id]);oeBand();OE=false;const lern=card(Object.assign({},an,{oe:undefined}));OE=true;$('list').innerHTML=x.concat([an]).map(card).join('')+lern;OV.delete(an.id);NOCH=new Set()}"""); pg.wait_for_timeout(120)
                     v = [x for q in ("#oeBand", ".bar", "#list") for x in pg.evaluate(KONTRAST.replace("axe.run(document", f"axe.run('{q}'"))]
                     if v: kontrast.append(f"Oeschberg-Liste {f or 'Standard'} {'dunkel' if d else 'hell'}: {v[:3]}")
@@ -107,7 +110,7 @@ try:
             fehlt, hk = [], []
             pg.on("response", lambda r: "/hintergrund/" in r.url and r.status >= 400 and fehlt.append(r.url.rsplit("/", 1)[-1]))
             for h in hg:
-                setze({"au": "feldbuch", "hg": h}); pg.reload(); pg.wait_for_timeout(350)
+                setze({"au": "feldbuch", "hg": h}); neu(150)
                 v = pg.evaluate("""()=>{const L=c=>{const m=c.match(/[\\d.]+/g).slice(0,3).map(Number).map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*m[0]+.7152*m[1]+.0722*m[2]};
                   const bg=getComputedStyle(document.getElementById('hgEbene')).backgroundColor;const out=[];
                   ['h1','#sub','#lernBtn'].forEach(q=>{const e=document.querySelector(q);if(!e)return;const a=L(getComputedStyle(e).color),b=L(bg);const k=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);

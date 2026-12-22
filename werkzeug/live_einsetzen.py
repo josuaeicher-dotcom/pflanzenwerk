@@ -36,3 +36,6 @@ if alt in s:
 assert "pkAllesErsetzen(d,\"import\")" in s, "Sicherung laden nicht angepasst"
 open(pfad, "w", encoding="utf-8").write(s)
 print("eingesetzt:", pfad, len(s))
+# 4) Die Stile dieser Teile gehören ganz nach oben (ruhiger Start, siehe stile_nach_oben.mjs)
+import subprocess
+subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stile_nach_oben.mjs"), pfad], check=True)
