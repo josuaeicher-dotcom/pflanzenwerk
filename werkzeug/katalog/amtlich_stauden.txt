@@ -1,0 +1,466 @@
+# Offizielle Liste Gärtner/in EFZ Stauden, nur das 2. und 3. Lehrjahr (das 1. steht in amtlich_lj1.txt). Nummer|Name. Verlangt die Liste «2 Sorten», steht hier die Art.
+#Stauden
+271|Acaena buchananii
+549|Acaena microphylla 'Kupferteppich'
+550|Acanthus spinosus
+551|Achillea 'Moonshine'
+402|Achillea millefolium
+555|Achillea ptarmica 'The Pearl'
+556|Achillea tomentosa
+451|Aconitum carmichaelii 'Arendsii'
+557|Aconitum vulparia
+558|Acorus calamus
+559|Acorus calamus 'Variegatus'
+560|Actaea acerina 'Compacta'
+561|Actaea racemosa
+276|Actaea simplex
+562|Adiantum pedatum
+563|Adiantum venustum
+502|Aethionema armenum 'Warley Rose'
+1175|Agastache Cultivars
+48|Ajuga reptans
+272|Alcea rosea
+403|Alchemilla alpina
+930|Alchemilla vulgaris
+312|Alisma plantago-aquatica
+171|Allium christophii
+503|Alyssum montanum
+504|Anacyclus pyrethrum var. depressus
+566|Anaphalis triplinervis
+567|Anchusa azurea
+505|Androsace sarmentosa
+506|Anemone blanda
+404|Anemone nemorosa
+507|Anemone sylvestris
+570|Anemone × hybrida
+572|Antennaria dioica
+405|Anthemis tinctoria
+575|Anthericum liliago
+579|Aquilegia Cultivars
+939|Arabis caucasica
+508|Arabis ferdinandi-coburgii 'Variegata'
+1188|Arenaria montana
+274|Armeria maritima
+580|Armoracia rusticana
+1793|Artemisia 'Powis Castle'
+946|Artemisia absinthium
+947|Artemisia dracunculus
+582|Arum italicum
+275|Aruncus dioicus
+948|Arundo donax
+509|Asarum europaeum
+584|Asclepias tuberosa
+585|Asphodeline lutea
+101|Asplenium scolopendrium
+407|Asplenium trichomanes
+586|Aster alpinus
+1784|Aster amellus
+1763|Aster divaricatus
+1762|Aster ericoides
+126|Aster novae-angliae
+127|Aster novi-belgii
+594|Aster tongolensis
+455|Aster × frikartii
+128|Astilbe Arendsii-Gruppe
+456|Astilbe chinensis 'Pumila'
+952|Astilbe Japonica-Gruppe
+953|Astilbe Simplicifolia-Gruppe
+596|Astilboides tabularis
+597|Astrantia major
+102|Athyrium filix-femina
+1199|Azorella trifurcata
+958|Baptisia australis
+131|Bergenia Cultivars
+306|Blechnum spicant
+598|Bouteloua gracilis
+599|Briza media
+600|Buglossoides purpurocaerulea
+409|Buphthalmum salicifolium
+458|Butomus umbellatus
+601|Calamagrostis × acutiflora 'Karl Foerster'
+602|Calamintha nepeta subsp. nepeta
+2039|Calla palustris
+167|Caltha palustris
+836|Campanula 'Birch Hybrid'
+133|Campanula carpatica
+606|Campanula garganica
+460|Campanula glomerata
+877|Campanula latifolia var. macrantha
+608|Campanula portenschlagiana
+461|Campanula poscharskyana
+510|Cardamine trifolia
+104|Carex grayi
+1219|Carex morrowii
+1218|Carex oshimensis 'Evergold'
+612|Carex pendula
+972|Carlina acaulis subsp. simplex
+878|Centaurea dealbata
+614|Centaurea macrocephala
+412|Centaurea montana
+135|Centranthus ruber 'Coccineus'
+616|Cerastium tomentosum var. columnae
+976|Ceratophyllum demersum
+618|Chasmanthium latifolium
+619|Chelone obliqua
+172|Chionodoxa luciliae
+8|Chrysanthemum Indicum-Gruppe
+511|Chrysogonum virginianum
+1933|Cichorium intybus
+843|Coreopsis grandiflora
+620|Coreopsis lanceolata
+982|Coreopsis verticillata
+105|Cortaderia selloana
+416|Corydalis lutea
+1236|Crocosmia Cultivars
+622|Cyclamen coum
+512|Cyclamen hederifolium
+624|Cyperus longus
+469|Darmera peltata
+2769|Delosperma congestum 'Gold Nugget'
+420|Delosperma cooperi
+1239|Delphinium Belladonna-Gruppe
+2464|Delphinium Elatum-Gruppe
+310|Deschampsia cespitosa
+626|Dianthus carthusianorum
+627|Dianthus deltoides
+628|Dianthus gratianopolitanus
+1894|Dianthus Plumarius-Gruppe
+513|Dicentra formosa
+846|Dicentra spectabilis 'Alba'
+421|Dictamnus albus
+1467|Digitalis 'Mertonensis'
+630|Digitalis grandiflora
+139|Digitalis purpurea
+1486|Digitalis purpurea 'Excelsior Hybrids'
+514|Dodecatheon meadia
+140|Doronicum orientale
+515|Draba aizoides
+634|Dracocephalum ruyschianum
+278|Dryas × suendermannii
+636|Dryopteris affinis
+1248|Dryopteris erythrosora
+103|Dryopteris filix-mas
+279|Echinops bannaticus
+637|Echinops ritro
+423|Echium vulgare
+1254|Epimedium × perralchicum 'Frohnleiten'
+847|Epimedium × rubrum
+280|Epimedium × versicolor 'Sulphureum'
+2857|Epimedium × youngianum 'Niveum'
+174|Eranthis hyemalis
+848|Eremurus × isabellinus
+993|Erigeron Cultivars
+640|Erinus alpinus
+516|Eriophorum angustifolium
+997|Erodium × variabile
+999|Eryngium alpinum
+641|Eryngium planum 'Blauer Zwerg'
+1472|Eupatorium maculatum
+517|Euphorbia amygdaloides 'Purpurea'
+518|Euphorbia griffithii 'Fireglow'
+425|Euphorbia myrsinites
+282|Euphorbia polychroma
+311|Festuca gautieri
+106|Festuca glauca
+643|Filipendula rubra 'Venusta'
+849|Filipendula vulgaris 'Multiplex'
+519|Fragaria vesca
+175|Fritillaria imperialis
+475|Gaillardia Cultivars
+520|Galium odoratum
+427|Gaura lindheimeri
+142|Gentiana acaulis
+1012|Gentiana asclepiadea
+645|Gentiana septemfida var. lagodechiana
+1013|Gentiana sino-ornata
+647|Geranium 'Johnson's Blue'
+1014|Geranium 'Rozanne'
+2189|Geranium 'Tiny Monster'
+646|Geranium cinereum 'Ballerina'
+648|Geranium dalmaticum
+651|Geranium endressii
+284|Geranium macrorrhizum
+654|Geranium renardii
+1016|Geranium × cantabrigiense
+660|Geranium × magnificum 'Rosemoor'
+661|Geranium × oxonianum
+2190|Geum Cultivars
+521|Geum coccineum 'Borisii'
+1018|Gillenia trifoliata
+664|Globularia cordifolia
+476|Globularia punctata
+665|Goniolimon tataricum
+144|Gypsophila paniculata
+667|Gypsophila repens
+145|Helenium Cultivars
+850|Helenium bigelovii 'The Bishop'
+285|Helianthemum Cultivars
+841|Helianthus decapetalus
+1026|Helichrysum italicum
+668|Helictotrichon sempervirens
+669|Heliopsis helianthoides
+429|Helleborus foetidus
+146|Helleborus niger
+522|Helleborus orientalis
+147|Hemerocallis Cultivars
+670|Hemerocallis citrina
+430|Hepatica nobilis
+2191|Heuchera Cultivars
+673|Heuchera micrantha 'Palace Purple'
+54|Heuchera × brizoides
+806|× Heucherella tiarelloides
+1413|Hibiscus moscheutos
+674|Hieracium pilosella
+313|Hippuris vulgaris
+2076|Hosta Cultivars
+676|Hosta lancifolia
+852|Hosta ventricosa
+1278|Hydrocharis morsus-ranae
+148|Hypericum calycinum
+677|Hypericum olympicum
+687|Hyssopus officinalis
+1087|Iberis saxatilis
+479|Imperata cylindrica 'Red Baron'
+523|Incarvillea delavayi
+1045|Inula ensifolia
+811|Iris ensata
+150|Iris Germanica-Gruppe
+168|Iris pseudacorus
+524|Iris Pumila-Gruppe
+314|Iris sibirica
+1090|Juncus inflexus
+1089|Kirengeshoma palmata
+1067|Knautia macedonica
+287|Kniphofia Cultivars
+1068|Kniphofia galpinii
+1043|Koeleria glauca
+288|Lamiastrum galeobdolon 'Florentinum'
+812|Lamium maculatum
+1088|Lathyrus latifolius
+525|Lathyrus vernus
+1112|Lavatera Cultivars
+152|Leontopodium alpinum
+1111|Leptinella squalida
+153|Leucanthemum Superbum-Gruppe
+1110|Leucanthemum vulgare
+178|Leucojum vernum
+2651|Ligularia dentata
+481|Ligularia przewalskii
+179|Lilium Gruppen
+180|Lilium martagon
+1108|Limonium latifolium
+1107|Linaria alpina
+1106|Linaria purpurea
+1105|Linum flavum
+289|Linum perenne
+1104|Liriope muscari
+155|Lupinus Cultivars
+526|Luzula nivea
+107|Luzula sylvatica
+447|Lychnis chalcedonica
+482|Lychnis coronaria
+1141|Lychnis flos-cuculi
+818|Lychnis viscaria
+1140|Lychnis × arkwrightii
+1042|Lysimachia clethroides
+41|Lysimachia nummularia
+156|Lysimachia punctata
+1103|Lysimachia thyrsiflora
+1102|Lysimachia vulgaris
+290|Lythrum salicaria
+431|Macleaya cordata
+1101|Malva moschata
+307|Matteuccia struthiopteris
+1100|Meconopsis cambrica
+1099|Mentha aquatica
+527|Menyanthes trifoliata
+1098|Mimulus luteus
+855|Mimulus ringens
+108|Miscanthus sinensis
+1094|Miscanthus × giganteus
+1721|Molinia arundinacea
+484|Molinia caerulea
+1121|Monarda Cultivars
+2859|Muehlenbeckia axillaris
+181|Muscari armeniacum
+813|Myosotis palustris
+1120|Myriophyllum spicatum
+183|Narcissus poeticus
+291|Nepeta Cultivars
+1118|Nuphar lutea
+169|Nymphaea Cultivars
+1311|Nymphoides peltata
+1117|Oenothera fruticosa
+433|Oenothera macrocarpa
+528|Omphalodes verna
+1116|Onoclea sensibilis
+1072|Ophiopogon japonicus 'Minor'
+1115|Ophiopogon planiscapus 'Niger'
+1114|Origanum laevigatum 'Herrenhausen'
+1314|Origanum vulgare 'Compactum'
+1113|Osmunda regalis
+292|Pachysandra terminalis
+1814|Paeonia officinalis
+1160|Panicum virgatum
+2297|Papaver alpinum
+529|Papaver nudicaule
+293|Papaver orientale
+109|Pennisetum alopecuroides
+1132|Penstemon Cultivars
+965|Persicaria affinis 'Superba'
+1205|Persicaria amplexicaulis
+294|Phlomis russeliana
+530|Phlox Douglasii-Gruppe
+1858|Phlox Maculata-Gruppe
+295|Phlox Subulata-Gruppe
+1130|Phygelius capensis 'Coccineus'
+159|Physalis alkekengi var. franchetii
+296|Physostegia virginiana
+1073|Platycodon grandiflorus
+649|Polemonium caeruleum
+439|Polypodium vulgare
+1127|Polystichum aculeatum
+308|Polystichum setiferum
+489|Pontederia cordata
+746|Potentilla 'Gibsons Scarlet'
+1040|Potentilla aurea
+531|Potentilla megalantha
+747|Potentilla nepalensis 'Miss Willmott'
+161|Primula denticulata
+834|Primula elatior
+816|Primula florindae
+750|Primula japonica
+532|Primula rosea
+2650|Primula vialii
+1074|Primula vulgaris
+817|Primula × bulleesiana
+751|Prunella grandiflora
+650|Pulmonaria angustifolia 'Azurea'
+856|Pulmonaria officinalis 'Sissinghurst White'
+752|Pulmonaria rubra
+533|Pulmonaria saccharata
+297|Pulsatilla vulgaris
+857|Ranunculus lingua
+753|Raoulia australis
+754|Rodgersia pinnata
+491|Rudbeckia nitida
+493|Ruta graveolens
+755|Sagina subulata
+315|Sagittaria sagittifolia
+298|Salvia nemorosa
+444|Salvia pratensis
+756|Sanguisorba minor
+757|Santolina rosmarinifolia
+759|Saponaria ocymoides 'Splendens'
+760|Satureja montana
+535|Saxifraga Arendsii-Gruppe
+761|Saxifraga paniculata
+1146|Saxifraga umbrosa 'Clarence Elliott'
+858|Saxifraga × urbium
+763|Scabiosa caucasica
+764|Schoenoplectus lacustris
+1350|Schoenoplectus lacustris 'Albescens'
+1351|Schoenoplectus tabernaemontani
+1144|Schoenoplectus tabernaemontani 'Zebrinus'
+184|Scilla siberica
+765|Sedum acre
+767|Sedum cauticola 'Lidakense'
+842|Sedum hybridum 'Immergrünchen'
+55|Sedum sieboldii
+768|Sedum spathulifolium
+1387|Sedum spectabile
+0|Sedum spurium
+772|Sempervivum arachnoideum
+773|Sempervivum tectorum
+774|Sesleria caerulea
+1142|Sidalcea Cultivars
+776|Silene schafta 'Splendens'
+778|Sparganium erectum
+301|Stachys byzantina
+496|Stachys macrantha 'Superba'
+1360|Stipa calamagrostis
+1119|Stipa tenuissima
+497|Stratiotes aloides
+302|Symphytum grandiflorum
+536|Symphytum officinale
+779|Tanacetum Coccineum-Gruppe
+905|Teucrium × lucidrys
+784|Thalictrum aquilegifolium
+906|Thalictrum delavayi
+2835|Thymus longicaulis
+785|Thymus praecox
+788|Thymus × citriodorus
+537|Tiarella cordifolia
+792|Tradescantia Andersoniana-Gruppe
+2647|Tricyrtis hirta
+448|Trollius Cultivars
+795|Trollius europaeus 'Superbus'
+170|Typha latifolia
+907|Typha minima
+1751|Verbascum nigrum
+797|Verbascum phoeniceum
+1375|Verbena bonariensis
+1159|Veronica austriaca
+799|Veronica longifolia 'Blauriesin'
+538|Veronica prostrata
+498|Veronica spicata subsp. incana
+1037|Veronicastrum virginicum
+801|Vinca major
+800|Vinca major 'Variegata'
+539|Viola odorata
+540|Viola sororia 'Albiflora'
+541|Waldsteinia geoides
+304|Waldsteinia ternata
+305|Yucca filamentosa
+#Gehölze
+401|Abelia × grandiflora
+199|Acer platanoides
+200|Acer pseudoplatanus
+201|Aesculus hippocastanum
+202|Alnus glutinosa
+975|Ceanothus × delilianus 'Gloire de Versailles'
+1077|Clematis Cultivars
+209|Cornus mas
+350|Corylopsis pauciflora
+466|Cotinus coggygria 'Royal Purple'
+545|Cytisus scoparius
+351|Deutzia gracilis
+217|Euonymus europaeus
+1003|Fargesia murieliae 'Jumbo'
+35|Ficus carica
+220|Fraxinus excelsior
+283|Fuchsia magellanica var. gracilis
+355|Genista lydia
+258|Ginkgo biloba
+357|Hippophae rhamnoides
+683|Hydrangea paniculata 'Grandiflora'
+1279|Ilex aquifolium 'Alaska'
+224|Juglans regia
+1283|Juniperus communis 'Wallis'
+225|Kolkwitzia amabilis
+322|Lonicera caprifolium
+329|Lonicera pileata
+228|Lonicera xylosteum
+1053|Paeonia suffruticosa
+438|Perovskia atriplicifolia
+1321|Picea pungens 'Glauca Globosa'
+397|Pinus mugo var. pumilio
+268|Pinus sylvestris
+231|Platanus × hispanica
+2193|Populus nigra 'Italica'
+233|Prunus cerasifera 'Woodii'
+332|Prunus lusitanica
+1039|Pseudosasa japonica
+236|Quercus robur
+237|Ribes sanguineum
+243|Salix caprea
+722|Salix helvetica
+731|Spiraea japonica 'Little Princess'
+246|Spiraea × cinerea 'Grefsheim'
+249|Stephanandra incisa 'Crispa'
+866|Syringa meyeri 'Palibin'
+1059|Vaccinium corymbosum
+1071|Vaccinium myrtillus
+388|Viburnum opulus
+252|Viburnum × bodnantense
+500|Vitex agnus-castus
