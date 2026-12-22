@@ -39,7 +39,7 @@ try:
               return {det:det.includes('Name erklärt')&&det.includes('alba = weiss'),box:box.includes('alba</i> = weiss'),box2,rows}}""")
             if not (r["det"] and r["box"] and r["box2"] == "" and "Name erklärt" not in r["rows"]): bad.append("Namen erklärt: %r" % r)
             # --- Neophyten ---
-            r = pg.evaluate("""()=>{const L=ALL.filter(x=>!x.deleted&&neoOf(x)).map(x=>x.la+':'+neoOf(x).c);S.sp.add('n');render();const n=document.querySelectorAll('#list .p').length;S.sp.delete('n');render();
+            r = pg.evaluate("""()=>{const L=ALL.filter(x=>!x.deleted&&neoOf(x)).map(x=>x.la+':'+neoOf(x).c);S.sp.add('n');render();const n=document.querySelectorAll('#list .p').length;S.sp.delete('n');render();if(typeof listeFertig==='function')listeFertig(); /* lange Listen kommen in Portionen */
               const pills=[...document.querySelectorAll('#list .pill.neo')].map(x=>x.textContent);return {L,n,pills}}""")
             exp = 2 if name.startswith("Josua") else 4
             if len(r["L"]) != exp or r["n"] != exp or len(r["pills"]) != exp: bad.append("Neophyten: %r" % r)

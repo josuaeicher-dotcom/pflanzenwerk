@@ -46,7 +46,7 @@ export async function getDoc(k){return {exists:()=>k in D,data:()=>D[k]}}export 
       const caps = { db, user: { canEdit: async () => true }, downloads: { async save(o) { window.__dl.push(o.filename); } }, assets: null,
         sample: { async limits() { return { images: true }; }, async json(prompt, o) {
           if (o && o.images) return o.images.map(() => "LEAF");
-          return { la: "Geranium phaeum", de: "Brauner Storchschnabel", syn: ["Felsen-Storchschnabel"], fam: "Geraniaceae (Storchschnabelgewächse)", typ: "Staude", tags: ["Bodendecker"], hoehe: "30-40 cm x 40-60 cm", farben: ["rosa", "weiß"], bluete: [5, 7], laub: "halbimmergrün, aromatisch duftend", st: "SHA", boden: "Trocken bis frisch", verw: "Bodendecker unter Gehölzen", bes: "Sehr robust" }; } } };
+          return { la: "Geranium psilostemon", de: "Armenischer Storchschnabel", syn: ["Felsen-Storchschnabel"], fam: "Geraniaceae (Storchschnabelgewächse)", typ: "Staude", tags: ["Bodendecker"], hoehe: "30-40 cm x 40-60 cm", farben: ["rosa", "weiß"], bluete: [5, 7], laub: "halbimmergrün, aromatisch duftend", st: "SHA", boden: "Trocken bis frisch", verw: "Bodendecker unter Gehölzen", bes: "Sehr robust" }; } } };
       window.claude = { use: async n => { if (n === "assets") throw new Error("no"); return caps[n]; } };
     }
   }, { isClaude });
@@ -57,7 +57,7 @@ export async function getDoc(k){return {exists:()=>k in D,data:()=>D[k]}}export 
   await page.route("**/*", async route => {
     const u = new URL(route.request().url());
     if (u.origin === ORIGIN) {
-      if (u.pathname === "/api/angaben") { apiCalls.angaben++; return route.fulfill({ json: { la: "Geranium phaeum", de: "Brauner Storchschnabel", syn: [], fam: "Geraniaceae (Storchschnabelgewächse)", typ: "Staude", tags: ["Bodendecker"], hoehe: "30–40 cm × 40–60 cm", farben: ["rosa"], bluete: [5, 7], laub: "Halbimmergrün, aromatisch", st: "SHA", boden: "Trocken bis frisch", verw: "Bodendecker", bes: "Sehr robust" } }); }
+      if (u.pathname === "/api/angaben") { apiCalls.angaben++; return route.fulfill({ json: { la: "Geranium psilostemon", de: "Armenischer Storchschnabel", syn: [], fam: "Geraniaceae (Storchschnabelgewächse)", typ: "Staude", tags: ["Bodendecker"], hoehe: "30–40 cm × 40–60 cm", farben: ["rosa"], bluete: [5, 7], laub: "Halbimmergrün, aromatisch", st: "SHA", boden: "Trocken bis frisch", verw: "Bodendecker", bes: "Sehr robust" } }); }
       if (u.pathname === "/api/fotos-pruefen") { apiCalls.fotos++; const b = JSON.parse(route.request().postData() || "{}"); return route.fulfill({ json: { k: (b.u || []).map((x, i) => b.k[i]) } }); }
       let p = u.pathname === "/" ? "/" + FILE : u.pathname; const f = path.join(ROOT, decodeURIComponent(p));
       if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ path: f });
@@ -89,11 +89,11 @@ export async function getDoc(k){return {exists:()=>k in D,data:()=>D[k]}}export 
   await step("Fotos aus dem Internet (leer gemockt)", async () => { const t = await page.locator(isClaude ? "#list .p.open .wk-claude" : "#list .p.open [data-wiki]").first().innerText(); assert(/Fotos aus dem Internet/.test(t) && (!isClaude || /öffentlichen Seite/.test(t)), t.slice(0, 80)); });
   await step("Neue Pflanze + KI ausfüllen + speichern", async () => {
     await page.click("#addBtn"); await page.waitForSelector("#sheet:not([hidden])");
-    assert(await page.isVisible("#aiBtn"), "KI-Knopf fehlt"); await page.fill("#f_la", "Geranium phaeum"); await page.click("#aiBtn");
+    assert(await page.isVisible("#aiBtn"), "KI-Knopf fehlt"); await page.fill("#f_la", "Geranium psilostemon"); await page.click("#aiBtn");
     await page.waitForFunction(() => /Ausgefüllt/.test(document.getElementById("aiMsg").textContent), null, { timeout: 8000 });
     const v = await page.evaluate(() => ({ de: f_de.value, fam: f_fam.value, h: f_hoehe.value, laub: f_laub.value, von: f_von.value, typ: f_typ.value }));
-    assert(v.de === "Brauner Storchschnabel" && v.fam === "Geraniaceae (Storchschnabelgewächse)" && v.h === "30–40 cm × 40–60 cm" && v.laub.startsWith("Halbimmergrün") && v.von === "5" && v.typ === "Staude", JSON.stringify(v));
-    await axe("Formular"); await page.click("#saveBtn"); await page.waitForSelector("#sheet", { state: "hidden" }); await page.fill("#q", "phaeum"); await page.waitForTimeout(400);
+    assert(v.de === "Armenischer Storchschnabel" && v.fam === "Geraniaceae (Storchschnabelgewächse)" && v.h === "30–40 cm × 40–60 cm" && v.laub.startsWith("Halbimmergrün") && v.von === "5" && v.typ === "Staude", JSON.stringify(v));
+    await axe("Formular"); await page.click("#saveBtn"); await page.waitForSelector("#sheet", { state: "hidden" }); await page.fill("#q", "psilostemon"); await page.waitForTimeout(400);
     assert(await page.$$eval("#list .p", e => e.length) === 1, "neue Pflanze nicht gefunden");
   });
   await step("Bearbeiten, Löschen, Rückgängig, Papierkorb", async () => {
