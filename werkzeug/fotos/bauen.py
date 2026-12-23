@@ -40,6 +40,20 @@ for la,X in F.items():
     nach={k:[x for x in X if x[4][0]==k][:HOCH[k]] for k in REIHE}; Y=[x for k in REIHE for x in nach[k]]
     prod=[x for x in Y if x[4][0] in "gvta"]; rest=[x for x in Y if x[4][0] in "bks"]
     aus[la]=(prod[:MAX-min(5,len(rest))]+rest)[:MAX]
+# Nachkontrolle auf den fertigen Bögen: erst nach der Auswahl, damit kein ungesehenes Foto nachrückt
+NK=json.load(open(os.path.join(D,"nachkontrolle.json"),encoding="utf-8")); offen={tuple(x[:2]) for k in ("raus","nofrage","art") for x in NK[k]}
+for la in list(aus):
+    Y=[]
+    for x in aus[la]:
+        k=[la,x[0].split("/")[-1]]; offen.discard(tuple(k))
+        if k in NK["raus"]: continue
+        for a in NK["art"]:
+            if a[:2]==k: x[4]=a[2]
+        if k in NK["nofrage"] and "n" not in x[4]: x[4]+="n"
+        Y.append(x)
+    if Y: aus[la]=Y
+    else: del aus[la]
+if offen: sys.exit("Nachkontrolle: nicht gefunden: "+str(sorted(offen)))
 weg={};um={}
 for c,la,u,t in r2["weg"]: weg.setdefault(la,[]).append(fnv(kennung(u)))
 for c,la,u,k in r2["um"]: um.setdefault(la,{})[fnv(kennung(u))]=k

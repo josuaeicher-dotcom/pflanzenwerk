@@ -73,7 +73,7 @@ try:
             pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
             # Foto-Frage: Kulturfoto kommt vor, Name steht nirgends, gleiche Kulturfotos gelten als richtig
             r = pg.evaluate("""id=>{const p=plantOf(id),S=new Set();let k=0,n=0,nm=0;const o={pflanze:[],blatt:[],bluete:[]};const roh=kfListe(p);for(let i=0;i<60;i++){const w=fotoWahl(p,o,null,new Set());if(!w)continue;n++;if(w.kf){k++;S.add(fotoArt(w))}if(roh.some(x=>x.nm&&x.u===w.u))nm++}
-              const w=fotoWahl(p,o,null,new Set()),h=fotoFrage({web:w},'data-lz');const nurB=fotoWahl(p,o,new Set(['blatt']),new Set());return {n,k,nm,arten:[...S],name:h.toLowerCase().includes(p.de.toLowerCase())&&p.de.length>3,kann:fotoKann(p,null),nurB,gl:fotoGleich(p,w).length>=1,sauber:!!webSauber(w).kf}}""", pid)
+              const w=fotoWahl(p,o,null,new Set()),h=roh.map(x=>fotoFrage({web:x},'data-lz')).join('').replace(/(src|href|srcset|data-src)="[^"]*"/g,'');const nurB=fotoWahl(p,o,new Set(['blatt']),new Set());return {n,k,nm,arten:[...S],name:h.toLowerCase().includes(p.de.toLowerCase())&&p.de.length>3,kann:fotoKann(p,null),nurB,gl:fotoGleich(p,w).length>=1,sauber:!!webSauber(w).kf}}""", pid)
             ok(r["n"] == 60 and r["k"] == 60 and r["nm"] == 0 and r["kann"] and not r["name"] and r["nurB"] is None and r["sauber"], f"{n} Foto-Frage mit Kulturfotos {r}")
             r = pg.evaluate("""()=>{const L=ALL.filter(p=>!p.deleted&&kfNur(p));return L.map(p=>[p.la,wkList(p,{pflanze:[{u:'https://x/1.jpg',a:'a'}],blatt:[],bluete:[]},'pflanze').length,kfListe(p).length])}""")
             ok(all(x[1] == 0 and x[2] >= 2 for x in r) and (len(r) >= 5 or "Josua" in name or "Nuria" in name), f"{n} Gemüse-Varietäten zeigen nur ihre eigenen Fotos ({len(r)})")

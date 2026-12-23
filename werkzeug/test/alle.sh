@@ -19,7 +19,7 @@ for t in t_abgleich t_hintergruende t_pw_privat t_wkcands t_gemini t_unklar wk_u
 fi
 if [ "$TEIL" != rest ]; then
 echo "== Seiten (Josua, Nuria und Claude-Versionen)"
-for t in t_aussehen t_aussehen_alle t_daten_tage t_direkt t_kaputt t_klickalles t_pw_vorgabe t_suche t_xss t_eigen t_familien t_fortschritt t_fotofrage t_heute t_erinnerung_seite t_gedaechtnis_seite t_fotoliste_seite t_durchsicht t_listen_aktionen t_lernfotos t_neu t_amtlich t_oe_aus t_katalog t_zurueck t_start t_raetsel t_pdt t_pflanzenwerk t_pw_bauen t_sw t_sw_langsam; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
+for t in t_aussehen t_aussehen_alle t_daten_tage t_direkt t_kaputt t_klickalles t_pw_vorgabe t_suche t_xss t_eigen t_familien t_fortschritt t_fotofrage t_heute t_erinnerung_seite t_gedaechtnis_seite t_fotoliste_seite t_durchsicht t_listen_aktionen t_lernfotos t_kultur t_neu t_amtlich t_oe_aus t_katalog t_zurueck t_start t_raetsel t_pdt t_pflanzenwerk t_pw_bauen t_sw t_sw_langsam; do lauf "$t" timeout 900 python3 "werkzeug/test/$t.py"; done
 [ -f "$JC" ] && lauf t_daten python3 werkzeug/test/t_daten.py "$J" "$N" "$JC"
 fi
 if [ "$TEIL" != seiten ]; then
