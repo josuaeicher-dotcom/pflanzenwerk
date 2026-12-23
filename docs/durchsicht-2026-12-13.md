@@ -78,7 +78,7 @@ Neuer Test: `werkzeug/test/t_durchsicht.py` (in alle.sh), 42 Prüfungen, grün.
 - Neu: Die Seite meldet Fehler beim Speichern (und «klappt wieder») an /api/konto-meldung. Die KI-Übersicht zeigt sie unter «Speichern ins Konto».
 - Neu: Erster Abgleich ohne Grundstand (neues Gerät oder nach dem Abmelden): bei Widersprüchen gilt das Konto, Listen ohne Grundstand
   werden nicht vereinigt. Sonst überschreiben Werte, die die Seite beim Laden selber schreibt (pk:aussehen, pk:pdt, pk:pw), das Konto.
-- Offen: Warum Firestore heute ablehnte, ist noch nicht belegt (ein Login im eingebauten Browser lief ab). Die Meldungen auf der
+- Erledigt am 22.12.: Google liess den Dienst Firestore für das Projekt nicht mehr zu (403 «Permission denied on the service»). Seither eigener Speicher `/api/konto`. Damals offen: Die Meldungen auf der
   KI-Übersicht zeigen den Code. Bei permission-denied die Regeln in der Firebase-Konsole prüfen:
   match /nutzer/{uid}/{dok=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }
 
@@ -129,3 +129,16 @@ Gefundene Fehler
 - Neophyten und geschützte Arten: falsche Hinweise bei einigen Pflanzen berichtigt (Anhang 2.1 und 2.2 der Freisetzungsverordnung).
 - KIs: Kreuzungen mit «x» und «×» waren doppelt; jede Minute wurden dieselben 8 Fotos geladen, auch wenn keine neue Stimme möglich war.
 - OneDrive-Link einer Lerndoku nach dem Neuladen: bleibt, auch wenn das Speichern ins Konto gerade klemmt (Test in `t_listen_fehler.js`).
+
+## Nachtrag 22./23.12. nachts (Konto-Speicher, Fotos aus der Gärtnerei, alles nochmals geprüft)
+Neu
+- **Reihe «In der Gärtnerei»**: Fotos aus Gewächshaus, Verkauf und Topf, von Hand ausgesucht, bei beiden Seiten. Auch in Foto-Fragen, Lernfotos und auf Karteikarten. `t_kultur.py`.
+- **Konto speichert beim eigenen Dienst** statt bei Firestore, die Anmeldung bleibt gleich. `t_konto_dienst.mjs`, `t_konto_echt.mjs`.
+- **Übernehmen per Link** zeigt gleich die Pflanzen statt eines Feldes mit Code. `t_teilen.py`.
+- Oeschberg-Liste auf Wunsch wieder ausgeschaltet.
+Gefundene Fehler
+- «Übernehmen» zweimal getippt legte alle Pflanzen doppelt an.
+- Lernen: Das grosse Foto zeigte den lateinischen Namen, auch wenn genau der gefragt war.
+- 244 Internet-Fotos zeigten die falsche Pflanze oder waren unbrauchbar (z. B. Wildkohl beim Blumenkohl).
+- Steckbriefe: 57 geändert, davon rund 15 mit falschen oder ungenauen Sätzen, «giftig» oder «reizt die Haut» bei gut 30 Pflanzen ergänzt, Verkaufsverbote seit September 2024 eingetragen (Hanfpalme, Goldrohrbambus, Glattblatt-Aster, Lupine, Kirschlorbeer).
+- Tests hingen davon ab, ob die Foto-Datei schon geladen war (`t_lernfotos`, `t_pdt`, `t_neu`).

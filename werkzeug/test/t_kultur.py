@@ -39,7 +39,7 @@ try:
             # eine Pflanze mit Kulturfotos, die auf beiden Seiten vorkommt
             la = pg.evaluate("async()=>{await kfHolen();const L=ALL.filter(p=>!p.deleted&&kfListe(p).length>=5&&kfListe(p).some(x=>'gvt'.includes(x.kf)));return L.map(p=>p.la)}")
             alle = pg.evaluate("()=>{const L=ALL.filter(p=>!p.deleted);return [L.length,L.filter(p=>kfListe(p).length).length]}")
-            ok(alle[1] / alle[0] > .85, f"{n} {alle[1]} von {alle[0]} Pflanzen haben Kulturfotos")
+            ok(alle[1] / alle[0] > .8, f"{n} {alle[1]} von {alle[0]} Pflanzen haben Kulturfotos")
             ziel = next(x for x in la if x in D["f"] and x in D["weg"]) if any(x in D["weg"] for x in la) else la[0]
             # Hash und Dateiname gleich wie im Baukasten: ein aussortiertes Foto verschwindet, ein umgeteiltes wechselt die Reihe
             r = pg.evaluate("""la=>{const p=ALL.find(x=>x.la===la),u='https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Test%20Bild_%28x%29.jpg/500px-Test.jpg?utm=1',v='https://upload.wikimedia.org/wikipedia/commons/a/ab/Test Bild_(x).jpg';

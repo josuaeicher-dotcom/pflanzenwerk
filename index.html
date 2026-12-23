@@ -3037,7 +3037,9 @@ ${L.map((l,i)=>`<label class="wktog"><input type="checkbox" data-shl="${i}" chec
         LISTS.push({id:"l"+Date.now().toString(36)+i,name,ids});a3++});
       if(a3)listsSave();
       render();if(lzOpen&&lzView==="lists")lzRender();
-      d.close();toast(parts()?"Übernommen: "+parts()+".":"Nichts ausgewählt, es bleibt alles wie vorher.",M.size?1:0);
+      /* sagen, wo es jetzt ist: ein Link aus einer Nachricht öffnet oft ein Browserfenster, in dem man nicht angemeldet ist */
+      const wo=fbUser?" Auch in deinem Konto.":authDa&&!kIn()?" Nur auf diesem Gerät, du bist hier nicht angemeldet.":"";
+      d.close();toast(parts()?"Übernommen: "+parts()+"."+wo:"Nichts ausgewählt, es bleibt alles wie vorher.",M.size?1:0);
     }catch(e){msg.textContent="Das hat nicht geklappt: "+(e&&e.message?e.message:"")}
     go.disabled=false;
   };

@@ -48,7 +48,10 @@ try:
                 c3 = pg.evaluate(CODE, {"v": 1, "n": "Lea", "p": [{"la": "Testus viridis"}]})
                 pg.fill("#shIn", "🌿 Lea teilt die Pflanze mit dir.\nAntippen: https://x.ch/#teilen=" + c3 + "\n\nHast du eine eigene Seite?"); pg.click("#shCheck"); pg.wait_for_timeout(300)
                 ok("Von Lea: 1 Pflanze" in pg.evaluate("()=>$('shBox').innerText") and not pg.evaluate(SICHT, "shIn"), f"{t}: eingefügte Nachricht zeigt die gleiche Vorschau")
-                pg.click("#shGo"); pg.wait_for_timeout(400); ok(pg.evaluate(N) == vor + 3, f"{t}: übernommen")
+                pg.evaluate("()=>{authDa=true;fbUser=null;localStorage.removeItem('pkk:in')}"); pg.click("#shGo"); pg.wait_for_timeout(400); ok(pg.evaluate(N) == vor + 3, f"{t}: übernommen")
+                ok("Nur auf diesem Gerät, du bist hier nicht angemeldet" in pg.evaluate("()=>$('toast').textContent"), f"{t}: nicht angemeldet: sagt, dass es nur auf diesem Gerät ist")
+                pg.evaluate("async o=>importPreview(await shLesen(SH_PRE+await shZip(JSON.stringify(o))))", {"v": 1, "n": "Lea", "p": [{"la": "Testus aurea"}]}); pg.evaluate("()=>{fbUser={uid:'x',email:'a@b.ch'};$('shGo').click()}"); pg.wait_for_timeout(300)
+                ok("1 neue Pflanze. Auch in deinem Konto." in pg.evaluate("()=>$('toast').textContent"), f"{t}: angemeldet: sagt, dass es im Konto ist"); pg.evaluate("()=>{fbUser=null}")
                 # Kaputter Link: verständliche Meldung statt leerem Fenster
                 link(code[:-9]); ok("unvollständig" in pg.evaluate("()=>$('shBox').innerText"), f"{t}: kaputter Link wird erklärt")
                 ok(not errs, f"{t}: keine JS-Fehler {errs[:3]}"); ctx.close()

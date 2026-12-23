@@ -20,6 +20,7 @@ def pfad(u):
 def fotograf(a):
     """Nur der Name: Textbausteine von Commons, Zeitstempel, Adressen und Wohnorte weg."""
     a=re.sub(r"\s+"," ",a).strip()
+    if re.match(r"^((unknown|anonymous)( (author|photographer))?\s*)+$",re.sub(r"author(?=[Uu]nknown)","author ",a),re.I): return "unbekannt"
     a=re.sub(r"^File:.*?\.(jpe?g|png|tiff?):\s*","",a,flags=re.I); a=re.sub(r"\s*derivative( work)?:?.*$","",a,flags=re.I)
     for m in (r"^No machine-readable author provided\.\s*(.+?) assumed.*$",r"^(?:The )?original uploader was (.+?) at .*$",r"^(?:Another one of my pictures: )?This \w+ (?:was (?:made|taken)|is a work) by (.+?)(?:\.\s.*|\.?$| You must credit.*)",r"^myself \((?:User:)?(.+?)\)$",r"^(Russell E) \(.*$"):
         a=re.sub(m,r"\1",a,flags=re.I)

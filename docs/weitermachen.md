@@ -1,7 +1,7 @@
 # Weitermachen: Stand vom 23.12.2026, nachts
 
 **Regel von Josua (22.12.): In seine Liste kommen keine neuen Pflanzen von selbst.** Seine 207 sind die, die er kann.
-Will er eine lernen, schickt er den Namen, dann kommt sie dazu (in `BASE` oder mit einem Teilen-Link, siehe Skill «pflanzen-angaben-ergaenzen»).
+Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Skill «pflanzen-angaben-ergaenzen»): antippen, «Übernehmen», fertig. Zweimal tippen legt nichts doppelt an (`t_teilen.py`).
 Änderungen gelten immer für beide Seiten. Nurias Seite ist gleich wie Josuas, ausser Lerndokus und Namen.
 
 ## Oeschberg-Liste: abgeschaltet
@@ -11,11 +11,13 @@ Will er eine lernen, schickt er den Namen, dann kommt sie dazu (in `BASE` oder m
 - Aufbau: gleiche Karten wie die Startseite. `OE` (offen?), `oeListe()`, `POOL()` (gezeigter Bestand), `pVon(id)`, `fremd(p)`, `oeZeile(p)` (Schieber), `oeBand()`, `oeAuf(an,still)`, `oeWeg()`, `oeSchalten(id)`. Geholte Pflanzen sind Verweise `{kat:"id"}` in `pk:ov`; `lernNoch()` = geholt und noch nicht sicher.
 
 ## Fotos: Reihe «In der Gärtnerei»
-- `kulturfotos.json` (gut 2000 Fotos von 463 Pflanzen, von Hand ausgesucht): Gewächshaus, Verkauf, Topf, Sorten, Garten. Dazu eine Liste mit 244 falschen oder unbrauchbaren Internet-Fotos (`weg`) und Gemüse, das nur diese Fotos zeigt (`nur`).
+- `kulturfotos.json` (1925 Fotos von 457 Pflanzen, von Hand ausgesucht): Gewächshaus, Verkauf, Topf, Sorten, Garten. Dazu eine Liste mit 244 falschen oder unbrauchbaren Internet-Fotos (`weg`) und Gemüse, das nur diese Fotos zeigt (`nur`).
 - Gebaut mit `python3 werkzeug/fotos/bauen.py` (schreibt beide Repos) aus `daten/runde*.json`, `raus*.txt` und `nachkontrolle.json` (raus / nofrage / art). Aufbau der Datei steht oben in `bauen.py`.
+- **Nach jeder neuen Runde `python3 werkzeug/fotos/pruefen.py`**: vergleicht Titel und Beschreibung mit dem Pflanzennamen. Von Auge allein rutschten 80 falsche durch (andere Art, andere Sorte, «unknown»).
+- Fotos mit `n` (Name lesbar, Bonsai, gemischt bepflanzt) erscheinen nur im Steckbrief, nie in Fragen, Lernfotos und auf Karten. Karteikarten zeigen bei Gehölzen und Wildpflanzen die ausgewachsene Pflanze, sonst die Topfpflanze.
 - Neue suchen geht nur mit einem echten Browser (Commons ist aus der Cloud-Shell gesperrt): `ernte.js`, `auswahl.js`, `blatt.js`, `alt.js` im eingebauten Browser ausführen, Bögen anschauen, Nummern in die Textdateien schreiben.
 - Auf der Seite: `kfHolen`, `kfListe`, `kfNur`, `kfFragen`, `webSauber`. Vorkommen: Steckbrief, Bearbeiten, Foto-Fragen, Lernfotos, Karteikarten, Fotos für unterwegs. Test `t_kultur.py`.
-- Ohne solche Fotos: wilde Bäume und Sträucher, Wasserpflanzen, ein paar seltene Zimmerpflanzen und die Sommeraster (Callistephus: beide Funde waren unklar).
+- Ohne solche Fotos: wilde Bäume und Sträucher, Wasserpflanzen, ein paar seltene Zimmerpflanzen. Gesucht wären noch Produktionsfotos von Sommeraster (Callistephus), Erica gracilis, Amaranthus, Levkoje (Matthiola), Freesie, Kapuzinerkresse, Nüsslisalat.
 
 ## Konto
 - Gespeichert wird beim eigenen Dienst `/api/konto` (Klasse `Konto`, ein Durable Object pro Konto in Josuas Worker, auch für Nurias Seite). Vorher Firestore: Google lehnte jede Anfrage mit 403 ab, darum blieb alles auf dem Gerät. Die Anmeldung macht weiterhin Firebase.
@@ -33,6 +35,7 @@ Will er eine lernen, schickt er den Namen, dann kommt sie dazu (in `BASE` oder m
 - KIs: Gibt es nichts zu suchen, ruht die Suche 10 Minuten (`sucheRuhe`), sonst läse der Dienst fast 3 Mio. Zeilen am Tag (Gratis-Grenze 5 Mio.).
 
 ## Offen
+- Skill «pflanzen-angaben-ergaenzen»: Die neue Fassung ist vorgeschlagen, er muss sie auf der Karte speichern. Der alte Text rät noch zur leeren Sicherung, das würde beim Laden alles ersetzen.
 - Er muss noch die Lern-Erinnerung einschalten und «Probe schicken».
 - Er muss die Seite auf Handy und Laptop je einmal angemeldet öffnen, dann kommen die Listen zusammen.
 
