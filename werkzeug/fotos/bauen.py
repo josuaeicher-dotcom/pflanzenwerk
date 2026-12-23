@@ -17,9 +17,22 @@ def kennung(u):
     m=re.search(r"/commons/(?:thumb/)?[0-9a-f]/[0-9a-f]{2}/([^/?]+)",u); return "c:"+urllib.parse.unquote(m[1]) if m else u.split("?")[0]
 def pfad(u):
     m=re.search(r"/commons/(?:thumb/)?([0-9a-f]/[0-9a-f]{2}/[^/?]+)",u); return urllib.parse.unquote(m[1])
+def fotograf(a):
+    """Nur der Name: Textbausteine von Commons, Zeitstempel, Adressen und Wohnorte weg."""
+    a=re.sub(r"\s+"," ",a).strip()
+    a=re.sub(r"^File:.*?\.(jpe?g|png|tiff?):\s*","",a,flags=re.I); a=re.sub(r"\s*derivative( work)?:?.*$","",a,flags=re.I)
+    for m in (r"^No machine-readable author provided\.\s*(.+?) assumed.*$",r"^(?:The )?original uploader was (.+?) at .*$",r"^(?:Another one of my pictures: )?This \w+ (?:was (?:made|taken)|is a work) by (.+?)(?:\.\s.*|\.?$| You must credit.*)",r"^myself \((?:User:)?(.+?)\)$",r"^(Russell E) \(.*$"):
+        a=re.sub(m,r"\1",a,flags=re.I)
+    a=re.sub(r"^\D{0,20}\(c\)\s*\d{4}\s*|^Cette photo a été prise par ","",a,flags=re.I); a=re.sub(r"^(photo(graph)? )?by ","",a,flags=re.I); a=re.sub(r"^(User|Benutzer|cs):","",a)
+    a=re.sub(r"\s+\d\d:\d\d, .*$","",a); a=re.sub(r"\s*\[(\d+|user:.*)\]?.*$","",a); a=re.sub(r"\s*\((talk|category|messages|webseite|d|AD|cs:)\b.*$","",a,flags=re.I)
+    a=re.sub(r"\s*\(?\S+@\S+\)?.*$","",a); a=re.sub(r"\s+https?://.*$","",a); a=re.sub(r"\s+-\s+(Wikimedia Commons|103 Million).*$","",a); a=re.sub(r"\s+from [A-Za-zÀ-ž].*$","",a); a=re.sub(r"^Arch\. | - $","",a)
+    a=re.sub(r"\. (Location credit|Co-attribution|When reusing|Feel free).*$","",a); a=re.sub(r"^(Kolforn).*$",r"\1",a); a=a.replace("~commonswiki","").replace("Chữ Hán: ","")
+    a={"Russell E":"Russell E, rkundalini","Piotrus (Piotr Konieczny aka Prokonsul Piotrus Talk)":"Piotrus (Piotr Konieczny)"}.get(a,a); a=re.sub(r"^Medium69 \(William Croch.*$","Medium69 (William Crochot)",a).strip(" -")
+    if not re.search(r"\b\w\.$",a): a=a.rstrip(".")
+    return a[:60].strip() if re.search(r"\w",a) else "Wikimedia Commons"
 F={}
 def dazu(la,x):
-    t,u,a,l,w,h,art,d=x; a=re.sub(r"^(photo(graph)? )?by ","",a.strip(),flags=re.I); a=re.sub(r"\s*\(talk\)|\s*\(d\).*$","",a)[:60].strip() or "Wikimedia Commons"
+    t,u,a,l,w,h,art,d=x; a=fotograf(a)
     P=pfad(u); R=F.setdefault(la,[]);
     if any(r[0]==P for r in R): return
     if art[0] in "bs" and LADEN.search(t+" "+d): art={"b":"a","s":"k"}[art[0]]+art[1:]
