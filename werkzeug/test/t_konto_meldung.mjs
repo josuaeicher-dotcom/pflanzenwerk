@@ -7,7 +7,7 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) 
 delete globalThis.caches;
 const d = new W.FotoGedaechtnis(neuesCtx(), {});
 let jetzt = Date.UTC(2026, 11, 21, 6, 30);
-d.jetzt = () => jetzt;
+d.jetzt = () => jetzt; Date.now = () => jetzt;   /* die Übersicht rechnet mit der gleichen Uhr */
 const env = { ASSETS: { fetch: async () => new Response('asset') }, FOTOS: { idFromName: n => n, get: () => d } };
 const O = 'https://josua-eicher.pflanzenwerk.workers.dev';
 const melde = (b, h = { origin: O }) => W.default.fetch(new Request(O + '/api/konto-meldung', { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) }), env, { waitUntil() {} });
@@ -41,6 +41,13 @@ const h = await r.text();
 ok(/id="konto-abgleich"/.test(h) && /Speichern ins Konto/.test(h), 'KI-Übersicht hat die Karte «Speichern ins Konto»');
 ok(/Josua: Das Speichern klappt nicht: permission-denied/.test(h) && !/Nuria: Das Speichern klappt nicht/.test(h), 'KI-Übersicht nennt den offenen Fehler, nur bei Josua');
 ok(/data-k="konto">[\s\S]{0,120}Problem/.test(h), 'Kachel «Speichern ins Konto»: Problem');
+ok(/data-k="konto">[\s\S]{0,160}Josua, zuletzt (?:gestern |morgen )?\d\d?:\d\d\sUhr/.test(h), 'Kachel sagt, wann das Problem war');
+{ /* Fehler von gestern, seither hat niemand mehr angemeldet gelernt: das ist kein laufendes Problem */
+  const t0 = jetzt; jetzt += 20 * 36e5; d.standZuletzt = null;
+  const g = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text(), k = (/data-k="konto">([\s\S]*?)<\/div>/.exec(g) || [])[1] || '';
+  ok(!/Problem/.test(k) && /offen/.test(k) && /Josua, zuletzt gestern \d\d?:\d\d\sUhr/.test(k) && !/kpi warn" data-k="konto"/.test(g), 'alter Fehler ohne neuen Versuch: «offen» statt «Problem»: ' + k.replace(/<[^>]+>/g, ' ').trim());
+  ok(/seither hat niemand mehr angemeldet gelernt/.test(g), 'Karte erklärt, warum es offen ist');
+  jetzt = t0; }
 /* klappt es danach wieder, ist der Fehler nicht mehr offen */
 jetzt += 61e3; await melde({ s: 'josua', a: 'up', c: 'ok' }); d.standZuletzt = null;
 { const g = await (await W.default.fetch(new Request(O + '/api/fotos-stand', { headers: { accept: 'text/html' } }), env, { waitUntil() {} })).text();

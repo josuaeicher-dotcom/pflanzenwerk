@@ -2155,9 +2155,12 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
   const KO = s.kontoOk && typeof s.kontoOk === "object" ? s.kontoOk : {}, okText = k => z(KO[k]) ? wann(z(KO[k])) : "";
   /* offen = auf dieser Seite war die letzte Meldung ein Fehler und danach kam kein «klappt» mehr */
   const kmOffen = ["josua", "nuria"].map(k => KM.find(x => x.s === k)).filter(x => x && x.c !== "ok" && z(KO[x.s]) < z(x.t));
+  /* Solange die Lernseite offen ist, versucht sie es weiter und meldet sich alle 10 Minuten. Kam 6 Stunden nichts mehr, hat seither niemand mehr angemeldet gelernt: kein laufendes Problem. */
+  const kmLaeuft = x => z(x.t) > jetzt - 6 * 36e5, kmProblem = kmOffen.some(kmLaeuft);
   const kontoGut = !kmOffen.length, kontoZuletzt = ["josua", "nuria"].filter(okText).map(k => `${k === "nuria" ? "Nuria" : "Josua"} ${okText(k)}`).join(", ");
   const kontoK = (kontoGut ? `<p class="ruhig">${kontoZuletzt ? `Klappt. Zuletzt gespeichert: ${esc(kontoZuletzt)}.` : KM.length ? "Klappt wieder." : "Keine Probleme gemeldet. Sobald jemand angemeldet lernt, steht hier, wann zuletzt gespeichert wurde."}</p>`
-    : kmOffen.map(x => `<p class="warn">${kmSeite(x)}: Das Speichern klappt nicht: ${esc(x.c)} (${esc(wann(z(x.t)))}). Die Lernseite behält alles auf dem Gerät und versucht es weiter.</p>`).join(""))
+    : kmOffen.map(x => kmLaeuft(x) ? `<p class="warn">${kmSeite(x)}: Das Speichern klappt nicht: ${esc(x.c)} (${esc(wann(z(x.t)))}). Die Lernseite behält alles auf dem Gerät und versucht es weiter.</p>`
+      : `<p class="ruhig">${kmSeite(x)}: Beim letzten Mal (${esc(wann(z(x.t)))}) klappte das Speichern nicht, seither hat niemand mehr angemeldet gelernt. Öffne die Lernseite und melde dich an, dann steht hier, ob es wieder geht.</p>`).join(""))
     + (KM.length ? `<ul class="fehler">${KM.slice(0, 8).map(x => `<li><time>${esc(wann(z(x.t)))}</time><span>${kmSeite(x)}, ${esc(kmArt[x.a] || x.a)}: ${x.c === "ok" ? "klappt wieder" : esc(x.c) + (x.m ? " – " + esc(x.m) : "") + (x.on === false ? " (offline)" : "")}</span></li>`).join("")}</ul>` : "");
   const fehler = F.length ? `<ul class="fehler">${F.map(f => `<li><time>${uhr(z(f.t))}</time><span>${esc(f.wo)}: ${esc(f.m)}</span></li>`).join("")}</ul>` : `<p class="ruhig">Keine Fehler in den letzten 24 Stunden.</p>`;
   /* --- Live-Statistik: Kacheln und Diagramme. ki-live.js holt die Seite jede Minute neu und tauscht alle Teile mit data-live aus --- */
@@ -2181,7 +2184,7 @@ ${wert("Gedächtnis", `${nf(s.fotos)} brauchbar`, `${nf(s.unklar)} aussortiert`,
     kpi("noch", "Noch zu prüfen", nochAlle ? `${nochSuche ? "ca. " : ""}${nf(nochAlle)}` : "0", !nochAlle ? "alle gefundenen Fotos sind geprüft" : `${fertigText}${nochSuche ? `, davon ${nf(s.offen)} in der Warteschlange` : ""}`),
     kpi("pflanzen", "Pflanzen fertig", `${nf(fertig)} von ${nf(total)}`, HG.length ? `ohne Fotos: ${esc(HG.slice(0, 2).map(x => x.la).join(", "))}${HG.length > 2 ? ` und ${HG.length - 2} mehr` : ""}` : fertig === total ? "alle haben geprüfte Fotos" : `${nf(total - fertig)} ${ein(total - fertig, "fehlt", "fehlen")} noch`),
     kpi("kis", "KIs bereit", `${bereit.length} von ${KIS.filter(r => r.stufe !== "weg" && r.stufe !== "leer").length}`, pausiert.length ? `Pause: ${esc(pausiert.map(r => r.name).join(", "))}` : "alle bereit", "", !bereit.length),
-    kpi("konto", "Speichern ins Konto", kontoGut ? (kontoZuletzt || KM.length ? "klappt" : "–") : "Problem", kontoGut ? (kontoZuletzt ? esc(kontoZuletzt) : KM.length ? "klappt wieder" : "noch keine Meldung") : esc(kmOffen.map(kmSeite).join(" und ")), "", !kontoGut),
+    kpi("konto", "Speichern ins Konto", kontoGut ? (kontoZuletzt || KM.length ? "klappt" : "–") : kmProblem ? "Problem" : "offen", kontoGut ? (kontoZuletzt ? esc(kontoZuletzt) : KM.length ? "klappt wieder" : "noch keine Meldung") : esc(kmOffen.map(x => `${kmSeite(x)}, zuletzt ${wann(z(x.t))}`).join(" und ")), "", kmProblem),
     kpi("nacht", "Nachtschicht", nachtLaeuft ? "läuft" : wann(nachtT), nachtLaeuft ? `bis ${uhr(d0 + 24 * D)}${U}, heute ${nf(H.nacht)} ${ein(H.nacht, "Foto", "Fotos")}` : `beginnt <span data-bis="${z(nachtT)}">${wann(nachtT)}</span>`)
   ].join("");
   /* KIs in fester Reihenfolge (die Farbe gehört zur KI, nie zum Rang) */
