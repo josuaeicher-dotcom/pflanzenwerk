@@ -1,122 +1,571 @@
 {
- "_": "Nachkontrolle aller 464 Reihen am 22.12.: raus = Foto weglassen, nofrage = zeigen, aber nicht in Fragen, art = Art ändern",
- "raus": [
-  [
-   "Callistephus chinensis",
-   "2008-07-26_Seattle,_Washington_060148PM.jpg"
-  ],
-  [
-   "Callistephus chinensis",
-   "Blueflowerpot.JPG"
-  ],
-  [
-   "Chlorophytum comosum",
-   "Starr-130114-1423-Chlorophytum_comosum-in_pots-Paia-Maui_(24836881789).jpg"
-  ],
-  [
-   "Ceratostigma plumbaginoides",
-   "Ceratostigma_plumbaginoides_My_Love_2zz.jpg"
-  ],
-  [
-   "Fritillaria imperialis",
-   "Texel_-_Prins_Hendrikpolder_-_De_Rede_-_Flower_fields_of_Blue,_White_&_Pink_Hyacinths_-_Crown_Imperial_(imperial_fritillary)_01.jpg"
-  ],
-  [
-   "Hebe x andersonii",
-   "Face_Sonderkulturen_Detail.JPG"
-  ],
-  [
-   "Hebe x andersonii",
-   "Face_Sonderkulturen.JPG"
-  ],
-  [
-   "Pelargonium Peltatum-Gruppe",
-   "Jerusalem_Kings_Hotel_Balcony_with_Pelargoniums.jpg"
-  ],
-  [
-   "Allium porrum",
-   "Harvesting_Leeks_-_geograph.org.uk_-_1042432.jpg"
-  ],
-  [
-   "Guzmania lingulata var. concolor",
-   "Pepinieriste_Montpellier_20140222_7.jpg"
-  ],
-  [
-   "Vriesea splendens",
-   "Starr-110124-0001-Vriesea_splendens-habitat_view_nursery-Sacred_Garden_of_Maliko-Maui_(25072045565).jpg"
-  ],
-  [
-   "Acer campestre",
-   "14._Mezei_juhar_-_bonsai,_Bakon_Pál.JPG"
-  ],
-  [
-   "Olea europaea subsp. europaea",
-   "Marseille_(France)_former_hospital_La_Vielle_Charité,_church_and_arcades.JPG"
-  ],
-  [
-   "Phormium tenax",
-   "Garden_with_succulent_containers_(7230461906).jpg"
-  ],
-  [
-   "Tagetes patula",
-   "Person_stacks_nursery_pots_beside_marigolds_in_a_cardboard_box_outdoors.jpg"
-  ],
-  [
-   "Crataegus laevigata",
-   "Ruhland,_Hartwigstr._bei_Rudolf-Breitscheid-Str._13,_Rotdorn_blühend,_Spätfrühling,_01.jpg"
-  ],
-  [
-   "Olea europaea",
-   "Marseille_(France)_former_hospital_La_Vielle_Charité,_church_and_arcades.JPG"
-  ],
-  [
-   "Begonia Tuberhybrida-Gruppe",
-   "Miss_Ella_V._Baines_the_woman_florist_Springfield,_Ohio_(15715090243).jpg"
-  ],
-  [
-   "Crocus sativus",
-   "Крокусы_под_снегом.jpg"
-  ]
- ],
- "nofrage": [
-  [
-   "Dianthus caryophyllus",
-   "Photo_Carnation_plantations_1963_-_Touring_Club_Italiano_1.2396.jpg"
-  ],
-  [
-   "Gladiolus Cultivars",
-   "Red,_Yellow,_Pink_and_Greenhouse_-_geograph.org.uk_-_602749.jpg"
-  ],
-  [
-   "Gypsophila paniculata",
-   "Rosa_Rosen_mit_Schleierkraut.JPG"
-  ],
-  [
-   "Crocus sativus",
-   "A_Woman_Who_Work_InThe_Saffron_Farm.jpg"
-  ],
-  [
-   "Crocus sativus",
-   "Harvesting_saffron,_Gonabad_(13960928000822636492949519859467_93660).jpg"
-  ],
-  [
-   "Salix caprea",
-   "Salixcapreagrafted.jpg"
-  ],
-  [
-   "Mentha x piperita",
-   "Peppermint_roots_and_rhizomes.jpg"
-  ],
-  [
-   "Brassica oleracea var. italica",
-   "Broccoli_spoilage_day_03_(2026-11-12)_-_02.jpg"
-  ]
- ],
- "art": [
-  [
-   "Alocasia sanderiana",
-   "Alocasia_in_a_pot.jpg",
-   "t"
-  ]
- ]
+"_": "Nachkontrolle aller Reihen am 22. und 23.12.: raus = Foto weglassen (falsche Art oder Sorte, unklar, schwach), nofrage = zeigen, aber nicht in Fragen und auf Karten, art = Art ändern. Am 23.12. zusätzlich Titel und Beschreibung aller Fotos mit dem Pflanzennamen verglichen (werkzeug/fotos/pruefen.py)",
+"raus": [
+[
+"Callistephus chinensis",
+"2008-07-26_Seattle,_Washington_060148PM.jpg"
+],
+[
+"Callistephus chinensis",
+"Blueflowerpot.JPG"
+],
+[
+"Chlorophytum comosum",
+"Starr-130114-1423-Chlorophytum_comosum-in_pots-Paia-Maui_(24836881789).jpg"
+],
+[
+"Ceratostigma plumbaginoides",
+"Ceratostigma_plumbaginoides_My_Love_2zz.jpg"
+],
+[
+"Fritillaria imperialis",
+"Texel_-_Prins_Hendrikpolder_-_De_Rede_-_Flower_fields_of_Blue,_White_&_Pink_Hyacinths_-_Crown_Imperial_(imperial_fritillary)_01.jpg"
+],
+[
+"Hebe x andersonii",
+"Face_Sonderkulturen_Detail.JPG"
+],
+[
+"Hebe x andersonii",
+"Face_Sonderkulturen.JPG"
+],
+[
+"Pelargonium Peltatum-Gruppe",
+"Jerusalem_Kings_Hotel_Balcony_with_Pelargoniums.jpg"
+],
+[
+"Allium porrum",
+"Harvesting_Leeks_-_geograph.org.uk_-_1042432.jpg"
+],
+[
+"Guzmania lingulata var. concolor",
+"Pepinieriste_Montpellier_20140222_7.jpg"
+],
+[
+"Vriesea splendens",
+"Starr-110124-0001-Vriesea_splendens-habitat_view_nursery-Sacred_Garden_of_Maliko-Maui_(25072045565).jpg"
+],
+[
+"Acer campestre",
+"14._Mezei_juhar_-_bonsai,_Bakon_Pál.JPG"
+],
+[
+"Olea europaea subsp. europaea",
+"Marseille_(France)_former_hospital_La_Vielle_Charité,_church_and_arcades.JPG"
+],
+[
+"Phormium tenax",
+"Garden_with_succulent_containers_(7230461906).jpg"
+],
+[
+"Tagetes patula",
+"Person_stacks_nursery_pots_beside_marigolds_in_a_cardboard_box_outdoors.jpg"
+],
+[
+"Crataegus laevigata",
+"Ruhland,_Hartwigstr._bei_Rudolf-Breitscheid-Str._13,_Rotdorn_blühend,_Spätfrühling,_01.jpg"
+],
+[
+"Olea europaea",
+"Marseille_(France)_former_hospital_La_Vielle_Charité,_church_and_arcades.JPG"
+],
+[
+"Begonia Tuberhybrida-Gruppe",
+"Miss_Ella_V._Baines_the_woman_florist_Springfield,_Ohio_(15715090243).jpg"
+],
+[
+"Crocus sativus",
+"Крокусы_под_снегом.jpg"
+],
+[
+"Abies alba",
+"Sheared_fir_on_a_Quebec_Christmas_tree_plantation.jpg"
+],
+[
+"Acer rubrum",
+"B27-_Unknown.jpg"
+],
+[
+"Aechmea fasciata",
+"JB_Metz_-_13082011_-_016.jpg"
+],
+[
+"Aloe vera",
+"Starr_070906-9045_Unknown_asphodelaceae.jpg"
+],
+[
+"Amelanchier lamarckii",
+"Ruhland,_Grenzstr._3,_Essigbaum_und_Kupfer-Felsenbirne_im_Garten,_Herbstlaub,_01.jpg"
+],
+[
+"Anemone coronaria",
+"Anemones5.jpg"
+],
+[
+"Anemone x hybrida 'Honorine Jobert'",
+"'Chinese_anemone'_at_Clavering_Essex_England28.jpg"
+],
+[
+"Anemone x hybrida 'Honorine Jobert'",
+"Anemone_x_hybrida_Robustissima_3zz.jpg"
+],
+[
+"Anemone x hybrida 'Honorine Jobert'",
+"Anemone_x_hybrida_Richard_Ahrens_2zz.jpg"
+],
+[
+"Araucaria heterophylla",
+"Ferns_in_pot.jpg"
+],
+[
+"Aster amellus",
+"Asteraceae_-_Aster_amellus.JPG"
+],
+[
+"Aster novi-belgii",
+"Aster_x_dumosus_01.jpg"
+],
+[
+"Astilbe Arendsii-Gruppe",
+"Astilbe_chinensis_Visions_0zz.jpg"
+],
+[
+"Brachyscome multifida",
+"Starbeck_railway_station_MMB_08.jpg"
+],
+[
+"Carex brunnea 'Variegata'",
+"Carex_brunnea_kz02.jpg"
+],
+[
+"Chamaecyparis obtusa 'Nana Gracilis'",
+"Chamaecyparis_obtusa_Pagoda_Green_1zz.jpg"
+],
+[
+"Chamaecyparis obtusa 'Nana Gracilis'",
+"Chamaecyparis_obtusa_Crispii_0zz.jpg"
+],
+[
+"Citrus sinensis",
+"Probable_Citrus_sinensis_×_Citrus_trifoliata_(citrange)_seedlings_01.jpg"
+],
+[
+"Clematis Cultivars",
+"Greenhouse_bench_-_Flickr_-_peganum_(2).jpg"
+],
+[
+"Clematis Cultivars",
+"Greenhouse_(16893691337).jpg"
+],
+[
+"Clematis montana var. rubens",
+"Clematis_rosa_FotoTakkk_Hungary.jpg"
+],
+[
+"Cotinus coggygria 'Royal Purple'",
+"Cotinus_coggygria.jpg"
+],
+[
+"Cotinus coggygria 'Royal Purple'",
+"Cotinus_coggygria_purpureus.jpg"
+],
+[
+"Cotinus coggygria 'Royal Purple'",
+"Cotinus_coggygria_(P1080498).jpg"
+],
+[
+"Crocus Hybriden",
+"Crocus_minimus_GotBot_2016.jpg"
+],
+[
+"Crocus Hybriden",
+"Crocus_angustifolius_'Bronze_Form'_GotBot_2016.jpg"
+],
+[
+"Crocus Hybriden",
+"Crocus_biflorus_ssp._weldenii_'Fairy'_GotBot_2016.jpg"
+],
+[
+"Erysimum x allionii",
+"Erysimum_cheiri3.jpg"
+],
+[
+"Erysimum x allionii",
+"Erysimum_'Red_Jep'_wallflower_at_RHS_Garden_Hyde_Hall,_Essex,_England.jpg"
+],
+[
+"Erysimum x allionii",
+"ErysimumCultivar.JPG"
+],
+[
+"Fatsia japonica",
+"Border_shrubs_and_flower_urn_Quex_House_Birchington_Kent_England.jpg"
+],
+[
+"Festuca glauca",
+"S20140124-0044—Festuca_'Siskiyou_Blue'—Berkeley_(12125352973).jpg"
+],
+[
+"Forsythia × intermedia",
+"Ruhland,_Jägerstr._14,_Blutpflaume_blühend_am_Birkenweg,_Frühling,_02.jpg"
+],
+[
+"Fragaria x ananassa",
+"Strawberry_tree.jpg"
+],
+[
+"Geranium sanguineum",
+"Twinn-4-oclock-flowers-macro_-_Virginia_-_ForestWander.jpg"
+],
+[
+"Heuchera x brizoides",
+"Heuchera_sanguinea_Korallikeijunkukka_H6403_C.jpg"
+],
+[
+"Hosta sieboldiana",
+"August_Moon_Hosta.JPG"
+],
+[
+"Hypericum calycinum",
+"Hypericum_calicinum.jpg"
+],
+[
+"Iris x hollandica",
+"Iris_(512185015).jpg"
+],
+[
+"Lamiastrum galeobdolon 'Florentinum'",
+"Lamiastrum_galeobdolon_Hermans_Pride_2zz.jpg"
+],
+[
+"Lamiastrum galeobdolon 'Florentinum'",
+"Lamiastrum_galeobdolon_Hermans_Pride_3zz.jpg"
+],
+[
+"Lamiastrum galeobdolon 'Florentinum'",
+"Lamiastrum_galeobdolon_Hermans_Pride_0zz.jpg"
+],
+[
+"Larix decidua",
+"Borgåsund_blompotta.jpg"
+],
+[
+"Ligustrum vulgare",
+"Rostov_BG_Ligustrum,_hedge.jpg"
+],
+[
+"Ligustrum vulgare",
+"Starr-070403-6405-Ligustrum_sp-hedge-Lanai_City-Lanai_(24518905129).jpg"
+],
+[
+"Lilium Cultivars",
+"Lilium_michiganense_3361.jpg"
+],
+[
+"Lilium Gruppen",
+"Lilium_michiganense_3361.jpg"
+],
+[
+"Limonium sinuatum",
+"Starr_080529-4606_Limonium_sp..jpg"
+],
+[
+"Lobelia erinus",
+"Lobelia_sp1.jpg"
+],
+[
+"Lobularia maritima",
+"Iceland_Plants_4911.JPG"
+],
+[
+"Monstera deliciosa 'Thai Constellation'",
+"Fruit_Salad_Plant_(Monstera_deliciosa_'Albo-Variegata')_1.jpg"
+],
+[
+"Musa acuminata",
+"Starr-160315-0563-Musa_acuminata-plants_with_bunchy_top-Ukumehame_Nursery-Maui_(26351247583).jpg"
+],
+[
+"Muscari armeniacum",
+"Selva_-_panoramio_(4).jpg"
+],
+[
+"Nemesia strumosa",
+"Nemesia_fruticans_Compact_Innocence_0zz.jpg"
+],
+[
+"Nemesia strumosa",
+"Starr_080103-1352_Nemesia_sp..jpg"
+],
+[
+"Parthenocissus tricuspidata 'Veitchii'",
+"Parthenocissus_tricuspidata_Ginza_Lights_1zz.jpg"
+],
+[
+"Parthenocissus tricuspidata 'Veitchii'",
+"Parthenocissus_tricuspidata_Ginza_Lights_0zz.jpg"
+],
+[
+"Phalaenopsis Cultivars",
+"Starr_070906-9081_Unknown_orchidaceae.jpg"
+],
+[
+"Phalaenopsis Cultivars",
+"Phalaenopsis_equestris_in_pot.JPG"
+],
+[
+"Philodendron gloriosum",
+"Plantes_exotiques_géantes.jpg"
+],
+[
+"Picea pungens 'Koster'",
+"Picea_pungens_'Edith'_Vasic.jpg"
+],
+[
+"Picea pungens 'Koster'",
+"Picea_pungens_'Glauca_globosa'_in_Autumn.JPG"
+],
+[
+"Pinus sylvestris",
+"Scotch_pine_(Pinus_sylvestris)_bonsai_potted_1983,_HLG_Bonsai_Collection,_2011-10-12_110435.jpg"
+],
+[
+"Primula Cultivars",
+"Primrose_(Primula_vulgaris)_-_geograph.org.uk_-_797230.jpg"
+],
+[
+"Prunus serrulata 'Kanzan'",
+"CherryBlossomBotanicalGardenCuritiba.JPG"
+],
+[
+"Rhapis excelsa",
+"201211_006_Encinitas_Jungle_Music_Nursery_-_Pritchardia_munroi_Kamalo_Palm,_endemic_to_Hawaii,_Rhapis_excelsa_'Zuikonishiki'_Variegated_Lady_Palm.jpg"
+],
+[
+"Rhododendron simsii",
+"Unknown_Flowers.JPG"
+],
+[
+"Ribes sanguineum",
+"Ruhland,_Karl-Marx-Str._6,_Heckenpflanzung_Südwestansicht,_Blutpflaume_blühend,_Frühling,_01.jpg"
+],
+[
+"Rudbeckia fulgida 'Goldsturm'",
+"Rudbeckia_fulgida_Rubinstern_HabitusInflorescences_BotGardBln0906.jpg"
+],
+[
+"Rudbeckia hirta var. hirta",
+"Flowers_mix.jpg"
+],
+[
+"Saintpaulia ionantha",
+"Streptocarpus_Galaxy_Jason_0zz.jpg"
+],
+[
+"Salvia farinacea",
+"White_Lavender.JPG"
+],
+[
+"Sambucus nigra",
+"Tiny_flowers_in_white_and_red_(Unsplash).jpg"
+],
+[
+"Spiraea japonica 'Anthony Waterer'",
+"2021-06-04_09_37_43_Poprocks_Petite_Spirea_blooming_along_Old_Dairy_Road_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg"
+],
+[
+"Spiraea japonica 'Anthony Waterer'",
+"Autumn_leaves_in_Tuntorp_2.jpg"
+],
+[
+"Spiraea japonica 'Anthony Waterer'",
+"Spiraea_japonica_Lemon_Princess_2zz.jpg"
+],
+[
+"Syringa vulgaris 'Andenken an Ludwig Späth'",
+"Syringa_vulgaris_Sensation_0zz.jpg"
+],
+[
+"Syringa vulgaris 'Andenken an Ludwig Späth'",
+"Syringa_vulgaris_President_Grevy_0zz.jpg"
+],
+[
+"Syringa vulgaris 'Andenken an Ludwig Späth'",
+"Syringa_'Cavour'_01.jpg"
+],
+[
+"Viburnum opulus 'Roseum'",
+"Viorne.obier.jpg"
+]
+],
+"nofrage": [
+[
+"Dianthus caryophyllus",
+"Photo_Carnation_plantations_1963_-_Touring_Club_Italiano_1.2396.jpg"
+],
+[
+"Gladiolus Cultivars",
+"Red,_Yellow,_Pink_and_Greenhouse_-_geograph.org.uk_-_602749.jpg"
+],
+[
+"Gypsophila paniculata",
+"Rosa_Rosen_mit_Schleierkraut.JPG"
+],
+[
+"Crocus sativus",
+"A_Woman_Who_Work_InThe_Saffron_Farm.jpg"
+],
+[
+"Crocus sativus",
+"Harvesting_saffron,_Gonabad_(13960928000822636492949519859467_93660).jpg"
+],
+[
+"Salix caprea",
+"Salixcapreagrafted.jpg"
+],
+[
+"Mentha x piperita",
+"Peppermint_roots_and_rhizomes.jpg"
+],
+[
+"Brassica oleracea var. italica",
+"Broccoli_spoilage_day_03_(2026-11-12)_-_02.jpg"
+],
+[
+"Acer palmatum",
+"Acer_palmatum_matsumurae_penjing_JB.jpg"
+],
+[
+"Ananas comosus 'Variegata'",
+"Starr-110215-1122-Ananas_comosus-leaves-KiHana_Nursery_Kihei-Maui_(24982336221).jpg"
+],
+[
+"Ananas comosus 'Variegata'",
+"Starr-110215-1124-Ananas_comosus-leaves-KiHana_Nursery_Kihei-Maui_(24982341751).jpg"
+],
+[
+"Ananas comosus 'Variegata'",
+"Starr-110215-1407-Ananas_comosus-habit-KiHana_Nursery_Kihei-Maui_(24779944330).jpg"
+],
+[
+"Begonia Semperflorens-Gruppe",
+"Starr_060928-0419_Begonia_sp..jpg"
+],
+[
+"Begonia Semperflorens-Gruppe",
+"Starr_060928-0421_Begonia_sp..jpg"
+],
+[
+"Dracaena braunii",
+"Bamboozled_Gillie_(2263207563).jpg"
+],
+[
+"Forsythia × intermedia",
+"2016-04-01_12_39_28_A_blooming_Forsythia_with_King_Alfred_Daffodils_and_Red_Oxford_Tulips_along_Tranquility_Court_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg"
+],
+[
+"Galanthus nivalis",
+"Krokus_(Crocus)_en_Galanthus_nivalis_(sneeuwklok.JPG"
+],
+[
+"Hedera helix",
+"HederaHelix_wreath_undecorated.jpg"
+],
+[
+"Hippeastrum Cultivars",
+"Amarílis_e_antúrios_na_Exposição_da_Flor,_Funchal,_Madeira_-_2023-05-04_-_DSC03465.jpg"
+],
+[
+"Juniperus procumbens 'Nana'",
+"Dwarf_Japanese_Garden_Juniper,_GSBF-CN_178,_September_12,_2008.jpg"
+],
+[
+"Kolkwitzia amabilis",
+"Ruhland,_Grenzstr._nordostwärts_bei_Hausnr._13,_blühende_Kolkwitzie_und_Rhododendron,_Frühling,_01.jpg"
+],
+[
+"Monstera deliciosa 'Thai Constellation'",
+"Monstera_deliciosa_variegata_-1-NRI_layout-bengaluru-India.jpg"
+],
+[
+"Narcissus Cultivars",
+"Christopher_wood_crocuses_and_daffodils_in_pots054627).jpg"
+],
+[
+"Philodendron gloriosum",
+"Philodendrons_at_Portland_Nursery,_2025_-_14.jpg"
+],
+[
+"Quercus robur",
+"Leaves_of_bonsai_are_smaller_and_smaller.jpg"
+],
+[
+"Schlumbergera × buckleyi",
+"Zygocactus_bonsai.jpg"
+],
+[
+"Skimmia japonica",
+"Skimmia_japonica_and_tulips_in_pots_-_geograph.org.uk_-_5749561.jpg"
+],
+[
+"Thymus vulgaris",
+"Thymus_bonsai.jpg"
+],
+[
+"Viola cornuta",
+"Starr_080117-2095_Viola_sp..jpg"
+]
+],
+"art": [
+[
+"Alocasia sanderiana",
+"Alocasia_in_a_pot.jpg",
+"t"
+],
+[
+"Prunus serrulata 'Kanzan'",
+"2023-04-17_13_38_51_A_Kanzan_Cherry_blooming_along_Mercer_County_Route_647_(Nursery_Road)_in_the_Mountainview_section_of_Ewing_Township,_Mercer_County,_New_Jersey.jpg",
+"b"
+],
+[
+"Prunus serrulata 'Kanzan'",
+"2023-04-17_13_38_17_A_Kanzan_Cherry_blooming_along_Mercer_County_Route_647_(Nursery_Road)_in_the_Mountainview_section_of_Ewing_Township,_Mercer_County,_New_Jersey.jpg",
+"b"
+],
+[
+"Narcissus Cultivars",
+"Supermarket_Sunshine_(26128974668).jpg",
+"v"
+],
+[
+"Narcissus Gruppen",
+"Supermarket_Sunshine_(26128974668).jpg",
+"v"
+],
+[
+"Eustoma grandiflorum",
+"Granville_Island_-_flowers_for_sale_01.jpg",
+"v"
+],
+[
+"Brassica oleracea var. sabauda",
+"Wirsingkohl_-_Wochenmarkt_Soltau.jpg",
+"v"
+],
+[
+"Rumex sanguineus",
+"Hainampfer_in_topf_08.04.2012_13-17-55.jpg",
+"t"
+],
+[
+"Dicentra spectabilis",
+"Lamprocapnos_spectabilis_Valentine_(13624431125).jpg",
+"s"
+],
+[
+"Dicentra spectabilis",
+"Lamprocapnos_spectabilis,_2015-05-03,_Mellon_Park,_01.jpg",
+"b"
+]
+]
 }

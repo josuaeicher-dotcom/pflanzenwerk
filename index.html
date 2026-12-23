@@ -374,7 +374,7 @@ h1,h2,h3{text-wrap:balance}
 .shbox h2{margin:0 0 8px}
 .shnames{font-size:.95rem;overflow-wrap:anywhere}
 .shcode{width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--off);color:var(--ink);resize:vertical;margin:8px 0}
-.shlist{list-style:none;padding:0;margin:8px 0 12px;max-height:40vh;overflow:auto;display:grid;gap:4px;font-size:.95rem}
+.shlist{list-style:none;padding:0;margin:8px 0 12px;max-height:40vh;overflow:auto;display:grid;gap:4px;font-size:.95rem}.shlist .pill{display:inline-block}
 
 .shpick{max-height:42vh;overflow:auto;display:grid;gap:4px;margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px}
 .shbox .search{width:100%;box-sizing:border-box;margin:6px 0}
@@ -2823,7 +2823,7 @@ function wkPaint(sec,p,o){
     const ownH=own.map(x=>`<figure class="eigen"><img src="${efUrl(x)}" alt="Eigenes Foto: ${esc(lab)} von ${esc(p.la)}"><button type="button" class="efdel" data-efdel="${x.id}" aria-label="Eigenes Foto löschen" title="Löschen">×</button></figure>`).join("");
     const addB=k!=="kultur"&&wkNet()&&window.indexedDB&&!fremd(p)?`<button type="button" class="linkbtn" data-efadd="${k}">+ Eigenes Foto</button>`:"";
     return `<div class="wkrow"><div class="wkhead"><b>${lab}</b>${L.length>WK_N?`<button type="button" class="linkbtn" data-wkmore="${k}">Andere Fotos (${pg+1}/${pages})</button>`:""}${addB}</div>${own.length?`<div class="wkg">${ownH}</div>`:""}${S.length?`<div class="wkg">${cells}</div>`:own.length?"":!o?`<p class="gnone">${sec._fehl?"Konnte gerade nicht geladen werden (keine Verbindung?).":"Wird geladen …"}</p>`:`<p class="gnone">Kein passendes freies Foto gefunden.${addB?" Du kannst ein eigenes Foto hinzufügen (bleibt auf diesem Gerät).":""}</p>`}</div>`}).join("");
-  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}${wkNet()&&o?'<p class="wkneu"><button type="button" class="linkbtn" data-wkneu>Fotos neu prüfen lassen</button> <small>(wenn viele falsch einsortiert sind)</small></p>':""}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz. Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen.${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
+  sec.innerHTML=`<h3>Fotos aus dem Internet</h3>${rows}${wkNet()&&o?'<p class="wkneu"><button type="button" class="linkbtn" data-wkneu>Fotos neu prüfen lassen</button> <small>(wenn viele falsch einsortiert sind)</small></p>':""}<p class="wkhint">Freie Fotos aus Pl@ntNet, Wikimedia Commons, Wikipedia, iNaturalist und Openverse${o&&o.v?", von einer KI auf Blatt / Blüte / ganze Pflanze geprüft":""}. Antippen macht ein Foto gross – dort stehen Fotograf und Lizenz.${fremd(p)?"":" Falsche Fotos kannst du dort oder unter «Bearbeiten» verschieben oder löschen."}${nh?` <button type="button" class="linkbtn" data-wkback>Entfernte Fotos zurückholen (${nh})</button>`:""}${o&&o.w?` <a href="${safe(o.w)}" target="_blank" rel="noopener">Wikipedia-Artikel</a>`:""}</p>`;
   sec.querySelectorAll("[data-wbi]").forEach(b=>b.onclick=()=>wkShow(all,+b.dataset.wbi,p));
   sec.querySelectorAll("[data-wkmore]").forEach(b=>b.onclick=()=>{sec._pg[b.dataset.wkmore]=(sec._pg[b.dataset.wkmore]||0)+1;wkPaint(sec,p,o)});
   const back=sec.querySelector("[data-wkback]");if(back)back.onclick=()=>{const da=!!WKO[p.id];if(da)wkoChange(p.id,"entfernte Fotos zurückgeholt",()=>{WKO[p.id].h=[]});toast("Entfernte Fotos sind wieder da",da);wkRepaint(p)};
@@ -2974,65 +2974,72 @@ function shPickOpen(){
   draw();
   if(!d.open)d.showModal();$("shQ").focus();
 }
-async function importOpen(){
+/* Nachricht mit Code lesen. Geht etwas nicht, kommt ein Satz zurück, der sagt, was zu tun ist. */
+async function shLesen(t){
+  const m=/PK1\.([zj][A-Za-z0-9_-]+)/.exec(t||"");
+  if(!m)throw new Error("Kein Code gefunden. Kopiere die ganze Nachricht, auch die lange Zeichenfolge am Schluss.");
+  let d;try{d=JSON.parse(await shUnzip(m[1]))}catch(e){throw new Error(/Browser/.test(e&&e.message)?e.message:"Der Code ist unvollständig oder kaputt. Lass ihn dir nochmals schicken.")}
+  const P=(Array.isArray(d&&d.p)?d.p:[]).slice(0,500).map(shClean).filter(Boolean);
+  if(!P.length)throw new Error("In diesem Code sind keine Pflanzen.");
+  return {P,L:(Array.isArray(d.l)?d.l:[]).slice(0,20).filter(l=>l&&typeof l.n==="string"&&Array.isArray(l.i)),von:typeof d.n==="string"?d.n.slice(0,40):"Jemand",code:m[0]};
+}
+function importOpen(satz){
   const d=shBox();
   d.innerHTML=`<h2 id="shTitle">Übernehmen</h2>
 <p class="qhint">Füge hier die Nachricht ein, die du bekommen hast (der Code beginnt mit «PK1.»).</p>
 <textarea class="shcode" id="shIn" rows="5" aria-label="Nachricht mit Code einfügen" placeholder="🌿 … teilt … mit dir …  PK1.…"></textarea>
 <div class="qrow"><button type="button" class="btn primary" id="shCheck">Prüfen</button><button type="button" class="btn" id="shClose">Schliessen</button></div>
-<p class="qmsg" role="alert" id="shMsg"></p><div id="shPrev"></div>`;
+<p class="qmsg" role="alert" id="shMsg">${esc(satz||"")}</p>`;
   $("shClose").onclick=()=>d.close();
-  $("shCheck").onclick=async()=>{
-    const m=/PK1\.([zj][A-Za-z0-9_-]+)/.exec($("shIn").value||"");
-    if(!m){$("shMsg").textContent="Kein Code gefunden. Kopiere die ganze Nachricht, auch die lange Zeichenfolge am Schluss.";return}
-    let data;try{data=JSON.parse(await shUnzip(m[1]))}catch(e){$("shMsg").textContent="Der Code ist unvollständig oder kaputt. Lass ihn dir nochmals schicken.";return}
-    importPreview(data);
-  };
+  $("shCheck").onclick=async()=>{try{importPreview(await shLesen($("shIn").value))}catch(e){$("shMsg").textContent=e.message}};
   if(!d.open)d.showModal();$("shIn").focus();
 }
-function importPreview(data){
-  const box=$("shPrev"),msg=$("shMsg");
-  const P=(Array.isArray(data&&data.p)?data.p:[]).slice(0,500).map(shClean).filter(Boolean);
-  if(!P.length){msg.textContent="In diesem Code sind keine Pflanzen.";box.innerHTML="";return}
-  msg.textContent="";
-  const mine=new Map();for(const p of ALL)if(!p.deleted)mine.set(shKey(p.la),p);
-  const rows=P.map(x=>{const have=mine.get(shKey(x.la));let fill=0;if(have)for(const k of FIELDS){const a=have[k],b=x[k];const empty=a==null||a===""||(Array.isArray(a)&&!a.length);const full=!(b==null||b===""||(Array.isArray(b)&&!b.length));if(empty&&full&&k!=="la")fill++}return {x,have,fill}});
-  const nNew=rows.filter(r=>!r.have).length,nFill=rows.filter(r=>r.have&&r.fill).length;
-  const L=(Array.isArray(data.l)?data.l:[]).slice(0,20).filter(l=>l&&typeof l.n==="string"&&Array.isArray(l.i));
-  const from=typeof data.n==="string"?data.n.slice(0,40):"Jemand";
-  box.innerHTML=`<h3>Von ${esc(from)}: ${P.length} ${P.length===1?"Pflanze":"Pflanzen"}</h3>
-<ul class="shlist">${rows.slice(0,60).map(r=>`<li><i>${esc(r.x.la)}</i>${r.x.de?` – ${esc(r.x.de)}`:""} <span class="pill${r.have?" q":""}">${r.have?(r.fill?"hast du schon · "+r.fill+" Angaben fehlen bei dir":"hast du schon"):"neu"}</span></li>`).join("")}${rows.length>60?`<li>… und ${rows.length-60} weitere</li>`:""}</ul>
-<label class="wktog"${nNew?"":" hidden"}><input type="checkbox" id="shNew" ${nNew?"checked":""}> ${nNew} ${nNew===1?"neue Pflanze":"neue Pflanzen"} hinzufügen</label>
-<label class="wktog"${nFill?"":" hidden"}><input type="checkbox" id="shFill" ${nFill?"checked":""}> Bei ${nFill} ${nFill===1?"Pflanze":"Pflanzen"}, die du schon hast, nur leere Angaben ergänzen (deine Angaben bleiben)</label>
-${L.map((l,i)=>`<label class="wktog"><input type="checkbox" data-shl="${i}" checked> Liste «${esc(String(l.n).slice(0,60))}» übernehmen</label>`).join("")}
-<div class="qrow"><button type="button" class="btn primary" id="shGo">Übernehmen</button></div>`;
-  $("shGo").onclick=async()=>{
-    const b=$("shGo");if(!db){msg.textContent="Hier kann nichts gespeichert werden.";return}
-    b.disabled=true;msg.textContent="Wird übernommen …";
-    const doNew=$("shNew").checked,doFill=$("shFill").checked,idOf=[];let a1=0,a2=0;
+/* Vorschau: was neu ist und was ergänzt wird. Ein Link zeigt sie sofort, eine eingefügte Nachricht nach «Prüfen». */
+function importPreview({P,L,von,code}){
+  const d=shBox(),leer=v=>v==null||v===""||(Array.isArray(v)&&!v.length);
+  const mein=()=>{const m=new Map();for(const p of ALL)if(!p.deleted)m.set(shKey(p.la),p);return m};
+  const fehlt=(p,x)=>FIELDS.filter(k=>k!=="la"&&leer(p[k])&&!leer(x[k])),mine=mein();
+  const rows=P.map(x=>{const have=mine.get(shKey(x.la));return {x,have,fill:have?fehlt(have,x).length:0}});
+  const nNew=rows.filter(r=>!r.have).length,nFill=rows.filter(r=>r.have&&r.fill).length,nichts=!nNew&&!nFill&&!L.length;
+  d.innerHTML=`<h2 id="shTitle">Von ${esc(von)}: ${P.length} ${P.length===1?"Pflanze":"Pflanzen"}</h2>
+<div id="shPrev"><ul class="shlist">${rows.slice(0,60).map(r=>`<li><i>${esc(r.x.la)}</i>${r.x.de?` – ${esc(r.x.de)}`:""} <span class="pill${r.have?" q":""}">${r.have?(r.fill?"hast du schon · "+r.fill+(r.fill===1?" Angabe fehlt":" Angaben fehlen")+" bei dir":"hast du schon"):"neu"}</span></li>`).join("")}${rows.length>60?`<li>… und ${rows.length-60} weitere</li>`:""}</ul>
+<label class="wktog"${nNew?"":" hidden"}><input type="checkbox" id="shNew"${nNew?" checked":""}> ${nNew} ${nNew===1?"neue Pflanze":"neue Pflanzen"} hinzufügen</label>
+<label class="wktog"${nFill?"":" hidden"}><input type="checkbox" id="shFill"${nFill?" checked":""}> Bei ${nFill} ${nFill===1?"Pflanze":"Pflanzen"}, die du schon hast, nur leere Angaben ergänzen (deine Angaben bleiben)</label>
+${L.map((l,i)=>`<label class="wktog"><input type="checkbox" data-shl="${i}" checked> Liste «${esc(String(l.n).slice(0,60))}» übernehmen</label>`).join("")}${nichts?`<p>${P.length===1?"Diese Pflanze hast du schon.":"Diese Pflanzen hast du schon alle."}</p>`:""}</div>
+<div class="qrow">${nichts?"":'<button type="button" class="btn primary" id="shGo">Übernehmen</button>'}<button type="button" class="btn${nichts?" primary":""}" id="shClose">Schliessen</button></div>
+<p class="qmsg" role="alert" id="shMsg"></p>
+<details class="mini"><summary>Auf einer anderen Pflanzen-Seite übernehmen</summary><p class="qhint">Kopiere den Code und füge ihn dort unter «Meine Listen» → «Übernehmen» ein.</p>
+<textarea class="shcode" id="shIn" rows="3" readonly aria-label="Code zum Kopieren">${esc(code)}</textarea><div class="qrow"><button type="button" class="btn small" id="shCopyCode">Code kopieren</button></div></details>`;
+  $("shClose").onclick=()=>d.close();
+  $("shCopyCode").onclick=async()=>{try{await navigator.clipboard.writeText(code);toast("Code kopiert")}catch(e){$("shIn").focus();$("shIn").select();toast("Markiert. Jetzt kopieren.")}};
+  if(!d.open)d.showModal();
+  const go=$("shGo");(go||$("shClose")).focus();if(!go)return;
+  go.onclick=async()=>{
+    const msg=$("shMsg");if(!db){msg.textContent="Hier kann nichts gespeichert werden.";return}
+    if(go.disabled)return;go.disabled=true;msg.textContent="Wird übernommen …";
+    const doNew=$("shNew").checked,doFill=$("shFill").checked,da=mein(),M=new Map(),idOf=[];let a1=0,a2=0,a3=0;
     try{
-      for(const r of rows){
-        if(!r.have){if(!doNew){idOf.push(null);continue}
+      /* alles in einem Schritt speichern: ganz oder gar nicht, und «Rückgängig» nimmt alles zusammen zurück. Vorher nochmals schauen, was es schon gibt. */
+      for(const {x} of rows){
+        const hat=da.get(shKey(x.la));
+        if(!hat){if(!doNew){idOf.push(null);continue}
           const id="neu-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-          await writeDoc(id,Object.assign({},r.x),"übernommen");idOf.push(id);a1++;continue}
-        idOf.push(r.have.id);
-        if(doFill&&r.fill){const old=OV.get(r.have.id)||{},doc=Object.assign({},old);
-          for(const k of FIELDS){const a=r.have[k],v=r.x[k];const empty=a==null||a===""||(Array.isArray(a)&&!a.length);const full=!(v==null||v===""||(Array.isArray(v)&&!v.length));if(empty&&full&&k!=="la")doc[k]=v}
-          await writeDoc(r.have.id,doc,"ergänzt (übernommen)");a2++}
+          M.set(id,Object.assign({},x));da.set(shKey(x.la),{id,neu:1});idOf.push(id);a1++;continue}
+        idOf.push(hat.id);
+        const F=hat.neu||!doFill?[]:fehlt(hat,x);if(!F.length||M.has(hat.id))continue;
+        const doc=Object.assign({},OV.get(hat.id));for(const k of F)doc[k]=x[k];M.set(hat.id,doc);a2++;
       }
-      let a3=0;
-      L.forEach((l,i)=>{const cb=box.querySelector(`[data-shl="${i}"]`);if(!cb||!cb.checked)return;
+      const parts=()=>[a1?a1+(a1===1?" neue Pflanze":" neue Pflanzen"):"",a2?a2+" ergänzt":"",a3?a3+(a3===1?" Liste":" Listen"):""].filter(Boolean).join(", ");
+      if(M.size)await writeDocs(M,M.size===1?"Pflanze übernommen":M.size+" Pflanzen übernommen");
+      L.forEach((l,i)=>{const cb=d.querySelector(`[data-shl="${i}"]`);if(!cb||!cb.checked)return;
         const ids=[...new Set(l.i.map(j=>idOf[j]).filter(Boolean))];if(!ids.length)return;
-        let name=String(l.n).slice(0,50);if(LISTS.some(x=>x.name===name))name=(name+" (von "+from+")").slice(0,60);
+        let name=String(l.n).slice(0,50);if(LISTS.some(x=>x.name===name))name=(name+" (von "+von+")").slice(0,60);
         LISTS.push({id:"l"+Date.now().toString(36)+i,name,ids});a3++});
       if(a3)listsSave();
-      render();
-      const parts=[a1?a1+(a1===1?" neue Pflanze":" neue Pflanzen"):"",a2?a2+" ergänzt":"",a3?a3+(a3===1?" Liste":" Listen"):""].filter(Boolean);
-      msg.textContent=parts.length?"Übernommen: "+parts.join(", ")+".":"Nichts zu übernehmen.";
-      toast(parts.length?"Übernommen: "+parts.join(", "):"Nichts übernommen");
-      if(lzOpen&&lzView==="lists")lzRender();
-    }catch(e){msg.textContent="Das hat nicht ganz geklappt: "+(e&&e.message?e.message:"")}
-    b.disabled=false;
+      render();if(lzOpen&&lzView==="lists")lzRender();
+      d.close();toast(parts()?"Übernommen: "+parts()+".":"Nichts ausgewählt, es bleibt alles wie vorher.",M.size?1:0);
+    }catch(e){msg.textContent="Das hat nicht geklappt: "+(e&&e.message?e.message:"")}
+    go.disabled=false;
   };
 }
 setupForm();
@@ -6198,15 +6205,15 @@ function lLevels(c,s){
   const lv=hintLevels(s.p,c.item.mode,new Set(s.sp.map(f=>f.k)));
   return Lr&&Lr.cfg.ans==="tap"?lv.filter(l=>l.k!=="b1"&&l.k!=="b2"):lv;
 }
-/* Fotos zur Lernfrage: je Art (ganze Pflanze, Blatt, Blüte) ein Foto, eigene zuerst, sonst aus dem Internet */
+/* Fotos zur Lernfrage: je Art (ganze Pflanze, Blatt, Blüte) ein Foto, eigene zuerst, sonst aus dem Internet. Der Name steht nirgends dabei, auch nicht im grossen Bild: er kann die Antwort sein */
 function lFotos(p,fertig){
   const out=[],key=p.id+"|"+p.la,net=typeof wkNet==="function"&&wkNet();
-  if(net&&!wkOff(p.id)){const x=wkList(p,null,"kultur").find(x=>x.kf);if(x)out.push(Object.assign({},x,{k:"kultur",cap:p.la+" – "+x.kl,alt:x.kl}))}
+  if(net&&!wkOff(p.id)){const x=wkList(p,null,"kultur").find(x=>x.kf&&!x.nm);if(x)out.push(Object.assign({},x,{k:"kultur",cap:x.kl,alt:x.kl}))}
   for(const [k,lab] of WK_KINDS){
     const own=(p.imgs||[]).find(i=>i.k===k);
     if(own){out.push({u:blobSrc(own.id),own:1,alt:lab});continue}
     const o=WK[key];
-    if(o&&net&&!wkOff(p.id)){const x=wkList(p,o,k)[0];if(x)out.push(Object.assign({},x,{k,cap:p.la+" – "+lab,alt:lab}))}
+    if(o&&net&&!wkOff(p.id)){const x=wkList(p,o,k)[0];if(x)out.push(Object.assign({},x,{k,cap:lab,alt:lab}))}
   }
   const laden=!fertig&&net&&!wkOff(p.id)&&(!KF||!WK[key]&&!out.some(x=>x.own));
   if(laden){const id=p.id;
@@ -7234,7 +7241,9 @@ async function kkPhotos(list,job,step){
     if(job.stop)break;
     const r={};
     for(const [k] of WK_KINDS){const own=(p.imgs||[]).find(i=>i.k===k);if(own)r[k]=kkOwn(own)}
-    if(!r.pflanze&&wkNet()&&!wkOff(p.id)){const L=wkList(p,null,"kultur").filter(x=>x.kf&&!x.nm),x=[..."tavg"].map(c=>L.find(y=>y.kf===c)).find(Boolean);if(x)r.pflanze=x.u}
+    /* ganze Pflanze: bei Topfpflanzen und Stauden so, wie sie in der Gärtnerei steht; bei Gehölzen und Wildpflanzen die ausgewachsene Pflanze */
+    const topf=!/^(Nadelgehölz|Baum|Strauch|Kletterpflanze|Wildpflanze|Wasserpflanze)$/.test(p.typ||""),kult=()=>{if(r.pflanze||!wkNet()||wkOff(p.id))return;const L=wkList(p,null,"kultur").filter(x=>x.kf&&!x.nm),x=[..."tavg"].map(c=>L.find(y=>y.kf===c)).find(Boolean);if(x)r.pflanze=x.u};
+    if(topf)kult();
     const need=WK_KINDS.map(x=>x[0]).filter(k=>!r[k]);
     if(need.length&&!wkOff(p.id)&&wkNet()){
       const key=p.id+"|"+p.la;let o=wkFrisch(WK[key])||navigator.onLine===false?WK[key]||null:null;
@@ -7252,7 +7261,7 @@ async function kkPhotos(list,job,step){
           ask.forEach((it,i)=>{const n=b&&Number.isInteger(b[i])&&it.u[b[i]]?b[i]:0;r[it.k]=it.u[n];if(b)picks[it.pk]=n})}
       }
     }
-    out.set(p.id,r);step();
+    kult();out.set(p.id,r);step();
   }
   try{localStorage.setItem(KK_PICK,JSON.stringify(picks))}catch(e){}
   return {out,ki};
@@ -7519,16 +7528,11 @@ function meldListOpen(){
     try{await navigator.clipboard.writeText(t);$("mlMsg").textContent="Kopiert."}catch(e){$("mlMsg").textContent="Kopieren ging nicht."}};
   if(!d.open)d.showModal();
 }
-/* ---- Teilen per Link: ein Link «…#teilen=PK1.…» öffnet die Seite und zeigt gleich «Übernehmen» ---- */
+/* ---- Teilen per Link: ein Link «…#teilen=PK1.…» öffnet die Seite und zeigt gleich die Pflanzen ---- */
 async function shHash(){
   const m=/^#teilen=(PK1\.[zj][A-Za-z0-9_-]+)/.exec(location.hash||"");if(!m)return;
   try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
-  await importOpen();const ta=$("shIn"),pv=$("shPrev");if(!ta||!pv)return;
-  ta.value=m[1];$("shCheck").click();
-  const note=document.createElement("p");note.className="qhint";
-  note.innerHTML='Hast du eine eigene Pflanzen-Seite? Dann kopiere den Code und füge ihn dort unter «Meine Listen» → «Übernehmen» ein. <button type="button" class="btn small" id="shCopyCode">Code kopieren</button>';
-  pv.before(note);
-  $("shCopyCode").onclick=async()=>{try{await navigator.clipboard.writeText(m[1]);toast("Code kopiert")}catch(e){ta.select();toast("Markiere den Code im Feld und kopiere ihn.")}};
+  try{importPreview(await shLesen(m[1]))}catch(e){importOpen(e.message)}
 }
 /* ---- Knöpfe ---- */
 (()=>{
