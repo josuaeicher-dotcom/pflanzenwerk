@@ -1,4 +1,4 @@
-"""Vergleicht Titel und Beschreibung (Wikimedia Commons) jedes ausgesuchten Gärtnerei-Fotos mit dem Pflanzennamen und listet, was man sich nochmals anschauen soll:
+"""Vergleicht Titel und Beschreibung (Wikimedia Commons) jedes ausgesuchten Fotos in kulturfotos.json mit dem Pflanzennamen und listet, was man sich nochmals anschauen soll:
   unsicher  der Text sagt selber «unknown», «probably», «sp.» …
   andere    eine andere Art derselben Gattung ist genannt
   sorte     die Pflanze ist eine Sorte ('…'), der Text nennt diese Sorte nicht

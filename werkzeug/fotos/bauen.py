@@ -1,4 +1,6 @@
 """Baut kulturfotos.json für beide Seiten aus der Auswahl von Hand (daten/runde*.json, raus*.txt).
+Die Reihe mit den Fotos aus der Gärtnerei ist seit 23.12.2026 weg (Wunsch von Josua). In die Datei kommen darum nur noch die Fotos der Gemüse aus NUR, dazu «weg» und «um».
+Die ganze Auswahl (1925 Fotos von 457 Pflanzen) bleibt in daten/. Zurückholen: siehe docs/weitermachen.md.
 Aufbau: { "v":1, "f": { Pflanze: [[Pfad auf Commons, Breite, Fotograf, Lizenz, Art(+n)], …] }, "nur": [Pflanzen, bei denen die Fotos der Art in die Irre führen], "weg": { Pflanze: [Kennungen] }, "um": { Pflanze: { Kennung: Reihe } } }
 Art: g Gewächshaus/Anzucht, v Verkauf/Ernte, t Topf, a in der Gärtnerei, b Garten/Feld, s Sorte aus der Nähe, k Sorte, in der Gärtnerei aufgenommen; n = Name auf dem Bild lesbar (nicht als Frage zeigen).
 Aufruf: python3 werkzeug/fotos/bauen.py [Zielordner …]"""
@@ -71,9 +73,9 @@ if offen: sys.exit("Nachkontrolle: nicht gefunden: "+str(sorted(offen)))
 weg={};um={}
 for c,la,u,t in r2["weg"]: weg.setdefault(la,[]).append(fnv(kennung(u)))
 for c,la,u,k in r2["um"]: um.setdefault(la,{})[fnv(kennung(u))]=k
-o={"v":1,"f":dict(sorted(aus.items())),"nur":[n for n in NUR if len(aus.get(n,[]))>=2],"weg":weg,"um":um}
+nur=[n for n in NUR if len(aus.get(n,[]))>=2]
+o={"v":1,"f":{n:aus[n] for n in sorted(nur)},"nur":nur,"weg":weg,"um":um}
 s=json.dumps(o,ensure_ascii=False,separators=(",",":"))
 for z in sys.argv[1:] or [os.path.join(D,"..",".."),os.path.join(D,"..","..","..","https-nuria-willi-pflanzenwerk")]: open(os.path.join(z,"kulturfotos.json"),"w",encoding="utf-8").write(s)
 import gzip
-pr=sum(any(x[4][0] in "gvtak" for x in X) for X in aus.values())
-print(len(aus),"Pflanzen,",sum(map(len,aus.values())),"Fotos,",pr,"Pflanzen mit Topf/Gewächshaus/Verkauf;",len(o["nur"]),"nur;",sum(map(len,weg.values())),"weg;",len(s)//1024,"kB,",len(gzip.compress(s.encode()))//1024,"kB gepackt")
+print("ausgesucht",len(aus),"Pflanzen,",sum(map(len,aus.values())),"Fotos; in der Datei",len(o["f"]),"Gemüse mit",sum(map(len,o["f"].values())),"Fotos;",sum(map(len,weg.values())),"weg;",len(s)//1024,"kB,",len(gzip.compress(s.encode()))//1024,"kB gepackt")

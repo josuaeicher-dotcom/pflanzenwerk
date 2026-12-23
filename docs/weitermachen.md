@@ -1,4 +1,4 @@
-# Weitermachen: Stand vom 23.12.2026, nachts
+# Weitermachen: Stand vom 23.12.2026, nachmittags
 
 **Regel von Josua (22.12.): In seine Liste kommen keine neuen Pflanzen von selbst.** Seine 207 sind die, die er kann.
 Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Skill «pflanzen-angaben-ergaenzen»): antippen, «Übernehmen», fertig. Zweimal tippen legt nichts doppelt an (`t_teilen.py`).
@@ -10,14 +10,13 @@ Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Sk
 - `katalog.json` (1005 fertige Steckbriefe) bleibt: Tippt man bei «Neue Pflanze» einen Namen ein, füllt ein Vorschlag alles aus.
 - Aufbau: gleiche Karten wie die Startseite. `OE` (offen?), `oeListe()`, `POOL()` (gezeigter Bestand), `pVon(id)`, `fremd(p)`, `oeZeile(p)` (Schieber), `oeBand()`, `oeAuf(an,still)`, `oeWeg()`, `oeSchalten(id)`. Geholte Pflanzen sind Verweise `{kat:"id"}` in `pk:ov`; `lernNoch()` = geholt und noch nicht sicher.
 
-## Fotos: Reihe «In der Gärtnerei»
-- `kulturfotos.json` (1925 Fotos von 457 Pflanzen, von Hand ausgesucht): Gewächshaus, Verkauf, Topf, Sorten, Garten. Dazu eine Liste mit 244 falschen oder unbrauchbaren Internet-Fotos (`weg`) und Gemüse, das nur diese Fotos zeigt (`nur`).
-- Gebaut mit `python3 werkzeug/fotos/bauen.py` (schreibt beide Repos) aus `daten/runde*.json`, `raus*.txt` und `nachkontrolle.json` (raus / nofrage / art). Aufbau der Datei steht oben in `bauen.py`.
-- **Nach jeder neuen Runde `python3 werkzeug/fotos/pruefen.py`**: vergleicht Titel und Beschreibung mit dem Pflanzennamen. Von Auge allein rutschten 80 falsche durch (andere Art, andere Sorte, «unknown»).
-- Fotos mit `n` (Name lesbar, Bonsai, gemischt bepflanzt) erscheinen nur im Steckbrief, nie in Fragen, Lernfotos und auf Karten. Karteikarten zeigen bei Gehölzen und Wildpflanzen die ausgewachsene Pflanze, sonst die Topfpflanze.
-- Neue suchen geht nur mit einem echten Browser (Commons ist aus der Cloud-Shell gesperrt): `ernte.js`, `auswahl.js`, `blatt.js`, `alt.js` im eingebauten Browser ausführen, Bögen anschauen, Nummern in die Textdateien schreiben.
-- Auf der Seite: `kfHolen`, `kfListe`, `kfNur`, `kfFragen`, `webSauber`. Vorkommen: Steckbrief, Bearbeiten, Foto-Fragen, Lernfotos, Karteikarten, Fotos für unterwegs. Test `t_kultur.py`.
-- Ohne solche Fotos: wilde Bäume und Sträucher, Wasserpflanzen, ein paar seltene Zimmerpflanzen. Gesucht wären noch Produktionsfotos von Sommeraster (Callistephus), Erica gracilis, Amaranthus, Levkoje (Matthiola), Freesie, Kapuzinerkresse, Nüsslisalat.
+## Fotos: Reihe «In der Gärtnerei» gelöscht
+- **Josua hat die Reihe am 23.12. löschen lassen.** Nicht wieder einbauen und nicht vorschlagen. Ihre Fotos sind überall weg: Steckbrief, Bearbeiten, Foto-Fragen (auch angefangene Runden), Lernfotos, Karteikarten, Fotos für unterwegs. Test `t_kultur.py`.
+- `kulturfotos.json` heisst noch so, enthält aber nur noch die Korrekturen an den Internet-Fotos: 244 falsche oder unbrauchbare (`weg`), 3 in die richtige Reihe umgeteilte (`um`) und 10 Gemüse (`nur`, alle nur in Nurias Liste), bei denen im Internet der Wildkohl oder Ähnliches kommt. Diese zehn zeigen unter «Ganze Pflanze» ihre eigenen Fotos (`f`).
+- Gebaut mit `python3 werkzeug/fotos/bauen.py` (schreibt beide Repos) aus `daten/runde*.json`, `raus*.txt` und `nachkontrolle.json` (raus / nofrage / art). Aufbau der Datei steht oben in `bauen.py`. Nach jeder Änderung `python3 werkzeug/fotos/pruefen.py`: vergleicht Titel und Beschreibung mit dem Pflanzennamen, von Auge allein rutschen falsche durch.
+- Fotos mit `n` (Name lesbar, untypisch) erscheinen nur im Steckbrief, nie in Fragen, Lernfotos und auf Karten.
+- Auf der Seite: `kfHolen`, `kfNur`, `kfListe`, `wkList`.
+- **Nur falls er sie selber zurückwill:** Die ganze Auswahl (1925 Fotos von 457 Pflanzen) liegt weiter in `werkzeug/fotos/daten/`. In `bauen.py` bei `"f"` wieder alle Pflanzen nehmen (`dict(sorted(aus.items()))`) und den Code der Seite aus Commit `bfd082f` holen. Neue Fotos suchen geht nur mit einem echten Browser (`ernte.js`, `auswahl.js`, `blatt.js`, `alt.js`).
 
 ## Konto
 - Gespeichert wird beim eigenen Dienst `/api/konto` (Klasse `Konto`, ein Durable Object pro Konto in Josuas Worker, auch für Nurias Seite). Vorher Firestore: Google lehnte jede Anfrage mit 403 ab, darum blieb alles auf dem Gerät. Die Anmeldung macht weiterhin Firebase.

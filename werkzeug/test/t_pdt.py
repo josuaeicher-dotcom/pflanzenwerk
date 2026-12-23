@@ -15,7 +15,7 @@ try:
         ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else (r.fulfill(status=200, content_type="image/png", body=PNG) if "wikimedia" in r.request.url else r.abort()))
         pg.goto(url); pg.wait_for_timeout(900)
         r = pg.evaluate("""async()=>{S.show.add('fotos');if(typeof kfHolen==='function')await kfHolen();const o=pdtToday();if(!o)return {none:1};const p=plantOf(o.id);
-          const soll=3+(typeof kfListe==='function'&&kfListe(p).length?1:0);   // vier Reihen, wenn es dazu Fotos aus der Gärtnerei gibt
+          const soll=3;
           const mk=k=>[1,2,3,4,5].map(i=>({u:'https://upload.wikimedia.org/x-'+k+i+'.jpg',a:'Fotograf '+i,l:'CC BY',d:'',s:'Wikimedia Commons'}));
           WK[p.id+'|'+p.la]={w:'',t:Date.now(),v:1,pflanze:mk('p'),blatt:mk('l'),bluete:mk('f')};
           pdtRender();await new Promise(r=>setTimeout(r,600));

@@ -16,7 +16,7 @@ try:
         ctx.route("**/*", lambda r: r.continue_() if r.request.url.startswith("http://127.0.0.1") else (r.fulfill(status=200, content_type="image/png", body=PNG) if "wikimedia" in r.request.url else r.abort()))
         pg.goto(url); pg.wait_for_timeout(1000)
         r = pg.evaluate("""async()=>{const p=ALL.find(x=>!x.deleted&&!(x.imgs||[]).length);if(typeof kfHolen==='function')await kfHolen();
-          const soll=3+(typeof kfListe==='function'&&kfListe(p).length?1:0);   // vier, wenn es dazu ein Foto aus der Gärtnerei gibt
+          const soll=3;
           const mk=k=>[1,2].map(i=>({u:'https://upload.wikimedia.org/x-'+k+i+'.jpg',a:'F '+i,l:'CC BY',d:'',s:'Wikimedia Commons'}));
           WK[p.id+'|'+p.la]={w:'',t:Date.now(),v:1,pflanze:mk('p'),blatt:mk('l'),bluete:mk('f')};
           lzOpenDialog();const set=!!document.querySelector('#lzCard input[name=lzFoto]:checked');

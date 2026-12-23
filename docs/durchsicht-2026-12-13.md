@@ -132,7 +132,7 @@ Gefundene Fehler
 
 ## Nachtrag 22./23.12. nachts (Konto-Speicher, Fotos aus der Gärtnerei, alles nochmals geprüft)
 Neu
-- **Reihe «In der Gärtnerei»**: Fotos aus Gewächshaus, Verkauf und Topf, von Hand ausgesucht, bei beiden Seiten. Auch in Foto-Fragen, Lernfotos und auf Karteikarten. `t_kultur.py`.
+- Reihe «In der Gärtnerei» mit Fotos aus Gewächshaus, Verkauf und Topf (am 23.12. nachmittags auf Wunsch wieder gelöscht, siehe unten).
 - **Konto speichert beim eigenen Dienst** statt bei Firestore, die Anmeldung bleibt gleich. `t_konto_dienst.mjs`, `t_konto_echt.mjs`.
 - **Übernehmen per Link** zeigt gleich die Pflanzen statt eines Feldes mit Code. `t_teilen.py`.
 - Oeschberg-Liste auf Wunsch wieder ausgeschaltet.
@@ -142,3 +142,6 @@ Gefundene Fehler
 - 244 Internet-Fotos zeigten die falsche Pflanze oder waren unbrauchbar (z. B. Wildkohl beim Blumenkohl).
 - Steckbriefe: 57 geändert, davon rund 15 mit falschen oder ungenauen Sätzen, «giftig» oder «reizt die Haut» bei gut 30 Pflanzen ergänzt, Verkaufsverbote seit September 2024 eingetragen (Hanfpalme, Goldrohrbambus, Glattblatt-Aster, Lupine, Kirschlorbeer).
 - Tests hingen davon ab, ob die Foto-Datei schon geladen war (`t_lernfotos`, `t_pdt`, `t_neu`).
+
+## Nachtrag 23.12. nachmittags
+- **Reihe «In der Gärtnerei» gelöscht** (Wunsch von Josua), auf beiden Seiten und überall, wo ihre Fotos vorkamen. Die falschen Internet-Fotos bleiben ausgeblendet, zehn Gemüse bei Nuria behalten ihre eigenen Fotos unter «Ganze Pflanze». Test `t_kultur.py` prüft jetzt, dass nichts davon übrig ist.
