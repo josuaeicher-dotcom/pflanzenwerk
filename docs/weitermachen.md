@@ -34,7 +34,7 @@ Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Sk
 - KIs: Gibt es nichts zu suchen, ruht die Suche 10 Minuten (`sucheRuhe`), sonst läse der Dienst fast 3 Mio. Zeilen am Tag (Gratis-Grenze 5 Mio.).
 
 ## Offen
-- Skill «pflanzen-angaben-ergaenzen»: Die neue Fassung ist vorgeschlagen, er muss sie auf der Karte speichern. Der alte Text rät noch zur leeren Sicherung, das würde beim Laden alles ersetzen.
+- Skill «pflanzen-angaben-ergaenzen»: Die neue Fassung ist am 23.12. nachmittags nochmals vorgeschlagen (ohne die Gärtnerei-Fotos), er muss sie auf der Karte speichern. Der alte Text rät noch zur leeren Sicherung, das würde beim Laden alles ersetzen.
 - Er muss noch die Lern-Erinnerung einschalten und «Probe schicken».
 - Er muss die Seite auf Handy und Laptop je einmal angemeldet öffnen, dann kommen die Listen zusammen.
 
