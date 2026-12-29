@@ -227,8 +227,10 @@ async function textReserve(env, ctx, art, prompt, cfErr) {
   const st = gedaechtnis(env); if (!st) return null;
   if (!cfErr) { const p = st.text({ art, cfOk: true }).catch(() => null); if (ctx && ctx.waitUntil) ctx.waitUntil(p); return null; }
   if (!isLimit(cfErr)) return null;
-  try { return await st.text({ art, prompt, cfFehler: String(cfErr && cfErr.message || cfErr).slice(0, 120) }); } catch (e) { return null; }
+  try { const t = await st.text({ art, prompt, cfFehler: String(cfErr && cfErr.message || cfErr).slice(0, 120) }); cfErr.warte = t && t.warte || 0; return t && t.text ? t : null; } catch (e) { return null; }
 }
+/* Fehler einer KI an die Seite melden: 429 = Limit. Mit retry-after, wenn gleich wieder eine frei ist (dann wartet die Seite und fragt von selber nochmals). */
+const kiAntwortFehler = e => new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502, headers: { "cache-control": "no-store", ...(e && e.warte ? { "retry-after": String(e.warte) } : {}) } });
 async function pruefen(req, env, ctx) {
   let b = {}; try { b = await req.json(); } catch (e) {}
   const la = String(b.la || "").trim(), f = String(b.feld || "");
@@ -464,8 +466,7 @@ ${vor.map((k, i) => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " 
     const it = kand.map((_, i) => i + 1).filter(n => imText(n) && !ja.includes(n));
     return Response.json({ ids: ids(ja), imText: ids(it), vielleicht: [], gruende, zwei: true, wiki: !!wiki }, kopf);
   } catch (e) {
-    const m = String(e && e.message || e);
-    return new Response(m.slice(0, 200), { status: isLimit(e) ? 429 : 502 });
+    return kiAntwortFehler(e);
   }
 }
 /* ---- «Mich abfragen»: Prüfungsfragen zu einer Lerndoku. Eine KI schreibt Frage, Antwort und dazu den Satz aus dem Text, in dem die Antwort steht.
@@ -518,7 +519,7 @@ ${text}`;
     if (!F.length && last) { const t = await textReserve(env, ctx, "fragen", prompt, last); if (t && t.text) { da = true; F = fragenPruefen(liste(t.text), text, alt); } }
     if (!F.length && !da) throw last;
     return Response.json(F.length ? { fragen: F.slice(0, n) } : { fragen: [], grund: "Die KI hat zu diesem Teil keine brauchbare Frage gefunden." }, kopf);
-  } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }
+  } catch (e) { return kiAntwortFehler(e); }
 }
 /* ---- Rechtschreibung prüfen (Lerndoku bearbeiten). Eine KI sucht Fehler, eine andere bestätigt jede Korrektur.
    Der Server lässt nur kleine Änderungen durch, an einer Stelle, die es genau einmal gibt: Die KI darf keine Sätze umschreiben. Übernommen wird erst, was Josua antippt. ---- */
@@ -570,11 +571,11 @@ Antworte nur mit JSON: {"fehler":[{"nr":Nummer des Absatzes,"falsch":"…","rich
 ${A.map(x => x.n + ") " + x.t).join("\n")}`;
   const kopf = { headers: { "cache-control": "no-store" } }, lies = (x, k) => { const o = x && typeof x === "object" ? x : pickJson(x); return o && Array.isArray(o[k]) ? o[k] : null; };
   try {
-    let F = null, last = null, wer = ""; const dran = [];   /* wer gesucht hat, prüft nicht; wer langsam war, kommt beim Prüfen zuletzt */
+    let F = null, last = null, wer = "", von = ""; const dran = [];   /* wer gesucht hat, prüft nicht; wer langsam war, kommt beim Prüfen zuletzt */
     const e1 = await ersteKi(FREE_MODELS, async m => { dran.push(m); const l = lies(await pwFrage(env, m, prompt), "fehler"); return l && korrekturenPruefen(l, A); }, 30000);
     if (e1.wert) { F = e1.wert; wer = e1.m; } else last = e1.fehler;
     if (F) textReserve(env, ctx, "korrektur", prompt);
-    if (!F && last) { const t = await textReserve(env, ctx, "korrektur", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) F = korrekturenPruefen(l, A); }
+    if (!F && last) { const t = await textReserve(env, ctx, "korrektur", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) { F = korrekturenPruefen(l, A); von = t.von; } }
     if (!F) { if (last) throw last; return Response.json({ fehler: [], geprueft: false, grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf); }
     if (!F.length) return Response.json({ fehler: [], geprueft: true }, kopf);
     /* die zweite KI sieht den ganzen Satz vorher und nachher */
@@ -584,10 +585,11 @@ Eine Korrektur ist nur gut, wenn vorher wirklich ein Fehler da war und der Satz 
 Antworte nur mit JSON: {"ok":[Nummern der guten Korrekturen]}.
 
 ${F.map((x, i) => `${i + 1}. Vorher: ${satz(x, x.f)}\n   Nachher: ${satz(x, x.r)}\n   Geändert: «${x.f}» in «${x.r}»`).join("\n")}`;
-    const ok = (await ersteKi(FREE_MODELS.filter(m => !dran.includes(m)).concat(dran.filter(m => m !== wer)), async m => lies(await pwFrage(env, m, zwei, "low"), "ok"), 15000)).wert || null;
+    let ok = (await ersteKi(FREE_MODELS.filter(m => !dran.includes(m)).concat(dran.filter(m => m !== wer)), async m => lies(await pwFrage(env, m, zwei, "low"), "ok"), 15000)).wert || null;
+    if (!ok) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "korrektur", prompt: zwei, ohne: von, nebenbei: true }); if (t && t.text) ok = lies(t.text, "ok"); } catch (e) {} }
     if (ok) { const J = new Set(ok.map(Number)); F = F.filter((_, i) => J.has(i + 1)); }
     return Response.json({ fehler: F, geprueft: !!ok }, kopf);
-  } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }
+  } catch (e) { return kiAntwortFehler(e); }
 }
 /* Titelbild: eine KI wählt aus der Liste der gezeichneten Motive die passendsten (nur Namen aus der Liste gelten) */
 async function pwTitel(req, env) {
@@ -1646,10 +1648,14 @@ export class FotoGedaechtnis extends DurableObject {
     if (p) for (const ki of KI_LISTE) {
       if (this.kiZu(ki, true) || (b && b.ohne === ki.id)) continue;
       const a = await this.kiRuf(ki, p, null, 1500);
-      if (a && a.text) { this.zaehleViele({ [art]: 1, reserveText: 1 }); return { text: a.text, von: ki.id }; }
+      if (a && a.text) { this.zaehleViele({ ...(b.nebenbei ? {} : { [art]: 1 }), reserveText: 1 }); return { text: a.text, von: ki.id }; }
     }
-    this.zaehle(art + "Leer");
-    return null;
+    if (!(b && b.nebenbei)) this.zaehle(art + "Leer");
+    /* Macht eine nur kurz Pause (Abstand der bezahlten, Minutenlimit)? Dann sagt es, in wie vielen Sekunden sie wieder frei ist. */
+    const now = this.jetzt(), z = this.zaehler(), mo = this.heute().slice(0, 7), dann = KI_LISTE.filter(k => !k.eingestellt && !k.nurBild && k.url && (!k.secret || geheim(this.env, k)) && !(b && b.ohne === k.id)
+      && !(k.tagMax && (+z[k.id] || 0) + (+z[k.id + "_t"] || 0) >= k.tagMax) && !(k.monat && this.kiStand(k.id).m === mo && (this.kiStand(k.id).mn || 0) >= k.monat.anfragen))
+      .map(k => Math.max(this.kiPause(k.id), this.kiPause(k.id + "_t"), k.abstand ? (+this.wert(k.id + "_letzt") || 0) + k.abstand : 0)), sek = Math.ceil((Math.min(...dann) - now) / 1000);
+    return p && sek <= 90 ? { warte: Math.max(3, sek) } : null;
   }
   /* letzter Lauf der Nacht-/Tagschicht (eine Zeile pro Takt) */
   lauf(nacht, info) {

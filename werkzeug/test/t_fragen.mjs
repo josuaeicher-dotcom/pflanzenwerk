@@ -64,4 +64,9 @@ t = mk({ [G]: { fragen: gut } }); await post(t.env, { name: 'Säen', text }); aw
 { const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, ms / 400, ...a);
   t = mk({ [L]: { fragen: gut } }); const orig = t.env.AI, run = orig.run; t.env.AI = { run: async (m, i) => m === G ? (t.gefragt.push(m), new Promise(() => {})) : run.call(orig, m, i) };
   const zeit = new Promise(res => st(() => res(null), 4000)); r = await Promise.race([post(t.env, { name: 'Säen', text, n: 8 }), zeit]); j = r ? await r.json() : {}; ok(r && j.fragen.length === 2 && t.gefragt.join() === [G, L].join(), 'langsame KI: nach einer halben Minute fragt es die nächste dazu'); globalThis.setTimeout = st; }
+/* Cloudflare für heute leer, die letzte freie KI macht gerade Pause (15 Sekunden): die Antwort sagt, wann es wieder geht. Ist keine mehr frei, kommt keine Zeit. */
+{ const leer = new Error('4006: you have used up your daily free allocation of 10,000 neurons'), S2 = '@cf/meta/llama-4-scout-17b-16e-instruct', A3 = { [G]: leer, [L]: leer, [S2]: leer };
+  t = mk(A3); t.d.env.GEMINI_API_KEY = 'AIzaTest'; t.d.setze('gemini_letzt', Date.now()); r = await post(t.env, { name: 'Säen', text, n: 8 }); let s = +r.headers.get('retry-after'); ok(r.status === 429 && s >= 3 && s <= 16, 'alle kurz besetzt: 429 mit Wartezeit ' + s);
+  t = mk(A3); r = await post(t.env, { name: 'Säen', text, n: 8 }); ok(r.status === 429 && !r.headers.get('retry-after'), 'für heute leer: 429 ohne Wartezeit');
+  t = mk(A3); t.d.env.GEMINI_API_KEY = 'AIzaTest'; t.d.zaehle('gemini', 700); r = await post(t.env, { name: 'Säen', text, n: 8 }); ok(r.status === 429 && !r.headers.get('retry-after'), 'Tagesgrenze der letzten KI erreicht: keine Wartezeit'); }
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);
