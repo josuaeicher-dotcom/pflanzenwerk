@@ -134,7 +134,7 @@ try:
                 o2.writestr("word/media/gross.jpg", os.urandom(5_000_000))
             od.neu(a2.getvalue()); oeffnen(); pg.wait_for_timeout(600); pg.click("#pwBearb"); pg.wait_for_function("()=>PWC&&PWC.edit", timeout=9000); tippen(" GROSS"); pg.click("#pwSpeichern"); fertig()
             ok("GROSS" in docx_text(od.b) and od.sitzung == 2 and len(od.b) > 5_000_000, f"{n} grosse Datei in {od.sitzung} Stücken gespeichert")
-        with pg.expect_download() as dl: pg.click("#pwWord")
+        with pg.expect_download() as dl: pfade.mehr(pg, "#pwWord")
         ok(open(dl.value.path(), "rb").read() == od.b, f"{n} «Word herunterladen» gibt die echte Datei")
         ok(pg.evaluate("()=>document.getElementById('pwBox').scrollWidth<=document.getElementById('pwBox').clientWidth+1") and not errs, f"{n} nichts ragt hinaus, keine JS-Fehler {errs[:2]}")
         ctx.close()

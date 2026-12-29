@@ -404,7 +404,7 @@ ${kand.map(k => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.
   try {
     let a = null, aM = null, aKi = null, last = null;
     for (const m of FREE_MODELS.slice(0, 2)) {
-      try { a = pwAntwort(await pwFrage(env, m, prompt), kand.length, kand); if (a) { aM = m; last = null; break; } } catch (e) { last = e; }
+      try { a = pwAntwort(await pwFrage(env, m, prompt), kand.length, kand); if (a) { aM = m; last = null; break; } } catch (e) { if (!last || !isLimit(last)) last = e; }
     }
     if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwAntwort(t.text, kand.length, kand); aKi = t.von; } if (!a) throw last; }
     if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf);
@@ -453,6 +453,55 @@ ${vor.map((k, i) => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " 
     const m = String(e && e.message || e);
     return new Response(m.slice(0, 200), { status: isLimit(e) ? 429 : 502 });
   }
+}
+/* ---- «Mich abfragen»: Prüfungsfragen zu einer Lerndoku. Eine KI schreibt Frage, Antwort und dazu den Satz aus dem Text, in dem die Antwort steht.
+   Der Server vertraut ihr nicht: Der Satz muss im Text stehen (es wird immer der echte Satz zurückgegeben), jede Zahl der Antwort auch,
+   und mindestens die Hälfte der wichtigen Wörter. So kann die KI nichts erfinden, was nicht in der Lerndoku steht. ---- */
+const frNorm = x => aiFold(String(x || "")).replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+const FR_FUELL = new Set("aber alle allem allen aller alles also andere anderen auch beim dabei dadurch damit dann darauf dass dazu denn deren deshalb dessen diese diesem diesen dieser dieses doch dort durch eher eine einem einen einer eines etwa etwas haben hier immer jede jedem jeden jeder kann kein keine keinen koennen konnen man mehr meist muss mussen nach nicht noch oder ohne sehr sein sich sind sodass soll sollte sonst statt uber unter viel viele vom von vor weil wenn werden wird wurde zudem zum zur zwischen".split(" "));
+function fragenPruefen(roh, text, alt) {
+  const saetze = text.split(/(?<=[.!?])\s+|\n+/).map(x => x.replace(/^#+\s*/, "").trim()).filter(x => frNorm(x).length >= 8);
+  const N = saetze.map(x => new Set(frNorm(x).split(" "))), schon = new Set(alt.map(frNorm)), out = [];
+  for (const x of roh) {
+    if (!x || typeof x !== "object") continue;
+    const ss = t => t.replace(/ß/g, "ss"), f = ss(pwRein(x.frage, 220)), a = ss(pwRein(x.antwort, 320)), nf = frNorm(f), na = frNorm(a), q = frNorm(x.satz).split(" ").filter(Boolean);
+    if (f.length < 10 || !/\?$/.test(f) || !na || q.length < 3 || schon.has(nf)) continue;
+    /* der Satz im Text, der am besten zum abgeschriebenen passt */
+    let best = -1, wert = 0; N.forEach((S, i) => { let g = 0; for (const w of q) if (S.has(w)) g++; const p = g / q.length + g / S.size / 100; if (p > wert) { wert = p; best = i; } });
+    if (best < 0 || wert < .8) continue;
+    /* ganzer Beleg: der Satz und seine Nachbarn (die Antwort steht manchmal im Satz davor oder danach) */
+    const um = " " + frNorm(saetze.slice(Math.max(0, best - 1), best + 2).join(" ")) + " ";
+    if ((na.match(/\d+/g) || []).some(z => !um.includes(" " + z + " "))) continue;
+    const W = na.split(" ").filter(w => w.length > 3 && !FR_FUELL.has(w) && !/^\d+$/.test(w)), da = W.filter(w => um.includes(w.slice(0, Math.max(4, w.length - 2)))).length;
+    if (W.length && da / W.length < .5) continue;
+    schon.add(nf); out.push({ f, a, s: saetze[best].slice(0, 400) });
+  }
+  return out;
+}
+async function pwFragen(req, env, ctx) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const name = pwRein(b.name, 120), text = String(b.text || "").replace(/[<>\u0000-\u0009\u000b-\u001f]+/g, " ").replace(/ +/g, " ").slice(0, 9000).trim(), n = Math.min(10, Math.max(3, Math.floor(+b.n) || 8));
+  const alt = (Array.isArray(b.alt) ? b.alt : []).slice(-60).map(x => pwRein(x, 160)).filter(Boolean);
+  if (text.length < 150) return new Response("Ungültig", { status: 400 });
+  const prompt = `Du bist Prüfungsexperte für Gärtnerinnen und Gärtner EFZ in der Schweiz. Unten steht ein Teil der Lerndokumentation «${name}» eines Lernenden. Er will sich damit auf die Abschlussprüfung vorbereiten.
+Schreib ${n} Fragen zu diesem Text, so wie sie an der mündlichen Prüfung gestellt werden.
+- Jede Frage lässt sich allein mit dem Text beantworten. Erfinde nichts dazu.
+- Frag nach dem Wichtigen: warum etwas gemacht wird, wie, wann, wie viel, welche Fehler passieren, was für die Sicherheit gilt. Nicht nach Nebensachen, nicht nach dem Aufbau des Textes.
+- Keine Ja/Nein-Fragen. Jede Frage ist für sich allein verständlich und endet mit einem Fragezeichen.
+- Die Antwort ist kurz (höchstens 25 Wörter) und in einfachem Deutsch, Schweizer Schreibweise ohne ß.
+- «satz» ist der Satz aus dem Text, in dem die Antwort steht, Wort für Wort abgeschrieben, auch wenn er Schreibfehler hat.
+${alt.length ? `Diese Fragen gibt es schon, stell andere:\n${alt.map(x => "- " + x).join("\n")}\n` : ""}Antworte nur mit JSON: {"fragen":[{"frage":"…","antwort":"…","satz":"…"}]}. Keine anderen Wörter.
+
+TEXT:
+${text}`;
+  const kopf = { headers: { "cache-control": "no-store" } }, liste = x => { const o = x && typeof x === "object" ? x : pickJson(x); return Array.isArray(o) ? o : o && Array.isArray(o.fragen) ? o.fragen : []; };
+  try {
+    let F = [], last = null, da = false;
+    for (const m of FREE_MODELS) { try { F = fragenPruefen(liste(await pwFrage(env, m, prompt)), text, alt); da = true; if (F.length) break; } catch (e) { if (!last || !isLimit(last)) last = e; } }
+    if (!F.length && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { da = true; F = fragenPruefen(liste(t.text), text, alt); } }
+    if (!F.length && !da) throw last;
+    return Response.json(F.length ? { fragen: F.slice(0, n) } : { fragen: [], grund: "Die KI hat zu diesem Teil keine brauchbare Frage gefunden." }, kopf);
+  } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }
 }
 /* Titelbild: eine KI wählt aus der Liste der gezeichneten Motive die passendsten (nur Namen aus der Liste gelten) */
 async function pwTitel(req, env) {
@@ -513,9 +562,9 @@ const KI_LISTE = [
   /* Moondream: eigenes Format (Frage + Bild), kann nur Fotos anschauen. Gratis-Plan: 5 $ Guthaben, jeden Monat neu */
   { id: "moondream", name: "Moondream", secret: "MOONDREAM_API_KEY", art: "moondream", nurBild: true, bildFrage: la => `Photo of the plant ${la}. What does the photo mainly show: a close-up of FLOWER(s), a close-up of LEAF or leaves, the whole PLANT (shrub, tree or whole growth habit), or OTHER (drawing, herbarium sheet, text, no real plant)? Answer with exactly one word: FLOWER, LEAF, PLANT or OTHER.`, url: "https://api.moondream.ai/v1/query", bild: "moondream (Standard-Modell)", text: "–",
     gleich: 2, monat: { anfragen: 15000, tokens: 16000000 }, tokFoto: 1000, link: "https://moondream.ai/", limits: "Gratis-Plan: 5 $ Guthaben pro Monat (erneuert sich jeden Monat). 0.30 $ pro 1 Mio. Tokens, ein Foto ca. 1000 Tokens: reicht für ca. 16 Mio. Tokens, ca. 15'000 Fotos pro Monat; 2 Anfragen pro Sekunde, ohne Kreditkarte" },
-  /* CheapLLM: dauerhafte Gratis-Stufe pro Stunde, klein aber gratis */
+  /* CheapLLM: hatte bis am 14.12.2026 eine kleine Gratis-Stufe, seither nur noch Code 402. Bleibt hier nur, damit die Zahlen von früher einen Namen haben. */
   { id: "cheapllm", name: "CheapLLM", secret: "CHEAPLLM_API_KEY", url: "https://cheapllm.shop/v1/chat/completions", bild: "deepseek-v4.1-flash-1017", text: "deepseek-v4.1-flash-1017",
-    maxBild: 200, gleich: 1, tag: { anfragen: 72, tokens: 144000 }, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", limits: "Gratis-Stufe: 5000 Eingabe- und 1000 Ausgabe-Tokens pro Stunde (ca. 3 Fotos pro Stunde, also ca. 72 pro Tag), ohne Kreditkarte" },
+    maxBild: 200, gleich: 1, tag: { anfragen: 72, tokens: 144000 }, tokFoto: 1500, link: "https://cheapllm.shop/dashboard", eingestellt: "14. Dezember 2026", limits: "keine Gratis-Stufe mehr, antwortet nur noch mit Code 402 (zuerst bezahlen)" },
   /* Gemini Flash-Lite: bezahlt mit Prepaid-Guthaben, sehr günstig und zuverlässig. Sparsam eingesetzt:
      kommt erst nach den Gratis-KIs dran (bestätigt eine Stimme oder entscheidet allein, wenn sonst keine frei ist),
      macht nach jeder Anfrage abstand ms Pause (im Minutentakt für neue Fotos sind es bis BEZ_LAUF kurz hintereinander) und
@@ -2423,6 +2472,7 @@ export default {
     if (url.pathname === "/api/pruefen" && req.method === "POST") return pruefen(req, env, ctx);
     if (url.pathname === "/api/pw-vorschlag" && req.method === "POST") return pwVorschlag(req, env, ctx);
     if (url.pathname === "/api/pw-titel" && req.method === "POST") return pwTitel(req, env);
+    if (url.pathname === "/api/pw-fragen" && req.method === "POST") return pwFragen(req, env, ctx);
     /* KI-Übersicht: «Selber testen» (Formular, gleiche Herkunft, im Gedächtnis gedrosselt) */
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);

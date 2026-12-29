@@ -24,6 +24,10 @@ def seiten(port, claude=True):
     time.sleep(1.2)
     return procs, pages
 
+def mehr(pg, knopf):
+    """Knopf im «Mehr»-Menü einer Lerndoku drücken (Word herunterladen, Drucken, Versionen, Löschen …)."""
+    pg.evaluate("()=>{const m=document.getElementById('pwMehr');if(m)m.open=true}"); pg.click(knopf)
+
 def axe():
     """Inhalt von axe.min.js (Barrierefreiheits-Prüfung). Wird beim ersten Mal in einen Zwischenordner geladen."""
     for p in [JOSUA / "werkzeug/test/node_modules/axe-core/axe.min.js", Path.home() / ".cache/pk-axe/node_modules/axe-core/axe.min.js",

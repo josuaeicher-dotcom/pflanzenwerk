@@ -66,4 +66,6 @@ ok(gl.length === 2 && gl.some(l => l.id === "g1") && gl.some(l => l.id === "l1")
   let z = R({ d: "2026-12-22", t: "BETULA:", x: "", alt: ["ROSA", "BETULA"], st: { n: 1, w: 1 } }, { d: "2026-12-22", t: "ABIES:PICEA,ABIES", x: "", alt: ["ROSA", "ABIES"], st: { n: 2, w: 2 } });
   ok(z.t === "ABIES:PICEA,ABIES" && z.st.n === 2 && J([...z.alt].sort()) === J(["ABIES", "BETULA", "ROSA"]), "Rätsel: am Handy gelöst bleibt gelöst, mit Statistik " + J(z));
   z = R({ d: "2026-12-22", t: "BETULA:", x: "", alt: [], st: { n: 1 } }, { d: "2026-12-20", t: "ABIES:ABIES", x: "", alt: [], st: { n: 4 } }); ok(z.d === "2026-12-22" && z.st.n === 4, "Rätsel: neuer Tag, aber die höhere Statistik bleibt"); }
+{ const R = JSON.parse(M({ "pk:paare": J({ d: 9000, w: 0, n: 3, l: "a" }) }, { "pk:paare": J({ d: 12000, w: 20000, n: 2, l: "" }) }, { "pk:paare": J({ d: 11000, w: 15000, n: 5, l: "b" }) }, { "pk:paare": 1700 }, { "pk:paare": 1800 }).data["pk:paare"]);
+  ok(R.d === 9000 && R.w === 15000 && R.n === 5 && R.l === "a", "Paare finden: von beiden Geräten gilt die schnellste Zeit " + J(R)); }
 console.log(fails ? fails + " FEHLER" : "ALLE OK"); process.exit(fails ? 1 : 0);

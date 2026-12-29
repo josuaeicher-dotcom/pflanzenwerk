@@ -1,8 +1,21 @@
-# Weitermachen: Stand vom 23.12.2026, nachmittags
+# Weitermachen: Stand vom 29.12.2026, nachmittags
 
 **Regel von Josua (22.12.): In seine Liste kommen keine neuen Pflanzen von selbst.** Seine 207 sind die, die er kann.
 Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Skill «pflanzen-angaben-ergaenzen»): antippen, «Übernehmen», fertig. Zweimal tippen legt nichts doppelt an (`t_teilen.py`).
 Änderungen gelten immer für beide Seiten. Nurias Seite ist gleich wie Josuas, ausser Lerndokus und Namen.
+
+## Lerndokus und Word (seit 29.12.)
+- **Verbundene Lerndokus kann man auf der Seite bearbeiten**, die Änderung geht direkt in die Word-Datei im OneDrive. Dafür muss der Link «Jeder mit dem Link» + «Kann bearbeiten» sein. Darf er nur anzeigen, führt `pwRechtKasten()` in drei Schritten zu einem neuen Link.
+- `werkzeug/word.js` (Kopie in `/pflanzenwerk/word.js`, wird erst bei Bedarf geladen) ändert nur die Absätze, Listen, Tabellen und Bilder, die wirklich anders sind. `markiert()` nummeriert die Absätze beim Umwandeln (`data-w`, `data-wb`, `data-wz`), `schreiben()` vergleicht vorher/nachher und setzt die Änderung in die neuste Datei ein. Vor dem Hochladen wird das Ergebnis zurückgelesen und verglichen; passt es nicht, wird nichts geschrieben.
+- Hochladen: `pwOdPut` mit `If-Match` (Datei bis 3,2 MB auf einmal, grössere in Stücken über `createUploadSession`). 412 = im Word hat sich etwas geändert: neu holen, zusammenführen, nochmals. 423 = in Word offen: wartet als `offen:<id>` in IndexedDB, `pwNachholen()` versucht es jede Minute.
+- **Geprüft an OneDrive (29.12., von seiner Seite aus, ohne etwas zu ändern):** Gast-Schlüssel darf schreiben, falsche Versionsmarke gibt 412, Hochlade-Sitzung geht auf und lässt sich abbrechen. Ein echtes Speichern hat Josua noch nicht gemacht.
+- Schul-/Firmen-OneDrive (sharepoint.com) geht nicht. Josua will nicht nochmals eine Testdatei machen müssen.
+- **Suche in allen Lerndokus** (`pwAlleSuchen`), **«Mich abfragen»** (`pwFragen`, Server `/api/pw-fragen`, Fragen in `fragen-<id>` auf dem Gerät und im Konto; der Server lässt nur Fragen durch, deren Antwort im Text steht).
+- Tests: `t_word.py`, `t_doku_suche.py`, `t_abfragen.py`, `t_fragen.mjs`. Die Knöpfe Word, PDF, Drucken, Versionen und Löschen sind im Menü «Mehr» der Lerndoku (in Tests `pfade.mehr(pg, "#pwWord")`).
+
+## Neu auf der Seite (29.12.)
+- **Blütenkalender** (Menü «Mehr», `blkOpen()`), Test `t_bluetenkalender.py`. **Paare finden** (unter «Lernen», `paStart()`, Bestzeit in `pk:paare`), Test `t_paare.py`.
+- CheapLLM hat seit dem 14.12. keine Gratis-Stufe mehr und ist abgeschaltet (`eingestellt` in `KI_LISTE`). Tests der ganzen Kette laden mit `ladeWorker('worker.js', true)`.
 
 ## Oeschberg-Liste: abgeschaltet
 - Seit dem 22.12. abends auf Wunsch nicht mehr auf der Seite. Der Code ist noch da: `window.OE_AN` in `index.html` und `OE_AN` in `werkzeug/ai_worker.py` auf `true`/`True`, dann `bauen.sh`. Test für «aus»: `t_oe_aus.py`, für «an»: `t_amtlich.py`.
@@ -39,6 +52,7 @@ Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Sk
 - Er muss die Seite auf Handy und Laptop je einmal angemeldet öffnen, dann kommen die Listen zusammen.
 
 ## Werkzeug
+- Die Hilfsskripte finden ihren Ordner selber (die Arbeitsumgebung wechselt, der Pfad auch). Josuas und Nurias Repo müssen nebeneinander liegen.
 - `bash werkzeug/helfer/lauf.sh`: alle Tests an einer Kopie des letzten Commits in `/tmp/lauf`, Ergebnis `/tmp/alle.log` (rund 30 Minuten).
 - `werkzeug/helfer/bauen.sh`: Worker beider Seiten bauen (nach jeder Änderung an `ai_worker.py`, am Katalog oder an den geteilten Blöcken in `index.html`). Es schreibt auch `wrangler.jsonc`: Bindungen und Migrationen darum in `ai_worker.py` ändern.
 - `werkzeug/helfer/flick.py`: gleiche Änderung in beide `index.html` (jede Stelle muss genau passen).

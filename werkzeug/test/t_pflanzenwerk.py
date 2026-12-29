@@ -1,5 +1,6 @@
 """Test: Pflanzenwerk (Lerndokus, Pflanzen zuordnen, Hochladen, OneDrive, Drucken) auf Josuas und Nurias öffentlicher Seite.
 Aufruf nach dem Bauen: python3 werkzeug/test/t_pflanzenwerk.py"""
+import pfade
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pfade import JOSUA, NURIA, CLAUDE_J
 import base64, io, json, os, subprocess, tempfile, time
 import docx
@@ -110,9 +111,9 @@ try:
             # Lerndoku der Seite löschen (kein Ausblenden mehr)
             pg.click("#pwZurueck"); pg.wait_for_timeout(400); pg.click(".pw-k[data-pw='ruecken']"); pg.wait_for_timeout(700)
             ok(pg.locator("#pwAusblenden").count() == 0 and pg.locator("#pwWeg").count() == 1, "Josua: auch Lerndokus der Seite haben «Lerndoku löschen», kein Ausblenden")
-            pg.click("#pwWeg"); pg.wait_for_timeout(200)
+            pfade.mehr(pg, "#pwWeg"); pg.wait_for_timeout(200)
             ok("Wirklich" in pg.locator("#pwWeg").inner_text() and pg.locator("#pwTitel").count() == 1, "Josua: Löschen fragt zuerst nach")
-            pg.click("#pwWeg"); pg.wait_for_timeout(600)
+            pfade.mehr(pg, "#pwWeg"); pg.wait_for_timeout(600)
             ok(pg.locator(".pw-k[data-pw='ruecken']").count() == 0 and pg.locator("#pwBox .pw-k").count() == 12 and pg.locator("#pwWegZeigen").count() == 0, "Josua: Lerndoku der Seite gelöscht, kein «Wieder einblenden»")
             pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(800)
             # Titel und Titelbild ändern: keine Vorschläge, nur eigenes Bild hochladen
@@ -173,7 +174,7 @@ try:
             ok(pg.evaluate("LISTS.some(l=>l.name==='Pflanzenwerk: Topfen und Umtopfen')"), "Josua: Liste «Pflanzenwerk: Topfen» angelegt")
             # Drucken
             pg.evaluate("window.print=()=>{window.GEDRUCKT=1}")
-            pg.click("#pwDruck"); pg.wait_for_timeout(300)
+            pfade.mehr(pg, "#pwDruck"); pg.wait_for_timeout(300)
             ok(pg.evaluate("window.GEDRUCKT===1") and la in pg.evaluate("(document.getElementById('pwPrint')||{}).textContent||''"), "Josua: Druckansicht mit Pflanzennamen")
             pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
             # OneDrive: die Seite holt die Word-Datei über den normalen Freigabe-Link und zeigt sie selbst an (kein Fenster von Microsoft)
@@ -350,7 +351,7 @@ try:
             pg.keyboard.press("Control+s"); pg.wait_for_timeout(900)
             ok(not pg.evaluate("document.getElementById('pwInhalt').isContentEditable") and "GEÄNDERT VON JOSUA" in pg.locator("#pwInhalt").inner_text(), "Josua: Änderung gespeichert")
             with pg.expect_download() as dl:
-                pg.click("#pwWord")
+                pfade.mehr(pg, "#pwWord")
             wpfad = dl.value.path()
             import zipfile
             xml = zipfile.ZipFile(wpfad).read("word/document.xml").decode()
@@ -383,7 +384,7 @@ try:
         pg.keyboard.press("Control+s"); pg.wait_for_timeout(900)
         ok("Buchshecke" in pg.locator("#pwInhalt").inner_text() and not pg.evaluate("document.getElementById('pwInhalt').isContentEditable"), f"{name}: neue Lerndoku gespeichert")
         with pg.expect_download() as dl2:
-            pg.click("#pwWord")
+            pfade.mehr(pg, "#pwWord")
         import zipfile as _z
         x2 = _z.ZipFile(dl2.value.path()).read("word/document.xml").decode()
         ok("Buchshecke" in x2 and "Hecke schneiden" in x2, f"{name}: Word-Download der neuen Lerndoku")
@@ -401,7 +402,7 @@ try:
         ok("ENTWURFTEXT" in pg.locator("#pwInhalt").inner_text(), f"{name}: Entwurf wiederhergestellt")
         pg.keyboard.press("Control+s"); pg.wait_for_timeout(900)
         # Versionen: die vorherige Fassung (ohne ENTWURFTEXT) ist aufgehoben und lässt sich ansehen und wiederherstellen
-        pg.click("#pwVerlauf"); pg.wait_for_timeout(600)
+        pfade.mehr(pg, "#pwVerlauf"); pg.wait_for_timeout(600)
         ok(pg.locator("#pwVerl").is_visible() and pg.locator("#pwVerl [data-pw-vsee]").count() >= 1 and pg.get_attribute("#pwVerlauf", "aria-expanded") == "true", f"{name}: «Versionen» zeigt ältere Fassungen")
         pg.locator("#pwVerl [data-pw-vsee]").first.click(); pg.wait_for_timeout(500)
         ok(pg.locator("#pwInhalt .pw-vinfo").is_visible() and "ENTWURFTEXT" not in pg.locator("#pwInhalt").inner_text() and "Buchshecke" in pg.locator("#pwInhalt").inner_text() and not pg.locator("#pwBearb").is_visible(), f"{name}: ältere Fassung ansehen (ohne Bearbeiten)")
@@ -411,7 +412,7 @@ try:
         ok("Wirklich" in w.inner_text(), f"{name}: Wiederherstellen fragt nach")
         w.click(); pg.wait_for_timeout(1200)
         ok("ENTWURFTEXT" not in pg.locator("#pwInhalt").inner_text() and "Buchshecke" in pg.locator("#pwInhalt").inner_text() and "wiederhergestellt" in pg.locator("#pwMsg").inner_text(), f"{name}: ältere Fassung wiederhergestellt")
-        pg.click("#pwVerlauf"); pg.wait_for_timeout(600)
+        pfade.mehr(pg, "#pwVerlauf"); pg.wait_for_timeout(600)
         ok(pg.locator("#pwVerl [data-pw-vsee]").count() >= 2, f"{name}: die Fassung vor dem Wiederherstellen ist auch aufgehoben")
         pg.click("#pwZurueck"); pg.wait_for_timeout(400)
         hk = pg.locator(".pw-k", has_text="Hecke schneiden")
@@ -425,9 +426,9 @@ try:
         ok("Pelargonium" in pg2.locator("#pwInhalt").inner_text(), f"{name}: Inhalt aus dem Gerätespeicher")
         # eigene Lerndoku ganz löschen (mit Nachfrage)
         pg2.click("#pwZurueck"); pg2.wait_for_timeout(400); pg2.locator(".pw-k", has_text="Hecke schneiden").click(); pg2.wait_for_timeout(700)
-        pg2.click("#pwWeg"); pg2.wait_for_timeout(200)
+        pfade.mehr(pg2, "#pwWeg"); pg2.wait_for_timeout(200)
         ok(pg2.locator("#pwTitel").count() == 1 and "Wirklich" in pg2.locator("#pwWeg").inner_text(), f"{name}: Löschen fragt zuerst nach")
-        pg2.click("#pwWeg"); pg2.wait_for_timeout(600)
+        pfade.mehr(pg2, "#pwWeg"); pg2.wait_for_timeout(600)
         left = pg2.evaluate("Object.values(JSON.parse(localStorage.getItem('pk:pw')).d).filter(x=>x.name==='Hecke schneiden').length")
         ok(pg2.locator(".pw-k", has_text="Hecke schneiden").count() == 0 and left == 0 and pg2.locator("#pwBox .pw-k").count() == (13 if josua else 1), f"{name}: eigene Lerndoku gelöscht")
         ok(not errs and not errs2, f"{name}: keine Fehler {(errs + errs2)[:3]}")

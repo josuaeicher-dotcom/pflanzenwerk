@@ -2,7 +2,7 @@
 import { ladeWorker } from './lade_worker.mjs';
 import { neuesCtx } from './do_shim.mjs';
 import fs from 'fs';
-const W = await ladeWorker();
+const W = await ladeWorker('worker.js', true);
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 const U = i => `https://upload.wikimedia.org/wikipedia/commons/a/ab/N${i}.jpg`;
 const d = new W.FotoGedaechtnis(neuesCtx(), {});

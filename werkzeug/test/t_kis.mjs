@@ -2,7 +2,7 @@
 // Aufruf im Josua-Repo nach dem Bauen: node werkzeug/test/t_kis.mjs
 import { ladeWorker } from './lade_worker.mjs';
 import { neuesCtx } from './do_shim.mjs';
-const W = await ladeWorker();
+const W = await ladeWorker('worker.js', true);
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 
 const URL_ = { groq: 'https://api.groq.com/openai/v1/chat/completions', zai: 'https://api.z.ai/api/paas/v4/chat/completions', cohere: 'https://api.cohere.com/v2/chat',

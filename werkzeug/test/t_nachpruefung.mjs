@@ -2,7 +2,7 @@
 // gut bestätigte Urteile kippen nicht wegen eines einzelnen Widerspruchs.   node werkzeug/test/t_nachpruefung.mjs
 import { ladeWorker } from './lade_worker.mjs';
 import { neuesCtx } from './do_shim.mjs';
-const W = await ladeWorker();
+const W = await ladeWorker('worker.js', true);
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else console.log('ok', m) };
 let T = Date.UTC(2026, 11, 22, 12, 0, 0);
 const WORT = { pflanze: 'PLANT', blatt: 'LEAF', bluete: 'FLOWER', x: 'OTHER' };

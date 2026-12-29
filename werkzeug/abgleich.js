@@ -38,7 +38,9 @@ function pkMergeWert(l,b,r,lokalNeuer,tiefe,ohneB){
 const PK_TAG={
   "pk:pdt":(l,r)=>{if(l.d!==r.d)return String(l.d)>String(r.d)?l:r;if(!l.res!==!r.res)return l.res?l:r;const x=(+l.t0||0)<=(+r.t0||0)?l:r;return Object.assign({},x,{hid:!!(l.hid||r.hid)})},
   "pk:raetsel":(l,r)=>{const z=x=>(String(x.t||"").split(":")[1]||"").split(",").filter(Boolean).length,o=l.d!==r.d?(String(l.d)>String(r.d)?l:r):z(l)>=z(r)?l:r,n=x=>x.st&&+x.st.n||0;
-    return Object.assign({},o,{alt:[...new Set([...(r.alt||[]),...(l.alt||[])])].slice(-40),st:n(l)>=n(r)?l.st:r.st})}
+    return Object.assign({},o,{alt:[...new Set([...(r.alt||[]),...(l.alt||[])])].slice(-40),st:n(l)>=n(r)?l.st:r.st})},
+  /* Paare finden: überall gilt die schnellste Zeit; die gewählte Liste bleibt die von diesem Gerät */
+  "pk:paare":(l,r)=>{const k=x=>{const a=+l[x]||0,b=+r[x]||0;return a&&b?Math.min(a,b):a||b};return Object.assign({},r,l,{d:k("d"),w:k("w"),n:Math.max(+l.n||0,+r.n||0)})}
 };
 /* L, B, R: {Schlüssel: Text}; lt, rt: {Schlüssel: Zeit}. Ergebnis: data, kt (Zeiten), lokalNeu (Schlüssel, die dieses Gerät neu bekommt), kontoNeu */
 function pkMerge(L,B,R,lt,rt){
