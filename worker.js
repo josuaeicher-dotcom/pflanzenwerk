@@ -809,6 +809,57 @@ ${text}`;
     return Response.json(F.length ? { fragen: F.slice(0, n) } : { fragen: [], grund: "Die KI hat zu diesem Teil keine brauchbare Frage gefunden." }, kopf);
   } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }
 }
+/* ---- Rechtschreibung prüfen (Lerndoku bearbeiten). Eine KI sucht Fehler, eine andere bestätigt jede Korrektur.
+   Der Server lässt nur kleine Änderungen durch, an einer Stelle, die es genau einmal gibt: Die KI darf keine Sätze umschreiben. Übernommen wird erst, was Josua antippt. ---- */
+function abstand(a, b) {
+  let v = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = n; }
+  return v[b.length];
+}
+function korrekturenPruefen(roh, A) {
+  const T = new Map(A.map(x => [x.n, x.t])), belegt = new Map(), out = [];
+  for (const x of roh) {
+    if (!x || typeof x !== "object") continue;
+    const t = T.get(+x.nr), f = String(x.falsch || "").replace(/\s+/g, " ").trim(), k = pwRein(x.richtig, 260), g = pwRein(x.grund, 60).replace(/ß/g, "ss");
+    if (!t || f.length < 2 || f.length > 240 || !k || k === f || /ß/.test(k)) continue;
+    const p = t.indexOf(f); if (p < 0 || t.indexOf(f, p + 1) >= 0) continue;
+    if (abstand(f, k) > Math.max(3, Math.round(f.length * .4))) continue;   /* umgeschrieben statt korrigiert */
+    const B = belegt.get(+x.nr) || []; if (B.some(([a, b]) => p < b && p + f.length > a)) continue;
+    B.push([p, p + f.length]); belegt.set(+x.nr, B); out.push({ n: +x.nr, f, r: k, g });
+  }
+  return out;
+}
+async function pwKorrektur(req, env, ctx) {
+  let b = {}; try { b = await req.json(); } catch (e) {}
+  const A = []; let n = 0;
+  for (const x of (Array.isArray(b.absaetze) ? b.absaetze : []).slice(0, 400)) { const t = pwRein(x && x.t, 1500), i = Math.floor(+(x && x.n)); if (t.length < 8 || !(i >= 0) || A.some(y => y.n === i)) continue; if (n + t.length > 6500) break; n += t.length; A.push({ n: i, t }); }
+  if (!A.length) return new Response("Ungültig", { status: 400 });
+  const prompt = `Du bist Korrektor für Deutsch in der Schweiz. Unten stehen nummerierte Absätze aus der Lerndokumentation eines Gärtner-Lernenden.
+Such nur echte Fehler: Rechtschreibung, Grammatik, Satzzeichen, fehlende oder doppelte Wörter.
+- Ändere nie den Stil, die Wortwahl oder den Inhalt. Was richtig ist, bleibt, auch wenn man es schöner sagen könnte.
+- Schweizer Schreibweise: immer «ss», nie das scharfe S.
+- Pflanzennamen, Fachwörter, Produktnamen und Masse bleiben, wie sie sind.
+- «falsch» ist ein kurzer Ausschnitt, Zeichen für Zeichen aus dem Absatz abgeschrieben (2 bis 8 Wörter). «richtig» ist genau dieser Ausschnitt, korrigiert.
+- «grund» sagt in höchstens 5 Wörtern, was falsch war.
+Antworte nur mit JSON: {"fehler":[{"nr":Nummer des Absatzes,"falsch":"…","richtig":"…","grund":"…"}]}. Ohne Fehler: {"fehler":[]}.
+
+${A.map(x => x.n + ") " + x.t).join("\n")}`;
+  const kopf = { headers: { "cache-control": "no-store" } }, lies = (x, k) => { const o = x && typeof x === "object" ? x : pickJson(x); return o && Array.isArray(o[k]) ? o[k] : null; };
+  try {
+    let F = null, last = null; const weg = new Set();   /* wer gesucht hat oder nicht antwortet, prüft nicht */
+    for (const m of FREE_MODELS) { weg.add(m); try { const l = lies(await pwFrage(env, m, prompt), "fehler"); if (l) { F = korrekturenPruefen(l, A); break; } } catch (e) { if (!last || !isLimit(last)) last = e; } }
+    if (!F && last) { const t = await textReserve(env, ctx, "angaben", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) F = korrekturenPruefen(l, A); }
+    if (!F) { if (last) throw last; return Response.json({ fehler: [], geprueft: false, grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf); }
+    if (!F.length) return Response.json({ fehler: [], geprueft: true }, kopf);
+    const zwei = `Prüfe streng diese Korrekturen eines deutschen Textes (Schweizer Schreibweise mit «ss»). Eine Korrektur ist nur gut, wenn vorher wirklich ein Fehler da war und es nachher richtig ist, mit gleichem Sinn.
+Antworte nur mit JSON: {"ok":[Nummern der guten Korrekturen]}.
+
+${F.map((x, i) => { const t = A.find(y => y.n === x.n).t, p = t.indexOf(x.f); return `${i + 1}. Satz: …${t.slice(Math.max(0, p - 60), p + x.f.length + 60)}… Vorher: «${x.f}» Nachher: «${x.r}»`; }).join("\n")}`;
+    let ok = null; for (const m of FREE_MODELS) { if (weg.has(m)) continue; try { ok = lies(await pwFrage(env, m, zwei), "ok"); } catch (e) {} if (ok) break; }
+    if (ok) { const J = new Set(ok.map(Number)); F = F.filter((_, i) => J.has(i + 1)); }
+    return Response.json({ fehler: F, geprueft: !!ok }, kopf);
+  } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }
+}
 /* Titelbild: eine KI wählt aus der Liste der gezeichneten Motive die passendsten (nur Namen aus der Liste gelten) */
 async function pwTitel(req, env) {
   let b = {}; try { b = await req.json(); } catch (e) {}
@@ -2779,6 +2830,7 @@ export default {
     if (url.pathname === "/api/pw-vorschlag" && req.method === "POST") return pwVorschlag(req, env, ctx);
     if (url.pathname === "/api/pw-titel" && req.method === "POST") return pwTitel(req, env);
     if (url.pathname === "/api/pw-fragen" && req.method === "POST") return pwFragen(req, env, ctx);
+    if (url.pathname === "/api/pw-korrektur" && req.method === "POST") return pwKorrektur(req, env, ctx);
     /* KI-Übersicht: «Selber testen» (Formular, gleiche Herkunft, im Gedächtnis gedrosselt) */
     if (url.pathname === "/api/fotos-stand" && req.method === "POST") return fotosApi(env, "test", req, true);
     if (url.pathname === "/api/fotos-waehlen" && req.method === "POST") return fotosApi(env, "waehlen", req);

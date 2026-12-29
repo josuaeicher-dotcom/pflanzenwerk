@@ -318,7 +318,7 @@ async function kontoClick(e){
       if(dGet().length){say("Wechseln geht gerade nicht: Deine letzten Änderungen sind noch nicht im Konto ("+(syncFehler||"keine Verbindung")+"). Versuch es gleich nochmals.");return}
       await pkStandMerken("vorAbmelden");
       kRemember(fbUser&&fbUser.email);
-      kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
+      kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();await pwKopienWeg();
       kontoKeysWeg();localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();localStorage.removeItem("pk:undo");
       try{sessionStorage.setItem("pkk:switch",b.dataset.mail||" ");sessionStorage.setItem("pkk:open","1")}catch(e){}
       location.reload();
@@ -356,7 +356,7 @@ async function kontoClick(e){
       if(dGet().length){b.dataset.arm="";b.textContent="Abmelden";
         say("Abmelden geht gerade nicht: Deine letzten Änderungen sind noch nicht im Konto ("+(syncFehler||"keine Verbindung")+"). Beim Abmelden wären sie auf diesem Gerät weg. Bleib angemeldet, es wird weiter versucht.");return}
       await pkStandMerken("vorAbmelden");
-      kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();
+      kAbmelden=true;await FB.signOut(FB.auth);pwZugangWeg();await pwKopienWeg();
       kontoKeysWeg();localStorage.removeItem("pk:uid");localStorage.removeItem("pk:syncT");localStorage.removeItem("pk:zeiten");dClear();
       location.reload();
     }

@@ -73,6 +73,12 @@ with sync_playwright() as p:
                     u = r.request.url
                     if u.startswith("http://127.0.0.1"):
                         if "/api/fotos-liste" in u: return r.fulfill(status=200, content_type="application/json", body='{"fehlt":true}')
+                        if "/api/pw-fragen" in u:   # Fragen und Korrekturen aus dem Text der Anfrage bauen
+                            z = [x for x in json.loads(r.request.post_data or "{}").get("text", "").split("\n") if len(x) > 40 and not x.startswith("#")][:6]
+                            return r.fulfill(status=200, content_type="application/json", body=json.dumps({"fragen": [{"f": f"Was steht zu «{x[:24]}»?", "a": x[:120], "s": x[:200]} for x in z]}))
+                        if "/api/pw-korrektur" in u:
+                            A = [x for x in json.loads(r.request.post_data or "{}").get("absaetze", []) if len(x["t"].split()) > 5][:8]
+                            return r.fulfill(status=200, content_type="application/json", body=json.dumps({"fehler": [{"n": x["n"], "f": " ".join(x["t"].split()[1:4]), "r": " ".join(x["t"].split()[1:4]) + ",", "g": "Komma"} for x in A], "geprueft": True}))
                         if "/api/" in u: return r.fulfill(status=503, content_type="application/json", body='{"fehler":"Test"}')
                         return r.continue_()
                     return r.abort()

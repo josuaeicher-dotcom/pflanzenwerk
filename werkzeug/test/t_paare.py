@@ -59,6 +59,8 @@ try:
         pg.wait_for_selector("#lzCard .pa-e"); o = json.loads(pg.evaluate("localStorage.getItem('pk:paare')")); ok(o["d"] == 1500 and "sechs Paaren" in pg.inner_text("#lzCard"), f"{w} Bestzeit zählt nur mit sechs Paaren"); pg.evaluate("lzClose()")
         pg.click("#lernBtn"); ok(pg.input_value("#paListe") == "l4", f"{w} die Liste bleibt gewählt"); pg.select_option("#paListe", "l1"); pg.click('#lzCard [data-lz="pago"][data-v="d"]'); pg.wait_for_timeout(80); ok(K.count() == 0 and "mindestens" in pg.inner_text("#lzCard"), f"{w} zu kleine Liste: klare Meldung"); pg.evaluate("lzClose()")
         pg.evaluate("localStorage.setItem('pk:paare','{\"d\":\"x\",\"n\":-4,\"l\":7}')"); pg.click("#lernBtn"); pg.wait_for_timeout(80); ok(pg.locator('#lzCard [data-lz="pago"]').count() == 2, f"{w} kaputte Daten schaden nicht"); pg.evaluate("lzClose()")
+        # Einstieg auf der Startseite
+        pg.evaluate("localStorage.removeItem('pk:paare')"); pg.click('#pdt [data-pdt="paare"]'); pg.wait_for_timeout(120); ok(K.count() == 12 and pg.evaluate("lzOpen&&!$('lern').hidden"), f"{w} von der Startseite direkt ins Spiel"); pg.keyboard.press("Escape"); pg.wait_for_timeout(80); ok(pg.evaluate("!lzOpen&&document.activeElement.dataset.pdt==='paare'"), f"{w} Escape schliesst, der Fokus ist wieder am Knopf")
         # mitten im Spiel schliessen: die Uhr steht
         pg.click("#lernBtn"); pg.click('#lzCard [data-lz="pago"][data-v="w"]'); pg.evaluate("lzClose()"); pg.wait_for_timeout(250); ok(pg.evaluate("!paUhr"), f"{w} geschlossen: die Uhr steht")
         ok(not js, f"{w} keine JS-Fehler {js[:2]}"); ctx.close()
