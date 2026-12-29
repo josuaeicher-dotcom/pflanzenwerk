@@ -507,7 +507,7 @@ dd{margin:0;overflow-wrap:anywhere}
 .msg{margin:10px 0 0;font-size:.92rem;color:var(--mute)}
 .msg.err{color:var(--warn)}
 .foot{margin-top:28px;color:var(--mute);font-size:.88rem}
-.toast{position:fixed;left:50%;transform:translateX(-50%);width:max-content;bottom:max(16px,env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;max-width:calc(100% - 32px);font-size:.92rem}
+.toast{position:fixed;inset:auto;margin:0;border:0;overflow:visible;left:50%;transform:translateX(-50%);width:max-content;bottom:max(16px,env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;max-width:calc(100% - 32px);font-size:.92rem}
 @media (prefers-reduced-motion:no-preference){.p{transition:border-color .15s}.p.open{border-color:var(--accent)}}
 
 /* Gruppen-Filter: drei Kästen mit grossen Knöpfen und Zahl */
@@ -2007,6 +2007,8 @@ function toast(t,withUndo){
   el.textContent=t;
   if(withUndo&&UNDO.length){const b=document.createElement("button");b.type="button";b.className="tbtn";b.textContent="Rückgängig";b.onclick=()=>{el.hidden=true;undoLast()};el.append(" ",b)}
   el.hidden=false;clearTimeout(tmr);tmr=setTimeout(()=>{el.hidden=true},withUndo?8000:5000);
+  /* ist ein Fenster (dialog) offen, läge die Meldung sonst dahinter */
+  try{if(el.popover&&el.matches(":popover-open"))el.hidePopover();if(document.querySelector("dialog:modal")){el.popover="manual";el.showPopover()}else el.removeAttribute("popover")}catch(e){}
 }
 /* Meldung mit eigenem Knopf, z. B. «Rückgängig» nach dem Löschen einer Liste */
 function toastKnopf(t,knopf,fn){toast(t);const el=$("toast"),b=document.createElement("button");b.type="button";b.className="tbtn";b.textContent=knopf;b.onclick=()=>{el.hidden=true;fn()};el.append(" ",b);clearTimeout(tmr);tmr=setTimeout(()=>{el.hidden=true},8000)}
