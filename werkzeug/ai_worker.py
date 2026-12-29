@@ -363,9 +363,24 @@ function pwAntwort(t, max, kand) {
   return { nrs, gr };
 }
 function pwNummern(t, max) { const a = pwAntwort(t, max); return a ? a.nrs : null; }
-async function pwFrage(env, m, prompt) {
-  const r = m.includes("gpt-oss") ? await env.AI.run(m, { input: prompt, reasoning: { effort: "medium" } }) : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 1400, temperature: 0.1 });
+async function pwFrage(env, m, prompt, denk = "medium") {
+  const r = m.includes("gpt-oss") ? await env.AI.run(m, { input: prompt, reasoning: { effort: denk } }) : await env.AI.run(m, { messages: [{ role: "user", content: prompt }], max_tokens: 1400, temperature: 0.1 });
   return r && typeof r.response === "object" && r.response ? r.response : textOf(r);
+}
+/* Ab und zu braucht eine Gratis-KI über eine Minute. Darum fragt es nach `nach` ms die nächste dazu und nimmt die erste brauchbare Antwort.
+   versuch(m) gibt das geprüfte Ergebnis oder null. Zurück kommt { m, wert } oder { fehler } (ein Limit geht vor anderen Fehlern). */
+function ersteKi(modelle, versuch, nach = 20000) {
+  return new Promise(fertig => {
+    let i = 0, offen = 0, fehler = null, uhr = null, zu = false;
+    const weiter = () => {
+      clearTimeout(uhr); if (zu) return;
+      if (i >= modelle.length) { if (!offen) { zu = true; fertig({ fehler }); } return; }
+      const m = modelle[i++]; offen++; uhr = setTimeout(weiter, nach);
+      versuch(m).then(wert => { offen--; if (zu) return; if (wert) { zu = true; clearTimeout(uhr); fertig({ m, wert }); } else weiter(); },
+        e => { offen--; if (!fehler || !isLimit(fehler)) fehler = e; weiter(); });
+    };
+    weiter();
+  });
 }
 /* Hintergrund aus Wikipedia zum Thema der Lerndoku (kurz, höchstens 4 Sekunden) */
 async function pwWiki(thema) {
@@ -403,9 +418,8 @@ ${kand.map(k => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " + k.
   const kopf = { headers: { "cache-control": "no-store" } }, ids = l => l.map(n => kand[n - 1].id);
   try {
     let a = null, aM = null, aKi = null, last = null;
-    for (const m of FREE_MODELS.slice(0, 2)) {
-      try { a = pwAntwort(await pwFrage(env, m, prompt), kand.length, kand); if (a) { aM = m; last = null; break; } } catch (e) { if (!last || !isLimit(last)) last = e; }
-    }
+    const e1 = await ersteKi(FREE_MODELS.slice(0, 2), async m => pwAntwort(await pwFrage(env, m, prompt), kand.length, kand), 25000);
+    if (e1.wert) { a = e1.wert; aM = e1.m; } else last = e1.fehler;
     if (!a && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { a = pwAntwort(t.text, kand.length, kand); aKi = t.von; } if (!a) throw last; }
     if (!a) return Response.json({ ids: [], grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf);
     /* Prüfen: eine andere KI geht jede vorgeschlagene Pflanze streng durch. Nur was sie bestätigt, wird angehakt. */
@@ -434,7 +448,7 @@ ${vor.map((k, i) => `- ${k.la}${k.de ? " (" + k.de + ")" : ""}${k.typ ? " – " 
     };
     let b2 = null;
     if (vor.length) {
-      for (const m of FREE_MODELS) { if (m === aM) continue; try { b2 = pruef(await pwFrage(env, m, pPrompt)); } catch (e) {} if (b2) break; }
+      b2 = (await ersteKi(FREE_MODELS.filter(m => m !== aM), async m => pruef(await pwFrage(env, m, pPrompt)), 25000)).wert || null;
       if (!b2) { const st = gedaechtnis(env); if (st) try { const t = await st.text({ art: "angaben", prompt: pPrompt, ohne: aKi || "" }); if (t && t.text) b2 = pruef(t.text); } catch (e) {} }
     }
     /* im Text genannt (Name kommt im Text vor), aber nicht bestätigt: extra zeigen, nicht angehakt */
@@ -488,7 +502,7 @@ Schreib ${n} Fragen zu diesem Text, so wie sie an der mündlichen Prüfung geste
 - Jede Frage lässt sich allein mit dem Text beantworten. Erfinde nichts dazu.
 - Frag nach dem Wichtigen: warum etwas gemacht wird, wie, wann, wie viel, welche Fehler passieren, was für die Sicherheit gilt. Nicht nach Nebensachen, nicht nach dem Aufbau des Textes.
 - Keine Ja/Nein-Fragen. Jede Frage ist für sich allein verständlich und endet mit einem Fragezeichen.
-- Die Antwort ist kurz (höchstens 25 Wörter) und in einfachem Deutsch, Schweizer Schreibweise ohne ß.
+- Die Antwort ist kurz (höchstens 25 Wörter), ein ganzer Satz in einfachem, fehlerfreiem Deutsch, Schweizer Schreibweise ohne ß.
 - «satz» ist der Satz aus dem Text, in dem die Antwort steht, Wort für Wort abgeschrieben, auch wenn er Schreibfehler hat.
 ${alt.length ? `Diese Fragen gibt es schon, stell andere:\n${alt.map(x => "- " + x).join("\n")}\n` : ""}Antworte nur mit JSON: {"fragen":[{"frage":"…","antwort":"…","satz":"…"}]}. Keine anderen Wörter.
 
@@ -497,7 +511,8 @@ ${text}`;
   const kopf = { headers: { "cache-control": "no-store" } }, liste = x => { const o = x && typeof x === "object" ? x : pickJson(x); return Array.isArray(o) ? o : o && Array.isArray(o.fragen) ? o.fragen : []; };
   try {
     let F = [], last = null, da = false;
-    for (const m of FREE_MODELS) { try { F = fragenPruefen(liste(await pwFrage(env, m, prompt)), text, alt); da = true; if (F.length) break; } catch (e) { if (!last || !isLimit(last)) last = e; } }
+    const e1 = await ersteKi(FREE_MODELS, async m => { const l = fragenPruefen(liste(await pwFrage(env, m, prompt, "low")), text, alt); da = true; return l.length ? l : null; });
+    if (e1.wert) F = e1.wert; else last = e1.fehler;
     if (da) textReserve(env, ctx, "fragen", prompt);   /* nur zählen, für die KI-Übersicht */
     if (!F.length && last) { const t = await textReserve(env, ctx, "fragen", prompt, last); if (t && t.text) { da = true; F = fragenPruefen(liste(t.text), text, alt); } }
     if (!F.length && !da) throw last;
@@ -511,6 +526,19 @@ function abstand(a, b) {
   for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = n; }
   return v[b.length];
 }
+/* Kleine Korrektur: Satzzeichen, gross und klein, zusammen oder getrennt, ein paar Buchstaben in einem Wort, ein doppeltes Wort weg oder ein kurzes dazu.
+   Verneinungen und Zahlen bleiben immer. Alles andere wäre umgeschrieben. */
+function kleineKorrektur(f, k) {
+  const w = x => x.toLowerCase().split(/\s+/).map(y => y.replace(/[^\p{L}\d%°]+/gu, "")).filter(Boolean), nein = x => (x.toLowerCase().match(/\b(nicht|nichts|nie|niemals|kein\w*|ohne)\b/g) || []).length, zahl = x => (x.match(/\d+/g) || []).join();
+  if (nein(f) !== nein(k) || zahl(f) !== zahl(k)) return false;
+  const alle = w(f), A = w(f), B = w(k);
+  while (A.length && B.length && A[0] === B[0]) { A.shift(); B.shift(); }
+  while (A.length && B.length && A[A.length - 1] === B[B.length - 1]) { A.pop(); B.pop(); }
+  if (A.join("") === B.join("")) return true;
+  if (A.length === B.length) return A.length < 5 && A.every((x, i) => { const d = abstand(x, B[i]); return d <= 3 || d <= Math.max(x.length, B[i].length) * .3; });
+  if (A.length === 1 && !B.length) return alle.filter(x => x === A[0]).length > 1;
+  return !A.length && B.length === 1 && B[0].length < 6;
+}
 function korrekturenPruefen(roh, A) {
   const T = new Map(A.map(x => [x.n, x.t])), belegt = new Map(), out = [];
   for (const x of roh) {
@@ -518,7 +546,7 @@ function korrekturenPruefen(roh, A) {
     const t = T.get(+x.nr), f = String(x.falsch || "").replace(/\s+/g, " ").trim(), k = pwRein(x.richtig, 260), g = pwRein(x.grund, 60).replace(/ß/g, "ss");
     if (!t || f.length < 2 || f.length > 240 || !k || k === f || /ß/.test(k)) continue;
     const p = t.indexOf(f); if (p < 0 || t.indexOf(f, p + 1) >= 0) continue;
-    if (abstand(f, k) > Math.max(3, Math.round(f.length * .4))) continue;   /* umgeschrieben statt korrigiert */
+    if (!kleineKorrektur(f, k)) continue;   /* umgeschrieben statt korrigiert */
     const B = belegt.get(+x.nr) || []; if (B.some(([a, b]) => p < b && p + f.length > a)) continue;
     B.push([p, p + f.length]); belegt.set(+x.nr, B); out.push({ n: +x.nr, f, r: k, g });
   }
@@ -541,17 +569,21 @@ Antworte nur mit JSON: {"fehler":[{"nr":Nummer des Absatzes,"falsch":"…","rich
 ${A.map(x => x.n + ") " + x.t).join("\n")}`;
   const kopf = { headers: { "cache-control": "no-store" } }, lies = (x, k) => { const o = x && typeof x === "object" ? x : pickJson(x); return o && Array.isArray(o[k]) ? o[k] : null; };
   try {
-    let F = null, last = null; const weg = new Set();   /* wer gesucht hat oder nicht antwortet, prüft nicht */
-    for (const m of FREE_MODELS) { weg.add(m); try { const l = lies(await pwFrage(env, m, prompt), "fehler"); if (l) { F = korrekturenPruefen(l, A); break; } } catch (e) { if (!last || !isLimit(last)) last = e; } }
+    let F = null, last = null, wer = ""; const dran = [];   /* wer gesucht hat, prüft nicht; wer langsam war, kommt beim Prüfen zuletzt */
+    const e1 = await ersteKi(FREE_MODELS, async m => { dran.push(m); const l = lies(await pwFrage(env, m, prompt, "low"), "fehler"); return l && korrekturenPruefen(l, A); });
+    if (e1.wert) { F = e1.wert; wer = e1.m; } else last = e1.fehler;
     if (F) textReserve(env, ctx, "korrektur", prompt);
     if (!F && last) { const t = await textReserve(env, ctx, "korrektur", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) F = korrekturenPruefen(l, A); }
     if (!F) { if (last) throw last; return Response.json({ fehler: [], geprueft: false, grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf); }
     if (!F.length) return Response.json({ fehler: [], geprueft: true }, kopf);
-    const zwei = `Prüfe streng diese Korrekturen eines deutschen Textes (Schweizer Schreibweise mit «ss»). Eine Korrektur ist nur gut, wenn vorher wirklich ein Fehler da war und es nachher richtig ist, mit gleichem Sinn.
+    /* die zweite KI sieht den ganzen Satz vorher und nachher */
+    const satz = (x, neu) => { const t = A.find(y => y.n === x.n).t, p = t.indexOf(x.f), e = p + x.f.length, a = Math.max(0, p - 200, t.lastIndexOf(". ", p - 1) + 1, t.lastIndexOf("? ", p - 1) + 1, t.lastIndexOf("! ", p - 1) + 1), z = t.slice(e).search(/[.!?](\s|$)/); return (t.slice(a, p) + neu + t.slice(e, z < 0 ? e + 200 : e + Math.min(200, z + 1))).trim(); };
+    const zwei = `Prüfe streng diese Korrekturen eines deutschen Textes (Schweizer Schreibweise mit «ss»). Lies jeden Satz vorher und nachher ganz durch.
+Eine Korrektur ist nur gut, wenn vorher wirklich ein Fehler da war und der Satz nachher an dieser Stelle richtig ist, mit gleichem Sinn. Andere Fehler im gleichen Satz zählen nicht.
 Antworte nur mit JSON: {"ok":[Nummern der guten Korrekturen]}.
 
-${F.map((x, i) => { const t = A.find(y => y.n === x.n).t, p = t.indexOf(x.f); return `${i + 1}. Satz: …${t.slice(Math.max(0, p - 60), p + x.f.length + 60)}… Vorher: «${x.f}» Nachher: «${x.r}»`; }).join("\n")}`;
-    let ok = null; for (const m of FREE_MODELS) { if (weg.has(m)) continue; try { ok = lies(await pwFrage(env, m, zwei), "ok"); } catch (e) {} if (ok) break; }
+${F.map((x, i) => `${i + 1}. Vorher: ${satz(x, x.f)}\n   Nachher: ${satz(x, x.r)}\n   Geändert: «${x.f}» in «${x.r}»`).join("\n")}`;
+    const ok = (await ersteKi(FREE_MODELS.filter(m => !dran.includes(m)).concat(dran.filter(m => m !== wer)), async m => lies(await pwFrage(env, m, zwei, "low"), "ok"), 15000)).wert || null;
     if (ok) { const J = new Set(ok.map(Number)); F = F.filter((_, i) => J.has(i + 1)); }
     return Response.json({ fehler: F, geprueft: !!ok }, kopf);
   } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }

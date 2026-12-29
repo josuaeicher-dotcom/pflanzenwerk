@@ -495,7 +495,7 @@ function pwTextTreffer(text,schon){
 .pw-form label{font-size:.88rem;font-weight:600}
 .pw-form input[type=text],.pw-form select,#pwOd,#pwSuch{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
 .pw-msg{margin:0;font-size:.88rem;color:var(--mute)}.pw-msg.err{color:var(--fehl,#b3261e)}
-.pw-zur{background:none;border:0;padding:4px 0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
+.pw-zur{background:none;border:0;padding:4px 0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-align:left}
 .pw-akt{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .pw-akt a.btn{text-decoration:none;color:var(--ink)}
 .pw-pfl{margin:16px 0;padding:14px;border-radius:12px;background:var(--accent-soft)}
@@ -766,7 +766,7 @@ function pwkZeigen(fokus){
   while(k.i<k.L.length&&!(s=pwkStelle(k.L[k.i])))k.L.splice(k.i,1);   /* inzwischen selber geändert */
   try{CSS.highlights.delete("pwkorr")}catch(e){}
   const x=k.L[k.i],zu='<button type="button" class="btn small" id="pwkZu">Schliessen</button>';l.hidden=false;$("pwBox").classList.toggle("pw-korr",!!x||k.holt);
-  if(!x){l.innerHTML=`<p class="pw-msg${k.err?" err":""}" role="status">${esc(k.err||(k.holt?`Der Text wird geprüft${k.T>1?`, Teil ${k.k+1} von ${k.T}`:""}. Das dauert pro Teil etwa 20 Sekunden …`:k.ja+k.nein?`Fertig: ${k.ja} übernommen, ${k.nein} so gelassen.${k.ja?" Vergiss nicht zu speichern.":""}`:k.weg?"Fertig.":"Keine Fehler gefunden."))}</p>${zu}`;return}
+  if(!x){l.innerHTML=`<p class="pw-msg${k.err?" err":""}" role="status">${esc(k.err||(k.holt?`Der Text wird geprüft${k.T>1?`, Teil ${k.k+1} von ${k.T}`:""}. Das dauert ${k.T>1?"pro Teil ":""}etwa eine halbe Minute …`:k.ja+k.nein?`Fertig: ${k.ja} übernommen, ${k.nein} so gelassen.${k.ja?" Vergiss nicht zu speichern.":""}`:k.weg?"Fertig.":"Keine Fehler gefunden."))}</p>${zu}`;return}
   /* anzeigen: ganze Wörter, alt durchgestrichen, neu markiert, mit etwas Text darum herum */
   let a=0,z=0;const f=x.f,n=x.r;while(a<f.length&&a<n.length&&f[a]===n[a])a++;while(z<f.length-a&&z<n.length-a&&f[f.length-1-z]===n[n.length-1-z])z++;
   while(a>0&&!/\s/.test(f[a-1]))a--;while(z>0&&!/\s/.test(f[f.length-z]))z--;
@@ -935,7 +935,7 @@ function pwFrFehlt(a,ein){
 function pwFrZeigen(q,nurMsg){
   const el=$("pwQuiz");if(!el||PWQ!==q)return;
   if(nurMsg){const m=$("pwFrMsg");if(m){m.textContent=q.msg;m.classList.toggle("err",q.err)}return}
-  const A=pwFrDa(q),sitzt=A.filter(pwFrSitzt).length,msg=q.msg||(q.holt?"Die KI liest deine Lerndoku und schreibt Fragen. Das dauert etwa 20 Sekunden …":""),x=q.R[q.i];let h="",fok="";
+  const A=pwFrDa(q),sitzt=A.filter(pwFrSitzt).length,msg=q.msg||(q.holt?"Die KI liest deine Lerndoku und schreibt Fragen. Das dauert etwa eine halbe Minute …":""),x=q.R[q.i];let h="",fok="";
   if(q.v==="frage"&&x){
     const nochmal=q.i>=q.n,gl=pwFrN(x.a)===pwFrN(x.s),F=q.auf&&q.ein.trim()?pwFrFehlt(x.a,q.ein):null;
     h=`<p class="qhint">${nochmal?`Nochmals: ${q.R.length-q.i===1?"noch 1 Frage":"noch "+(q.R.length-q.i)+" Fragen"}`:`Frage ${q.i+1} von ${q.n}`}</p>

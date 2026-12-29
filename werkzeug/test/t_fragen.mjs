@@ -61,4 +61,7 @@ r = await post(t.env, { name: 'x', text }, 'https://evil.example'); ok(r.status 
 await post(t.env, { name: 'x'.repeat(9999), text: text + ' Wort'.repeat(50000), alt: Array(5000).fill('Frage '.repeat(400)) }); ok(t.prompts[0].length < 24000, 'riesige Anfrage wird gekürzt ' + t.prompts[0].length);
 r = await W.default.fetch(new Request(O + '/api/pw-fragen'), t.env, { waitUntil() {} }); ok(r.status !== 200 || (await r.text()) === '', 'GET gibt keine Fragen');
 t = mk({ [G]: { fragen: gut } }); await post(t.env, { name: 'Säen', text }); await new Promise(r => setTimeout(r, 20)); ok(t.d.zaehler().fragen === 1 && !t.d.zaehler().angaben, 'wird in der KI-Übersicht gezählt');
+{ const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, ms / 200, ...a);
+  t = mk({ [L]: { fragen: gut } }); const orig = t.env.AI, run = orig.run; t.env.AI = { run: async (m, i) => m === G ? (t.gefragt.push(m), new Promise(() => {})) : run.call(orig, m, i) };
+  const zeit = new Promise(res => st(() => res(null), 4000)); r = await Promise.race([post(t.env, { name: 'Säen', text, n: 8 }), zeit]); j = r ? await r.json() : {}; ok(r && j.fragen.length === 2 && t.gefragt.join() === [G, L].join(), 'langsame KI: nach 20 Sekunden fragt es die nächste dazu'); globalThis.setTimeout = st; }
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);
