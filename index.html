@@ -58,9 +58,9 @@ if(Array.isArray(o.r)&&o.r.every(x=>/^[a-z]+Btn$/i.test(x))){const s=document.cr
 #pwKorrLeiste{display:block;padding:10px 12px}#pwKorrLeiste[hidden]{display:none}#pwKorrLeiste p{margin:0 0 6px}.pwk-s{font-size:1.02rem;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}.pwk-s del{padding:0 3px;border-radius:3px;background:#fbdcd8;color:#7d1a13;text-decoration-thickness:2px}.pwk-s ins{padding:0 3px;border-radius:3px;background:#cdeccf;color:#12381a;text-decoration:none}#pwKorrLeiste .pw-row{margin-top:8px}.pw-txt{width:auto;padding:0 10px}
 @media (max-width:600px){#pwBox.pw-korr .pw-lz{display:none}}
 @media screen{::highlight(pwkorr),::highlight(pwlies){background:#ffd84d;color:#1f1a10}.pw-lies-an{background:color-mix(in srgb,#ffd84d 16%,transparent);border-radius:4px;box-shadow:0 0 0 5px color-mix(in srgb,#ffd84d 16%,transparent)}}
-.pw-lies{position:sticky;bottom:6px;z-index:6;margin:18px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.pw-lies{position:sticky;bottom:-14px;z-index:6;margin:18px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.22)}
 .pwl-t{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:0 0 8px}.pwl-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.pwl-t span{font-size:.88rem;color:var(--mute)}
-.pwl-k{display:flex;gap:6px;align-items:center}.pwl-k .btn{min-height:44px}.pwl-k .btn svg{width:22px;height:22px;display:block}.pwl-k .pwl-i{padding:0 11px}#pwlTempo{min-width:56px;padding:0 8px}#pwlZu{margin-left:auto}
+.pwl-k{display:flex;gap:6px;align-items:center}#pwLies .btn{min-height:44px;min-width:46px}.pwl-k .btn svg{width:22px;height:22px;display:block}.pwl-k .pwl-i{padding:0 11px}#pwlTempo{min-width:58px;padding:0 6px;text-align:center;justify-content:center}.pwl-k .pwl-i:last-child{margin-left:auto}
 .pw-fr-f{font:600 1.45rem/1.35 var(--display);margin:6px 0 16px;overflow-wrap:anywhere;text-wrap:balance}.pw-fr-f:focus{outline:none}#pwQuiz label{display:block;font-size:.9rem;color:var(--mute);margin:0 0 4px}
 #pwFrIn{display:block;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.45;resize:vertical}
 .pw-fr-l{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.pw-fr-l p{margin:0 0 10px;overflow-wrap:anywhere}.pw-fr-a{font-size:1.12rem;line-height:1.5}.pw-fr-fuss{margin-top:auto;padding-top:22px}#pwQuiz{display:flex;flex-direction:column;min-height:min(58vh,470px)}
@@ -4428,19 +4428,22 @@ function pwZiel(){
 /* ---- Rechtschreibung prüfen: eine KI sucht Fehler, eine zweite bestätigt sie (/api/pw-korrektur), hier geht man sie einzeln durch wie in Word.
    Geändert wird nur, was man antippt, nur die falschen Zeichen (Fettes bleibt fett), und «Rückgängig» nimmt es zurück. ---- */
 let PWK=null;
-const PWK_WAS="h2,h3,h4,p,li,td,th,figcaption",pwkBloecke=()=>[...$("pwInhalt").querySelectorAll(PWK_WAS)].filter(e=>!e.querySelector(PWK_WAS));
+const PWK_WAS="h2,h3,h4,p,li,td,th,figcaption";
+/* die Textstücke eines Absatzes; bei einem Punkt mit Unterpunkten der Text davor (die Unterpunkte sind eigene Absätze) */
+const pwkText=e=>{const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),N=[];while(w.nextNode()&&w.currentNode.parentElement.closest(PWK_WAS)===e)N.push(w.currentNode);return N},pwkRoh=e=>pwkText(e).map(n=>n.data).join(""),
+  pwkBloecke=()=>[...$("pwInhalt").querySelectorAll(PWK_WAS)].filter(e=>!e.querySelector(PWK_WAS)||pwkRoh(e).trim());
 /* Stelle eines Vorschlags im Text suchen: Zeichen von–bis im Absatz, nur der Teil, der wirklich anders wird */
 function pwkStelle(x){
   const B=pwkBloecke(),such=e=>{
-    const roh=e.textContent,M=[];let t="";for(let i=0;i<roh.length;i++){if(/\s/.test(roh[i])){if(!t||t.endsWith(" "))continue;t+=" "}else t+=roh[i];M.push(i)}
+    const roh=pwkRoh(e),M=[];let t="";for(let i=0;i<roh.length;i++){if(/\s/.test(roh[i])){if(!t||t.endsWith(" "))continue;t+=" "}else t+=roh[i];M.push(i)}
     const p=t.indexOf(x.f);if(p<0||t.indexOf(x.f,p+1)>=0)return null;
     let a=0,z=0;while(a<x.f.length&&a<x.r.length&&x.f[a]===x.r[a])a++;while(z<x.f.length-a&&z<x.r.length-a&&x.f[x.f.length-1-z]===x.r[x.r.length-1-z])z++;
     const bis=x.f.length-z,von=a<x.f.length?M[p+a]:M[p+a-1]+1;return {e,von,bis:bis>a?M[p+bis-1]+1:von,neu:x.r.slice(a,x.r.length-z),t,p,M}};
   const hier=B[x.n]&&such(B[x.n]);if(hier)return hier;const L=B.map(such).filter(Boolean);return L.length===1?L[0]:null;
 }
 function pwkRange(s){
-  const w=document.createTreeWalker(s.e,NodeFilter.SHOW_TEXT),r=document.createRange();let n=0,a=null,z=null;
-  while(w.nextNode()){const k=w.currentNode,l=k.data.length;if(!a&&s.von<=n+l&&(s.von>n||n===0||s.bis>s.von&&s.von>=n)&&!(s.bis>s.von&&s.von===n+l))a=[k,s.von-n];if(!z&&s.bis<=n+l&&(s.bis>n||n===0))z=[k,s.bis-n];n+=l}
+  const r=document.createRange();let n=0,a=null,z=null;
+  for(const k of pwkText(s.e)){const l=k.data.length;if(!a&&s.von<=n+l&&(s.von>n||n===0||s.bis>s.von&&s.von>=n)&&!(s.bis>s.von&&s.von===n+l))a=[k,s.von-n];if(!z&&s.bis<=n+l&&(s.bis>n||n===0))z=[k,s.bis-n];n+=l}
   if(!a||!z)return null;r.setStart(a[0],a[1]);r.setEnd(z[0],z[1]);return r;
 }
 function pwkSetzen(x){
@@ -4467,7 +4470,7 @@ function pwkZeigen(fokus){
 }
 async function pwkStart(){
   if(!PWC||!PWC.edit)return;const T=[];let a=[],n=0;
-  pwkBloecke().forEach((e,i)=>{const t=e.textContent.replace(/\s+/g," ").trim().slice(0,1500);if(t.length<8||!/\p{L}{3}/u.test(t))return;if(n+t.length>5000){T.push(a);a=[];n=0}a.push({n:i,t});n+=t.length});if(a.length)T.push(a);
+  pwkBloecke().forEach((e,i)=>{const t=pwkRoh(e).replace(/\s+/g," ").trim().slice(0,1500);if(t.length<8||!/\p{L}{3}/u.test(t))return;if(n+t.length>5000){T.push(a);a=[];n=0}a.push({n:i,t});n+=t.length});if(a.length)T.push(a);
   ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{$(k).hidden=true});const k=PWK={L:[],i:0,ja:0,nein:0,T:T.length,k:0,holt:true,err:"",weg:0};pwkZeigen();
   const namen=new Set(ALL.flatMap(p=>fold(p.la).split(/[^a-z]+/)).filter(w=>w.length>3)),W=t=>fold(t).split(/[^a-z0-9]+/).filter(Boolean);
   for(const abs of T){
@@ -4530,7 +4533,7 @@ function pwlZeigen(fokus){
   const ohne=HV.length&&!hVoices().length?`<span>Dieses Gerät hat keine deutsche Stimme, darum klingt es falsch.</span>`:"";
   b.innerHTML=l.fertig?`<div class="pwl-t"><b>Fertig vorgelesen</b></div><div class="pwl-k"><button type="button" class="btn small primary" id="pwlVonVorn">Nochmals von vorne</button><button type="button" class="btn small" id="pwlZu">Schliessen</button></div>`
     :`<div class="pwl-t"><b>${esc(kap?kap.textContent.trim():PWC&&PWC.doc?PWC.doc.name:"")}</b><span>${rest<1?"noch unter 1 Minute":`noch etwa ${Math.round(rest)} ${Math.round(rest)===1?"Minute":"Minuten"}`}</span>${ohne}</div>
-<div class="pwl-k"><button type="button" class="btn small pwl-i" id="pwlZur" aria-label="Absatz zurück" title="Absatz zurück">${HPREV}</button><button type="button" class="btn small primary pwl-i" id="pwlPause" aria-label="${l.pause?"Weiter vorlesen":"Pause"}" title="${l.pause?"Weiter vorlesen":"Pause"}">${l.pause?HPLAY:HPAUSE}</button><button type="button" class="btn small pwl-i" id="pwlVor" aria-label="Nächster Absatz" title="Nächster Absatz">${HNEXT}</button><button type="button" class="btn small" id="pwlTempo" aria-label="Tempo: ${pwlT(l.tempo)}" title="Tempo ändern">${pwlT(l.tempo)}</button><button type="button" class="btn small" id="pwlZu">Schliessen</button></div>`;
+<div class="pwl-k"><button type="button" class="btn small pwl-i" id="pwlZur" aria-label="Absatz zurück" title="Absatz zurück">${HPREV}</button><button type="button" class="btn small primary pwl-i" id="pwlPause" aria-label="${l.pause?"Weiter vorlesen":"Pause"}" title="${l.pause?"Weiter vorlesen":"Pause"}">${l.pause?HPLAY:HPAUSE}</button><button type="button" class="btn small pwl-i" id="pwlVor" aria-label="Nächster Absatz" title="Nächster Absatz">${HNEXT}</button><button type="button" class="btn small" id="pwlTempo" aria-label="Tempo: ${pwlT(l.tempo)}" title="Tempo ändern">${pwlT(l.tempo)}</button><button type="button" class="btn small pwl-i" id="pwlZu" aria-label="Vorlesen beenden" title="Vorlesen beenden">${ICO('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>`;
   const f=fokus&&$(fokus);if(f)f.focus({preventScroll:true});
 }
 async function pwlLock(){const l=PWV;try{if(l&&!l.lock&&navigator.wakeLock){const w=await navigator.wakeLock.request("screen");if(PWV!==l||l.pause){w.release();return}l.lock=w;w.addEventListener("release",()=>{if(l.lock===w)l.lock=null})}}catch(e){}}

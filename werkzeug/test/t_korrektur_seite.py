@@ -25,6 +25,7 @@ class KI:
             if n("gross sind") >= 0: L.append(F(n("gross sind"), "gross sind können die", "gross sind, können die", "Komma"))
             if n("topfma") >= 0: L.append(F(n("topfma"), "in der topfmaschine getopft", "in der Topfmaschine getopft", "gross geschrieben"))
             if n("Früling") >= 0: L += [F(n("Früling"), "Pelargonium brauchen", "Pelargonie brauchen", "falscher Name"), F(n("Früling"), "im Früling", "im Frühling <img src=x onerror=window.HACK=1>", "Tippfehler")]
+            if n("Töpfe fülen") >= 0: L.append(F(n("Töpfe fülen"), "Töpfe fülen", "Töpfe füllen", "Tippfehler"))
             if n("stehen dan") >= 0: L.append(F(n("stehen dan"), "stehen dan im Gewächshaus", "stehen dann im Gewächshaus", "Tippfehler"))
             return r.fulfill(status=200, content_type="application/json", body=json.dumps({"fehler": L, "geprueft": s.modus == "gut"}))
         return r.continue_() if u.startswith("http://127.0.0.1") else r.abort()
@@ -67,6 +68,11 @@ try:
         # lange Lerndoku in Teilen; Einstieg über «Mehr»
         ki.modus = "gut"; ki.rufe.clear(); pg.evaluate("pwOpen('e2bbbb')"); pg.wait_for_selector("#pwMehr"); pfade.mehr(pg, "#pwKorrMehr"); pg.wait_for_function("()=>PWK&&!PWK.holt", timeout=9000)
         ok(pg.evaluate("PWC.edit") and len(ki.rufe) >= 2 and all(sum(len(x["t"]) for x in r["absaetze"]) <= 6500 for r in ki.rufe) and "von 4" in L.inner_text(), f"{w} «Rechtschreibung prüfen» im Menü: {len(ki.rufe)} Teile")
+        # ein Punkt mit Unterpunkten: auch der Text vor den Unterpunkten wird geprüft
+        pg.evaluate("()=>{PWC.dirty=false;pwEdit(false)}"); ki.rufe.clear(); pg.evaluate(VOR, [["e3cccc", "Unterpunkte", "<ul><li>Die <b>Töpfe</b> fülen und bereitstellen<ul><li>Erde locker lassen bitte</li></ul></li></ul>"]]); pg.evaluate("pwOpen('e3cccc')"); pg.wait_for_selector("#pwInhalt li li"); pg.evaluate("pwEdit(true)"); pg.click("#pwKorr"); pg.wait_for_function("()=>PWK&&!PWK.holt", timeout=9000)
+        ok([a["t"] for a in ki.rufe[0]["absaetze"]] == ["Die Töpfe fülen und bereitstellen", "Erde locker lassen bitte"], f"{w} Punkt mit Unterpunkten: jeder Punkt für sich {[a['t'] for a in ki.rufe[0]['absaetze']]}")
+        if pg.locator("#pwkJa").count(): pg.click("#pwkJa"); pg.wait_for_timeout(60)
+        ok("<b>Töpfe</b> füllen und bereitstellen<ul><li>Erde locker lassen bitte</li></ul>" in I().replace("\n", ""), f"{w} korrigiert, Unterpunkte bleiben")
         ok(not js, f"{w} keine JS-Fehler {js[:2]}"); ctx.close()
     b.close()
 finally:

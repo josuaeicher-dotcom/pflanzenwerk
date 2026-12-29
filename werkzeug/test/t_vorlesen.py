@@ -45,10 +45,12 @@ try:
         ok(all(len(x) <= 230 for x in G) and not any(re.search(r"\bz\.$", x.strip()) for x in G), f"{w} lange Sätze in Stücken (höchstens {max(map(len, G))} Zeichen), «z. B.» bleibt zusammen")
         ok(pg.locator("#pwInhalt .pw-lies-an").count() == 0 and not pg.evaluate("CSS.highlights.has('pwlies')"), f"{w} am Schluss ist nichts mehr angestrichen")
         r = pg.evaluate(AXE + ";axe.run('#pwLies',{runOnly:['wcag2a','wcag2aa']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes[0].html.slice(0,140)))"); ok(not r, f"{w} Barrierefreiheit {r[:3]}")
+        ragt = "()=>{const l=document.getElementById('pwLies').getBoundingClientRect();return [...document.querySelectorAll('#pwLies button')].every(b=>{const r=b.getBoundingClientRect();return r.right<=l.right-4&&r.left>=l.left+4&&r.width>=44&&r.height>=43})}"
         # nochmals von vorne, Pause und weiter am gleichen Satz
         pg.evaluate("()=>{__gesagt.length=0;__takt=0}"); pg.click("#pwlVonVorn"); pg.wait_for_timeout(300); ok(len(gesagt()) == 1 and "Einleitung" in gesagt()[0], f"{w} «Nochmals» beginnt von vorne")
         ok(pg.locator("#pwInhalt .pw-lies-an").count() == 1 and "Einleitung" in pg.inner_text("#pwInhalt .pw-lies-an"), f"{w} der gelesene Absatz ist angestrichen")
         r = pg.evaluate(AXE + ";axe.run('#pwBox',{runOnly:['wcag2a','wcag2aa']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes[0].html.slice(0,140)))"); ok(not r, f"{w} Barrierefreiheit beim Lesen {r[:3]}")
+        ok(pg.evaluate(ragt), f"{w} alle Knöpfe sind gross genug und in der Leiste")
         pg.click("#pwlVor"); pg.wait_for_timeout(250); ok("Beim Topfen" in gesagt()[-1] and "Beim Topfen" in pg.inner_text("#pwInhalt .pw-lies-an"), f"{w} nächster Absatz")
         pg.click("#pwlPause"); pg.wait_for_timeout(100); n = len(gesagt()); pg.evaluate("__takt=40"); pg.wait_for_timeout(400); ok(len(gesagt()) == n and "Weiter" in (pg.get_attribute("#pwlPause", "aria-label") or ""), f"{w} Pause: es wird nichts mehr gesagt")
         pg.evaluate("__takt=0"); pg.click("#pwlPause"); pg.wait_for_timeout(250); ok(len(gesagt()) == n + 1 and gesagt()[-1] == gesagt()[-2], f"{w} weiter mit dem gleichen Satz")
