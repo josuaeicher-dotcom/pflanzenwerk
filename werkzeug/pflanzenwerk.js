@@ -478,7 +478,7 @@ function pwTextTreffer(text,schon){
 #pwFrIn{display:block;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.45;resize:vertical}
 .pw-fr-l{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.pw-fr-l p{margin:0 0 10px;overflow-wrap:anywhere}.pw-fr-a{font-size:1.12rem;line-height:1.5}.pw-fr-fuss{margin-top:auto;padding-top:22px}#pwQuiz{display:flex;flex-direction:column;min-height:min(58vh,470px)}
 .pw-t mark{background:#ffe58a;color:#1f1a10;border-radius:3px;padding:0 1px}
-@media screen{.pw-fund{background:color-mix(in srgb,#ffd84d 30%,transparent);border-radius:4px;box-shadow:0 0 0 5px color-mix(in srgb,#ffd84d 30%,transparent)}::highlight(pwfund){background:#ffd84d;color:#1f1a10}}
+@media screen{.pw-neu{background:color-mix(in srgb,#7bc47f 32%,transparent);border-radius:4px;box-shadow:0 0 0 5px color-mix(in srgb,#7bc47f 32%,transparent)}.pw-fund{background:color-mix(in srgb,#ffd84d 30%,transparent);border-radius:4px;box-shadow:0 0 0 5px color-mix(in srgb,#ffd84d 30%,transparent)}::highlight(pwfund){background:#ffd84d;color:#1f1a10}}
 .pw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:14px 0 6px}
 .pw-k{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);cursor:pointer;overflow:hidden;font:inherit}
 .pw-k:hover{border-color:var(--accent)}.pw-k:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -1040,15 +1040,44 @@ function pwAutoKapitel(){
   const toc=$("pwToc");if(toc){const hs=[...box.querySelectorAll("h2[id]")];toc.innerHTML=hs.length>2?hs.map(h=>`<a href="#${h.id}">${esc(h.textContent)}</a>`).join(""):""}
 }
 function pwMehrPlatz(){const m=$("pwMehr");if(!m)return;m.addEventListener("toggle",()=>{if(!m.open)return;const p=m.querySelector(".menu-p"),d=$("pwBox").getBoundingClientRect();p.style.left="0";p.style.right="auto";const r=p.getBoundingClientRect();if(r.right>d.right-8)p.style.left=Math.max(d.left+8-m.getBoundingClientRect().left,d.right-8-r.right)+"px"})}
+const pwWann=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("de-CH",{dateStyle:"medium",timeStyle:"short"})};
+const pwWordInfo=r=>`Mit Word verbunden${pwWann(r.stand)?", zuletzt geändert am "+esc(pwWann(r.stand)):""}. Du kannst hier oder im Word bearbeiten. Was du im Word änderst, erscheint hier von selber, meistens nach etwa einer halben Minute.`;
+function pwWordZeig(html,info){
+  const box=$("pwInhalt"),body=pwRein(html);pwAnker(body);box.replaceChildren(...body.childNodes);PWC.text=box.textContent.replace(/\s+/g," ").trim();
+  box.insertAdjacentHTML("afterbegin",info[0]==="<"?`<div class="pw-info pw-offen" id="pwLive">${info}</div>`:`<p class="pw-info" id="pwLive">${info}</p>`);pwAutoKapitel();pwZiel();
+}
+/* Solange eine verbundene Lerndoku offen ist, schaut die Seite von selber nach, ob sie im Word geändert wurde (nur die Angaben zur Datei, wenige Bytes):
+   alle 5 Sekunden, ohne Berührung nach zwei Minuten alle 15, nach einer halben Stunde jede Minute. Kommt man vom Word zurück auf den Tab, sofort. */
+let PWwZeit=0,PWwAktiv=Date.now(),PWwLauf=false;
+async function pwWach(jetzt){
+  const doc=PWC&&PWC.doc;if(!doc||!doc.od||!PWC.stand||PWC.edit||PWwLauf||document.hidden||navigator.onLine===false||!$("pwBox").open)return;
+  const ruhe=Date.now()-PWwAktiv,seit=Date.now()-PWwZeit;if(jetzt===true?seit<1500:seit<(ruhe<12e4?4900:ruhe<18e5?14900:59900))return;
+  PWwLauf=true;PWwZeit=Date.now();const da=()=>PWC&&PWC.doc===doc&&PWC.stand&&!PWC.edit;
+  try{const o=await pwOdItem(doc.od);if(!da()||pwOdStand(o.item)===PWC.stand)return;const r=await pwKopieAktuell(doc);if(da())pwWordNeu(r)}catch(e){}finally{PWwLauf=false}
+}
+setInterval(pwWach,1000);
+{const da=()=>{PWwAktiv=Date.now();pwWach(true)};document.addEventListener("visibilitychange",()=>{if(!document.hidden)da()});addEventListener("focus",da);
+for(const k of ["pointerdown","keydown","wheel"])document.addEventListener(k,()=>{PWwAktiv=Date.now()},{passive:true,capture:true})}
+/* neuen Stand aus dem Word einsetzen: gleiche Stelle im Fenster, das Geänderte ist ein paar Sekunden angestrichen */
+function pwWordNeu(r){
+  const box=$("pwInhalt"),d=$("pwBox"),E=()=>[...box.querySelectorAll(PWS_WAS)].filter(e=>!e.closest(".pw-info,.pw-auto")&&!e.parentElement.closest("li,tr")),alt=new Map();
+  for(const e of E()){const t=pwStelleText(e);alt.set(t,(alt.get(t)||0)+1)}
+  const oben=d.getBoundingClientRect().top+8,a=E().find(e=>e.getBoundingClientRect().bottom>oben),at=a&&pwStelleText(a),ay=a&&a.getBoundingClientRect().top;let y=d.scrollTop;
+  PWC.ziel=null;pwWordZeig(r.html,pwWordInfo(r));PWC.stand=r.stand||"";
+  const N=E(),anker=at&&N.find(e=>pwStelleText(e)===at),hin=()=>{if(!anker||!anker.isConnected||y<4)return;d.scrollTop+=anker.getBoundingClientRect().top-ay;y=d.scrollTop};d.scrollTop=y;hin();
+  Promise.all([...box.querySelectorAll("img")].map(i=>i.complete?0:i.decode().catch(()=>0))).then(()=>{if(Math.abs(d.scrollTop-y)<3)hin()});
+  const neu=N.filter(e=>{const t=pwStelleText(e),n=alt.get(t)||0;if(n)alt.set(t,n-1);return t&&!n});
+  neu.forEach(e=>e.classList.add("pw-neu"));setTimeout(()=>neu.forEach(e=>{e.classList.remove("pw-neu");if(!e.className)e.removeAttribute("class")}),7000);
+  toast("Im Word geändert: Die Seite zeigt jetzt den neuen Stand.");
+}
 async function pwInhaltZeigen(){
   const box=$("pwInhalt"),doc=PWC&&PWC.doc;if(!box||!doc)return;
-  $("pwAnsicht").innerHTML="";pwEdit(false);{const be=$("pwBearb");if(be)be.hidden=false}
+  $("pwAnsicht").innerHTML="";pwEdit(false);{const be=$("pwBearb");if(be)be.hidden=false}PWC.stand="";
   if(doc.od){
     /* mit OneDrive verbunden: es gibt nur eine Version. Zuerst die Kopie zeigen (schnell, auch ohne Internet), dann mit Word abgleichen. */
     let kopie=null;const offen=await pwOffen(doc.id);if(doc.t){try{const r=await pwInhalt(doc);if(r&&r.eigen&&r.html)kopie=r}catch(e){}}
     if(!PWC||PWC.doc!==doc)return;
-    const zeig=(html,info)=>{const body=pwRein(html);pwAnker(body);box.replaceChildren(...body.childNodes);PWC.text=box.textContent.replace(/\s+/g," ").trim();box.insertAdjacentHTML("afterbegin",info[0]==="<"?`<div class="pw-info pw-offen" id="pwLive">${info}</div>`:`<p class="pw-info" id="pwLive">${info}</p>`);pwAutoKapitel();pwZiel()};
-    const wann=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("de-CH",{dateStyle:"medium",timeStyle:"short"})};
+    const zeig=pwWordZeig,wann=pwWann;
     if(offen){   /* hier geändert, aber noch nicht im Word */
       zeig(offen.html,`<p><b>Noch nicht im Word</b> (geändert am ${esc(wann(offen.t))}). ${esc(offen.grund||"Wird gerade gespeichert …")} ${offen.art==="kontrolle"||offen.art==="browser"?"Lade die Word-Datei mit deinen Änderungen herunter und lege sie selber ins OneDrive.":"Die Seite versucht es von selber weiter."}</p><div class="pw-row"><button type="button" class="btn small primary" id="pwOffenJetzt">Jetzt versuchen</button><button type="button" class="btn small" id="pwOffenDatei">Als Word-Datei herunterladen</button><button type="button" class="btn small danger" id="pwOffenWeg">Änderung verwerfen</button></div>`);return}
     if(kopie)zeig(kopie.html,"Aus Word (OneDrive). Wird mit Word abgeglichen …");else{$("pwToc").innerHTML="";box.innerHTML=`<p class="pw-msg">Wird aus Word (OneDrive) geholt …</p>`}
@@ -1059,7 +1088,7 @@ async function pwInhaltZeigen(){
       return;
     }
     if(!PWC||PWC.doc!==doc)return;
-    zeig(r.html,`Mit Word verbunden${wann(r.stand)?", zuletzt geändert am "+esc(wann(r.stand)):""}. Du kannst hier oder im Word bearbeiten, es ist die gleiche Datei.`);
+    zeig(r.html,pwWordInfo(r));PWC.stand=r.stand||"";
     return;
   }
   box.innerHTML=`<p class="pw-msg">Wird geladen …</p>`;
@@ -1409,7 +1438,7 @@ async function pwBildEinfuegen(f){pwSnap();
 }
 function pwEdit(an){
   const box=$("pwInhalt"),l=$("pwLeiste");if(!box||!PWC)return;
-  PWC.edit=!!an;if(an){PWC.ziel=null;pwZielWeg();box.querySelectorAll(".pw-auto").forEach(x=>x.remove())}box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
+  PWC.edit=!!an;if(an){PWC.ziel=null;pwZielWeg();box.querySelectorAll(".pw-neu").forEach(e=>e.classList.remove("pw-neu"));box.querySelectorAll(".pw-auto").forEach(x=>x.remove())}box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
   $("pwBox").classList.toggle("pw-voll",!!an);PWC.dirty=false;PWC.undo=[];PWC.redo=[];PWC.snapT=0;const gr=$("pwGriff");if(gr)gr.hidden=true;PWC.range=null;const st=$("pwStat");if(st)st.textContent="";pwMenuZu();
   ["pwBildLeiste","pwTabLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});
   ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});pwkWeg();
