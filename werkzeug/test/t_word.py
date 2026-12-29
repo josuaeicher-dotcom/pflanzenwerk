@@ -124,6 +124,16 @@ try:
         # Entwurf, während sich das Word ändert
         pg.click("#pwBearb"); pg.wait_for_function("()=>PWC&&PWC.edit", timeout=9000); tippen(" ENTWURF"); pg.evaluate("()=>pwGeaendert()"); pg.wait_for_timeout(1900); od.neu(word_aendert(od.b, "VOMWORD", "VOMWORD2")); pg.reload(); pg.wait_for_timeout(900); oeffnen(); pg.wait_for_function("()=>/Mit Word verbunden/.test(document.getElementById('pwInhalt').textContent)", timeout=9000)
         pg.click("#pwBearb"); pg.wait_for_selector("#pwEntwurfHer:visible", timeout=9000); pg.click("#pwEntwurfHer"); pg.click("#pwSpeichern"); fertig(); t = docx_text(od.b); ok("ENTWURF" in t and "VOMWORD2" in t, f"{n} Entwurf wiederhergestellt, Änderung aus dem Word bleibt")
+        # die Lerndoku bleibt offen und man ändert im Word: die Seite merkt es von selber (29.12.: Josua musste dafür den Tab neu öffnen)
+        pg.wait_for_function("()=>PWC&&PWC.stand&&!PWC.edit", timeout=9000); pg.evaluate("()=>{const e=[...document.querySelectorAll('#pwInhalt h2')][3];e.scrollIntoView({block:'start'})}"); pg.wait_for_timeout(200)
+        lage = "()=>{const e=[...document.querySelectorAll('#pwInhalt h2')][3];return [e.textContent.trim(),Math.round(e.getBoundingClientRect().top)]}"; l0 = pg.evaluate(lage); g0 = od.gets
+        od.neu(word_aendert(od.b, "VOMWORD2", "VONSELBER")); pg.wait_for_function("()=>/VONSELBER/.test(document.getElementById('pwInhalt').textContent)", timeout=12000); pg.wait_for_timeout(300); l1 = pg.evaluate(lage)
+        ok("VOMWORD2" not in text() and l0[0] == l1[0] and abs(l0[1] - l1[1]) <= 3, f"{n} im Word geändert, Seite bleibt offen: erscheint von selber, gleiche Stelle im Fenster {l0} {l1}")
+        ok(pg.locator("#pwInhalt .pw-neu").count() >= 1 and all("VONSELBER" in x for x in pg.locator("#pwInhalt .pw-neu").all_inner_texts()), f"{n} das Geänderte ist kurz angestrichen")
+        g1 = od.gets; pg.wait_for_timeout(6500); ok(od.gets == g1, f"{n} nichts geändert: die Datei wird nicht nochmals geladen")
+        pg.click("#pwBearb"); pg.wait_for_function("()=>PWC&&PWC.edit", timeout=9000); ok("pw-neu" not in pg.inner_html("#pwInhalt"), f"{n} keine Markierung im Text"); tippen(" BEIMSCHREIBEN"); od.neu(word_aendert(od.b, "VONSELBER", "VONSELBER2")); pg.wait_for_timeout(6500); ok("BEIMSCHREIBEN" in text() and "VONSELBER2" not in text(), f"{n} beim Schreiben wird nichts ersetzt")
+        pg.click("#pwSpeichern"); fertig(); t = docx_text(od.b); ok("BEIMSCHREIBEN" in t and "VONSELBER2" in t and "VONSELBER2" in text(), f"{n} nach dem Speichern ist beides drin")
+        pg.evaluate("()=>pwBox().close()"); a0 = pg.evaluate("performance.getEntriesByType('resource').length"); pg.wait_for_timeout(6500); ok(pg.evaluate("performance.getEntriesByType('resource').length") - a0 <= 1, f"{n} Fenster zu: die Seite fragt nicht mehr nach"); oeffnen(); pg.wait_for_function("()=>PWC&&PWC.stand", timeout=9000)
         # nichts geändert, verwerfen, abbrechen
         z = od.puts; pg.click("#pwBearb"); pg.wait_for_function("()=>PWC&&PWC.edit", timeout=9000); pg.click("#pwSpeichern"); fertig(); ok(od.puts == z and "nichts zu ändern" in msg(), f"{n} nichts geändert: nichts geschrieben")
         # grosse Datei: in Stücken hochladen
