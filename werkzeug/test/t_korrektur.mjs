@@ -45,4 +45,8 @@ const leer = new Error('4006: you have used up your daily free allocation of 10,
 t = mk({ [G]: { fehler: gut }, [L]: alleJa }); r = await post(t.env, { absaetze: [] }); ok(r.status === 400 && !t.gefragt.length, 'nichts zu prüfen: 400'); r = await post(t.env, { absaetze }, 'https://evil.example'); ok(r.status === 403 && !t.gefragt.length, 'fremde Seite: 403');
 await post(t.env, { absaetze: Array.from({ length: 3000 }, (_, i) => ({ n: i, t: 'Wort <b>x</b> '.repeat(300) })) }); ok(t.prompts[0].length < 12000 && !/<b>/.test(t.prompts[0]), 'riesige Anfrage wird gekürzt ' + t.prompts[0].length);
 t = mk({ [G]: { fehler: gut }, [L]: alleJa }); await post(t.env, { absaetze }); await new Promise(r => setTimeout(r, 20)); ok(t.d.zaehler().korrektur === 1 && !t.d.zaehler().angaben, 'wird in der KI-Übersicht gezählt');
+/* Cloudflare leer: eine Reserve-KI sucht, eine andere Reserve-KI bestätigt */
+{ const L4 = new Error('4006: you have used up your daily free allocation of 10,000 neurons'); t = mk({ [G]: L4, [L]: L4, [S]: L4 }); const gef = [];
+  t.d.text = async b => { if (!b.prompt) return null; gef.push([b.ohne || '', !!b.nebenbei]); return /Korrektor/.test(b.prompt) ? { text: JSON.stringify({ fehler: gut }), von: 'groq' } : { text: '{"ok":[1,2]}', von: 'cohere' }; };
+  j = await (await post(t.env, { absaetze })).json(); ok(j.fehler.length === 2 && j.geprueft === true && gef.length === 2 && gef[1][0] === 'groq' && gef[1][1], 'Reserve: eine sucht, eine andere bestätigt ' + JSON.stringify(gef)); }
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);

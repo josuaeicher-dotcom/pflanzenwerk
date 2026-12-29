@@ -21,6 +21,7 @@ class KI:
         if u.endswith("/api/pw-fragen"):
             b = json.loads(r.request.post_data); s.rufe.append(b)
             if s.modus == "voll": return r.fulfill(status=429, body="limit")
+            if s.modus == "gleich": s.modus = "gut"; return r.fulfill(status=429, headers={"retry-after": "3"}, body="limit")
             if s.modus == "kaputt": return r.abort()
             z = [x for x in b["text"].split("\n") if x and not x.startswith("#")]
             F = [{"f": f"Was weisst du über Punkt {i + 1 + 3 * s.runde}{'' if len(b['text']) < 2000 else ' in ' + z[0][:20]}? <img src=x onerror=window.HACK=1>", "a": x, "s": x} for i, x in enumerate(z[3 * s.runde:3 * s.runde + 3])]
@@ -44,6 +45,10 @@ try:
         ok("Frage 1 von 3" in pg.inner_text("#pwBox") and "Was weisst du" in frage() and not pg.evaluate("window.HACK") and pg.locator("#pwFrF img").count() == 0, f"{w} erste Frage da, Text wird nie als Programm ausgeführt")
         ok(len(ki.rufe) == 1 and "## 1. Hecke schneiden" in ki.rufe[0]["text"] and SATZ[3] in ki.rufe[0]["text"] and ki.rufe[0]["name"] == "Hecke schneiden", f"{w} die KI bekommt Titel, Kapitel und Text")
         ok(pg.locator("#pwFrLoes").is_hidden() and SATZ[0] not in pg.inner_text("#pwBox"), f"{w} die Antwort ist noch verdeckt")
+        # alle Gratis-KIs kurz besetzt: es wartet und fragt von selber nochmals
+        n = len(ki.rufe); ki.modus = "gleich"; pg.evaluate("pwOpen('e2bbbb')"); pg.wait_for_selector("#pwInhalt p"); pg.click("#pwFragen"); pg.wait_for_function("()=>/besetzt/.test(document.getElementById('pwQuiz').textContent)", timeout=5000); m = pg.inner_text("#pwQuiz"); pg.wait_for_selector("#pwFrF", timeout=9000)
+        ok("von selber" in m and "3 Sekunden" in m and len(ki.rufe) >= n + 2 and "besetzt" not in pg.inner_text("#pwQuiz"), f"{w} KI kurz besetzt: wartet und macht von selber weiter")
+        pg.wait_for_function("()=>PWQ&&!PWQ.holt", timeout=9000); del ki.rufe[n:]; pg.evaluate("async()=>{await pwIdbDel('fragen-e2bbbb');PWQ=null}"); pg.evaluate("pwOpen('e1aaaa')"); pg.wait_for_selector("#pwInhalt p"); pg.click("#pwFragen"); pg.wait_for_selector("#pwFrF")
         # etwas eintippen: es steht da, was noch fehlt
         erste = frage(); nr = int(re.search(r"Punkt (\d)", erste).group(1)); a = SATZ[nr - 1]
         pg.fill("#pwFrIn", " ".join(a.split()[:3])); pg.click("#pwFrAuf")

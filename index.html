@@ -4425,6 +4425,18 @@ function pwZiel(){
   const hin=()=>{if(PWC&&PWC.ziel===z&&e.isConnected&&(z.y===undefined||Math.abs(d.scrollTop-z.y)<4)){e.scrollIntoView({block:"center"});z.y=d.scrollTop}};
   hin();box.querySelectorAll("img").forEach(i=>{if(!i.complete)i.addEventListener("load",hin,{once:true})});
 }
+/* Anfrage an eine KI. Sind alle Gratis-KIs nur kurz besetzt (429 mit Wartezeit), wartet es und fragt von selber nochmals, höchstens dreimal.
+   sagen(Text) zeigt an, was los ist, da() sagt, ob man die Antwort noch will. Gibt die Antwort zurück, null wenn niemand mehr wartet, oder wirft einen verständlichen Fehler. */
+async function pwKiFrag(pfad,was,sagen,da){
+  for(let i=0;;i++){
+    let r;try{r=await fetch(pfad,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(was)})}catch(e){throw new Error("Keine Verbindung zum Internet. Versuch es nochmals, wenn du online bist.")}
+    if(r.ok){const j=await r.json().catch(()=>null);if(j)return j}
+    if(r.status!==429)throw new Error("Die KI hat nicht geantwortet. Versuch es später nochmals.");
+    const s=+r.headers.get("retry-after")||0;if(!s)throw new Error("Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals.");
+    if(i>2||s>120)throw new Error("Die Gratis-KI ist gerade besetzt. Versuch es in ein paar Minuten nochmals.");
+    sagen(`Die Gratis-KI ist gerade besetzt. In ${s} Sekunden geht es von selber weiter …`);await new Promise(f=>setTimeout(f,s*1000+400));if(!da())return null;sagen("");
+  }
+}
 /* ---- Rechtschreibung prüfen: eine KI sucht Fehler, eine zweite bestätigt sie (/api/pw-korrektur), hier geht man sie einzeln durch wie in Word.
    Geändert wird nur, was man antippt, nur die falschen Zeichen (Fettes bleibt fett), und «Rückgängig» nimmt es zurück. ---- */
 let PWK=null;
@@ -4456,7 +4468,7 @@ function pwkZeigen(fokus){
   while(k.i<k.L.length&&!(s=pwkStelle(k.L[k.i])))k.L.splice(k.i,1);   /* inzwischen selber geändert */
   try{CSS.highlights.delete("pwkorr")}catch(e){}
   const x=k.L[k.i],zu='<button type="button" class="btn small" id="pwkZu">Schliessen</button>';l.hidden=false;$("pwBox").classList.toggle("pw-korr",!!x||k.holt);
-  if(!x){l.innerHTML=`<p class="pw-msg${k.err?" err":""}" role="status">${esc(k.err||(k.holt?`Der Text wird geprüft${k.T>1?`, Teil ${k.k+1} von ${k.T}`:""}. Das dauert ${k.T>1?"pro Teil ":""}etwa eine halbe Minute …`:k.ja+k.nein?`Fertig: ${k.ja} übernommen, ${k.nein} so gelassen.${k.ja?" Vergiss nicht zu speichern.":""}`:k.weg?"Fertig.":"Keine Fehler gefunden."))}</p>${zu}`;return}
+  if(!x){l.innerHTML=`<p class="pw-msg${k.err?" err":""}" role="status">${esc(k.err||(k.holt?k.msg||`Der Text wird geprüft${k.T>1?`, Teil ${k.k+1} von ${k.T}`:""}. Das dauert ${k.T>1?"pro Teil ":""}etwa eine halbe Minute …`:k.ja+k.nein?`Fertig: ${k.ja} übernommen, ${k.nein} so gelassen.${k.ja?" Vergiss nicht zu speichern.":""}`:k.weg?"Fertig.":"Keine Fehler gefunden."))}</p>${zu}`;return}
   /* anzeigen: ganze Wörter, alt durchgestrichen, neu markiert, mit etwas Text darum herum */
   let a=0,z=0;const f=x.f,n=x.r;while(a<f.length&&a<n.length&&f[a]===n[a])a++;while(z<f.length-a&&z<n.length-a&&f[f.length-1-z]===n[n.length-1-z])z++;
   while(a>0&&!/\s/.test(f[a-1]))a--;while(z>0&&!/\s/.test(f[f.length-z]))z--;
@@ -4471,17 +4483,14 @@ function pwkZeigen(fokus){
 async function pwkStart(){
   if(!PWC||!PWC.edit)return;const T=[];let a=[],n=0;
   pwkBloecke().forEach((e,i)=>{const t=pwkRoh(e).replace(/\s+/g," ").trim().slice(0,1500);if(t.length<8||!/\p{L}{3}/u.test(t))return;if(n+t.length>5000){T.push(a);a=[];n=0}a.push({n:i,t});n+=t.length});if(a.length)T.push(a);
-  ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{$(k).hidden=true});const k=PWK={L:[],i:0,ja:0,nein:0,T:T.length,k:0,holt:true,err:"",weg:0};pwkZeigen();
+  ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{$(k).hidden=true});const k=PWK={L:[],i:0,ja:0,nein:0,T:T.length,k:0,holt:true,err:"",msg:"",weg:0};pwkZeigen();
   const namen=new Set(ALL.flatMap(p=>fold(p.la).split(/[^a-z]+/)).filter(w=>w.length>3)),W=t=>fold(t).split(/[^a-z0-9]+/).filter(Boolean);
   for(const abs of T){
     try{
-      const r=await fetch("/api/pw-korrektur",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({absaetze:abs})});
-      if(r.status===429)throw new Error(r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals.");
-      if(!r.ok)throw new Error("Die KI hat nicht geantwortet. Versuch es später nochmals.");
-      const j=await r.json();if(PWK!==k)return;
+      const j=await pwKiFrag("/api/pw-korrektur",{absaetze:abs},t=>{k.msg=t;if(!k.L[k.i])pwkZeigen()},()=>PWK===k);if(PWK!==k||!j)return;
       for(const y of Array.isArray(j.fehler)?j.fehler:[]){const x={n:+y.n,f:String(y.f||""),r:String(y.r||""),g:String(y.g||"").slice(0,60),u:j.geprueft===false};if(!x.f||!x.r||x.f===x.r)continue;
         const neu=new Set(W(x.r));if(W(x.f).some(w=>!neu.has(w)&&namen.has(w))){k.weg++;continue}k.L.push(x)}   /* botanische Namen bleiben */
-    }catch(e){if(PWK!==k)return;k.err=e instanceof TypeError?"Keine Verbindung zum Internet. Versuch es nochmals, wenn du online bist.":e.message;break}
+    }catch(e){if(PWK!==k)return;k.err=e.message;break}
     k.k++;pwkZeigen();
   }
   k.holt=false;pwkZeigen();
@@ -4605,12 +4614,10 @@ async function pwFrHolen(q,teile){
   const T=q.T.map(t=>{const n=pwFrN(t);return {t,d:q.L.filter(y=>!y.weg&&n.includes(pwFrN(y.s))).length/n.length}}).sort((a,b)=>a.d-b.d).slice(0,teile);
   for(const x of T){
     try{
-      const r=await fetch("/api/pw-fragen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:q.doc.name,text:x.t,n:Math.max(4,Math.min(8,Math.round(x.t.length/700))),alt:q.L.map(y=>y.f).slice(-60)})});
-      if(r.status===429)throw new Error(r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals.");
-      if(!r.ok)throw new Error("Die KI hat nicht geantwortet. Versuch es später nochmals.");
-      const j=await r.json(),M=new Set(q.L.map(y=>pwFrN(y.f)));
+      const j=await pwKiFrag("/api/pw-fragen",{name:q.doc.name,text:x.t,n:Math.max(4,Math.min(8,Math.round(x.t.length/700))),alt:q.L.map(y=>y.f).slice(-60)},t=>{q.msg=t;pwFrZeigen(q,q.v==="frage")},()=>PWQ===q);if(!j){q.holt=false;return}
+      const M=new Set(q.L.map(y=>pwFrN(y.f)));
       for(const y of Array.isArray(j.fragen)?j.fragen:[]){const f=String(y&&y.f||"").slice(0,220),k=pwFrN(f);if(!k||M.has(k)||!y.a||!y.s)continue;M.add(k);q.L.push({f,a:String(y.a).slice(0,320),s:String(y.s).slice(0,400),g:0,l:0});neu++}
-    }catch(e){err=e instanceof TypeError?"Keine Verbindung zum Internet. Versuch es nochmals, wenn du online bist.":e.message;break}
+    }catch(e){err=e.message;break}
     if(neu){pwFrSichern(q);if(q.v!=="frage"){pwFrRunde(q);pwFrZeigen(q)}}
   }
   q.holt=false;q.err=!!err;q.msg=err||(neu?"":"Die KI hat keine neuen Fragen gefunden.");if(q.v==="lade")q.v="ende";pwFrZeigen(q,q.v==="frage");
@@ -4866,12 +4873,9 @@ async function pwKi(){
   const text=(doc.text&&!doc.t?doc.text:PWC.text||doc.text||"").slice(0,8000);
   if(!kand.length){pwVorschlag([],"","Alle Pflanzen deiner Liste sind schon drin.");return}
   if(text.length<20){pwVorschlag([],"","In dieser Lerndoku ist zu wenig Text für einen Vorschlag.");return}
-  el.innerHTML=`<p class="pw-msg">Eine KI liest die Lerndoku und schaut im Internet nach, eine zweite prüft jede Pflanze … das dauert etwa eine Minute.</p>`;$("pwKi").disabled=true;
+  const sagen=t=>{el.innerHTML=`<p class="pw-msg">${esc(t||"Eine KI liest die Lerndoku und schaut im Internet nach, eine zweite prüft jede Pflanze … das dauert etwa eine Minute.")}</p>`};sagen("");$("pwKi").disabled=true;
   try{
-    const r=await fetch("/api/pw-vorschlag",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:doc.name,text,kand})});
-    if(r.status===429)throw new Error((r.headers.get("retry-after")==="60"?"Zu viele Anfragen in kurzer Zeit. Bitte eine Minute warten.":"Die Gratis-KI ist für heute ausgelastet. Versuch es morgen nochmals."));
-    if(!r.ok)throw new Error("Die KI hat nicht geantwortet. Versuch es später nochmals.");
-    const j=await r.json(),A=k=>new Set(Array.isArray(j[k])?j[k]:[]),ids=A("ids"),un=A("ungeprueft"),it=A("imText"),gr=j.gruende&&typeof j.gruende==="object"?j.gruende:{};
+    const j=await pwKiFrag("/api/pw-vorschlag",{name:doc.name,text,kand},sagen,()=>el.isConnected);if(!j)return;const A=k=>new Set(Array.isArray(j[k])?j[k]:[]),ids=A("ids"),un=A("ungeprueft"),it=A("imText"),gr=j.gruende&&typeof j.gruende==="object"?j.gruende:{};
     const wahl=S2=>ALL.filter(p=>S2.has(p.id)&&!p.deleted&&!schon.has(p.id));
     const L=wahl(ids),U=wahl(un),T=wahl(new Set([...it].filter(x=>!ids.has(x)&&!un.has(x))));
     if(!L.length&&!U.length&&!T.length){pwVorschlag([],"",j.grund||"Die KIs haben keine passenden Pflanzen gefunden.");return}

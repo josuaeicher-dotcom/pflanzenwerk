@@ -20,6 +20,7 @@ class KI:
         if u.endswith("/api/pw-korrektur"):
             b = json.loads(r.request.post_data); s.rufe.append(b)
             if s.modus == "voll": return r.fulfill(status=429, body="limit")
+            if s.modus == "gleich": s.modus = "leer"; return r.fulfill(status=429, headers={"retry-after": "3"}, body="limit")
             if s.modus == "leer": return r.fulfill(status=200, content_type="application/json", body='{"fehler":[],"geprueft":true}')
             A = {x["t"]: x["n"] for x in b["absaetze"]}; n = lambda w: next((v for k, v in A.items() if w in k), -1); L = []
             if n("gross sind") >= 0: L.append(F(n("gross sind"), "gross sind können die", "gross sind, können die", "Komma"))
@@ -62,6 +63,7 @@ try:
         # ungeprüft, nichts gefunden, ausgelastet
         pg.click("#pwkZu"); ki.modus = "ungeprueft"; pg.click("#pwKorr"); pg.wait_for_selector("#pwkJa"); ok("nur eine KI" in L.inner_text() and pg.locator("#pwkAlle").count() == 0, f"{w} nicht doppelt geprüft: steht da, kein «Alle übernehmen»"); pg.click("#pwkZu")
         ki.modus = "leer"; pg.click("#pwKorr"); pg.wait_for_selector("#pwkZu"); pg.wait_for_function("()=>/Keine Fehler/.test(document.getElementById('pwKorrLeiste').textContent)"); ok(True, f"{w} keine Fehler gefunden"); pg.click("#pwkZu")
+        ki.modus = "gleich"; pg.click("#pwKorr"); pg.wait_for_function("()=>/besetzt/.test(document.getElementById('pwKorrLeiste').textContent)", timeout=5000); pg.wait_for_function("()=>/Keine Fehler/.test(document.getElementById('pwKorrLeiste').textContent)", timeout=9000); ok(True, f"{w} KI kurz besetzt: wartet und macht von selber weiter"); pg.click("#pwkZu")
         ki.modus = "voll"; pg.click("#pwKorr"); pg.wait_for_function("()=>/ausgelastet/.test(document.getElementById('pwKorrLeiste').textContent)"); ok(True, f"{w} Gratis-KI ausgelastet: sagt es")
         ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1&&pwBox().scrollWidth<=pwBox().clientWidth+1"), f"{w} nichts ragt hinaus")
         pg.evaluate("()=>{PWC.dirty=false;pwEdit(false)}"); ok(L.is_hidden() and pg.evaluate("PWK===null"), f"{w} Bearbeiten beenden räumt auf")
