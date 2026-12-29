@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,"/home/claude/repo/werkzeug/test")
+import sys; sys.path.insert(0,__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.realpath(__file__)),"..","test"))
 import pfade
 from playwright.sync_api import sync_playwright
 A=pfade.axe()

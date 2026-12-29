@@ -1,6 +1,6 @@
 """Tempo wie auf einem Handy: CPU 4x langsamer. Misst Start, Liste, Karte, Suche, Fenster."""
 import sys, json, time
-sys.path.insert(0, '/home/claude/repo/werkzeug/test')
+sys.path.insert(0, '/home/claude/pflanzenwerk/werkzeug/test')
 import pfade
 from playwright.sync_api import sync_playwright
 WER = sys.argv[1] if len(sys.argv) > 1 else "Josua"

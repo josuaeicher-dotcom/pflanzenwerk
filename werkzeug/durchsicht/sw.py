@@ -1,5 +1,5 @@
 import sys
-sys.path.insert(0, '/home/claude/repo/werkzeug/test')
+sys.path.insert(0, '/home/claude/pflanzenwerk/werkzeug/test')
 import pfade
 from playwright.sync_api import sync_playwright
 procs, PAGES = pfade.seiten(8991 + 20, claude=False)

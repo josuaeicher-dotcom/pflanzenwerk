@@ -1,8 +1,8 @@
-import sys; sys.path.insert(0,"/home/claude/repo/werkzeug/test")
+import sys; sys.path.insert(0,__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.realpath(__file__)),"..","test"))
 import pfade, io, re
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
-exec(re.search(r'FALSCH = """.*?"""',open("/home/claude/repo/werkzeug/test/t_erinnerung_seite.py").read(),re.S).group(0))
+exec(re.search(r'FALSCH = """.*?"""',open(pfade.JOSUA/"werkzeug/test/t_erinnerung_seite.py").read(),re.S).group(0))
 def bild(c):
     im=Image.new("RGB",(480,360),c); d=ImageDraw.Draw(im)
     for i in range(12): d.ellipse((30+i*36,120+(i%3)*30,70+i*36,170+(i%3)*30),fill=(230,120+i*8,160))
