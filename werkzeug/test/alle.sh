@@ -30,6 +30,7 @@ for R in "$J" "$N"; do
   lauf "t_sync $(basename "$R")" node --no-warnings werkzeug/test/t_sync.js
   lauf "t_listen_sync $(basename "$R")" node --no-warnings werkzeug/test/t_listen_sync.js
   lauf "t_oe_sync $(basename "$R")" node --no-warnings werkzeug/test/t_oe_sync.js
+  lauf "t_links_konto $(basename "$R")" node --no-warnings werkzeug/test/t_links_konto.js
   lauf "t_listen_fehler $(basename "$R")" node --no-warnings werkzeug/test/t_listen_fehler.js
   lauf "t_anmeldung $(basename "$R")" node --no-warnings werkzeug/test/t_anmeldung.js
   lauf "t_abmelden $(basename "$R")" node --no-warnings werkzeug/test/t_abmelden.js

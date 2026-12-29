@@ -449,7 +449,7 @@ async function pwWordSichern(html,text){
     satz=err?e.message:"";
   }
   pwEntwurfWeg();pwIdbDel("wort:"+doc.id);PWC.dirty=false;PWC.word=null;
-  await pwInhaltZeigen();if(satz)pwMsg(satz,err);
+  await pwInhaltZeigen();pwMsg(satz,err);
 }
 /* Text-Treffer: Pflanzen aus der eigenen Liste, deren lateinischer oder deutscher Name im Text steht */
 function pwTextTreffer(text,schon){
@@ -1145,9 +1145,11 @@ function pwWordZeig(html,info){
 }
 /* Solange eine verbundene Lerndoku offen ist, schaut die Seite von selber nach, ob sie im Word geändert wurde (nur die Angaben zur Datei, wenige Bytes):
    alle 5 Sekunden, ohne Berührung nach zwei Minuten alle 15, nach einer halben Stunde jede Minute. Kommt man vom Word zurück auf den Tab, sofort. */
-let PWwZeit=0,PWwAktiv=Date.now(),PWwLauf=false;
+let PWwZeit=0,PWwAktiv=Date.now(),PWwLauf=false,PWoT=0,PWoN=0;
 async function pwWach(jetzt){
-  const doc=PWC&&PWC.doc;if(!doc||!doc.od||!PWC.stand||PWC.edit||PWwLauf||document.hidden||navigator.onLine===false||!$("pwBox").open)return;
+  const doc=PWC&&PWC.doc;
+  /* hier geändert und noch nicht im Word (meistens, weil es dort offen ist): zuerst alle 10 Sekunden nochmals versuchen, damit es nach dem Schliessen gleich drin ist */
+  if(PWC&&PWC.offen&&!PWC.edit&&!document.hidden&&$("pwBox").open&&Date.now()-PWoT>(PWoN<12?1e4:PWoN<40?3e4:6e4)){PWoT=Date.now();PWoN++;pwNachholen();return}if(!doc||!doc.od||!PWC.stand||PWC.edit||PWwLauf||document.hidden||navigator.onLine===false||!$("pwBox").open)return;
   const ruhe=Date.now()-PWwAktiv,seit=Date.now()-PWwZeit;if(jetzt===true?seit<1500:seit<(ruhe<12e4?4900:ruhe<18e5?14900:59900))return;
   PWwLauf=true;PWwZeit=Date.now();const da=()=>PWC&&PWC.doc===doc&&PWC.stand&&!PWC.edit;
   try{const o=await pwOdItem(doc.od);if(!da()||pwOdStand(o.item)===PWC.stand)return;const r=await pwKopieAktuell(doc);if(da())pwWordNeu(r)}catch(e){}finally{PWwLauf=false}
@@ -1169,13 +1171,13 @@ function pwWordNeu(r){
 }
 async function pwInhaltZeigen(){
   const box=$("pwInhalt"),doc=PWC&&PWC.doc;if(!box||!doc)return;
-  $("pwAnsicht").innerHTML="";pwEdit(false);{const be=$("pwBearb");if(be)be.hidden=false}PWC.stand="";
+  $("pwAnsicht").innerHTML="";pwEdit(false);{const be=$("pwBearb");if(be)be.hidden=false}PWC.stand="";PWC.offen=false;
   if(doc.od){
     /* mit OneDrive verbunden: es gibt nur eine Version. Zuerst die Kopie zeigen (schnell, auch ohne Internet), dann mit Word abgleichen. */
     let kopie=null;const offen=await pwOffen(doc.id);if(doc.t){try{const r=await pwInhalt(doc);if(r&&r.eigen&&r.html)kopie=r}catch(e){}}
     if(!PWC||PWC.doc!==doc)return;
     const zeig=pwWordZeig,wann=pwWann;
-    if(offen){   /* hier geändert, aber noch nicht im Word */
+    if(offen){if(!PWC.offen){PWC.offen=true;PWoT=Date.now();PWoN=0}   /* hier geändert, aber noch nicht im Word */
       zeig(offen.html,`<p><b>Noch nicht im Word</b> (geändert am ${esc(wann(offen.t))}). ${esc(offen.grund||"Wird gerade gespeichert …")} ${offen.art==="kontrolle"||offen.art==="browser"?"Lade die Word-Datei mit deinen Änderungen herunter und lege sie selber ins OneDrive.":"Die Seite versucht es von selber weiter."}</p><div class="pw-row"><button type="button" class="btn small primary" id="pwOffenJetzt">Jetzt versuchen</button><button type="button" class="btn small" id="pwOffenDatei">Als Word-Datei herunterladen</button><button type="button" class="btn small danger" id="pwOffenWeg">Änderung verwerfen</button></div>`);return}
     if(kopie)zeig(kopie.html,"Aus Word (OneDrive). Wird mit Word abgeglichen …");else{$("pwToc").innerHTML="";box.innerHTML=`<p class="pw-msg">Wird aus Word (OneDrive) geholt …</p>`}
     let r;try{r=await pwKopieAktuell(doc)}catch(e){

@@ -1,14 +1,15 @@
 # Weitermachen: Stand vom 29.12.2026, nachmittags
 
-## ZUERST LESEN: Zwischenstand 29.12., 13:45 (Josua: «speichere kurz alles, mach später weiter»)
-- **Live** auf beiden Seiten: Josua `d6df999` (sw v113), Nuria `f2d5e82` (sw v110): Word-Dateien auf der Seite bearbeiten, langsames Netz, Rätsel-Tipps.
-- **Fertig und noch nicht live** (Branch `arbeit-2026-12-29` in beiden Repos, sw v114/v111): Suche in allen Lerndokus, «Mich abfragen», Rechtschreibung prüfen, Lerndokus ohne Internet, Blütenkalender, Paare finden, Rechner, Lerndoku vorlesen, Rot im dunklen Modus, Warnung vor dem Verbinden, wenn Seite und Word verschieden sind.
-- Ganzer Testlauf auf `d04f305`/`a0744f4` (alles ausser Rechner, Vorlesen, Rot, Warnung): Hälfte «rest» ALLE OK, Hälfte «seiten» bis t_kultur ohne Fehler, dann unterbrochen. Einzeltests der neueren Teile sind OK.
-- **Nächste Schritte:** 1. `bash werkzeug/helfer/lauf.sh` auf dem neuen Stand. 2. Wenn ALLE TESTS OK: Branch nach `main` (zuerst Josua, dann Nuria), 100 s warten, Checks und `/sw.js?neu=N` ansehen. 3. Live mit echter KI prüfen: `/api/pw-fragen` und `/api/pw-korrektur` (bisher nur mit nachgestellter KI getestet). 4. `python3 werkzeug/test/t_affe.py 250 7 alle pw` und `… voll`. 5. Kleine Lücke: `pwkBloecke` überspringt den Text eines Listenpunkts, der selber Unterpunkte hat (kommt in seinen Lerndokus bisher nicht vor). 6. Kurze Liste an Josua, dazu die Frage, ob das GitHub-Repo privat werden soll.
-
-**Regel von Josua (22.12.): In seine Liste kommen keine neuen Pflanzen von selbst.** Seine 207 sind die, die er kann.
-Will er eine lernen, schickt er den Namen, dann bekommt er einen Teilen-Link (Skill «pflanzen-angaben-ergaenzen»): antippen, «Übernehmen», fertig. Zweimal tippen legt nichts doppelt an (`t_teilen.py`).
-Änderungen gelten immer für beide Seiten. Nurias Seite ist gleich wie Josuas, ausser Lerndokus und Namen.
+## ZUERST LESEN: Stand 29.12., 16:00
+- **Alles live** auf beiden Seiten (Josua sw v116, Nuria sw v113): Word-Dateien auf der Seite bearbeiten, Suche in allen Lerndokus, «Mich abfragen», Rechtschreibung prüfen, Vorlesen, Lerndokus ohne Internet, Blütenkalender, Paare finden, Rechner.
+- **Josua hat am 29.12. alle Lerndokus mit OneDrive verbunden** (Links «Kann bearbeiten»). Mit seinem Auftrag an «Vegetative Vermehrung» und dem echten Word im Browser geprüft, danach war die Datei wieder gleich:
+  - Seite → Word: nach 5 bis 10 Sekunden in der Datei, richtige Stelle, Formatierung und Bilder gleich.
+  - Word → Seite: Word im Browser schreibt erst nach 20 bis 40 Sekunden in die Datei. Die Seite schaut danach alle 5 Sekunden nach (`pwWach`), zeigt es von selber (`pwWordNeu`, grün angestrichen) und bleibt an der gleichen Stelle.
+  - Word offen und dort eben etwas geschrieben: OneDrive lehnt mit 423 ab. Die Änderung bleibt auf dem Gerät («Noch nicht im Word»), 8 Sekunden nach dem Schliessen von Word war sie drin. `Prefer: bypass-shared-lock` nicht verwenden, das würde das offene Word überschreiben.
+- Links im Konto: `t_links_konto.js` prüft 14 verbundene Lerndokus über drei Geräte, Neuladen, Abmelden und Anmelden, Trennen.
+- **KI live geprüft:** Fragen gut (13 bis 45 s), Rechtschreibung 10 bis 17 s. Dabei gefunden und behoben: über eine Minute Wartezeit (`ersteKi`: nach 30 s fragt es die nächste dazu), falsche Korrektur «schlecht auf» → «aufnimmt» (`kleineKorrektur`), Cloudflare-Kontingent leer (Reserve-KI, `retry-after`, die Seite wartet und fragt nochmals).
+- Zwei gleiche Tests nie gleichzeitig laufen lassen (gleicher Port): Das gab einen falschen Fehler bei t_pflanzenwerk.
+- Offen: Antwort von Josua, ob das GitHub-Repo «pflanzenwerk» privat werden soll (gefragt am 29.12.).
 
 ## Lerndokus und Word (seit 29.12.)
 - **Verbundene Lerndokus kann man auf der Seite bearbeiten**, die Änderung geht direkt in die Word-Datei im OneDrive. Dafür muss der Link «Jeder mit dem Link» + «Kann bearbeiten» sein. Darf er nur anzeigen, führt `pwRechtKasten()` in drei Schritten zu einem neuen Link.

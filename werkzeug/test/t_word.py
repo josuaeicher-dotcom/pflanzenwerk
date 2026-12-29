@@ -115,7 +115,8 @@ try:
         pg.reload(); pg.wait_for_timeout(900); oeffnen(); pg.wait_for_timeout(500); ok("Noch nicht im Word" in text() and "DRITTENS" in text(), f"{n} auch nach dem Neuladen noch da")
         with pg.expect_download() as dl: pg.click("#pwOffenDatei")
         ok("DRITTENS" in docx_text(open(dl.value.path(), "rb").read()), f"{n} Word-Datei mit der Änderung herunterladen")
-        od.modus = ""; pg.evaluate("()=>pwNachholen()"); pg.wait_for_function("()=>/Mit Word verbunden/.test(document.getElementById('pwInhalt').textContent)", timeout=15000)
+        ok("Wird ins Word" not in msg(), f"{n} keine Meldung «Wird ins Word geschrieben», die stehen bleibt")
+        od.modus = ""; pg.wait_for_function("()=>/Mit Word verbunden/.test(document.getElementById('pwInhalt').textContent)", timeout=16000)   # Word geschlossen: ohne Zutun, nach spätestens 10 Sekunden
         ok("DRITTENS" in docx_text(od.b) and "DRITTENS" in text(), f"{n} von selber nachgeholt")
         # ohne Internet
         pg.click("#pwBearb"); pg.wait_for_function("()=>PWC&&PWC.edit", timeout=9000); tippen(" VIERTENS"); od.modus = "weg"; pg.click("#pwSpeichern"); fertig(); ok("Noch nicht im Word" in text() and "VIERTENS" in text(), f"{n} ohne Internet: bleibt auf dem Gerät")
