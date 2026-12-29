@@ -8,7 +8,7 @@ globalThis.fetch = async () => new Response('nein', { status: 404 });
 const G = '@cf/openai/gpt-oss-120b', L = '@cf/meta/llama-3.3-70b-instruct-fp8-fast', S = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const mk = antw => {
   const gefragt = [], prompts = [], d = new W.FotoGedaechtnis(neuesCtx(), {});
-  return { gefragt, prompts, env: { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
+  return { d, gefragt, prompts, env: { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
     AI: { run: async (m, inp) => { gefragt.push(m); prompts.push(inp.input || inp.messages[0].content); const a = typeof antw[m] === 'function' ? antw[m](prompts.at(-1)) : antw[m]; if (a instanceof Error) throw a; if (a == null) throw new Error('kein Modell'); return { response: typeof a === 'string' ? a : JSON.stringify(a) }; } } } };
 };
 const post = (env, body, origin = O) => W.default.fetch(new Request(O + '/api/pw-korrektur', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { waitUntil() {} });
@@ -31,7 +31,18 @@ t = mk({ [G]: { fehler: gut }, [L]: 'weiss nicht', [S]: { ok: [1] } }); j = awai
 t = mk({ [G]: { fehler: gut } }); j = await (await post(t.env, { absaetze })).json(); ok(j.fehler.length === 3 && j.geprueft === false, 'keine zweite KI frei: Vorschläge kommen, als ungeprüft markiert');
 t = mk({ [G]: { fehler: [] } }); j = await (await post(t.env, { absaetze })).json(); ok(j.fehler.length === 0 && t.gefragt.length === 1, 'nichts gefunden: leere Liste, keine zweite Anfrage');
 t = mk({ [G]: 'Unsinn', [L]: p => /Korrektor/.test(p) ? { fehler: gut } : alleJa(p), [S]: alleJa }); j = await (await post(t.env, { absaetze })).json(); ok(j.fehler.length === 3 && t.gefragt.join() === [G, L, S].join(), 'erste KI antwortet Unsinn: die nächste sucht, eine andere prüft');
+/* am 29.12. mit der echten KI aufgefallen: «nimmt … schlecht auf» wurde zu «schlecht aufnimmt», und die zweite KI hat zugestimmt */
+const A2 = [{ n: 0, t: 'Das Substrat muss feucht sein, sonst nimmt es später das Wasser schlecht auf. Man giesst nicht am Mittag.' }, { n: 1, t: 'Die die Pflanzen stehen in Betrieb, weil viel Licht brauchen. Die Töpfe wird mit der Giess kanne gegossen, 2 cm Rand bleibt frei.' }];
+const pr = async L2 => { t = mk({ [G]: { fehler: L2 }, [L]: alleJa }); return (await (await post(t.env, { absaetze: A2 })).json()).fehler.map(x => x.r); };
+ok((await pr([F(0, 'das Wasser schlecht auf', 'das Wasser schlecht aufnimmt', 'Verb fehlt'), F(0, 'Man giesst nicht', 'Man wässert nicht'), F(0, 'giesst nicht am', 'giesst am'), F(1, '2 cm Rand', '3 cm Rand')])).length === 0, 'andere Wörter, weggelassenes «nicht» und andere Zahlen kommen nie durch');
+{ const k = [F(1, 'Die die Pflanzen', 'Die Pflanzen'), F(1, 'in Betrieb', 'im Betrieb'), F(1, 'weil viel Licht', 'weil sie viel Licht'), F(1, 'Töpfe wird mit', 'Töpfe werden mit'), F(1, 'Giess kanne', 'Giesskanne')], a = await pr(k); ok(a.length === 5, 'echte kleine Fehler kommen durch: doppeltes Wort, falsche Endung, fehlendes Wort, getrennt geschrieben ' + JSON.stringify(a)); }
+ok(/Nachher: Die Töpfe werden mit der Giess kanne gegossen/.test(t.prompts[1]) && /Vorher: Die Töpfe wird mit der Giess kanne/.test(t.prompts[1]), 'die zweite KI sieht den ganzen Satz vorher und nachher');
+/* eine KI, die ewig braucht: nach 20 Sekunden fragt es die nächste dazu (im Test läuft die Uhr 200-mal schneller) */
+{ const st = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => st(f, ms / 200, ...a);
+  t = mk({ [G]: () => new Promise(() => {}), [L]: p => /Korrektor/.test(p) ? { fehler: gut } : alleJa(p), [S]: alleJa }); const run = t.env.AI.run, orig = t.env.AI; t.env.AI = { run: async (m, i) => m === G ? (t.gefragt.push(m), new Promise(() => {})) : run.call(orig, m, i) };
+  const zeit = new Promise(res => st(() => res(null), 4000)); r = await Promise.race([post(t.env, { absaetze }), zeit]); j = r ? await r.json() : {}; ok(r && j.fehler.length === 3 && j.geprueft && t.gefragt.join() === [G, L, S].join(), 'langsame KI: die nächste springt ein, geprüft wird von einer dritten ' + t.gefragt.length); globalThis.setTimeout = st; }
 const leer = new Error('4006: you have used up your daily free allocation of 10,000 neurons'); t = mk({ [G]: leer, [L]: leer, [S]: leer }); r = await post(t.env, { absaetze }); ok(r.status === 429, 'Kontingent leer: 429');
 t = mk({ [G]: { fehler: gut }, [L]: alleJa }); r = await post(t.env, { absaetze: [] }); ok(r.status === 400 && !t.gefragt.length, 'nichts zu prüfen: 400'); r = await post(t.env, { absaetze }, 'https://evil.example'); ok(r.status === 403 && !t.gefragt.length, 'fremde Seite: 403');
 await post(t.env, { absaetze: Array.from({ length: 3000 }, (_, i) => ({ n: i, t: 'Wort <b>x</b> '.repeat(300) })) }); ok(t.prompts[0].length < 12000 && !/<b>/.test(t.prompts[0]), 'riesige Anfrage wird gekürzt ' + t.prompts[0].length);
+t = mk({ [G]: { fehler: gut }, [L]: alleJa }); await post(t.env, { absaetze }); await new Promise(r => setTimeout(r, 20)); ok(t.d.zaehler().korrektur === 1 && !t.d.zaehler().angaben, 'wird in der KI-Übersicht gezählt');
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);
