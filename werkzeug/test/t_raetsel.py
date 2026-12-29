@@ -49,7 +49,10 @@ try:
             if not (pg.evaluate("rzLoad().t.v.length") == i + 1 and len(t) == min(i + 1, 4) and t[-1] in (erw[i], "Laub", "Blüte")): ok(False, f"{w} Versuch {i + 1} {x}: {t}"); break
         else: ok(True, f"{w} nach jedem falschen Versuch ein Hinweis mehr {t}")
         ok(g.lower() not in pg.inner_text("#lzCard .rzh").lower(), f"{w} die Hinweise nennen die Gattung nicht")
-        ok(pg.evaluate("deMain(rzWorte().get(rzLoad().t.g).slice().sort((a,b)=>a.id<b.id?-1:1)[0])") in pg.inner_text("#lzCard .rzh"), f"{w} letzter Versuch: der deutsche Name steht ganz da")
+        # jede Gattung der Liste, nicht nur die von heute: manche heissen auf Deutsch gleich (Ginkgo, Phlox)
+        alle = pg.evaluate("""()=>{const R=[];for(const [g,P] of rzWorte()){const T=rzTipps({g,v:Array(5).fill("A".repeat(g.length)),auf:false}),de=deMain(P.slice().sort((a,b)=>a.id<b.id?-1:1)[0]),z=T.at(-1);
+          R.push([g,T.length>=4&&z[0]==="Auf Deutsch",T.some(t=>fold(t[1]).includes(fold(g))),fold(de).includes(fold(g))?z[1]!==de:z[1]===de])}return R}""")
+        ok(all(x[1] and not x[2] and x[3] for x in alle), f"{w} auch bei allen {len(alle)} Gattungen nicht; sonst steht beim letzten Versuch der deutsche Name ganz da {[x for x in alle if not x[1] or x[2] or not x[3]][:4]}")
         tippe(pg, F[0]); ok("schon versucht" in pg.inner_text("#lzCard .rzm") and pg.evaluate("rzLoad().t.v.length") == 5, f"{w} gleiches Wort nochmals: Meldung, kein Versuch weg")
         for _ in range(len(g)): pg.keyboard.press("Backspace")
         ok(pg.evaluate("document.documentElement.scrollWidth<=innerWidth+1&&$('lzCard').scrollWidth<=$('lzCard').clientWidth+1"), f"{w} nichts steht über")

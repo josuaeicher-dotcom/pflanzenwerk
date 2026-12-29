@@ -1,6 +1,6 @@
 ﻿/* Offline-Speicher: Die Seite wird beim ersten Besuch gespeichert und funktioniert danach auch ohne Internet.
    Mit Internet wird zuerst die neuste Version geholt; bei langsamem Netz startet nach 2 Sekunden die gespeicherte. */
-const CACHE = "pflanzen-v112";
+const CACHE = "pflanzen-v113";
 /* Internet-Fotos für unterwegs (Knopf «Fotos für unterwegs»): bleiben bei neuen Versionen erhalten */
 const FOTO = "pk-fotos";
 /* Lern-Erinnerung: die Seite legt hier ab, wie viele Pflanzen an welchem Tag wieder dran sind (bleibt auf dem Gerät) */
@@ -27,7 +27,8 @@ self.addEventListener("fetch", e => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
   });
-  const gespeichert = () => caches.match(e.request).then(m => m || caches.match("./index.html"));
+  /* nur beim Öffnen der Seite selber darf die Startseite einspringen; ein Bild oder Programm, das noch fehlt, wartet auf das Netz */
+  const gespeichert = () => caches.match(e.request).then(m => m || (e.request.mode === "navigate" ? caches.match("./index.html") : undefined));
   e.waitUntil(netz.catch(() => {}));
   e.respondWith(new Promise(fertig => {
     let da = false;

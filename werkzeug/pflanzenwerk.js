@@ -125,6 +125,7 @@ function pwRein(html){
       else if((t==="TD"||t==="TH")&&(n==="colspan"||n==="rowspan"))keep=/^\d{1,2}$/.test(v);
       else if(n==="id"&&(t==="H2"||t==="H3"))keep=/^[a-z0-9-]{1,80}$/.test(v);
       else if(n==="class")keep=/^(pw-[a-z0-9-]+)( pw-[a-z0-9-]+)*$/.test(v);
+      else if(n==="data-w"||n==="data-wb"||n==="data-wz")keep=/^\d{1,6}$/.test(v);   /* Nummer des Absatzes, Bildes oder der Zelle im Word (word.js) */
       if(!keep)c.removeAttribute(a.name);
     }
     if(t==="IMG"){if(!c.getAttribute("src")){c.remove();continue}c.setAttribute("loading","lazy");c.setAttribute("decoding","async")}
@@ -137,7 +138,7 @@ function pwRein(html){
 function pwUmbau(body){
   const h1=body.querySelector("h1");
   if(h1){let n=body.firstChild;while(n&&!(n===h1||(n.nodeType===1&&n.contains(h1)))){const x=n.nextSibling;n.remove();n=x}}
-  for(const h of [...body.querySelectorAll("h1,h2,h3,h4,h5")]){const e=document.createElement("h"+(+h.tagName[1]+1));e.append(...h.childNodes);h.replaceWith(e)}
+  for(const h of [...body.querySelectorAll("h1,h2,h3,h4,h5")]){const e=document.createElement("h"+(+h.tagName[1]+1));for(const a of h.attributes)e.setAttribute(a.name,a.value);e.append(...h.childNodes);h.replaceWith(e)}
   body.querySelectorAll("p").forEach(p=>{if(!p.textContent.trim()&&!p.querySelector("img"))p.remove()});
   pwAnker(body);
 }
@@ -159,14 +160,23 @@ async function pwBild(img){
     return {src:c.toDataURL("image/jpeg",0.72)};
   }catch(e){return {src:""}}
 }
-async function pwUmwandeln(file){
+/* word.js: ändert die Word-Datei selbst (nur für verbundene Lerndokus nötig, darum erst dann geladen) */
+let PWwl=null;
+function pwWordLib(){
+  if(window.PKWord)return Promise.resolve(window.PKWord.geht?window.PKWord:null);
+  if(!PWwl)PWwl=pwLib("/pflanzenwerk/word.js","PKWord").then(x=>x.geht?x:null).catch(()=>{PWwl=null;return null});
+  return PWwl;
+}
+async function pwUmwandeln(file,mitNr){
   if(!file)throw new Error("Bitte eine Word-Datei wählen.");
   if(file.size>PW_MAX)throw new Error("Die Datei ist grösser als 20 MB. Verkleinere in Word die Bilder (Datei → Bilder komprimieren) und versuch es nochmals.");
   if(!/\.docx$/i.test(file.name))throw new Error("Bitte eine Word-Datei (.docx) wählen. Alte .doc-Dateien zuerst in Word als .docx speichern.");
-  const m=await pwMammoth();
-  let r;try{r=await m.convertToHtml({arrayBuffer:await file.arrayBuffer()},{convertImage:m.images.imgElement(pwBild),styleMap:["p[style-name='Caption'] => p.pw-cap:fresh","p[style-name='Beschriftung'] => p.pw-cap:fresh"]})}
+  const m=await pwMammoth(),wl=mitNr?await pwWordLib():null;
+  let r,z=null;try{
+    let buf=await file.arrayBuffer();if(wl){z=await wl.markiert(buf);buf=z.buf}
+    r=await m.convertToHtml({arrayBuffer:buf},{convertImage:m.images.imgElement(pwBild),styleMap:["p[style-name='Caption'] => p.pw-cap:fresh","p[style-name='Beschriftung'] => p.pw-cap:fresh","p[style-name='caption'] => p.pw-cap:fresh","u => u","highlight => span.pw-m","r.pkrot => span.pw-f-rot","r.pkorange => span.pw-f-orange","r.pkgruen => span.pw-f-gruen","r.pkblau => span.pw-f-blau","r.pkviolett => span.pw-f-violett"]})}
   catch(e){throw new Error("Diese Datei konnte nicht gelesen werden. Ist es wirklich eine Word-Datei (.docx)?")}
-  const body=pwRein(r.value);pwUmbau(body);
+  const body=pwRein(r.value);if(z)wl.marken(body,z.jc);pwUmbau(body);
   const html=body.innerHTML,text=body.textContent.replace(/\s+/g," ").trim();
   if(!text)throw new Error("In dieser Datei steht kein Text.");
   if(html.length>PW_HTML_MAX)throw new Error("Die Lerndoku hat zu viele grosse Bilder. Verkleinere sie in Word und versuch es nochmals.");
@@ -264,12 +274,15 @@ function pwShareId(link){
   const u=new URL(link),rd=u.hostname==="onedrive.live.com"&&u.searchParams.get("redeem");if(rd&&/^[A-Za-z0-9_-]+$/.test(rd))return "u!"+rd;
   return "u!"+btoa(String.fromCharCode(...new TextEncoder().encode(link))).replace(/=+$/,"").replace(/\+/g,"-").replace(/\//g,"_");
 }
-/* OneDrive-Lerndoku: neusten Stand holen; hat sich das Word geändert, wird er als Kopie gespeichert (für ohne Internet und den Freigabe-Code) */
+/* OneDrive-Lerndoku: neusten Stand holen; hat sich das Word geändert, wird er als Kopie gespeichert (für ohne Internet und den Freigabe-Code).
+   Zuerst nur die Angaben (wenige Bytes): ist die Kopie noch aktuell, wird die Datei nicht nochmals geladen. */
 async function pwKopieAktuell(doc){
-  const r=await pwOdHolen(doc.od),x=pwLoad(),d=x.d[doc.id]||{};
-  if(doc.t&&r.stand&&d.ods===r.stand)return r;
+  const d=pwLoad().d[doc.id]||{};
+  if(doc.t&&d.ods&&d.odn){const o=await pwOdItem(doc.od);if(pwOdStand(o.item)===d.ods){const k=await pwIdbGet(doc.id);if(k&&k.html&&(+k.t||0)>=(+d.t||0))return {html:k.html,text:k.text||"",stand:d.ods}}}
+  const r=await pwOdHolen(doc.od);
+  if(doc.t&&r.stand&&d.ods===r.stand&&d.odn)return r;
   const a=await pwAblegen(doc.id,doc.name,{html:r.html,text:r.text||""}),y=pwLoad();
-  y.d[doc.id]={...(y.d[doc.id]||{}),t:a.t,ods:r.stand||""};pwSave(y);doc.t=a.t;
+  y.d[doc.id]={...(y.d[doc.id]||{}),t:a.t,ods:r.stand||"",odn:1};pwSave(y);doc.t=a.t;   /* odn: Kopie mit Absatz-Nummern und Farben */
   return r;
 }
 /* Beim Öffnen der Seite (und wenn sie wieder sichtbar wird): alle mit OneDrive verbundenen Lerndokus abgleichen, höchstens alle 20 Minuten */
@@ -280,36 +293,144 @@ async function pwKopienAuffrischen(){
 }
 setTimeout(pwKopienAuffrischen,8000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(pwKopienAuffrischen,3000)});
-async function pwOdHolen(link){
-  const mit=t=>({credentials:"omit",headers:{Authorization:"Badger "+t,Prefer:"autoredeem"}}),u=new URL(link),ids=[pwShareId(link)];
+const pwOdStand=i=>String(i&&i.lastModifiedDateTime||""),pwOdMit=(t,h)=>({credentials:"omit",headers:{Authorization:"Badger "+t,Prefer:"autoredeem",...h}});
+const pwFehler=(art,satz)=>Object.assign(new Error(satz),{art});
+/* nur die Angaben zur Datei: {item, wo (Adresse bei OneDrive), tok} */
+async function pwOdItem(link){
+  const u=new URL(link),ids=[pwShareId(link)];
   if(u.hostname==="1drv.ms"&&u.search){u.search="";ids.push(pwShareId(u.href))}
   let item=null,wo="",tok="";
   try{
     for(let n=0;n<2&&!item;n++){
       tok=await pwBadger(n>0);let abgelaufen=false;
       suche:for(const id of ids)for(const b of ["https://my.microsoftpersonalcontent.com/_api/v2.0/shares/","https://api.onedrive.com/v1.0/shares/"]){
-        const r=await fetch(b+id+"/driveItem",mit(tok));
+        const r=await fetch(b+id+"/driveItem",{...pwOdMit(tok),cache:"no-store"});
         if(r.ok){item=await r.json();wo=b+id;break suche}if(r.status===401){abgelaufen=true;break suche}}
       if(!abgelaufen)break;
     }
-  }catch(e){throw new Error("OneDrive ist gerade nicht erreichbar. Bist du online?")}
-  if(!item)throw new Error("OneDrive gibt die Datei nicht heraus. Prüfe in OneDrive bei «Teilen», dass «Jeder mit dem Link» eingestellt ist, und kopiere den Link neu.");
-  const name=String(item.name||"");
-  if(item.folder||!/\.docx$/i.test(name))throw new Error("Der Link zeigt nicht auf eine Word-Datei (.docx). Teile in OneDrive die Lerndoku selbst.");
-  if(+item.size>PW_MAX)throw new Error("Die Datei ist grösser als 20 MB. Verkleinere in Word die Bilder (Datei → Bilder komprimieren).");
-  /* darf man mit dem Link bearbeiten? Dann warnen (läuft nebenher, Fehler egal) */
-  const perm=fetch(wo+"/permission",mit(tok)).then(r=>r.ok?r.json():null).then(p=>!!(p&&Array.isArray(p.roles)&&p.roles.includes("write"))).catch(()=>false);
-  const stand=String(item.lastModifiedDateTime||""),c=PWodC[link];
-  if(c&&stand&&c.stand===stand)return {...c,bearbeiten:await perm};
-  let buf;
+  }catch(e){throw pwFehler("netz","OneDrive ist gerade nicht erreichbar. Bist du online?")}
+  if(!item)throw pwFehler("link","OneDrive gibt die Datei nicht heraus. Prüfe in OneDrive bei «Teilen», dass «Jeder mit dem Link» eingestellt ist, und kopiere den Link neu.");
+  if(item.folder||!/\.docx$/i.test(String(item.name||"")))throw pwFehler("link","Der Link zeigt nicht auf eine Word-Datei (.docx). Teile in OneDrive die Lerndoku selbst.");
+  if(+item.size>PW_MAX)throw pwFehler("gross","Die Datei ist grösser als 20 MB. Verkleinere in Word die Bilder (Datei → Bilder komprimieren).");
+  return {item,wo,tok};
+}
+async function pwOdBytes(o){
   try{
-    const dl=String(item["@content.downloadUrl"]||item["@microsoft.graph.downloadUrl"]||"");
+    const dl=String(o.item["@content.downloadUrl"]||o.item["@microsoft.graph.downloadUrl"]||"");
     let r=/^https:\/\//.test(dl)?await fetch(dl,{credentials:"omit"}).catch(()=>null):null;
-    if(!r||!r.ok)r=await fetch(wo+"/driveItem/content",mit(tok));
-    if(!r.ok)throw new Error(String(r.status));buf=await r.arrayBuffer();
-  }catch(e){throw new Error("Die Datei konnte nicht aus OneDrive geladen werden. Versuch es später nochmals.")}
-  const w=await pwUmwandeln(new File([buf],name));
-  PWodC[link]={html:w.html,text:w.text,stand};return {...PWodC[link],bearbeiten:await perm};
+    if(!r||!r.ok)r=await fetch(o.wo+"/driveItem/content",pwOdMit(o.tok));
+    if(!r.ok)throw new Error(String(r.status));return await r.arrayBuffer();
+  }catch(e){throw pwFehler("netz","Die Datei konnte nicht aus OneDrive geladen werden. Versuch es später nochmals.")}
+}
+/* darf man mit dem Link bearbeiten? null = nicht herausgefunden */
+const pwOdRecht=o=>fetch(o.wo+"/permission",pwOdMit(o.tok)).then(r=>r.ok?r.json():null).then(p=>p&&Array.isArray(p.roles)?p.roles.includes("write"):null).catch(()=>null);
+async function pwOdHolen(link){
+  const o=await pwOdItem(link),recht=pwOdRecht(o),stand=pwOdStand(o.item),etag=String(o.item.eTag||""),c=PWodC[link];
+  if(c&&stand&&c.stand===stand&&c.etag===etag)return {...c,bearbeiten:await recht};
+  const roh=await pwOdBytes(o),w=await pwUmwandeln(new File([roh],String(o.item.name)),true);
+  PWodC[link]={html:w.html,text:w.text,stand,etag,roh,name:String(o.item.name)};return {...PWodC[link],bearbeiten:await recht};
+}
+/* ---- Zurück ins Word schreiben ----
+   Geht mit einem Link «Kann bearbeiten», ohne Anmeldung bei Microsoft. OneDrive bekommt die Versionsmarke mit: Hat jemand die Datei inzwischen geändert,
+   lehnt es ab (412) und nichts ist passiert; dann kommen beide Änderungen zusammen (word.js) und es wird nochmals versucht. */
+const PW_STUECK=10*320*1024;   /* grosse Dateien in Stücken (Vielfaches von 320 KB, so will es OneDrive) */
+async function pwOdPut(o,buf){
+  const marke=o.item.eTag?{"If-Match":String(o.item.eTag)}:{};let r;
+  try{
+    if(buf.byteLength<=PW_STUECK)r=await fetch(o.wo+"/driveItem/content",{method:"PUT",...pwOdMit(o.tok,{"Content-Type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",...marke}),body:buf});
+    else{
+      r=await fetch(o.wo+"/driveItem/createUploadSession",{method:"POST",...pwOdMit(o.tok,{"Content-Type":"application/json",...marke}),body:'{"item":{"@name.conflictBehavior":"replace"}}'});
+      const j=r.ok?await r.json():null;
+      if(j&&/^https:\/\/([a-z0-9-]+\.)*(microsoftpersonalcontent|onedrive|1drv)\.com\//i.test(j.uploadUrl||""))for(let a=0;a<buf.byteLength;a+=PW_STUECK){
+        const e=Math.min(buf.byteLength,a+PW_STUECK);r=await fetch(j.uploadUrl,{method:"PUT",credentials:"omit",headers:{"Content-Range":"bytes "+a+"-"+(e-1)+"/"+buf.byteLength},body:buf.slice(a,e)});if(!r.ok)break}
+      else if(j)throw 0;
+    }
+  }catch(e){throw pwFehler("netz","OneDrive ist gerade nicht erreichbar.")}
+  if(r.ok){const j=await r.json().catch(()=>null);if(j&&+j.size&&+j.size!==buf.byteLength)throw pwFehler("netz","OneDrive hat nicht die ganze Datei bekommen.");return j}
+  if(r.status===412||r.status===409)throw pwFehler("neuer","Die Datei wurde gerade geändert.");
+  if(r.status===423)throw pwFehler("offen","Die Datei ist gerade in Word offen. Schliess sie dort, dann wird es von selber gespeichert.");
+  if(r.status===401||r.status===403)throw pwFehler("recht","Mit diesem Link darf die Seite nicht ins Word schreiben.");
+  throw pwFehler("netz","OneDrive nimmt die Datei gerade nicht an ("+r.status+").");
+}
+const pwAlsBody=h=>new DOMParser().parseFromString("<!doctype html><body>"+h+"</body>","text/html").body;
+async function pwWordSchreiben(link,st){   /* st: {roh, etag, basis, html} */
+  const wl=await pwWordLib();if(!wl)throw pwFehler("browser","Dieser Browser ist zu alt, um ins Word zu schreiben.");
+  const T=h=>pwAlsBody(h).textContent.replace(/\s+/g,"");
+  for(let n=0;;n++){
+    const o=await pwOdItem(link),jetzt=st.etag&&String(o.item.eTag||"")===st.etag?null:await pwOdBytes(o);
+    let r;try{r=await wl.schreiben(st.roh,jetzt,pwAlsBody(st.basis),pwAlsBody(st.html))}catch(e){throw pwFehler("kontrolle","Diese Änderung konnte nicht ins Word übernommen werden.")}
+    if(!r.buf)return {nichts:true};
+    /* Kontrolle vor dem Schreiben: steht in der neuen Datei wirklich genau dieser Text? (Vor dem ersten Titel ist Deckblatt, das zeigt die Seite nicht.) */
+    const k=await pwUmwandeln(new File([r.buf],"kontrolle.docx"),true).catch(()=>null),soll=T(st.html);
+    if(!k||!jetzt&&T(k.html)!==soll&&!soll.endsWith(T(k.html)))throw pwFehler("kontrolle","Diese Änderung konnte nicht sicher ins Word übernommen werden.");
+    try{await pwOdPut(o,r.buf);return {zusammen:!!jetzt}}
+    catch(e){if(e.art==="neuer"&&n<3)continue;throw e}
+  }
+}
+/* Noch nicht im Word (keine Verbindung, Datei gerade offen): bleibt auf dem Gerät und wird von selber nachgeholt */
+const pwOffen=id=>pwIdbGet("offen:"+id);
+const pwOffeneIds=()=>pwIdbRun("readonly",s=>s.getAllKeys()).then(k=>(k||[]).filter(x=>String(x).startsWith("offen:")).map(x=>x.slice(6))).catch(()=>[]);
+let PWnl=null;
+function pwNachholen(){
+  if(PWnl)return PWnl;if(window.PK_ANSICHT||navigator.onLine===false)return Promise.resolve(0);
+  return PWnl=(async()=>{let n=0;const ids=await pwOffeneIds();if(!ids.length)return 0;const docs=await pwDocs();
+    for(const id of ids){const st=await pwOffen(id),doc=docs.find(x=>x.id===id);if(!st)continue;if(!doc||!doc.od){if(!doc)pwIdbDel("offen:"+id);continue}if(PWC&&PWC.id===id&&PWC.edit)continue;
+      try{const r=await pwWordSchreiben(doc.od,st);await pwIdbDel("offen:"+id);n++;await pwKopieAktuell(doc).catch(()=>{});toast("«"+doc.name+"» steht jetzt auch im Word.");if(PWC&&PWC.id===id&&!PWC.edit){PWC.doc.t=doc.t;pwInhaltZeigen()}}
+      catch(e){if(st.grund!==e.message||st.art!==e.art)pwIdbPut({...st,grund:e.message,art:e.art||""}).catch(()=>{})}}
+    return n})().finally(()=>{PWnl=null});
+}
+setInterval(()=>{if(document.visibilityState==="visible")pwNachholen()},60000);setTimeout(pwNachholen,5000);
+addEventListener("online",()=>setTimeout(pwNachholen,1500));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(pwNachholen,1500)});
+/* «Bearbeiten» bei einer verbundenen Lerndoku: neusten Stand aus dem Word holen und direkt hier ändern */
+async function pwOdBearb(){
+  const doc=PWC.doc,box=$("pwInhalt"),k=$("pwBearb");if(k)k.disabled=true;
+  try{
+    let st=await pwOffen(doc.id),html;
+    if(st)html=st.html;   /* noch nicht im Word: dort weiterschreiben */
+    else{pwMsg("Der neuste Stand wird aus dem Word geholt …");
+      const r=await pwOdHolen(doc.od);if(!PWC||PWC.doc!==doc)return;
+      if(!await pwWordLib())throw new Error("Dieser Browser ist zu alt, um ins Word zu schreiben. Nimm «In Word öffnen».");
+      if(r.bearbeiten===false){pwMsg("");pwRechtKasten();return}
+      const b=pwRein(r.html);pwAnker(b);html=b.innerHTML;st={roh:r.roh,etag:r.etag,basis:html}}
+    const b=pwRein(html);box.replaceChildren(...b.childNodes);
+    /* ein nicht gespeicherter Entwurf gehört zu dem Stand im Word, aus dem er entstanden ist: den aufheben, sonst passen die Absätze nicht mehr */
+    const w0=await pwIdbGet("wort:"+doc.id),ent=await pwIdbGet("entwurf:"+doc.id);PWC.wortAlt=ent&&w0&&ent.wort===w0.etag&&w0.etag!==st.etag?w0:null;
+    PWC.word={roh:st.roh,etag:st.etag,basis:st.basis};await pwIdbPut({id:"wort:"+doc.id,...PWC.word,t:Date.now()}).catch(()=>{});
+    pwMsg("");pwEdit(true);
+  }catch(e){pwMsg(e.message||"Das hat nicht geklappt.",true)}
+  finally{const x=$("pwBearb");if(x)x.disabled=false}
+}
+/* Der Link darf nur anzeigen: in drei Schritten einen neuen einsetzen, danach geht es gleich los */
+function pwRechtKasten(){
+  $("pwRecht")?.remove();const w=$("pwBearbWahl");if(w)w.remove();
+  document.querySelector("#pwBox .pw-akt").insertAdjacentHTML("afterend",`<div class="pw-wahl" id="pwRecht" role="group" aria-labelledby="pwRechtT"><p id="pwRechtT"><b>Einmal einrichten: Die Seite braucht einen Link, mit dem sie ins Word schreiben darf.</b></p>
+<ol class="pw-msg pw-schritte"><li><a href="${esc(PWC.doc.od)}" target="_blank" rel="noopener noreferrer">Lerndoku in Word öffnen</a> und dort auf <b>«Teilen»</b> tippen.</li><li><b>«Jeder mit dem Link»</b> und <b>«Kann bearbeiten»</b> wählen, dann <b>«Link kopieren»</b>.</li><li>Den Link hier einfügen:</li></ol>
+<div class="pw-row"><input id="pwRechtLink" type="text" placeholder="Link aus OneDrive einfügen" autocomplete="off" aria-label="Link mit «Kann bearbeiten»"><button type="button" class="btn small primary" id="pwRechtOk">Weiter</button><button type="button" class="btn small" id="pwRechtAb">Abbrechen</button></div>
+<p class="pw-msg" id="pwRechtMsg" role="status"></p></div>`);$("pwRechtLink").focus();
+}
+/* Neuen Link prüfen: zeigt er auf eine Word-Datei, und darf er schreiben? */
+async function pwRechtLink(v,feld){
+  const u=pwOdLink(v);if(!u)throw new Error(pwLinkHilfe(v));
+  pwMsg("Der Link wird geprüft …",false,feld);const r=await pwOdHolen(u);return {u,r};
+}
+const pwLinkHilfe=v=>{const wie="In OneDrive bei der Lerndoku «Teilen» → «Link kopieren» wählen und den Link hier einfügen.";
+  return /docs\.live\.net/i.test(v)?"Das ist der Speicherort der Datei. "+wie:/sharepoint\.com/i.test(v)?"Links von einem Schul- oder Firmen-OneDrive (sharepoint.com) gehen hier leider nicht. Lade die Datei mit «Neue Version hochladen» hoch.":"Das ist kein Link von OneDrive. "+wie};
+/* «Speichern» bei einer verbundenen Lerndoku */
+async function pwWordSichern(html,text){
+  const doc=PWC.doc,st={id:"offen:"+doc.id,...PWC.word,html,text,t:Date.now()};
+  await pwIdbPut(st).catch(()=>{});   /* zuerst auf dem Gerät: geht das Fenster zu, ist nichts verloren */
+  let satz="",err=false;
+  try{
+    const r=await pwWordSchreiben(doc.od,st);await pwIdbDel("offen:"+doc.id);
+    satz=r.nichts?"Es gab nichts zu ändern.":r.zusammen?"Gespeichert, auch im Word. Dort hatte sich inzwischen auch etwas geändert, jetzt ist beides drin.":"Gespeichert, auch im Word.";
+  }catch(e){
+    if(e.art==="recht"){PWC.dirty=false;pwEntwurfWeg();await pwInhaltZeigen();pwRechtKasten();return}
+    pwIdbPut({...st,grund:e.message,art:e.art||""}).catch(()=>{});err=e.art==="kontrolle"||e.art==="browser";
+    satz=err?e.message:"";
+  }
+  pwEntwurfWeg();pwIdbDel("wort:"+doc.id);PWC.dirty=false;PWC.word=null;
+  await pwInhaltZeigen();if(satz)pwMsg(satz,err);
 }
 /* Text-Treffer: Pflanzen aus der eigenen Liste, deren lateinischer oder deutscher Name im Text steht */
 function pwTextTreffer(text,schon){
@@ -440,6 +561,8 @@ function pwTextTreffer(text,schon){
 .pw-doku .pw-a-c{text-align:center}.pw-doku .pw-a-r{text-align:right}.pw-doku figure.pw-a-c .pw-bilder{justify-content:center}.pw-doku figure.pw-a-r .pw-bilder{justify-content:flex-end}
 .pw-doku hr{border:0;border-top:2px solid var(--line);margin:18px 0}
 .pw-ptw{display:inline-flex;align-items:center;gap:3px;font-size:.85rem;color:var(--mute)}.pw-ptw input{width:58px;height:34px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+#pwPt{appearance:textfield;-moz-appearance:textfield}#pwPt::-webkit-inner-spin-button,#pwPt::-webkit-outer-spin-button{appearance:none;margin:0}
+.pw-kopfz .qhint{display:flex;flex-wrap:wrap;gap:0 16px;align-items:baseline}
 .pw-griff{position:fixed;z-index:12;width:18px;height:18px;border-radius:4px;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:nwse-resize;touch-action:none}.pw-griff[hidden]{display:none}
 ${Array.from({length:67},(_,i)=>`.pw-pt-${i+6}{font-size:${i+6}pt}`).join("")}
 .pw-sp{flex:1}.pw-stat{font-size:.8rem;color:var(--mute);margin-right:6px}
@@ -461,7 +584,10 @@ ${Array.from({length:67},(_,i)=>`.pw-pt-${i+6}{font-size:${i+6}pt}`).join("")}
 .pw-edit img{cursor:pointer}.pw-edit img.pw-sel{outline:4px solid var(--accent);outline-offset:2px}
 .pw-ansicht{display:flex;gap:6px;margin:10px 0}
 html[data-ansicht] .pw-od,html[data-ansicht] #pwInWord{display:none!important}.pw-wahl{margin:10px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card,rgba(255,255,255,.04))}.pw-wahl p{margin:0 0 8px}.pw-od{margin:26px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
-.pw-schritte{margin:6px 0 8px;padding-left:1.3em}.pw-schritte li{margin:2px 0}
+.pw-schritte{margin:6px 0 8px;padding-left:1.3em}.pw-schritte li{margin:4px 0}.pw-schritte a{color:var(--accent);font-weight:600}
+#pwRecht .pw-row input{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+#pwRecht,#pwBearbWahl,.pw-offen{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.pw-offen{margin:8px 0 18px;padding:12px 14px;color:var(--ink);font-size:.95rem;line-height:1.5}.pw-offen p{margin:0}
 .pw-od h3{font:500 1.05rem/1.2 var(--display);margin:0 0 4px}
 .pw-ref{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;font-size:.88rem;color:var(--mute)}
 /* Kopf der Startseite: Konto oben rechts, Lernen und Bereiche getrennt, Werkzeuge mit Luft */
@@ -541,9 +667,9 @@ async function pwDoku(id){
   PWC={id,doc,text:doc.text||"",ansicht:doc.od&&navigator.onLine!==false?"live":"gespeichert"};
   const dl=`<button type="button" class="btn small" id="pwWord">Word herunterladen</button>`+(doc.built&&!doc.t?`<a class="btn small" href="${esc(doc.pdf)}" target="_blank" rel="noopener">PDF</a>`:"");
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
-<div class="pw-kopfz">${doc.bild||doc.wahl||doc.foto?`<img class="pw-kb" src="${esc(pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(doc)} alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?" · selber erstellt":""} · <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
+<div class="pw-kopfz">${doc.bild||doc.wahl||doc.foto?`<img class="pw-kb" src="${esc(pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(doc)} alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?", selber erstellt":""} <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
 <div id="pwKopf" class="pw-form" hidden></div>
-<div class="pw-akt">${doc.od?`<a class="btn small primary" id="pwInWord" href="${esc(doc.od)}" target="_blank" rel="noopener noreferrer">In Word bearbeiten</a>`:""}${dl}<button type="button" class="btn small" id="pwBearb"${doc.od?" hidden":""}>Bearbeiten</button><button type="button" class="btn small" id="pwVerlauf" aria-expanded="false" aria-controls="pwVerl"${doc.od?" hidden":""}>Versionen</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion"${doc.od?" hidden":""}>Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+<div class="pw-akt"><button type="button" class="btn small primary" id="pwBearb">Bearbeiten</button>${doc.od?`<a class="btn small" id="pwInWord" href="${esc(doc.od)}" target="_blank" rel="noopener noreferrer">In Word öffnen</a>`:""}${dl}<button type="button" class="btn small" id="pwVerlauf" aria-expanded="false" aria-controls="pwVerl"${doc.od?" hidden":""}>Versionen</button><button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVersion"${doc.od?" hidden":""}>Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
 <section class="pw-verlauf" id="pwVerl" hidden aria-labelledby="pwVerT"></section>
 <section class="pw-pfl" aria-labelledby="pwPflT"><h3 id="pwPflT">Pflanzen in dieser Lerndoku</h3>
@@ -591,10 +717,10 @@ async function pwDoku(id){
 <div class="pw-kontext" id="pwTabLeiste" hidden><b>Tabelle</b><button type="button" class="chip" data-pw-tab="zeile">+ Zeile darunter</button><button type="button" class="chip" data-pw-tab="spalte">+ Spalte rechts</button><button type="button" class="chip" data-pw-tab="zeileweg">Zeile löschen</button><button type="button" class="chip" data-pw-tab="spalteweg">Spalte löschen</button><button type="button" class="chip danger" data-pw-tab="weg">Tabelle löschen</button></div>
 </div>
 <div class="pw-doku" id="pwInhalt"><p class="pw-msg">Wird geladen …</p></div>
-<section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Im Word bearbeiten: mit OneDrive verbinden (empfohlen)</h3>
-<p class="pw-msg">Liegt die Lerndoku in deinem OneDrive, zeigt die Seite immer den Stand aus Word. Ändern tust du sie dann nur noch im Word (Knopf «In Word bearbeiten»). So gehts:</p>
-<ol class="pw-msg pw-schritte"><li>In OneDrive bei der Lerndoku auf <b>«Teilen»</b> tippen.</li><li>Beim Stift-Symbol <b>«Kann anzeigen»</b> wählen.</li><li><b>«Link kopieren»</b> und den Link hier einfügen.</li></ol>
-<p class="pw-msg">Wer den Link kennt, kann die Lerndoku lesen. Mit «Kann anzeigen» kann sie niemand ändern. Leute mit deinem Freigabe-Code sehen den Link nie, nur den Inhalt.</p>${doc.od?`<p class="pw-msg">«Trennen»: Die Lerndoku bleibt mit dem letzten Stand hier, und du bearbeitest sie wieder auf der Seite.</p>`:""}
+<section class="pw-od" aria-labelledby="pwOdT"><h3 id="pwOdT">Mit Word verbinden (OneDrive)</h3>
+<p class="pw-msg">Dann gibt es nur eine Version: Was du im Word änderst, steht auf der Seite, und was du hier änderst, steht im Word. So gehts:</p>
+<ol class="pw-msg pw-schritte"><li>In OneDrive bei der Lerndoku auf <b>«Teilen»</b> tippen.</li><li><b>«Jeder mit dem Link»</b> und <b>«Kann bearbeiten»</b> wählen.</li><li><b>«Link kopieren»</b> und den Link hier einfügen.</li></ol>
+<p class="pw-msg">Der Link liegt nur in deinem Konto. Gib ihn nicht weiter: Wer ihn hat, kann die Datei ändern. Leute mit deinem Freigabe-Code sehen ihn nie, nur den Inhalt.</p>${doc.od?`<p class="pw-msg">«Trennen»: Die Lerndoku bleibt mit dem letzten Stand hier, ist aber nicht mehr mit dem Word verbunden.</p>`:""}
 <div class="pw-row"><input id="pwOd" type="text" placeholder="Link aus OneDrive einfügen" autocomplete="off" value="${esc(doc.od||"")}" aria-label="Freigabe-Link von OneDrive"><button type="button" class="btn small" id="pwOdOk">Verbinden</button>${doc.od?`<button type="button" class="btn small" id="pwOdWeg">Trennen</button>`:""}</div>
 <p class="pw-msg" id="pwOdMsg" role="status"></p></section>`;
   pwFotosEinsetzen(d);pwPflZeigen();await pwInhaltZeigen();
@@ -689,13 +815,15 @@ function pwAutoKapitel(){
 }
 async function pwInhaltZeigen(){
   const box=$("pwInhalt"),doc=PWC&&PWC.doc;if(!box||!doc)return;
-  $("pwAnsicht").innerHTML="";pwEdit(false);{const be=$("pwBearb");if(be)be.hidden=!!doc.od}
+  $("pwAnsicht").innerHTML="";pwEdit(false);{const be=$("pwBearb");if(be)be.hidden=false}
   if(doc.od){
-    /* mit OneDrive verbunden: es gibt nur das Word. Zuerst die Kopie zeigen (schnell, auch ohne Internet), dann mit Word abgleichen. */
-    let kopie=null;if(doc.t){try{const r=await pwInhalt(doc);if(r&&r.eigen&&r.html)kopie=r}catch(e){}}
+    /* mit OneDrive verbunden: es gibt nur eine Version. Zuerst die Kopie zeigen (schnell, auch ohne Internet), dann mit Word abgleichen. */
+    let kopie=null;const offen=await pwOffen(doc.id);if(doc.t){try{const r=await pwInhalt(doc);if(r&&r.eigen&&r.html)kopie=r}catch(e){}}
     if(!PWC||PWC.doc!==doc)return;
-    const zeig=(html,info)=>{const body=pwRein(html);pwAnker(body);box.replaceChildren(...body.childNodes);PWC.text=box.textContent.replace(/\s+/g," ").trim();box.insertAdjacentHTML("afterbegin",`<p class="pw-info" id="pwLive">${info}</p>`);pwAutoKapitel()};
+    const zeig=(html,info)=>{const body=pwRein(html);pwAnker(body);box.replaceChildren(...body.childNodes);PWC.text=box.textContent.replace(/\s+/g," ").trim();box.insertAdjacentHTML("afterbegin",info[0]==="<"?`<div class="pw-info pw-offen" id="pwLive">${info}</div>`:`<p class="pw-info" id="pwLive">${info}</p>`);pwAutoKapitel()};
     const wann=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("de-CH",{dateStyle:"medium",timeStyle:"short"})};
+    if(offen){   /* hier geändert, aber noch nicht im Word */
+      zeig(offen.html,`<p><b>Noch nicht im Word</b> (geändert am ${esc(wann(offen.t))}). ${esc(offen.grund||"Wird gerade gespeichert …")} ${offen.art==="kontrolle"||offen.art==="browser"?"Lade die Word-Datei mit deinen Änderungen herunter und lege sie selber ins OneDrive.":"Die Seite versucht es von selber weiter."}</p><div class="pw-row"><button type="button" class="btn small primary" id="pwOffenJetzt">Jetzt versuchen</button><button type="button" class="btn small" id="pwOffenDatei">Als Word-Datei herunterladen</button><button type="button" class="btn small danger" id="pwOffenWeg">Änderung verwerfen</button></div>`);return}
     if(kopie)zeig(kopie.html,"Aus Word (OneDrive). Wird mit Word abgeglichen …");else{$("pwToc").innerHTML="";box.innerHTML=`<p class="pw-msg">Wird aus Word (OneDrive) geholt …</p>`}
     let r;try{r=await pwKopieAktuell(doc)}catch(e){
       if(!PWC||PWC.doc!==doc)return;
@@ -704,7 +832,7 @@ async function pwInhaltZeigen(){
       return;
     }
     if(!PWC||PWC.doc!==doc)return;
-    zeig(r.html,`Aus Word (OneDrive)${wann(r.stand)?", zuletzt geändert am "+esc(wann(r.stand)):""}. Ändern kannst du sie mit «In Word bearbeiten».${r.bearbeiten?`<br><b>Achtung:</b> Mit diesem Link kann jeder die Datei ändern. Stell ihn in OneDrive bei «Teilen» auf «Kann anzeigen» und füge ihn hier neu ein.`:""}`);
+    zeig(r.html,`Mit Word verbunden${wann(r.stand)?", zuletzt geändert am "+esc(wann(r.stand)):""}. Du kannst hier oder im Word bearbeiten, es ist die gleiche Datei.`);
     return;
   }
   box.innerHTML=`<p class="pw-msg">Wird geladen …</p>`;
@@ -849,7 +977,7 @@ async function pwKlick(e){
   if(id==="pwSuchZu"){$("pwSuchLeiste").hidden=true;return}
   if(id==="pwSuchWeiter"){pwSuchen(false);return}
   if(id==="pwErsetzAlle"){pwSuchen(true);return}
-  if(id==="pwEntwurfHer"){pwSnap();const e=PWC.entwurf;if(e){$("pwInhalt").innerHTML=pwRein(e.html).innerHTML;pwGeaendert();pwMsg("Entwurf wiederhergestellt. Speichern nicht vergessen.")}$("pwEntwurfLeiste").hidden=true;return}
+  if(id==="pwEntwurfHer"){pwSnap();const e=PWC.entwurf;if(e){if(PWC.word&&PWC.wortAlt){const w=PWC.wortAlt;PWC.word={roh:w.roh,etag:w.etag,basis:w.basis};PWC.wortAlt=null;pwIdbPut({id:"wort:"+PWC.id,...PWC.word,t:Date.now()}).catch(()=>{})}$("pwInhalt").innerHTML=pwRein(e.html).innerHTML;pwGeaendert();pwMsg("Entwurf wiederhergestellt. Speichern nicht vergessen.")}$("pwEntwurfLeiste").hidden=true;return}
   if(id==="pwEntwurfWeg"){pwEntwurfWeg();$("pwEntwurfLeiste").hidden=true;return}
   if(id==="pwBildText"){pwSnap();const i=$("pwInhalt").querySelector("img.pw-sel");if(!i)return;let f=i.closest("figure");
     if(!f){f=document.createElement("figure");const g=document.createElement("div");g.className="pw-bilder";i.replaceWith(f);g.appendChild(i);f.appendChild(g)}
@@ -858,24 +986,35 @@ async function pwKlick(e){
   if(id==="pwBildNeu"){$("pwBildDatei").click();return}
   if(b.dataset.pwTab){pwSnap();pwTabelle(b.dataset.pwTab);pwGeaendert();pwKontext();return}
   /* Bearbeiten: zuerst das Word empfehlen (eine Version), auf der Seite nur als zweite Wahl */
+  if(id==="pwBearb"&&PWC.doc.od){pwOdBearb();return}
+  if(id==="pwRechtAb"){$("pwRecht")?.remove();return}
+  if(id==="pwRechtOk"){b.disabled=true;
+    try{const {u,r}=await pwRechtLink($("pwRechtLink").value,"pwRechtMsg");
+      if(r.bearbeiten===false)throw new Error("Dieser Link darf nur anzeigen. Wähl beim Teilen «Kann bearbeiten» und kopiere den Link nochmals.");
+      const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;const i=PWC.id;await pwDoku(i);if(PWC&&PWC.id===i){if(await pwOffen(i)){await pwNachholen();return}pwOdBearb()}}
+    catch(e){b.disabled=false;pwMsg(e.message||"Das hat nicht geklappt.",true,"pwRechtMsg")}return}
+  if(id==="pwOffenJetzt"){b.disabled=true;b.textContent="Wird versucht …";const n=await pwNachholen();if(PWC&&!PWC.edit){const st=await pwOffen(PWC.id);if(st&&st.art==="recht"){pwRechtKasten()}await pwInhaltZeigen();if(!n)pwMsg("Es geht noch nicht. Deine Änderung ist auf diesem Gerät gespeichert.")}return}
+  if(id==="pwOffenDatei"){const st=await pwOffen(PWC.id),wl=await pwWordLib();if(!st||!wl)return;try{const r=await wl.schreiben(st.roh,null,pwAlsBody(st.basis),pwAlsBody(st.html));pwDatei(r.buf||st.roh,PWC.doc.name)}catch(e){pwWord(PWC.doc).catch(()=>pwMsg("Das hat nicht geklappt.",true))}return}
+  if(id==="pwOffenWeg"){if(!arm(b))return;await pwIdbDel("offen:"+PWC.id);await pwInhaltZeigen();pwMsg("Änderung verworfen. Du siehst wieder den Stand aus dem Word.");return}
   if(id==="pwBearb"){const w=$("pwBearbWahl");if(w){w.remove();return}
-    b.closest(".pw-akt").insertAdjacentHTML("afterend",`<div class="pw-wahl" id="pwBearbWahl" role="group" aria-label="Wie bearbeiten?"><p><b>Am besten im Word bearbeiten.</b> Dann gibt es nur eine Version: Du änderst im Word, und die Seite zeigt es automatisch an.</p>
-<div class="pw-row"><button type="button" class="btn small primary" id="pwZuWord">Mit Word verbinden</button><button type="button" class="btn small" id="pwDochHier">Trotzdem hier bearbeiten</button></div>
-<p class="pw-msg">Was du hier auf der Seite änderst, ist nicht in deinem Word.</p></div>`);$("pwZuWord").focus();return}
+    b.closest(".pw-akt").insertAdjacentHTML("afterend",`<div class="pw-wahl" id="pwBearbWahl" role="group" aria-label="Wie bearbeiten?"><p><b>Diese Lerndoku ist noch nicht mit deinem Word verbunden.</b> Verbunden kannst du hier und im Word bearbeiten, und beide sind immer gleich.</p>
+<div class="pw-row"><button type="button" class="btn small primary" id="pwZuWord">Mit Word verbinden</button><button type="button" class="btn small" id="pwDochHier">Nur hier bearbeiten</button></div>
+<p class="pw-msg">Mit «Nur hier» steht die Änderung nicht in deinem Word.</p></div>`);$("pwZuWord").focus();return}
   if(id==="pwZuWord"){$("pwBearbWahl")?.remove();const f=$("pwOd");if(f){f.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});f.focus({preventScroll:true})}return}
   if(id==="pwDochHier"){$("pwBearbWahl")?.remove();pwEdit(true);return}
-  if(id==="pwAbbr"){if(PWC.dirty&&!arm(b))return;PWC.dirty=false;pwEntwurfWeg();pwInhaltZeigen();return}
+  if(id==="pwAbbr"){if(PWC.dirty&&!arm(b))return;PWC.dirty=false;PWC.word=null;pwEntwurfWeg();pwInhaltZeigen();return}
   if(id==="pwBildWeg"){pwSnap();const i=$("pwInhalt").querySelector("img.pw-sel");if(!i){pwMsg("Tippe zuerst auf ein Bild.",true);return}const f=i.closest("figure");i.remove();if(f&&!f.querySelector("img")&&!f.textContent.trim())f.remove();pwGeaendert();pwKontext();return}
   if(id==="pwSpeichern"){
     const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-info,.pw-auto").forEach(x=>x.remove());c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));c.querySelectorAll(".pw-neu").forEach(x=>x.classList.remove("pw-neu"));pwFontWeg(c);
     const body=pwRein(c.innerHTML),html=body.innerHTML,text=body.textContent.replace(/\s+/g," ").trim();
     if(!text){pwMsg("Die Lerndoku ist leer. Mit «Abbrechen» holst du den Text zurück.",true);return}
     b.disabled=true;
+    if(PWC.word){pwMsg("Wird ins Word geschrieben …");$("pwStat").textContent="Wird ins Word geschrieben …";try{await pwWordSichern(html,text)}finally{b.disabled=false}return}
     try{const a=await pwAblegen(PWC.id,PWC.doc.name,{html,text}),x=pwLoad();pwEntwurfWeg();x.d[PWC.id]={...(x.d[PWC.id]||{}),t:a.t};if(PWC.doc.own)Object.assign(x.d[PWC.id],{own:1,name:PWC.doc.name,herkunft:PWC.doc.herkunft});pwSave(x);
       const i=PWC.id;await pwDoku(i);PWC.ansicht="gespeichert";await pwInhaltZeigen();pwMsg("Änderungen gespeichert. "+a.satz)}
     catch(err){pwMsg(err.message||"Speichern hat nicht geklappt.",true);b.disabled=false}
     return}
-  if(id==="pwWord"){b.disabled=true;pwMsg("Word-Datei wird erstellt …");try{await pwWord(PWC.doc);pwMsg("")}catch(err){pwMsg(err.message||"Das hat nicht geklappt.",true)}b.disabled=false;return}
+  if(id==="pwWord"){b.disabled=true;pwMsg("Word-Datei wird geholt …");try{if(PWC.doc.od&&!PWC.edit){const x=await pwOdItem(PWC.doc.od);pwDatei(await pwOdBytes(x),PWC.doc.name)}else await pwWord(PWC.doc);pwMsg("")}catch(err){pwMsg(err.message||"Das hat nicht geklappt.",true)}b.disabled=false;return}
   if(id==="pwDruck"){const live=!$("pwInhalt").querySelector("iframe");pwDrucken(pwDruckHtml(PWC.doc,pwPflanzen(o(),PWC.id),live?`<h2>Lerndoku</h2>`+(()=>{const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-auto,.pw-info").forEach(x=>x.remove());/* eigene Sprungmarken: so gehen die Links im Inhaltsverzeichnis auch im gespeicherten PDF */c.querySelectorAll("[id]").forEach(x=>{x.id="d-"+x.id});c.querySelectorAll("a[href^='#']").forEach(x=>x.setAttribute("href","#d-"+x.getAttribute("href").slice(1)));return c.innerHTML})().replace(/<button[^>]*>.*?<\/button>/g,""):""));return}
   if(id==="pwVersion"){$("pwFile").click();return}
   if(id==="pwOrig"){if(!arm(b))return;const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].t;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwIdbDel(PWC.id);pwFsDel(PWC.id);pwDoku(PWC.id);return}
@@ -886,14 +1025,14 @@ async function pwKlick(e){
     box.insertAdjacentHTML("afterbegin",`<p class="pw-info pw-vinfo">Du siehst die ältere Version vom ${esc(pwVerZeit(t))}. <button type="button" class="pw-zur" data-pw-vwie="${q}:${t}">Diese wiederherstellen</button> · <button type="button" class="pw-zur" id="pwVzur">Zurück zur aktuellen</button></p>`);
     const be=$("pwBearb");if(be)be.hidden=true;box.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return}
   if(id==="pwVzur"){await pwInhaltZeigen();return}
-  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);pwIdbDel("entwurf:"+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);pkDokuWeg(dId);pwVerKontoWeg(dId);toast("Lerndoku gelöscht.");pwOpen();return}
+  if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);for(const k of ["entwurf:","wort:","offen:"])pwIdbDel(k+dId);pwFsDel(dId);pwIdbDel("titel-"+dId);pwFsDel("titel-"+dId);pkDokuWeg(dId);pwVerKontoWeg(dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
-    const v=$("pwOd").value,u=pwOdLink(v),wie="In OneDrive bei der Lerndoku «Teilen» → «Link kopieren» wählen und den Link hier einfügen.";
-    if(!u){pwMsg(/docs\.live\.net/i.test(v)?"Das ist der Speicherort der Datei. "+wie:/sharepoint\.com/i.test(v)?"Links von einem Schul- oder Firmen-OneDrive (sharepoint.com) gehen hier leider nicht. Lade die Datei mit «Neue Version hochladen» hoch.":"Das ist kein Link von OneDrive. "+wie,true,"pwOdMsg");return}
-    b.disabled=true;pwMsg("Die Datei wird aus OneDrive geholt …",false,"pwOdMsg");
-    try{await pwOdHolen(u)}catch(e){b.disabled=false;pwMsg(e.message,true,"pwOdMsg");return}
-    const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;await pwDoku(PWC.id);return}
-  if(id==="pwOdWeg"){const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].od;delete x.d[PWC.id].ods;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwDoku(PWC.id);return}
+    b.disabled=true;
+    try{const {u,r}=await pwRechtLink($("pwOd").value,"pwOdMsg"),x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;await pwDoku(PWC.id);
+      pwMsg(r.bearbeiten===false?"Verbunden. Dieser Link darf nur anzeigen: Zum Bearbeiten hier braucht es einen mit «Kann bearbeiten».":"Verbunden. Du kannst jetzt hier und im Word bearbeiten.")}
+    catch(e){b.disabled=false;pwMsg(e.message,true,"pwOdMsg")}
+    return}
+  if(id==="pwOdWeg"){const x=o();if(x.d[PWC.id]){delete x.d[PWC.id].od;delete x.d[PWC.id].ods;delete x.d[PWC.id].odn;if(!Object.keys(x.d[PWC.id]).length)delete x.d[PWC.id];pwSave(x)}pwDoku(PWC.id);return}
 }
 /* Auswahl im Text merken (Knöpfe und Zahlenfelder nehmen sonst den Fokus weg) */
 document.addEventListener("selectionchange",()=>{if(!PWC||!PWC.edit)return;pwAuswahlMerken();pwKontext()});
@@ -969,7 +1108,7 @@ function pwSuchen(ersetzen){
 }
 /* Zwischenspeicher: alle paar Sekunden auf dem Gerät (IndexedDB «entwurf:id»), damit nichts verloren geht */
 let PWet=0;
-function pwEntwurfMerken(){clearTimeout(PWet);PWet=setTimeout(()=>{if(!PWC||!PWC.edit||!PWC.dirty)return;const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));pwFontWeg(c);pwIdbPut({id:"entwurf:"+PWC.id,html:c.innerHTML,t:Date.now()}).catch(()=>{})},1500)}
+function pwEntwurfMerken(){clearTimeout(PWet);PWet=setTimeout(()=>{if(!PWC||!PWC.edit||!PWC.dirty)return;const c=$("pwInhalt").cloneNode(true);c.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));pwFontWeg(c);pwIdbPut({id:"entwurf:"+PWC.id,html:c.innerHTML,t:Date.now(),wort:PWC.word?PWC.word.etag:""}).catch(()=>{})},1500)}
 function pwEntwurfWeg(){clearTimeout(PWet);if(PWC)pwIdbDel("entwurf:"+PWC.id)}
 function pwWoerter(){const t=($("pwInhalt").innerText||"").trim();return t?t.split(/\s+/).length:0}
 function pwSchriftPt(n){
@@ -1039,10 +1178,11 @@ function pwEdit(an){
   ["pwBildLeiste","pwTabLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});
   ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});
   if(an){const i=box.querySelector(".pw-info");if(i)i.remove();$("pwBox").scrollTop=0;box.focus({preventScroll:true});const st2=$("pwStat");if(st2)st2.textContent=pwWoerter().toLocaleString("de-CH")+" Wörter";
-    const id=PWC.id;pwIdbGet("entwurf:"+id).then(e=>{if(!e||!PWC||PWC.id!==id||!PWC.edit||e.t<=(+PWC.doc.t||0))return;PWC.entwurf=e;$("pwEntwurfInfo").textContent="Du hast am "+new Date(e.t).toLocaleString("de-CH",{dateStyle:"short",timeStyle:"short"})+" etwas geändert und nicht gespeichert.";$("pwEntwurfLeiste").hidden=false})}
+    const id=PWC.id;pwIdbGet("entwurf:"+id).then(e=>{if(!e||!PWC||PWC.id!==id||!PWC.edit||!PWC.word&&e.t<=(+PWC.doc.t||0))return;PWC.entwurf=e;$("pwEntwurfInfo").textContent="Du hast am "+new Date(e.t).toLocaleString("de-CH",{dateStyle:"short",timeStyle:"short"})+" etwas geändert und nicht gespeichert.";$("pwEntwurfLeiste").hidden=false})}
   else box.querySelectorAll(".pw-sel").forEach(x=>x.classList.remove("pw-sel"));
 }
 /* Word-Datei aus der Version, die man gerade sieht (auch nach dem Bearbeiten): mit der Bibliothek «docx» im Browser */
+function pwDatei(buf,name){const u=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})),a=document.createElement("a");a.href=u;a.download=(name.replace(/[^\p{L}\d -]+/gu,"").trim()||"Lerndoku")+".docx";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
 function pwLib(src,name){if(window[name])return Promise.resolve(window[name]);return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=()=>window[name]?res(window[name]):rej(new Error("x"));s.onerror=()=>rej(new Error("Das Programm für Word konnte nicht geladen werden. Bist du online?"));document.head.appendChild(s)})}
 async function pwBildDaten(img){
   const src=img.getAttribute("src")||"";

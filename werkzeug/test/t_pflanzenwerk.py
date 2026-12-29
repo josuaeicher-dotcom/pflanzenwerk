@@ -204,14 +204,14 @@ try:
             ok("Live-Stand aus Word" in inh and "Neu geschrieben" in inh and "Deckblatt" not in inh, "Josua: verbundene Lerndoku zeigt die Word-Datei aus OneDrive")
             ok(pg.evaluate("!window.HACK") and pg.locator("#pwInhalt script, #pwInhalt iframe").count() == 0, "Josua: Inhalt aus Word ist bereinigt (kein Skript, kein Fenster)")
             ok(MS["n401"] >= 1 and MS["tok"] - t0 == 1, f"Josua: abgelaufener Gast-Schlüssel wird einmal erneuert ({MS['n401']} × 401, {MS['tok'] - t0} neu)")
-            ok(pg.locator("[data-pw-ansicht]").count() == 0 and pg.locator("#pwInWord").get_attribute("href") == LINK and pg.locator("#pwBearb").is_hidden() and pg.locator("#pwVersion").is_hidden() and pg.locator("#pwVerlauf").is_hidden(),
-               "Josua: eine Version: kein Umschalter, kein Bearbeiten/Hochladen, Knopf «In Word bearbeiten»")
-            ok("Kann anzeigen" in pg.locator("#pwLive").inner_text(), "Josua: Warnung bei Link zum Bearbeiten")
+            ok(pg.locator("[data-pw-ansicht]").count() == 0 and pg.locator("#pwInWord").get_attribute("href") == LINK and pg.locator("#pwBearb").is_visible() and pg.locator("#pwVersion").is_hidden() and pg.locator("#pwVerlauf").is_hidden(),
+               "Josua: eine Version: kein Umschalter, kein Hochladen, «Bearbeiten» und «In Word öffnen»")
+            ok("hier oder im Word bearbeiten" in pg.locator("#pwLive").inner_text(), "Josua: sagt, dass man hier und im Word bearbeiten kann")
             dd = pg.evaluate("(JSON.parse(localStorage.getItem('pk:pw')||'{}').d||{}).topfen||{}")
             ok(dd.get("od") == LINK and dd.get("t", 0) > 0 and dd.get("ods") == "2026-12-14T12:30:00Z", "Josua: Link und Kopie vom Word-Stand gespeichert " + json.dumps(dd)[:120])
             n_dl = MS["dl"]; MS["roles"] = ["read"]
             pg.click("#pwZurueck"); pg.wait_for_timeout(500); pg.click(".pw-k[data-pw='topfen']"); pg.wait_for_timeout(1500)
-            ok("Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text() and MS["dl"] == n_dl and "Kann anzeigen" not in pg.locator("#pwLive").inner_text(), "Josua: unveränderte Datei wird nicht nochmals geladen, keine Warnung bei «Kann anzeigen»")
+            ok("Live-Stand aus Word" in pg.locator("#pwInhalt").inner_text() and MS["dl"] == n_dl, "Josua: unveränderte Datei wird nicht nochmals geladen")
             MS["name"] = "Topfen.pdf"
             m = pg.evaluate("pwOdHolen('" + LINK + "').then(()=>'ok',e=>e.message)")
             ok("Word-Datei" in m, f"Josua: Link auf eine andere Datei wird erkannt ({m})")
@@ -262,7 +262,7 @@ try:
             pg.evaluate(f"pwSetzen(['{pid}'],true)"); pg.wait_for_timeout(200)
             ok(pg.locator("#pwInhalt .pw-auto").count() == 1, "Josua: Pflanzen-Kapitel auch in der gespeicherten Ansicht")
             pg.click("#pwBearb"); pg.wait_for_timeout(300)
-            ok(pg.locator("#pwBearbWahl").is_visible() and "Word" in pg.locator("#pwBearbWahl").inner_text() and not pg.evaluate("document.getElementById('pwInhalt').isContentEditable"), "Josua: «Bearbeiten» empfiehlt zuerst das Word, die Seite ist noch nicht im Bearbeiten")
+            ok(pg.locator("#pwBearbWahl").is_visible() and "Word" in pg.locator("#pwBearbWahl").inner_text() and not pg.evaluate("document.getElementById('pwInhalt').isContentEditable"), "Josua: nicht verbunden: «Bearbeiten» bietet zuerst das Verbinden an, die Seite ist noch nicht im Bearbeiten")
             pg.click("#pwZuWord"); pg.wait_for_timeout(400)
             ok(pg.evaluate("document.activeElement && document.activeElement.id") == "pwOd" and pg.locator("#pwBearbWahl").count() == 0, "Josua: «Mit Word verbinden» springt zum Link-Feld")
             pg.click("#pwBearb"); pg.wait_for_timeout(300); pg.click("#pwDochHier"); pg.wait_for_timeout(300)

@@ -5,6 +5,8 @@ import subprocess, time
 from playwright.sync_api import sync_playwright
 SRV = [(str(JOSUA), 8821), (str(NURIA), 8822), (str(CLAUDE_J.parent), 8823)]
 PAGES = {"Josua": "http://127.0.0.1:8821/index.html", "Nuria": "http://127.0.0.1:8822/index.html", "Josua-Claude": "http://127.0.0.1:8823/"+CLAUDE_J.name+"", "Nuria-Claude": "http://127.0.0.1:8822/werkzeug/claude_index.html"}
+if not CLAUDE_J.exists(): PAGES.pop("Josua-Claude"); SRV.pop()   # die Claude-Version liegt nicht im Repo
+if not (NURIA / "werkzeug/claude_index.html").exists(): PAGES.pop("Nuria-Claude")
 procs = [subprocess.Popen(["python3", "-m", "http.server", str(pt), "--bind", "127.0.0.1"], cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for d, pt in SRV]
 time.sleep(1.2); fails = 0
 def ok(c, m):
