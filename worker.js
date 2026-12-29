@@ -804,7 +804,8 @@ ${text}`;
   try {
     let F = [], last = null, da = false;
     for (const m of FREE_MODELS) { try { F = fragenPruefen(liste(await pwFrage(env, m, prompt)), text, alt); da = true; if (F.length) break; } catch (e) { if (!last || !isLimit(last)) last = e; } }
-    if (!F.length && last) { const t = await textReserve(env, ctx, "angaben", prompt, last); if (t && t.text) { da = true; F = fragenPruefen(liste(t.text), text, alt); } }
+    if (da) textReserve(env, ctx, "fragen", prompt);   /* nur zählen, für die KI-Übersicht */
+    if (!F.length && last) { const t = await textReserve(env, ctx, "fragen", prompt, last); if (t && t.text) { da = true; F = fragenPruefen(liste(t.text), text, alt); } }
     if (!F.length && !da) throw last;
     return Response.json(F.length ? { fragen: F.slice(0, n) } : { fragen: [], grund: "Die KI hat zu diesem Teil keine brauchbare Frage gefunden." }, kopf);
   } catch (e) { return new Response(String(e && e.message || e).slice(0, 200), { status: isLimit(e) ? 429 : 502 }); }
@@ -848,7 +849,8 @@ ${A.map(x => x.n + ") " + x.t).join("\n")}`;
   try {
     let F = null, last = null; const weg = new Set();   /* wer gesucht hat oder nicht antwortet, prüft nicht */
     for (const m of FREE_MODELS) { weg.add(m); try { const l = lies(await pwFrage(env, m, prompt), "fehler"); if (l) { F = korrekturenPruefen(l, A); break; } } catch (e) { if (!last || !isLimit(last)) last = e; } }
-    if (!F && last) { const t = await textReserve(env, ctx, "angaben", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) F = korrekturenPruefen(l, A); }
+    if (F) textReserve(env, ctx, "korrektur", prompt);
+    if (!F && last) { const t = await textReserve(env, ctx, "korrektur", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) F = korrekturenPruefen(l, A); }
     if (!F) { if (last) throw last; return Response.json({ fehler: [], geprueft: false, grund: "Die KI hat keine brauchbare Antwort gegeben." }, kopf); }
     if (!F.length) return Response.json({ fehler: [], geprueft: true }, kopf);
     const zwei = `Prüfe streng diese Korrekturen eines deutschen Textes (Schweizer Schreibweise mit «ss»). Eine Korrektur ist nur gut, wenn vorher wirklich ein Fehler da war und es nachher richtig ist, mit gleichem Sinn.
@@ -1012,7 +1014,7 @@ async function kiFrage(env, ki, frage, bild, maxTok) {
 /* bezahlte KI im Minutentakt: so viele Fotos pro Durchgang, mit so viel Abstand (ms) */
 const BEZ_LAUF = 3, BEZ_ABSTAND = 4e3;
 const CF_NEURONEN = 10000, CF_FAKTOR = 35, CF_E = { angaben: 6, pruefen: 8 }, FOTOS_PRO_PFLANZE = 12, ANGABEN_E = 6;
-const RESERVE_NAMEN = KI_LISTE.map(k => k.name.replace(/ \(.*\)/, "")).join(" → ");
+const RESERVE_NAMEN = KI_LISTE.filter(k => !k.eingestellt).map(k => k.name.replace(/ \(.*\)/, "")).join(" → ");
 /* mehr Fotos pro Tag schafft die Seite nicht (Nachtschicht ca. 4 pro Minute × 3 Std. + Klicks beim Lernen) */
 const FOTOS_TAG_MAX = 1000;
 /* Cron der Tagesprüfung (wrangler.jsonc): jede Minute, 05 bis 21 Uhr Schweizer Zeit */
@@ -1907,9 +1909,9 @@ export class FotoGedaechtnis extends DurableObject {
   /* Texte (Angaben ausfüllen, «Stimmt etwas nicht?»): Cloudflare läuft im Worker; hier wird gezählt,
      ein Cloudflare-Limit gemerkt und bei Limit die Reserve-KIs gefragt */
   async text(b) {
-    const art = b && b.art === "pruefen" ? "pruefen" : "angaben";
+    const art = b && ["pruefen", "fragen", "korrektur"].includes(b.art) ? b.art : "angaben";
     if (b && b.cfFehler) this.cfFehler(String(b.cfFehler));
-    if (b && b.cfOk) { this.zaehleViele({ [art]: 1, cfE: CF_E[art], [art + "Cf"]: 1 }); return { ok: true }; }
+    if (b && b.cfOk) { this.zaehleViele({ [art]: 1, cfE: CF_E[art] || CF_E.angaben, [art + "Cf"]: 1 }); return { ok: true }; }
     const p = String(b && b.prompt || "").slice(0, 24000);
     /* öffentlich erreichbar: höchstens 100 Reserve-Texte pro Tag, damit genug für die Fotos bleibt */
     if (p && (+this.zaehler().reserveText || 0) >= RESERVE_TEXT_MAX) { this.zaehle(art + "Leer"); return null; }
@@ -2545,6 +2547,8 @@ ${wert("Zu unklar, aussortiert", nf(H.rUneinig), "", "drei KIs, drei Meinungen")
 ${wert("Gemini hat allein entschieden", nf(H.rAllein), "", "wenn keine Gratis-KI frei war")}
 ${wert("Angaben ausfüllen", `${nf(H.angaben)} Mal`, z(H.angabenLeer) ? `${nf(H.angabenLeer)} Mal ohne freie KI` : "", "/api/angaben")}
 ${wert("«Stimmt etwas nicht?»", `${nf(H.pruefen)} Mal`, z(H.pruefenLeer) ? `${nf(H.pruefenLeer)} Mal ohne freie KI` : "", "/api/pruefen")}
+${wert("«Mich abfragen»", `${nf(H.fragen)} Mal`, z(H.fragenLeer) ? `${nf(H.fragenLeer)} Mal ohne freie KI` : "", "/api/pw-fragen")}
+${wert("Rechtschreibung prüfen", `${nf(H.korrektur)} Mal`, z(H.korrekturLeer) ? `${nf(H.korrekturLeer)} Mal ohne freie KI` : "", "/api/pw-korrektur")}
 ${wert("Karteikarten-Wahl", `${nf(H.wahl)} Noten`, "", "das beste Foto pro Karte")}
 ${wert("Lern-Erinnerungen", `${nf(s.erinnerungen)} ${ein(s.erinnerungen, "Gerät", "Geräte")}`, z(H.push) ? `heute ${nf(H.push)} Mal erinnert` : "", "Nachricht zur gewählten Zeit")}
 ${wert("Fehler bei Anfragen", nf(H.fehler), "", "danach springt eine andere KI ein")}

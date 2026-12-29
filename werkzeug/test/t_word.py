@@ -136,6 +136,12 @@ try:
             ok("GROSS" in docx_text(od.b) and od.sitzung == 2 and len(od.b) > 5_000_000, f"{n} grosse Datei in {od.sitzung} Stücken gespeichert")
         with pg.expect_download() as dl: pfade.mehr(pg, "#pwWord")
         ok(open(dl.value.path(), "rb").read() == od.b, f"{n} «Word herunterladen» gibt die echte Datei")
+        # auf der Seite geänderte Lerndoku verbinden: zuerst warnen, sonst wäre die eigene Version plötzlich weg
+        pg.evaluate("async()=>{const o=pwLoad();o.d.e9verb={name:'Verbinden Test',herkunft:'Lerndoku',own:1,t:7};await pwIdbPut({id:'e9verb',html:'<h2>1. Nur hier</h2><p>Das steht nur auf der Seite und nicht im Word.</p>',text:'',t:7,name:'x'});pwSave(o);await pwOpen('e9verb')}")
+        pg.fill("#pwOd", LINK); pg.click("#pwOdOk"); pg.wait_for_function("()=>/verschieden/.test(document.getElementById('pwOdMsg').textContent)", timeout=9000)
+        ok(pg.evaluate("!pwLoad().d.e9verb.od") and "Das steht nur auf der Seite" in pg.inner_text("#pwInhalt") and "Trotzdem" in pg.inner_text("#pwOdOk"), f"{n} Seite und Word sind verschieden: fragt zuerst nach")
+        pg.click("#pwOdOk"); pg.wait_for_function("()=>/^Verbunden/.test((document.getElementById('pwMsg')||{}).textContent||'')", timeout=9000); pg.wait_for_function("()=>document.getElementById('pwInhalt').textContent.includes('Einleitung')", timeout=9000)
+        ok(pg.evaluate("pwLoad().d.e9verb.od") == LINK and pg.evaluate("async()=>(await pwVerAlle('e9verb')).length") >= 1, f"{n} zweiter Tipp verbindet, die eigene Version bleibt bei den älteren Versionen")
         ok(pg.evaluate("()=>document.getElementById('pwBox').scrollWidth<=document.getElementById('pwBox').clientWidth+1") and not errs, f"{n} nichts ragt hinaus, keine JS-Fehler {errs[:2]}")
         ctx.close()
     b.close()

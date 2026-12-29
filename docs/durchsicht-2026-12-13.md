@@ -145,3 +145,15 @@ Gefundene Fehler
 
 ## Nachtrag 23.12. nachmittags
 - **Reihe «In der Gärtnerei» gelöscht** (Wunsch von Josua), auf beiden Seiten und überall, wo ihre Fotos vorkamen. Die falschen Internet-Fotos bleiben ausgeblendet, zehn Gemüse bei Nuria behalten ihre eigenen Fotos unter «Ganze Pflanze». Test `t_kultur.py` prüft jetzt, dass nichts davon übrig ist.
+
+## Nachtrag 29.12.
+Neu
+- Verbundene Lerndokus auf der Seite bearbeiten, die Änderung steht in der Word-Datei (`word.js`).
+- Suche in allen Lerndokus, «Mich abfragen», «Rechtschreibung prüfen», Lerndokus ohne Internet lesen.
+- Blütenkalender, Rechner mit Rechenweg und Aufgaben, Lernspiel «Paare finden».
+Weg
+- CheapLLM (keine Gratis-Stufe mehr), alte Stile im Pflanzenwerk, Knöpfe der Lerndoku ins Menü «Mehr».
+Gefundene Fehler
+- Offline-Speicher: Dauerte ein Bild oder ein Programmteil bei schlechtem Netz länger als zwei Sekunden, kam stattdessen die Startseite. Das Bild blieb leer, das Word-Programm ging nicht. `t_sw_langsam.py`.
+- Rätsel des Tages: Bei Pflanzen, die auf Deutsch gleich heissen (Ginkgo, Phlox, Diascia), stand die Lösung schon im letzten Hinweis, bei Ananas im Familiennamen. `t_raetsel.py`.
+- Felder im Konto-Fenster hatten noch den rohen Browser-Rahmen.

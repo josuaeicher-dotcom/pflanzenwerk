@@ -5,7 +5,7 @@ import pfade
 from playwright.sync_api import sync_playwright
 
 procs, PAGES = pfade.seiten(9261, claude=False)
-fails = 0
+AXE = pfade.axe(); fails = 0
 def ok(c, m):
     global fails
     print(("ok " if c else "FAIL ") + m)
@@ -49,6 +49,7 @@ try:
         pg.fill("#pwFrIn", " ".join(a.split()[:3])); pg.click("#pwFrAuf")
         ok(pg.locator("#pwFrLoes").is_visible() and a in pg.inner_text("#pwFrLoes") and pg.locator("#pwFrAuf").is_hidden(), f"{w} «Antwort zeigen» zeigt Antwort und Satz aus der Lerndoku")
         ok("fehlt" in pg.inner_text("#pwFrLoes") and [x for x in a.strip(".").split()[3:] if len(x) > 4 and x != "sonst"][-1] in pg.inner_text("#pwFrFehlt"), f"{w} zeigt, was in der eigenen Antwort noch fehlt: {pg.inner_text('#pwFrFehlt')[:70]}")
+        r = pg.evaluate(AXE + ";axe.run('#pwBox',{runOnly:['wcag2a','wcag2aa']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes[0].html.slice(0,140)))"); ok(not r, f"{w} Barrierefreiheit {r[:3]}")
         pg.click("#pwFrNein"); pg.wait_for_timeout(60); ok("Frage 2 von 3" in pg.inner_text("#pwBox") and frage() != erste and pg.input_value("#pwFrIn") == "", f"{w} «Nochmals üben»: nächste Frage, leeres Feld")
         for _ in range(2): pg.click("#pwFrAuf"); pg.click("#pwFrJa"); pg.wait_for_timeout(60)
         ok(frage() == erste and "nochmals" in pg.inner_text("#pwBox").lower(), f"{w} die nicht gewusste kommt am Schluss nochmals")

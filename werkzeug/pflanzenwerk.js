@@ -471,9 +471,12 @@ function pwTextTreffer(text,schon){
 #pwTreffer>.pw-msg{margin-top:10px}.pw-t-doku{margin:18px 0 0}.pw-t-doku h3{margin:0;font-size:1.05rem}.pw-t-doku h3 button{background:none;border:0;padding:6px 0;color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer}
 .pw-t,.pw-t-mehr{display:block;width:100%;margin:6px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem;line-height:1.45;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .pw-t small{display:block;color:var(--mute);font-size:.82rem}.pw-t:hover,.pw-t-doku h3 button:hover{text-decoration:underline;text-underline-offset:3px}.pw-t-mehr{width:auto;border-color:transparent;background:none;padding:8px 0;color:var(--accent);text-decoration:underline}
-#pwKorrLeiste{display:block;padding:10px 12px}#pwKorrLeiste[hidden]{display:none}#pwKorrLeiste p{margin:0 0 6px}.pwk-s{font-size:1.02rem;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}.pwk-s del{color:#b3261e;text-decoration-thickness:2px}.pwk-s ins{padding:0 3px;border-radius:3px;background:#cdeccf;color:#12381a;text-decoration:none}#pwKorrLeiste .pw-row{margin-top:8px}.pw-txt{width:auto;padding:0 10px}
+#pwKorrLeiste{display:block;padding:10px 12px}#pwKorrLeiste[hidden]{display:none}#pwKorrLeiste p{margin:0 0 6px}.pwk-s{font-size:1.02rem;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}.pwk-s del{padding:0 3px;border-radius:3px;background:#fbdcd8;color:#7d1a13;text-decoration-thickness:2px}.pwk-s ins{padding:0 3px;border-radius:3px;background:#cdeccf;color:#12381a;text-decoration:none}#pwKorrLeiste .pw-row{margin-top:8px}.pw-txt{width:auto;padding:0 10px}
 @media (max-width:600px){#pwBox.pw-korr .pw-lz{display:none}}
-@media screen{::highlight(pwkorr){background:#ffd84d;color:#1f1a10}}
+@media screen{::highlight(pwkorr),::highlight(pwlies){background:#ffd84d;color:#1f1a10}.pw-lies-an{background:color-mix(in srgb,#ffd84d 16%,transparent);border-radius:4px;box-shadow:0 0 0 5px color-mix(in srgb,#ffd84d 16%,transparent)}}
+.pw-lies{position:sticky;bottom:6px;z-index:6;margin:18px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.pwl-t{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:0 0 8px}.pwl-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.pwl-t span{font-size:.88rem;color:var(--mute)}
+.pwl-k{display:flex;gap:6px;align-items:center}.pwl-k .btn{min-height:44px}.pwl-k .btn svg{width:22px;height:22px;display:block}.pwl-k .pwl-i{padding:0 11px}#pwlTempo{min-width:56px;padding:0 8px}#pwlZu{margin-left:auto}
 .pw-fr-f{font:600 1.45rem/1.35 var(--display);margin:6px 0 16px;overflow-wrap:anywhere;text-wrap:balance}.pw-fr-f:focus{outline:none}#pwQuiz label{display:block;font-size:.9rem;color:var(--mute);margin:0 0 4px}
 #pwFrIn{display:block;width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.45;resize:vertical}
 .pw-fr-l{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.pw-fr-l p{margin:0 0 10px;overflow-wrap:anywhere}.pw-fr-a{font-size:1.12rem;line-height:1.5}.pw-fr-fuss{margin-top:auto;padding-top:22px}#pwQuiz{display:flex;flex-direction:column;min-height:min(58vh,470px)}
@@ -491,7 +494,7 @@ function pwTextTreffer(text,schon){
 .pw-form{margin:10px 0;padding:14px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px}
 .pw-form label{font-size:.88rem;font-weight:600}
 .pw-form input[type=text],.pw-form select,#pwOd,#pwSuch{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
-.pw-msg{margin:0;font-size:.88rem;color:var(--mute)}.pw-msg.err{color:#b3261e}
+.pw-msg{margin:0;font-size:.88rem;color:var(--mute)}.pw-msg.err{color:var(--fehl,#b3261e)}
 .pw-zur{background:none;border:0;padding:4px 0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline}
 .pw-akt{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .pw-akt a.btn{text-decoration:none;color:var(--ink)}
@@ -635,6 +638,7 @@ function pwBox(){let d=$("pwBox");if(d)return d;
   /* Leiste: Markierung sichern, bevor der Knopf den Fokus nimmt */
   const sichern=e=>{if(!PWC||!PWC.edit||!e.target.closest("#pwLeiste"))return;pwAuswahlMerken();if(e.target.closest("button")&&e.type==="mousedown")e.preventDefault()};
   d.addEventListener("pointerdown",sichern,true);d.addEventListener("mousedown",sichern,true);d.addEventListener("touchstart",sichern,{capture:true,passive:true});
+  d.addEventListener("close",()=>pwlStop());for(const k of ["wheel","touchmove"])d.addEventListener(k,()=>{if(PWV)PWV.hand=Date.now()},{passive:true});
   d.addEventListener("beforeinput",e=>{if(PWC&&PWC.edit&&e.target.id==="pwInhalt")pwSnap(true)});
   d.addEventListener("input",e=>{if(PWC&&PWC.edit&&e.target.id==="pwInhalt")pwGeaendert()});
   /* Bilder mit Strg+V oder Hineinziehen einfügen */
@@ -658,7 +662,7 @@ function pwBox(){let d=$("pwBox");if(d)return d;
   d.addEventListener("cancel",e=>{if(pwSteckZu()){e.preventDefault();return}{const m=$("pwMehr");if(m&&m.open){e.preventDefault();m.open=false;m.querySelector("summary").focus();return}}if(PWC&&PWC.edit){e.preventDefault();if(PWC.dirty)pwMsg("Du hast noch nicht gespeichert. Tippe auf «Speichern» oder «Abbrechen».",true);else{pwEdit(false)}}});
   d.addEventListener("error",e=>{if(e.target.matches&&e.target.matches(".pw-k img,.pw-kb"))e.target.style.visibility="hidden"},true);   /* Titelbild ohne Internet */
   document.body.appendChild(d);return d}
-async function pwOpen(id,such){pwVorgabe();
+async function pwOpen(id,such){pwVorgabe();pwlStop();
   const d=pwBox();if(!d.open)d.showModal();
   if(id){await pwDoku(id);return}
   PWC=null;
@@ -795,6 +799,89 @@ function pwkKlick(id){
   if(id==="pwkNein"){k.i++;k.nein++;pwkZeigen(true);return}
   if(id==="pwkAlle"){pwSnap();for(;k.i<k.L.length;k.i++)if(pwkSetzen(k.L[k.i]))k.ja++;pwGeaendert();pwkZeigen()}
 }
+/* ---- Lerndoku vorlesen: Absatz für Absatz mit der Stimme des Geräts (dieselbe wie im Hör-Modus), geht auch ohne Internet.
+   Absatz und Satz sind angestrichen. Wer einen Absatz antippt, hört dort weiter. ---- */
+let PWV=null;
+const PWV_KEY="pkc:lies",PWV_TEMPO=[1,1.25,1.5,.8],pwlT=n=>String(n).replace(".",",")+"×";
+const PWV_KURZ=/(?:^|[\s(])(?:[a-zäöü]|\d{1,2}|ca|bzw|usw|etc|evtl|inkl|exkl|max|min|mind|nr|abb|tab|vgl|bspw|ggf|sog|resp|kap|art|bsp|spp|sp|var|subsp|ssp|std|stk)$/i;
+const pwlBloecke=()=>{const b=$("pwInhalt");return b?[...b.querySelectorAll(PWS_WAS)].filter(e=>!e.parentElement.closest("li,tr,figcaption")&&!e.closest(".pw-info")&&/[\p{L}\d]/u.test(e.textContent)):[]};
+/* Text eines Absatzes und zu jedem Zeichen, wo es steht. Zwischen Zellen kommt ein Komma, zwischen Unterpunkten ein Punkt. */
+function pwlText(e){
+  const M=[],w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let t="",vor=null;
+  while(w.nextNode()){
+    const n=w.currentNode,k=n.parentElement.closest("td,th,li,p,h1,h2,h3,h4,figcaption");if(!n.data.trim()){if(t&&!t.endsWith(" ")){t+=" ";M.push(M[M.length-1])}continue}
+    if(vor&&k!==vor){const z=M[t.trimEnd().length-1];t=t.trimEnd();M.length=t.length;for(const c of (/[.!?:;,]$/.test(t)?"":/^T[DH]$/.test(vor.tagName)?",":".")+" "){t+=c;M.push(z)}}vor=k;
+    for(let i=0;i<n.data.length;i++){const c=/\s/.test(n.data[i])?" ":n.data[i];if(c===" "&&(!t||t.endsWith(" ")))continue;t+=c;M.push([n,i])}
+  }
+  return {t,M};
+}
+/* in Sätze teilen (nicht nach «z. B.», «ca.», «1.»), lange Sätze an einem Komma: manche Browser verstummen sonst mitten im Satz */
+function pwlStuecke(t){
+  const E=[],R=/[.!?:;]+[»”")]*(?=\s|$)/g,S=[];let m,a=0;
+  while((m=R.exec(t)))if(m[0][0]!=="."||!PWV_KURZ.test(t.slice(Math.max(0,m.index-14),m.index)))E.push(R.lastIndex);
+  if(E[E.length-1]!==t.length)E.push(t.length);
+  for(const z of E){
+    while(z-a>210){let x=t.lastIndexOf(", ",a+190)+1;if(x<a+60)x=t.lastIndexOf(" ",a+190);if(x<=a)x=a+190;S.push([a,x]);a=x}
+    if(/[\p{L}\d]/u.test(t.slice(a,z)))S.push([a,z]);a=z;
+  }
+  return S;
+}
+const pwlSprich=t=>t.replace(/(\d)\s*[–-]\s*(?=\d)/g,"$1 bis ").replace(/\s*(?:→|⇒|=>)\s*/g,", dann ").replace(/\s*&\s*/g," und ").replace(/×/g," mal ").replace(/[«»„“”"•*_#|]/g," ").replace(/\s+/g," ").trim();
+function pwlAb(){document.querySelectorAll(".pw-lies-an").forEach(e=>{e.classList.remove("pw-lies-an");if(!e.className)e.removeAttribute("class")});try{CSS.highlights.delete("pwlies")}catch(e){}}
+function pwlMark(e,T,[a,z]){
+  const l=PWV;if(!e.classList.contains("pw-lies-an")){pwlAb();e.classList.add("pw-lies-an")}while(a<z&&T.t[a]===" ")a++;while(z>a+1&&T.t[z-1]===" ")z--;
+  const r=document.createRange();r.setStart(...T.M[a]);r.setEnd(T.M[z-1][0],T.M[z-1][1]+1);try{CSS.highlights.set("pwlies",new Highlight(r))}catch(x){}
+  /* mitscrollen, ausser man hat eben selber gescrollt */
+  const q=r.getBoundingClientRect(),d=$("pwBox").getBoundingClientRect(),b=$("pwLies");if(b&&Date.now()-l.hand>6000&&(q.top<d.top+8||q.bottom>b.getBoundingClientRect().top-10))(r.startContainer.parentElement||e).scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+}
+function pwlZeigen(fokus){
+  const l=PWV,b=$("pwLies");if(!l||!b)return;
+  const i=Math.min(l.i,l.B.length-1),kap=l.B.slice(0,i+1).reverse().find(e=>/^H\d$/.test(e.tagName)),rest=l.B.slice(l.i).reduce((n,e)=>n+e.textContent.length,0)/(14*l.tempo)/60;
+  const ohne=HV.length&&!hVoices().length?`<span>Dieses Gerät hat keine deutsche Stimme, darum klingt es falsch.</span>`:"";
+  b.innerHTML=l.fertig?`<div class="pwl-t"><b>Fertig vorgelesen</b></div><div class="pwl-k"><button type="button" class="btn small primary" id="pwlVonVorn">Nochmals von vorne</button><button type="button" class="btn small" id="pwlZu">Schliessen</button></div>`
+    :`<div class="pwl-t"><b>${esc(kap?kap.textContent.trim():PWC&&PWC.doc?PWC.doc.name:"")}</b><span>${rest<1?"noch unter 1 Minute":`noch etwa ${Math.round(rest)} ${Math.round(rest)===1?"Minute":"Minuten"}`}</span>${ohne}</div>
+<div class="pwl-k"><button type="button" class="btn small pwl-i" id="pwlZur" aria-label="Absatz zurück" title="Absatz zurück">${HPREV}</button><button type="button" class="btn small primary pwl-i" id="pwlPause" aria-label="${l.pause?"Weiter vorlesen":"Pause"}" title="${l.pause?"Weiter vorlesen":"Pause"}">${l.pause?HPLAY:HPAUSE}</button><button type="button" class="btn small pwl-i" id="pwlVor" aria-label="Nächster Absatz" title="Nächster Absatz">${HNEXT}</button><button type="button" class="btn small" id="pwlTempo" aria-label="Tempo: ${pwlT(l.tempo)}" title="Tempo ändern">${pwlT(l.tempo)}</button><button type="button" class="btn small" id="pwlZu">Schliessen</button></div>`;
+  const f=fokus&&$(fokus);if(f)f.focus({preventScroll:true});
+}
+async function pwlLock(){const l=PWV;try{if(l&&!l.lock&&navigator.wakeLock){const w=await navigator.wakeLock.request("screen");if(PWV!==l||l.pause){w.release();return}l.lock=w;w.addEventListener("release",()=>{if(l.lock===w)l.lock=null})}}catch(e){}}
+function pwlLockWeg(l){if(l.lock){try{l.lock.release()}catch(e){}l.lock=null}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&PWV&&!PWV.pause&&!PWV.fertig)pwlLock()});
+async function pwlRun(){
+  const l=PWV;if(!l)return;const tok=++l.tok,los=()=>PWV===l&&l.tok===tok&&!l.pause;let zeig=-1,warten=0;
+  while(los()){
+    if(l.i>=l.B.length){l.fertig=true;pwlAb();pwlLockWeg(l);pwlZeigen(document.activeElement&&document.activeElement.closest("#pwLies")?"pwlVonVorn":"");return}
+    const e=l.B[l.i];
+    if(!e.isConnected){   /* neu gezeichnet (mit Word abgeglichen): die gleiche Stelle wieder suchen */
+      const B=pwlBloecke();if(!B.length){if(++warten>60){pwlStop();return}await hWait(200);continue}
+      const g=B.map((x,i)=>x.textContent.trim()===e.textContent.trim()?i:-1).filter(i=>i>=0).sort((a,b)=>Math.abs(a-l.i)-Math.abs(b-l.i));l.B=B;l.i=g.length?g[0]:Math.min(l.i,B.length-1);if(!g.length)l.j=0;zeig=-1;continue}
+    const T=pwlText(e),S=pwlStuecke(T.t);
+    if(l.j>=S.length){l.i++;l.j=0;await hWait(/^H\d$/.test(e.tagName)?450:250);continue}
+    if(zeig!==l.i){zeig=l.i;const a=document.activeElement;pwlZeigen(a&&a.closest("#pwLies")?a.id:"")}
+    pwlMark(e,T,S[l.j]);await hSay(pwlSprich(T.t.slice(...S[l.j])),l.tempo);if(!los())return;l.j++;
+  }
+}
+/* Pause, Absatz vor und zurück, Tempo: sauber abbrechen und neu beginnen (iPhone: im gleichen Tippen etwas Stummes sagen) */
+function pwlSpring(fn,fokus){
+  const l=PWV;if(!l)return;l.tok++;try{speechSynthesis.cancel()}catch(e){}fn(l);
+  if(l.pause)pwlLockWeg(l);else{l.fertig=false;hUnlock();pwlLock();setTimeout(()=>{if(PWV===l&&!l.pause)pwlRun()},80)}pwlZeigen(fokus);
+}
+function pwlStart(){
+  const box=$("pwInhalt");if(!box||!PWC||PWC.edit||!HEAR_OK)return;pwlStop();
+  const B=pwlBloecke();if(!B.length){pwMsg("In dieser Lerndoku steht noch nichts zum Vorlesen.");return}
+  const oben=$("pwBox").getBoundingClientRect().top+40,i=box.getBoundingClientRect().top<oben?Math.max(0,B.findIndex(e=>e.getBoundingClientRect().bottom>oben)):0,t=+store.get(PWV_KEY);
+  hStop();PWV={B,i,j:0,tok:0,pause:false,fertig:false,tempo:PWV_TEMPO.includes(t)?t:1,hand:0,lock:null};
+  $("pwBox").insertAdjacentHTML("beforeend",`<div class="pw-lies" id="pwLies" role="group" aria-label="Vorlesen"></div>`);pwMsg("");pwlZeigen("pwlPause");pwlRun();pwlLock();
+}
+function pwlStop(){const l=PWV;if(!l)return;PWV=null;l.tok++;try{speechSynthesis.cancel()}catch(e){}pwlLockWeg(l);pwlAb();const b=$("pwLies");if(b)b.remove()}
+function pwlHier(ziel){const l=PWV,i=l.B.findIndex(e=>e.contains(ziel));if(i>=0)pwlSpring(l=>{l.i=i;l.j=0;l.pause=false;l.hand=0})}
+function pwlKlick(id){
+  if(id==="pwlZu"){pwlStop();const m=document.querySelector("#pwMehr summary");if(m)m.focus({preventScroll:true});return}
+  if(id==="pwlVonVorn"){pwlSpring(l=>{l.i=0;l.j=0;l.pause=false;l.hand=0},"pwlPause");return}
+  if(id==="pwlPause"){pwlSpring(l=>{l.pause=!l.pause},id);return}
+  if(id==="pwlVor"){pwlSpring(l=>{l.i=Math.min(l.B.length-1,l.i+1);l.j=0;l.hand=0},id);return}
+  if(id==="pwlZur"){pwlSpring(l=>{if(!l.j||l.i===0)l.i=Math.max(0,l.i-1);l.j=0;l.hand=0},id);return}
+  if(id==="pwlTempo"){pwlSpring(l=>{l.tempo=PWV_TEMPO[(PWV_TEMPO.indexOf(l.tempo)+1)%PWV_TEMPO.length];store.set(PWV_KEY,String(l.tempo))},id)}
+}
 /* ---- «Mich abfragen»: Fragen aus der eigenen Lerndoku. Eine KI schreibt sie, der Server lässt nur durch, was wirklich im Text steht (/api/pw-fragen).
    Sie bleiben auf dem Gerät und im Konto (pwdocs/fragen-…), die KI braucht es nur für neue. Gelöschte bleiben als Marke stehen, damit sie nicht wieder kommen.
    g = wie oft nacheinander auf Anhieb gewusst (ab 2 sitzt sie und kommt erst nach zwei Wochen wieder), l = zuletzt gefragt. ---- */
@@ -864,7 +951,7 @@ function pwFrZeigen(q,nurMsg){
   const f=fok&&$(fok);if(f)f.focus({preventScroll:fok!=="pwFrJa"});if(!q.auf)$("pwBox").scrollTop=0;
 }
 async function pwFragen(){
-  const doc=PWC&&PWC.doc;if(!doc)return;const weiter=PWQ&&PWQ.id===doc.id&&PWQ.v==="frage";
+  const doc=PWC&&PWC.doc;if(!doc)return;pwlStop();const weiter=PWQ&&PWQ.id===doc.id&&PWQ.v==="frage";
   const q=weiter?PWQ:PWQ={id:doc.id,doc,L:[],R:[],T:[],N:"",i:0,n:0,gut:0,v:"lade",auf:false,ein:"",msg:"",err:false,holt:false};PWC=null;
   pwBox().innerHTML=`<button type="button" class="pw-zur" id="pwFrZu">← ${esc(doc.name)}</button><h2 id="pwT">Mich abfragen</h2><div id="pwQuiz"></div>`;pwFrZeigen(q);if(weiter)return;
   const S=await pwStellen(doc);q.S=S;q.T=pwFrTeile(S);q.N=pwFrN(S.map(x=>x.t).join(" "));
@@ -886,7 +973,7 @@ function pwFrKlick(id){
   if(id==="pwFrNeu"){pwFrHolen(q,pwFrDa(q).length?2:4);return}
 }
 async function pwDoku(id,ziel){
-  const d=pwBox(),docs=await pwDocs(),doc=docs.find(x=>x.id===id);
+  pwlStop();const d=pwBox(),docs=await pwDocs(),doc=docs.find(x=>x.id===id);
   if(doc&&doc.wahl)await pwSzenen();
   if(!doc){toast("Diese Lerndoku gibt es nicht mehr.");pwOpen();return}
   PWC={id,doc,text:doc.text||"",ansicht:doc.od&&navigator.onLine!==false?"live":"gespeichert",ziel:ziel||null};
@@ -894,7 +981,7 @@ async function pwDoku(id,ziel){
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button>
 <div class="pw-kopfz">${doc.bild||doc.wahl||doc.foto?`<img class="pw-kb" src="${esc(pwBildVon(doc)||"/pflanzenwerk/eigene.svg")}"${pwFotoAttr(doc)} alt="">`:""}<div><h2 id="pwTitel">${esc(doc.name)}</h2><p class="qhint">${esc(doc.herkunft)}${doc.own?", selber erstellt":""} <button type="button" class="pw-zur" id="pwKopfBearb">Titel und Titelbild ändern</button></p></div></div>
 <div id="pwKopf" class="pw-form" hidden></div>
-<div class="pw-akt"><button type="button" class="btn small primary" id="pwBearb">Bearbeiten</button>${window.PK_API&&!window.PK_ANSICHT?`<button type="button" class="btn small" id="pwFragen">${PWQ&&PWQ.id===doc.id&&PWQ.v==="frage"?"Weiter abfragen":"Mich abfragen"}</button>`:""}${doc.od?`<a class="btn small" id="pwInWord" href="${esc(doc.od)}" target="_blank" rel="noopener noreferrer">In Word öffnen</a>`:""}<details class="menu" id="pwMehr"><summary class="btn small">Mehr</summary><div class="menu-p">${window.PK_API&&!window.PK_ANSICHT?`<button type="button" class="btn small" id="pwKorrMehr">Rechtschreibung prüfen</button>`:""}${dl}<button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVerlauf" aria-expanded="false" aria-controls="pwVerl"${doc.od?" hidden":""}>Ältere Versionen</button><button type="button" class="btn small" id="pwVersion"${doc.od?" hidden":""}>Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button></div></details><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+<div class="pw-akt"><button type="button" class="btn small primary" id="pwBearb">Bearbeiten</button>${window.PK_API&&!window.PK_ANSICHT?`<button type="button" class="btn small" id="pwFragen">${PWQ&&PWQ.id===doc.id&&PWQ.v==="frage"?"Weiter abfragen":"Mich abfragen"}</button>`:""}${doc.od?`<a class="btn small" id="pwInWord" href="${esc(doc.od)}" target="_blank" rel="noopener noreferrer">In Word öffnen</a>`:""}<details class="menu" id="pwMehr"><summary class="btn small">Mehr</summary><div class="menu-p">${HEAR_OK?`<button type="button" class="btn small" id="pwVorlesen">Vorlesen</button>`:""}${window.PK_API&&!window.PK_ANSICHT?`<button type="button" class="btn small" id="pwKorrMehr">Rechtschreibung prüfen</button>`:""}${dl}<button type="button" class="btn small" id="pwDruck">Drucken</button><button type="button" class="btn small" id="pwVerlauf" aria-expanded="false" aria-controls="pwVerl"${doc.od?" hidden":""}>Ältere Versionen</button><button type="button" class="btn small" id="pwVersion"${doc.od?" hidden":""}>Neue Version hochladen</button><button type="button" class="btn small danger" id="pwWeg">Lerndoku löschen</button></div></details><input type="file" id="pwFile" hidden accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
 <p class="pw-msg" id="pwMsg" role="status"></p>
 <section class="pw-verlauf" id="pwVerl" hidden aria-labelledby="pwVerT"></section>
 <section class="pw-pfl" aria-labelledby="pwPflT"><h3 id="pwPflT">Pflanzen in dieser Lerndoku</h3>
@@ -1002,7 +1089,7 @@ function pwSteck(pid){
 /* Übersicht: welche Pflanze ist in welchen Lerndokus */
 let PWU=null;
 async function pwUeber(){
-  const d=pwBox(),docs=(await pwDocs()).filter(x=>!x.weg),o=pwLoad();PWC=null;PWU={docs};
+  pwlStop();const d=pwBox(),docs=(await pwDocs()).filter(x=>!x.weg),o=pwLoad();PWC=null;PWU={docs};
   d.innerHTML=`<button type="button" class="pw-zur" id="pwZurueck">← Alle Lerndokus</button><h2 id="pwT">Pflanzen-Übersicht</h2><p class="qhint">Welche Pflanzen in welchen Lerndokus sind. Tippe auf eine Pflanze für den Steckbrief.</p>
 <div class="pw-wahl-kopf"><input type="search" id="pwUeberSuche" placeholder="Pflanze suchen" aria-label="Pflanze suchen"><select id="pwUeberDoku" aria-label="Lerndoku"><option value="">Alle Lerndokus</option>${docs.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} (${pwPflanzen(o,x.id).length})</option>`).join("")}</select></div>
 <div class="pw-ueber-docs">${docs.filter(x=>pwPflanzen(o,x.id).length).map(x=>`<button type="button" class="chip" data-pw-filter-doku="${esc(x.id)}" data-pw-name="${esc(x.name)}">${esc(x.name)}: ${pwPflanzen(o,x.id).length} in der Liste zeigen</button>`).join("")}</div>
@@ -1123,6 +1210,7 @@ async function pwKlick(e){
   {const m=$("pwMehr");if(m&&m.open&&(!m.contains(e.target)||e.target.closest(".menu-p .btn:not(#pwWeg)")))m.open=false}
   if(PWC&&PWC.edit&&e.target.tagName==="IMG"&&e.target.closest("#pwInhalt")){$("pwInhalt").querySelectorAll("img.pw-sel").forEach(x=>{if(x!==e.target)x.classList.remove("pw-sel")});e.target.classList.add("pw-sel");pwKontext();return}
   if(PWC&&PWC.edit&&e.target.closest&&e.target.closest("#pwInhalt")){const x=$("pwInhalt").querySelectorAll("img.pw-sel");if(x.length){x.forEach(i=>i.classList.remove("pw-sel"));pwKontext()}}
+  if(PWV&&e.target.closest("#pwInhalt")&&!e.target.closest("button,a,summary")&&getSelection().isCollapsed){pwlHier(e.target);return}
   const b=e.target.closest("button,a[href^='#']");if(!b)return;
   if(PWC&&PWC.edit&&b.closest("#pwInhalt"))return;
   const id=b.id,o=()=>pwLoad();
@@ -1135,6 +1223,8 @@ async function pwKlick(e){
   if(id==="pwKorr"){pwkStart();return}
   if(id.startsWith("pwk")){pwkKlick(id);return}
   if(id==="pwKorrMehr"){if(PWC.doc.od)await pwOdBearb();else pwEdit(true);if(PWC&&PWC.edit)pwkStart();return}
+  if(id==="pwVorlesen"){pwlStart();return}
+  if(id.startsWith("pwl")){pwlKlick(id);return}
   if(id==="pwFragen"){pwFragen();return}
   if(id.startsWith("pwFr")){pwFrKlick(id);return}
   if(id==="pwNeu"){$("pwSchreibForm").hidden=true;const f=$("pwNeuForm");f.hidden=false;$("pwNeuName").focus();return}
@@ -1232,7 +1322,7 @@ async function pwKlick(e){
   if(id==="pwOffenJetzt"){b.disabled=true;b.textContent="Wird versucht …";const n=await pwNachholen();if(PWC&&!PWC.edit){const st=await pwOffen(PWC.id);if(st&&st.art==="recht"){pwRechtKasten()}await pwInhaltZeigen();if(!n)pwMsg("Es geht noch nicht. Deine Änderung ist auf diesem Gerät gespeichert.")}return}
   if(id==="pwOffenDatei"){const st=await pwOffen(PWC.id),wl=await pwWordLib();if(!st||!wl)return;try{const r=await wl.schreiben(st.roh,null,pwAlsBody(st.basis),pwAlsBody(st.html));pwDatei(r.buf||st.roh,PWC.doc.name)}catch(e){pwWord(PWC.doc).catch(()=>pwMsg("Das hat nicht geklappt.",true))}return}
   if(id==="pwOffenWeg"){if(!arm(b))return;await pwIdbDel("offen:"+PWC.id);await pwInhaltZeigen();pwMsg("Änderung verworfen. Du siehst wieder den Stand aus dem Word.");return}
-  if(id==="pwBearb"){const w=$("pwBearbWahl");if(w){w.remove();return}
+  if(id==="pwBearb"){pwlStop();const w=$("pwBearbWahl");if(w){w.remove();return}
     b.closest(".pw-akt").insertAdjacentHTML("afterend",`<div class="pw-wahl" id="pwBearbWahl" role="group" aria-label="Wie bearbeiten?"><p><b>Diese Lerndoku ist noch nicht mit deinem Word verbunden.</b> Verbunden kannst du hier und im Word bearbeiten, und beide sind immer gleich.</p>
 <div class="pw-row"><button type="button" class="btn small primary" id="pwZuWord">Mit Word verbinden</button><button type="button" class="btn small" id="pwDochHier">Nur hier bearbeiten</button></div>
 <p class="pw-msg">Mit «Nur hier» steht die Änderung nicht in deinem Word.</p></div>`);$("pwZuWord").focus();return}
@@ -1264,7 +1354,12 @@ async function pwKlick(e){
   if(id==="pwWeg"){if(b.dataset.armed){clearTimeout(+b.dataset.armed)}else{b.dataset.orig=b.textContent;b.textContent="Wirklich ganz löschen? Nochmal tippen";b.dataset.armed=String(setTimeout(()=>{b.textContent=b.dataset.orig;delete b.dataset.armed},5000));return}const x=o(),dId=PWC.id;if(PWC.doc.own)delete x.d[dId];else x.d[dId]={weg:1};delete x.p[dId];pwSave(x);pwIdbDel(dId);for(const k of ["entwurf:","wort:","offen:"])pwIdbDel(k+dId);pwFsDel(dId);for(const k of ["titel-","fragen-"]){pwIdbDel(k+dId);pwFsDel(k+dId)}if(PWQ&&PWQ.id===dId){clearTimeout(PWQ.uhr);PWQ=null}pkDokuWeg(dId);pwVerKontoWeg(dId);toast("Lerndoku gelöscht.");pwOpen();return}
   if(id==="pwOdOk"){
     b.disabled=true;
-    try{const {u,r}=await pwRechtLink($("pwOd").value,"pwOdMsg"),x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;await pwDoku(PWC.id);
+    try{const {u,r}=await pwRechtLink($("pwOd").value,"pwOdMsg");
+      /* hier geändert und noch nicht verbunden: nach dem Verbinden gilt das Word, darum zuerst sagen */
+      if(PWC.doc.t&&!PWC.doc.od&&b.dataset.trotzdem!==u){const e=await pwInhalt(PWC.doc).catch(()=>null),T=h=>new DOMParser().parseFromString(String(h||""),"text/html").body.textContent.replace(/\s+/g,"");
+        if(e&&e.eigen&&T(e.html)!==T(r.html)){b.dataset.trotzdem=u;b.disabled=false;b.textContent="Trotzdem verbinden";
+          pwMsg("Deine Version hier und die im Word sind verschieden. Nach dem Verbinden gilt die aus dem Word. Willst du deine von hier behalten, lade sie zuerst herunter («Mehr», «Word herunterladen»).",true,"pwOdMsg");return}}
+      const x=o();x.d[PWC.id]={...(x.d[PWC.id]||{}),od:u};pwSave(x);PWC.doc.od=u;await pwDoku(PWC.id);
       pwMsg(r.bearbeiten===false?"Verbunden. Dieser Link darf nur anzeigen: Zum Bearbeiten hier braucht es einen mit «Kann bearbeiten».":"Verbunden. Du kannst jetzt hier und im Word bearbeiten.")}
     catch(e){b.disabled=false;pwMsg(e.message,true,"pwOdMsg")}
     return}
@@ -1409,7 +1504,7 @@ async function pwBildEinfuegen(f){pwSnap();
 }
 function pwEdit(an){
   const box=$("pwInhalt"),l=$("pwLeiste");if(!box||!PWC)return;
-  PWC.edit=!!an;if(an){PWC.ziel=null;pwZielWeg();box.querySelectorAll(".pw-auto").forEach(x=>x.remove())}box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
+  PWC.edit=!!an;if(an){pwlStop();PWC.ziel=null;pwZielWeg();box.querySelectorAll(".pw-auto").forEach(x=>x.remove())}box.contentEditable=an?"true":"false";box.classList.toggle("pw-edit",!!an);if(l)l.hidden=!an;
   $("pwBox").classList.toggle("pw-voll",!!an);PWC.dirty=false;PWC.undo=[];PWC.redo=[];PWC.snapT=0;const gr=$("pwGriff");if(gr)gr.hidden=true;PWC.range=null;const st=$("pwStat");if(st)st.textContent="";pwMenuZu();
   ["pwBildLeiste","pwTabLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});
   ["pwSuchLeiste","pwEntwurfLeiste"].forEach(k=>{const x=$(k);if(x)x.hidden=true});pwkWeg();

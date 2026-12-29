@@ -5,7 +5,7 @@ import pfade
 from playwright.sync_api import sync_playwright
 
 procs, PAGES = pfade.seiten(9321, claude=False)
-fails = 0
+AXE = pfade.axe(); fails = 0
 def ok(c, m):
     global fails
     print(("ok " if c else "FAIL ") + m)
@@ -47,6 +47,7 @@ try:
         ok(len(ki.rufe) == 1 and any("Früling" in x["t"] for x in ki.rufe[0]["absaetze"]) and all("<" not in x["t"] for x in ki.rufe[0]["absaetze"]), f"{w} der Text geht in Absätzen zur Prüfung")
         t = L.inner_text(); ok("Vorschlag 1 von 4" in t and "Komma" in t and L.locator("ins").inner_text().strip() == "sind," and L.locator("del").inner_text().strip() == "sind", f"{w} erster Vorschlag: sind → sind, mit Grund (Pflanzennamen werden nicht «korrigiert»)")
         ok(I() == vor and pg.evaluate("CSS.highlights.has('pwkorr')") and pg.evaluate("()=>{const r=[...CSS.highlights.get('pwkorr')][0].getBoundingClientRect();return r.top>0&&r.bottom<innerHeight}"), f"{w} noch nichts geändert, die Stelle ist angestrichen und sichtbar")
+        r = pg.evaluate(AXE + ";axe.run('#pwKorrLeiste',{runOnly:['wcag2a','wcag2aa']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes[0].html.slice(0,140)))"); ok(not r, f"{w} Barrierefreiheit {r[:3]}")
         pg.click("#pwkJa"); pg.wait_for_timeout(60); ok("gross sind, können die Platten <strong>angepasst werden</strong> z. B." in I(), f"{w} übernommen, nur das Komma ist neu, Fettes bleibt fett")
         pg.click("#pwkJa"); pg.wait_for_timeout(60); ok("in der <strong>Topfma</strong>schine getopft" in I(), f"{w} Wort über zwei Formatierungen: Formatierung bleibt")
         pg.click("#pwkNein"); pg.wait_for_timeout(60); ok("im Früling" in I() and "Vorschlag 4 von 4" in L.inner_text() and not pg.evaluate("window.HACK") and pg.locator("#pwKorrLeiste img").count() == 0, f"{w} «So lassen» ändert nichts, Text wird nie als Programm ausgeführt")

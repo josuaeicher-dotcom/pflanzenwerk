@@ -8,7 +8,7 @@ globalThis.fetch = async () => new Response('nein', { status: 404 });
 const G = '@cf/openai/gpt-oss-120b', L = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const mk = antw => {
   const gefragt = [], prompts = [], d = new W.FotoGedaechtnis(neuesCtx(), {});
-  return { gefragt, prompts, env: { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
+  return { d, gefragt, prompts, env: { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
     AI: { run: async (m, inp) => { gefragt.push(m); prompts.push(inp.input || inp.messages[0].content); const a = antw[m]; if (a instanceof Error) throw a; if (a == null) throw new Error('kein Modell'); return { response: typeof a === 'string' ? a : JSON.stringify(a) }; } } } };
 };
 const post = (env, body, origin = O) => W.default.fetch(new Request(O + '/api/pw-fragen', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { waitUntil() {} });
@@ -60,4 +60,5 @@ t = mk({ [G]: { fragen: gut } }); r = await post(t.env, { name: 'x', text: 'kurz
 r = await post(t.env, { name: 'x', text }, 'https://evil.example'); ok(r.status === 403 && !t.gefragt.length, 'fremde Seite: 403');
 await post(t.env, { name: 'x'.repeat(9999), text: text + ' Wort'.repeat(50000), alt: Array(5000).fill('Frage '.repeat(400)) }); ok(t.prompts[0].length < 24000, 'riesige Anfrage wird gekürzt ' + t.prompts[0].length);
 r = await W.default.fetch(new Request(O + '/api/pw-fragen'), t.env, { waitUntil() {} }); ok(r.status !== 200 || (await r.text()) === '', 'GET gibt keine Fragen');
+t = mk({ [G]: { fragen: gut } }); await post(t.env, { name: 'Säen', text }); await new Promise(r => setTimeout(r, 20)); ok(t.d.zaehler().fragen === 1 && !t.d.zaehler().angaben, 'wird in der KI-Übersicht gezählt');
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);

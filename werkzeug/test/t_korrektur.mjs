@@ -8,7 +8,7 @@ globalThis.fetch = async () => new Response('nein', { status: 404 });
 const G = '@cf/openai/gpt-oss-120b', L = '@cf/meta/llama-3.3-70b-instruct-fp8-fast', S = '@cf/meta/llama-4-scout-17b-16e-instruct';
 const mk = antw => {
   const gefragt = [], prompts = [], d = new W.FotoGedaechtnis(neuesCtx(), {});
-  return { gefragt, prompts, env: { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
+  return { d, gefragt, prompts, env: { ASSETS: { fetch: async () => new Response('') }, FOTOS: { idFromName: n => n, get: () => d },
     AI: { run: async (m, inp) => { gefragt.push(m); prompts.push(inp.input || inp.messages[0].content); const a = typeof antw[m] === 'function' ? antw[m](prompts.at(-1)) : antw[m]; if (a instanceof Error) throw a; if (a == null) throw new Error('kein Modell'); return { response: typeof a === 'string' ? a : JSON.stringify(a) }; } } } };
 };
 const post = (env, body, origin = O) => W.default.fetch(new Request(O + '/api/pw-korrektur', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env, { waitUntil() {} });
@@ -34,4 +34,5 @@ t = mk({ [G]: 'Unsinn', [L]: p => /Korrektor/.test(p) ? { fehler: gut } : alleJa
 const leer = new Error('4006: you have used up your daily free allocation of 10,000 neurons'); t = mk({ [G]: leer, [L]: leer, [S]: leer }); r = await post(t.env, { absaetze }); ok(r.status === 429, 'Kontingent leer: 429');
 t = mk({ [G]: { fehler: gut }, [L]: alleJa }); r = await post(t.env, { absaetze: [] }); ok(r.status === 400 && !t.gefragt.length, 'nichts zu prüfen: 400'); r = await post(t.env, { absaetze }, 'https://evil.example'); ok(r.status === 403 && !t.gefragt.length, 'fremde Seite: 403');
 await post(t.env, { absaetze: Array.from({ length: 3000 }, (_, i) => ({ n: i, t: 'Wort <b>x</b> '.repeat(300) })) }); ok(t.prompts[0].length < 12000 && !/<b>/.test(t.prompts[0]), 'riesige Anfrage wird gekürzt ' + t.prompts[0].length);
+t = mk({ [G]: { fehler: gut }, [L]: alleJa }); await post(t.env, { absaetze }); await new Promise(r => setTimeout(r, 20)); ok(t.d.zaehler().korrektur === 1 && !t.d.zaehler().angaben, 'wird in der KI-Übersicht gezählt');
 console.log(fails ? fails + ' FEHLER' : 'ALLE OK'); process.exit(fails ? 1 : 0);

@@ -5,7 +5,7 @@ import pfade
 from playwright.sync_api import sync_playwright
 
 procs, PAGES = pfade.seiten(9241, claude=False)
-fails = 0
+AXE = pfade.axe(); fails = 0
 def ok(c, m):
     global fails
     print(("ok " if c else "FAIL ") + m)
@@ -34,6 +34,7 @@ try:
         ok(pg.locator("#pwTreffer button.pw-t:visible").count() <= 3 * soll and re.search(r"\d+ Stellen in \d+ Lerndokus", pg.inner_text("#pwTreffer")) is not None, f"{w} höchstens 3 Stellen pro Lerndoku, oben steht die Zahl")
         if pg.locator("#pwTreffer .pw-t-mehr").count():
             vorher = pg.locator("#pwTreffer button.pw-t:visible").count(); pg.locator("#pwTreffer .pw-t-mehr").first.click(); ok(pg.locator("#pwTreffer button.pw-t:visible").count() > vorher, f"{w} «weitere Stellen zeigen» klappt sie auf")
+        r = pg.evaluate(AXE + ";axe.run('#pwBox',{runOnly:['wcag2a','wcag2aa']}).then(r=>r.violations.map(v=>v.id+': '+v.nodes[0].html.slice(0,140)))"); ok(not r, f"{w} Barrierefreiheit {r[:3]}")
         such("vlies GELOCKERT"); ok(T.count() == 1 and "Rasen säen" in T.first.inner_text(), f"{w} zwei Wörter: beide müssen an der gleichen Stelle stehen")
         such("saen"); ok(any("Rasen säen" in x for x in T.all_inner_texts()), f"{w} auch der Titel zählt, Umlaute egal")
         such("Schutzbrille"); ok("gegen Splitter" in pg.inner_text("#pwTreffer"), f"{w} Tabellen werden auch durchsucht, die ganze Zeile steht da")
