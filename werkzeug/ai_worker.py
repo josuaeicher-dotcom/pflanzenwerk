@@ -502,7 +502,8 @@ Schreib ${n} Fragen zu diesem Text, so wie sie an der mündlichen Prüfung geste
 - Jede Frage lässt sich allein mit dem Text beantworten. Erfinde nichts dazu.
 - Frag nach dem Wichtigen: warum etwas gemacht wird, wie, wann, wie viel, welche Fehler passieren, was für die Sicherheit gilt. Nicht nach Nebensachen, nicht nach dem Aufbau des Textes.
 - Keine Ja/Nein-Fragen. Jede Frage ist für sich allein verständlich und endet mit einem Fragezeichen.
-- Die Antwort ist kurz (höchstens 25 Wörter), ein ganzer Satz in einfachem, fehlerfreiem Deutsch, Schweizer Schreibweise ohne ß.
+- Die Antwort ist kurz (höchstens 25 Wörter) und sagt nur, was gefragt ist, in einfachem, fehlerfreiem Deutsch, Schweizer Schreibweise ohne ß.
+- Die Antwort darf nicht schon in der Frage stehen.
 - «satz» ist der Satz aus dem Text, in dem die Antwort steht, Wort für Wort abgeschrieben, auch wenn er Schreibfehler hat.
 ${alt.length ? `Diese Fragen gibt es schon, stell andere:\n${alt.map(x => "- " + x).join("\n")}\n` : ""}Antworte nur mit JSON: {"fragen":[{"frage":"…","antwort":"…","satz":"…"}]}. Keine anderen Wörter.
 
@@ -511,7 +512,7 @@ ${text}`;
   const kopf = { headers: { "cache-control": "no-store" } }, liste = x => { const o = x && typeof x === "object" ? x : pickJson(x); return Array.isArray(o) ? o : o && Array.isArray(o.fragen) ? o.fragen : []; };
   try {
     let F = [], last = null, da = false;
-    const e1 = await ersteKi(FREE_MODELS, async m => { const l = fragenPruefen(liste(await pwFrage(env, m, prompt, "low")), text, alt); da = true; return l.length ? l : null; });
+    const e1 = await ersteKi(FREE_MODELS, async m => { const l = fragenPruefen(liste(await pwFrage(env, m, prompt)), text, alt); da = true; return l.length ? l : null; }, 35000);
     if (e1.wert) F = e1.wert; else last = e1.fehler;
     if (da) textReserve(env, ctx, "fragen", prompt);   /* nur zählen, für die KI-Übersicht */
     if (!F.length && last) { const t = await textReserve(env, ctx, "fragen", prompt, last); if (t && t.text) { da = true; F = fragenPruefen(liste(t.text), text, alt); } }
@@ -558,7 +559,7 @@ async function pwKorrektur(req, env, ctx) {
   for (const x of (Array.isArray(b.absaetze) ? b.absaetze : []).slice(0, 400)) { const t = pwRein(x && x.t, 1500), i = Math.floor(+(x && x.n)); if (t.length < 8 || !(i >= 0) || A.some(y => y.n === i)) continue; if (n + t.length > 6500) break; n += t.length; A.push({ n: i, t }); }
   if (!A.length) return new Response("Ungültig", { status: 400 });
   const prompt = `Du bist Korrektor für Deutsch in der Schweiz. Unten stehen nummerierte Absätze aus der Lerndokumentation eines Gärtner-Lernenden.
-Such nur echte Fehler: Rechtschreibung, Grammatik, Satzzeichen, fehlende oder doppelte Wörter.
+Geh jeden Absatz Satz für Satz durch und such alle echten Fehler: Tippfehler, Nomen klein geschrieben, fehlendes Komma vor Nebensätzen (weil, damit, dass, wenn, sonst …), «das» und «dass», «man» und «mann», falsche Endungen, doppelte oder fehlende Wörter.
 - Ändere nie den Stil, die Wortwahl oder den Inhalt. Was richtig ist, bleibt, auch wenn man es schöner sagen könnte.
 - Schweizer Schreibweise: immer «ss», nie das scharfe S.
 - Pflanzennamen, Fachwörter, Produktnamen und Masse bleiben, wie sie sind.
@@ -570,7 +571,7 @@ ${A.map(x => x.n + ") " + x.t).join("\n")}`;
   const kopf = { headers: { "cache-control": "no-store" } }, lies = (x, k) => { const o = x && typeof x === "object" ? x : pickJson(x); return o && Array.isArray(o[k]) ? o[k] : null; };
   try {
     let F = null, last = null, wer = ""; const dran = [];   /* wer gesucht hat, prüft nicht; wer langsam war, kommt beim Prüfen zuletzt */
-    const e1 = await ersteKi(FREE_MODELS, async m => { dran.push(m); const l = lies(await pwFrage(env, m, prompt, "low"), "fehler"); return l && korrekturenPruefen(l, A); });
+    const e1 = await ersteKi(FREE_MODELS, async m => { dran.push(m); const l = lies(await pwFrage(env, m, prompt), "fehler"); return l && korrekturenPruefen(l, A); }, 30000);
     if (e1.wert) { F = e1.wert; wer = e1.m; } else last = e1.fehler;
     if (F) textReserve(env, ctx, "korrektur", prompt);
     if (!F && last) { const t = await textReserve(env, ctx, "korrektur", prompt, last), l = t && t.text ? lies(t.text, "fehler") : null; if (l) F = korrekturenPruefen(l, A); }
